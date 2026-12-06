@@ -4,11 +4,6 @@ namespace EternalGalaxy
 {
     public sealed class PlanetStart : MonoBehaviour
     {
-        private static readonly string[] Backgrounds = { "Инженер", "Исследователь", "Торговец" };
-        private static readonly Color[] Suits = {
-            new Color(0.9f, 0.53f, 0.23f), new Color(0.2f, 0.66f, 0.72f),
-            new Color(0.68f, 0.51f, 0.79f)
-        };
         private static readonly Color Metal = new Color(0.35f, 0.48f, 0.51f);
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
@@ -19,12 +14,18 @@ namespace EternalGalaxy
         };
         private static readonly string[] Arrows = { "▲", "▼", "◀", "▶" };
 
+        private readonly CharacterCreator creator = new CharacterCreator();
         private Material surface;
+        private Material sky;
+        private Shader colonyShader;
+        private Texture2D groundTexture;
+        private Texture2D concreteTexture;
+        private ColonistAppearance preview;
+        private ColonistAppearance appearance;
+        private Transform previewAnchor;
+        private bool previewFemale;
         private Camera view;
         private CharacterController walker;
-        private Transform figure;
-        private Transform[] legs = new Transform[2];
-        private int selected;
         private float fallSpeed;
         private float gait;
         private bool arrived;
@@ -35,23 +36,32 @@ namespace EternalGalaxy
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Application.targetFrameRate = 60;
-            surface = new Material(Resources.Load<Shader>("PrototypeFlat"));
+            colonyShader = Resources.Load<Shader>("Colony/ColonySurface");
+            surface = new Material(colonyShader);
+            groundTexture = Resources.Load<Texture2D>("Colony/Ground");
+            concreteTexture = Resources.Load<Texture2D>("Colony/Concrete");
+            sky = new Material(Resources.Load<Shader>("Colony/ColonySky"));
+            sky.mainTexture = Resources.Load<Texture2D>("Colony/DaySky");
+            RenderSettings.skybox = sky;
             view = new GameObject("Survey camera").AddComponent<Camera>();
-            view.clearFlags = CameraClearFlags.SolidColor;
+            view.clearFlags = CameraClearFlags.Skybox;
             view.backgroundColor = new Color(0.49f, 0.68f, 0.74f);
             view.fieldOfView = 54f;
             BuildOutpost();
-            view.transform.position = new Vector3(10, 12, -24);
-            view.transform.LookAt(new Vector3(0, 1, 4));
+            previewAnchor = new GameObject("Character preview").transform;
+            previewAnchor.position = Arrival + Vector3.up * 0.08f;
+            view.transform.position = previewAnchor.position + new Vector3(-1.48f, 1.24f, -2.95f);
+            view.transform.LookAt(previewAnchor.position + new Vector3(-1.48f, 0.94f, 0));
+            RefreshPreview();
         }
 
         private void BuildOutpost()
         {
             var outpost = new GameObject("New Eden · Arrival Outpost").transform;
-            Part(outpost, PrimitiveType.Cube, new Vector3(0, -0.5f, 3), new Vector3(64, 1, 69),
-                new Color(0.48f, 0.58f, 0.43f));
+            Part(outpost, PrimitiveType.Cube, new Vector3(0, -0.5f, 3), new Vector3(155, 1, 145),
+                new Color(0.94f, 0.91f, 0.82f), true, groundTexture, 0.33f);
             var gravel = new Color(0.65f, 0.61f, 0.46f);
-            Part(outpost, PrimitiveType.Cube, new Vector3(0, 0.02f, 0), new Vector3(5, 0.04f, 35), gravel, false);
+            Part(outpost, PrimitiveType.Cube, new Vector3(0, 0.03f, 0), new Vector3(5, 0.04f, 35), gravel, false, concreteTexture, 0.60f);
             Part(outpost, PrimitiveType.Cylinder, Arrival, new Vector3(5, 0.06f, 5), Metal);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -62,7 +72,23 @@ namespace EternalGalaxy
                 var module = new Vector3(side * 8, 1.4f, side == -1 ? 2 : 7);
                 Part(outpost, PrimitiveType.Cube, module, new Vector3(5, 2.8f, 6), Metal);
                 Part(outpost, PrimitiveType.Cube, module + Vector3.up * 1.55f,
-                    new Vector3(5.5f, 0.34f, 6.3f), gravel, false);
+                    new Vector3(5.5f, 0.34f, 6.3f), gravel, false, concreteTexture, 0.60f);
+                var seam = new Color(0.13f, 0.19f, 0.25f);
+                Part(outpost, PrimitiveType.Cube, module + new Vector3(0, -0.96f, -3.11f),
+                    new Vector3(5.15f, 0.5f, 0.34f), seam, false);
+                Part(outpost, PrimitiveType.Cube, module + new Vector3(1.71f, -0.35f, -3.2f),
+                    new Vector3(1.04f, 2.10f, 0.22f), seam, false);
+                Part(outpost, PrimitiveType.Cube, module + new Vector3(1.71f, 0.64f, -3.34f),
+                    new Vector3(0.86f, 0.10f, 0.12f), Signal, false);
+                for (int vent = 0; vent < 4; vent++)
+                    Part(outpost, PrimitiveType.Cube, module + new Vector3(-1.75f, -0.57f + vent * 0.13f, -3.12f),
+                        new Vector3(0.84f, 0.05f, 0.2f), seam, false);
+                GameObject solar = Part(outpost, PrimitiveType.Cube, module + new Vector3(-0.65f, 1.97f, 0.4f),
+                    new Vector3(2.9f, 0.08f, 1.95f), new Color(0.12f, 0.31f, 0.43f), false);
+                solar.transform.rotation = Quaternion.Euler(-14, 0, 0);
+                for (int stripe = -2; stripe <= 2; stripe++)
+                    Part(solar.transform, PrimitiveType.Cube, new Vector3(stripe * 0.19f, 0.57f, 0),
+                        new Vector3(0.012f, 0.06f, 0.91f), Metal, false);
                 Part(outpost, PrimitiveType.Cube, module + new Vector3(0, 0.3f, -3.03f),
                     new Vector3(3.2f, 0.58f, 0.14f), new Color(0.29f, 0.84f, 0.83f), false);
             }
@@ -95,30 +121,21 @@ namespace EternalGalaxy
             walker.height = 1.8f;
             walker.radius = 0.31f;
             walker.center = Vector3.up * 0.9f;
-            figure = new GameObject("Character model").transform;
-            figure.SetParent(actor.transform, false);
-
-            Part(figure, PrimitiveType.Capsule, Vector3.up * 1.15f,
-                new Vector3(0.6f, 0.42f, 0.41f), Suits[selected], false);
-            Part(figure, PrimitiveType.Sphere, Vector3.up * 1.68f,
-                new Vector3(0.44f, 0.47f, 0.44f), Metal, false);
-            Part(figure, PrimitiveType.Cube, new Vector3(0, 1.08f, -0.25f),
-                new Vector3(0.4f, 0.48f, 0.2f), Signal, false);
-            for (int i = 0; i < legs.Length; i++)
-            {
-                legs[i] = new GameObject("Hip").transform;
-                legs[i].SetParent(figure, false);
-                legs[i].localPosition = new Vector3(i == 0 ? -0.15f : 0.15f, 0.77f, 0);
-                Part(legs[i], PrimitiveType.Cube, Vector3.down * 0.32f,
-                    new Vector3(0.19f, 0.66f, 0.21f), Metal, false);
-            }
+            preview.Dispose();
+            preview = null;
+            Destroy(previewAnchor.gameObject);
+            appearance = new ColonistAppearance(actor.transform, creator.Female, creator.Outfit, creator.Skin, colonyShader);
+            appearance.Root.localRotation = Quaternion.Euler(0, 180f, 0);
             Follow(true);
         }
 
         private void Update()
         {
             if (walker == null)
+            {
+                RefreshPreview();
                 return;
+            }
 
             var input = new Vector2(
                 (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
@@ -144,12 +161,11 @@ namespace EternalGalaxy
             destination.z = Mathf.Clamp(destination.z, -28, 34);
             walker.Move(destination - position + Vector3.up * (fallSpeed * dt));
             if (direction.sqrMagnitude > 0.01f)
-                figure.rotation = Quaternion.RotateTowards(figure.rotation, Quaternion.LookRotation(direction), 720 * dt);
+                appearance.Root.rotation = Quaternion.RotateTowards(appearance.Root.rotation, Quaternion.LookRotation(-direction), 720 * dt);
 
             gait += dt * 13f * input.magnitude;
             float swing = Mathf.Sin(gait) * 29f * input.magnitude;
-            legs[0].localRotation = Quaternion.Euler(swing, 0, 0);
-            legs[1].localRotation = Quaternion.Euler(-swing, 0, 0);
+            appearance.UpdatePose(walker.transform.position.y, swing);
             arrived |= Vector3.Distance(walker.transform.position, Relay) < 3f;
         }
 
@@ -188,21 +204,14 @@ namespace EternalGalaxy
 
             if (walker == null)
             {
-                GUI.Box(new Rect(182, 91, 636, 277), GUIContent.none);
-                GUI.Box(new Rect(209, 113, 582, 92), "НОВАЯ ЭДЕМ\nВыберите предысторию", label);
-                for (int i = 0; i < Backgrounds.Length; i++)
-                {
-                    if (GUI.Button(new Rect(209 + i * 198, 250, 186, 55), Backgrounds[i], button))
-                        selected = i;
-                }
-                if (GUI.Button(new Rect(340, 382, 320, 61), $"Появиться · {Backgrounds[selected]}", button))
+                if (creator.Draw())
                     Spawn();
             }
             else
             {
                 string message = arrived ? "EGO: связь с поселением установлена."
                     : $"EGO: идите к ретранслятору · {Vector3.Distance(walker.transform.position, Relay):0} м";
-                GUI.Box(new Rect(236, 16, 528, 72), $"НОВАЯ ЭДЕМ · ПУНКТ ПРИБЫТИЯ\n{message}", label);
+                GUI.Box(new Rect(236, 16, 528, 72), $"{creator.Nickname} · {creator.Background}\n{message}", label);
                 for (int i = 0; i < Directions.Length; i++)
                     GUI.Box(Directions[i], Arrows[i], button);
             }
@@ -219,7 +228,7 @@ namespace EternalGalaxy
         }
 
         private GameObject Part(Transform parent, PrimitiveType shape, Vector3 position, Vector3 size,
-            Color color, bool solid = true)
+            Color color, bool solid = true, Texture2D texture = null, float tiling = 0f)
         {
             GameObject part = GameObject.CreatePrimitive(shape);
             part.transform.SetParent(parent, false);
@@ -227,6 +236,11 @@ namespace EternalGalaxy
             part.transform.localScale = size;
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_Color", color);
+            if (texture != null)
+            {
+                properties.SetTexture("_MainTex", texture);
+                properties.SetFloat("_WorldTile", tiling);
+            }
             var renderer = part.GetComponent<Renderer>();
             renderer.sharedMaterial = surface;
             renderer.SetPropertyBlock(properties);
@@ -235,8 +249,26 @@ namespace EternalGalaxy
             return part;
         }
 
+        private void RefreshPreview()
+        {
+            if (preview == null || previewFemale != creator.Female)
+            {
+                preview?.Dispose();
+                previewFemale = creator.Female;
+                preview = new ColonistAppearance(previewAnchor, previewFemale, creator.Outfit, creator.Skin, colonyShader);
+            }
+            preview.SetColors(creator.Outfit, creator.Skin);
+            preview.Root.localRotation = Quaternion.Euler(0, creator.Angle, 0);
+            preview.UpdatePose(previewAnchor.position.y, 0f);
+        }
+
         private void OnDestroy()
         {
+            preview?.Dispose();
+            appearance?.Dispose();
+            if (RenderSettings.skybox == sky)
+                RenderSettings.skybox = null;
+            Destroy(sky);
             Destroy(surface);
         }
     }

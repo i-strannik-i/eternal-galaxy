@@ -21,7 +21,7 @@
 
 ### Наземный старт
 
-Откройте Assets/Scenes/PlanetStart.unity и нажмите **Play**. Выберите предысторию и нажмите **Появиться**. На ПК используйте WASD или стрелки, на Android — экранные стрелки.
+Откройте Assets/Scenes/PlanetStart.unity и нажмите **Play**. Введите имя, настройте 3D-облик, выберите предысторию и нажмите **Высадиться**. На ПК используйте WASD или стрелки, на Android — экранные стрелки.
 
 Для APK выберите **File → Build Profiles → Android → Switch Platform**, затем **Eternal Galaxy → Build Android prototype**. Сборка появится в папке `Builds/Android/EternalGalaxy.apk`. В BlueStacks запустите экземпляр Android 11 и выберите **Install APK** в боковой панели. Если редактор запрашивает настройку **Active Input Handling**, выберите **Input Manager (Old)** или **Both**. Сцена уже добавлена в список сборки.
 
