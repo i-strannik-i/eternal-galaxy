@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace EternalGalaxy
 {
-    public sealed class PlanetStart : MonoBehaviour
+    public sealed partial class PlanetStart : MonoBehaviour
     {
         private static readonly Color Metal = new Color(0.35f, 0.48f, 0.51f);
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
@@ -28,7 +28,6 @@ namespace EternalGalaxy
         private CharacterController walker;
         private float fallSpeed;
         private float gait;
-        private bool arrived;
         private GUIStyle label;
         private GUIStyle button;
 
@@ -108,6 +107,8 @@ namespace EternalGalaxy
                 stone.transform.rotation = Quaternion.Euler(0, random.Next(360), 14);
             }
 
+            BuildSettlement(outpost);
+
             for (int i = -3; i <= 3; i++)
                 Part(outpost, PrimitiveType.Sphere, new Vector3(i * 16, -3, 47 + i * i),
                     new Vector3(23, 15 + Mathf.Abs(i * 2), 20), new Color(0.41f, 0.54f, 0.57f), false);
@@ -134,6 +135,14 @@ namespace EternalGalaxy
             if (walker == null)
             {
                 RefreshPreview();
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
+                Interact();
+            if (activeDialogue != null)
+            {
+                appearance.UpdatePose(walker.transform.position.y, 0f);
                 return;
             }
 
@@ -166,7 +175,6 @@ namespace EternalGalaxy
             gait += dt * 13f * input.magnitude;
             float swing = Mathf.Sin(gait) * 29f * input.magnitude;
             appearance.UpdatePose(walker.transform.position.y, swing);
-            arrived |= Vector3.Distance(walker.transform.position, Relay) < 3f;
         }
 
         private Vector2 TouchDirection(Vector2 screen)
@@ -208,13 +216,7 @@ namespace EternalGalaxy
                     Spawn();
             }
             else
-            {
-                string message = arrived ? "EGO: связь с поселением установлена."
-                    : $"EGO: идите к ретранслятору · {Vector3.Distance(walker.transform.position, Relay):0} м";
-                GUI.Box(new Rect(236, 16, 528, 72), $"{creator.Nickname} · {creator.Background}\n{message}", label);
-                for (int i = 0; i < Directions.Length; i++)
-                    GUI.Box(Directions[i], Arrows[i], button);
-            }
+                DrawSettlementHud(area, scale);
 
             GUI.matrix = previous;
         }
@@ -266,6 +268,7 @@ namespace EternalGalaxy
         {
             preview?.Dispose();
             appearance?.Dispose();
+            DisposeResidents();
             if (RenderSettings.skybox == sky)
                 RenderSettings.skybox = null;
             Destroy(sky);
