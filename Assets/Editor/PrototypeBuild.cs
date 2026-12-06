@@ -30,6 +30,8 @@ namespace EternalGalaxy
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+            // The outpost creates Unity primitive colliders at runtime.
+            PlayerSettings.stripEngineCode = false;
             EditorUserBuildSettings.buildAppBundle = false;
 
             Directory.CreateDirectory(Path.GetDirectoryName(Output));

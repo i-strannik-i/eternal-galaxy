@@ -188,7 +188,8 @@ namespace EternalGalaxy
 
             if (walker == null)
             {
-                GUI.Box(new Rect(182, 91, 636, 277), "НОВАЯ ЭДЕМ\n\nЛокальная проверка · выберите предысторию", label);
+                GUI.Box(new Rect(182, 91, 636, 277), GUIContent.none);
+                GUI.Box(new Rect(209, 113, 582, 92), "НОВАЯ ЭДЕМ\nВыберите предысторию", label);
                 for (int i = 0; i < Backgrounds.Length; i++)
                 {
                     if (GUI.Button(new Rect(209 + i * 198, 250, 186, 55), Backgrounds[i], button))
