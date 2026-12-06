@@ -11,3 +11,10 @@
 ## Совместная работа
 
 Задачи и решения обсуждаем в GitHub Issues. Изменения вносим в отдельных ветках и предлагаем через pull requests в `main`.
+
+## Запуск разработки
+
+1. Установите [Unity Hub](https://unity.com/download) и [Unity 6000.0.77f1](https://unity.com/releases/editor/whats-new/6000.0.77f1). Добавьте Android Build Support, Android SDK & NDK Tools и OpenJDK.
+2. Клонируйте репозиторий. В Unity Hub выберите **Add project from disk** и укажите папку репозитория.
+
+[План разработки и критерии готовности](docs/ROADMAP.md)
