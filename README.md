@@ -23,6 +23,8 @@
 
 Откройте `Assets/Scenes/FlightPrototype.unity` и нажмите **Play**. В редакторе используйте **WASD** или стрелки, **Space** для сканирования и **R** для нового вылета после успеха. На телефоне используйте кнопки на экране.
 
-Для APK выберите **File → Build Profiles → Android → Switch Platform**, отключите **Build App Bundle**, затем нажмите **Build And Run** с подключённым телефоном. Если редактор запрашивает настройку **Active Input Handling**, выберите **Input Manager (Old)** или **Both**. Сцена уже добавлена в список сборки.
+Для APK выберите **File → Build Profiles → Android → Switch Platform**, затем **Eternal Galaxy → Build Android prototype**. Сборка появится в папке `Builds/Android/EternalGalaxy.apk`. В BlueStacks запустите экземпляр Android 11 и выберите **Install APK** в боковой панели. Если редактор запрашивает настройку **Active Input Handling**, выберите **Input Manager (Old)** или **Both**. Сцена уже добавлена в список сборки.
+
+Для сборки из командной строки добавьте к запуску редактора `-batchmode -quit -projectPath "<папка проекта>" -buildTarget Android -executeMethod EternalGalaxy.PrototypeBuild.BuildAndroid`.
 
 Проверка полёта: сканирование издали даёт подсказку. В радиусе 12 м сканирование проходит при скорости до 4 м/с включительно. После успешного сканирования появляется кнопка нового вылета.
