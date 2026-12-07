@@ -21,33 +21,23 @@ if ($packageLine -notmatch "^package: name='com\.eternalgalaxy\.prototype' versi
     throw 'Expected an Eternal Galaxy APK.'
 }
 $versionCode = [int]$Matches[1]
-$hash = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($versionCode -lt 3) { throw 'Expected Alpha 3 or newer.' }
 $updates = Join-Path $serverPath 'updates'
 $null = New-Item -ItemType Directory -Path $updates -Force
 $manifest = Join-Path $updates 'android.json'
 if (Test-Path -LiteralPath $manifest) {
     $previous = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
-    if ($versionCode -lt $previous.versionCode -or
-        ($versionCode -eq $previous.versionCode -and $hash -ne $previous.sha256)) {
-        throw 'Use a new Android version code for a different build.'
+    if ($versionCode -lt $previous.versionCode) {
+        throw 'The Android version cannot be lower than the current announcement.'
     }
-}
-$target = Join-Path $updates "$hash.apk"
-if (-not (Test-Path -LiteralPath $target)) {
-    $stagingPackage = Join-Path $updates ('.apk-' + [guid]::NewGuid().ToString('N'))
-    Copy-Item -LiteralPath $package.FullName -Destination $stagingPackage
-    Move-Item -LiteralPath $stagingPackage -Destination $target
-}
-if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) {
-    throw 'Stored package checksum does not match the APK.'
 }
 
 $stagingManifest = Join-Path $updates ('.json-' + [guid]::NewGuid().ToString('N'))
-@{ versionCode = $versionCode; sha256 = $hash; size = $package.Length } | ConvertTo-Json -Compress |
+@{ versionCode = $versionCode } | ConvertTo-Json -Compress |
     Set-Content -LiteralPath $stagingManifest -Encoding ascii
 if (Test-Path -LiteralPath $manifest) {
     [System.IO.File]::Replace($stagingManifest, $manifest, $null)
 } else {
     Move-Item -LiteralPath $stagingManifest -Destination $manifest
 }
-Write-Output "Staged Eternal Galaxy Android version $versionCode."
+Write-Output "Announced Eternal Galaxy Android version $versionCode."

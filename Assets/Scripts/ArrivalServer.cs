@@ -1,6 +1,6 @@
 using System;
 using System.Collections;
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -16,11 +16,11 @@ namespace EternalGalaxy
         private static string endpoint;
         private static string serverIdentity;
         private static string token;
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private static string localCertificateHash;
         private const string LanCodePreference = "alpha-lan-server-code";
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
-        internal static UnityWebRequest ClientUpdateRequest(string suffix) => Request("GET", "/client/update" + suffix, null);
+        internal static UnityWebRequest ClientUpdateRequest() => Request("GET", "/client/update", null);
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
@@ -38,7 +38,7 @@ namespace EternalGalaxy
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
                     serverIdentity = endpoint;
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
                     if (endpoint.Length > 0 && IsLocalAndroidHost(uri))
                         localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
                     if (TryParseLanCode(LanCode, out string lanEndpoint, out string lanHash))
@@ -310,7 +310,7 @@ namespace EternalGalaxy
                 timeout = 15,
                 redirectLimit = 0
             };
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!string.IsNullOrEmpty(localCertificateHash))
                 request.certificateHandler = new LocalCertificate(localCertificateHash);
 #endif
@@ -324,7 +324,7 @@ namespace EternalGalaxy
             return request;
         }
 
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         public static bool UseLanCode(string code)
         {
             code = code.Trim();

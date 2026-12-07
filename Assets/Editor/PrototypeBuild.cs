@@ -26,10 +26,11 @@ namespace EternalGalaxy
 
             PlayerSettings.productName = "Eternal Galaxy";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.prototype");
-            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "2";
-            if (!int.TryParse(versionCode, out int buildNumber) || buildNumber < 2)
-                throw new BuildFailedException("EG_ANDROID_VERSION_CODE must be an integer of 2 or higher.");
+            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "3";
+            if (!int.TryParse(versionCode, out int buildNumber) || buildNumber < 3)
+                throw new BuildFailedException("EG_ANDROID_VERSION_CODE must be an integer of 3 or higher.");
             PlayerSettings.Android.bundleVersionCode = buildNumber;
+            PlayerSettings.bundleVersion = $"0.1.0-alpha.{buildNumber}";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
@@ -45,7 +46,8 @@ namespace EternalGalaxy
                 scenes = scenes,
                 locationPathName = Output,
                 target = BuildTarget.Android,
-                options = BuildOptions.Development
+                options = BuildOptions.None,
+                extraScriptingDefines = new[] { "ETERNAL_GALAXY_LAN_ALPHA" }
             });
 
             if (report.summary.result != BuildResult.Succeeded)

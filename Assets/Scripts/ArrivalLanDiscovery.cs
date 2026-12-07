@@ -1,4 +1,4 @@
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Collections.Generic;

@@ -23,7 +23,7 @@ namespace EternalGalaxy
         private bool nicknameEntry;
         private TouchScreenKeyboard keyboard;
         private GUIStyle nameInput;
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private bool serverEntry;
         private string serverCode;
         private bool discovering;
@@ -51,7 +51,7 @@ namespace EternalGalaxy
                 shade.SetPixel(x, 0, color);
             }
             shade.Apply(false, true);
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)
                 StartCoroutine(FindLanServer());
 #endif
@@ -84,7 +84,7 @@ namespace EternalGalaxy
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
             GUI.Label(new Rect(56, 263, 350, 29), "Новая Эдем", caption);
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (updateReady)
                 DrawUpdateReady();
             else if (serverEntry)
@@ -100,7 +100,7 @@ namespace EternalGalaxy
 
         private void PollEntryControls()
         {
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (updateReady)
                 return;
             if (serverEntry)
@@ -140,7 +140,7 @@ namespace EternalGalaxy
             if (!ArrivalServer.Configured || !string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 382, 460, 28),
                     signInStatus ?? "Локальная версия", caption);
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
             {
                 serverCode = ArrivalServer.LanCode;
@@ -152,15 +152,14 @@ namespace EternalGalaxy
 #endif
         }
 
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private void DrawUpdateReady()
         {
-            GUI.Label(new Rect(56, 292, 515, 30), signInStatus, caption);
-            var install = new Rect(56, 331, 225, 45);
-            Fill(install, Accent);
-            if (GUI.Button(install, "Установить обновление", action))
-                signInStatus = ArrivalClientUpdate.Install() ? "После установки откройте игру снова." :
-                    "Android не открыл установщик.";
+            GUI.Label(new Rect(56, 292, 515, 30), "Доступна новая версия клиента.", caption);
+            var releases = new Rect(56, 331, 225, 45);
+            Fill(releases, Accent);
+            if (GUI.Button(releases, "Открыть GitHub Releases", action))
+                Application.OpenURL("https://github.com/i-strannik-i/eternal-galaxy/releases");
             if (GUI.Button(new Rect(296, 331, 120, 45), "Позже", caption))
             {
                 updateReady = false;
@@ -172,14 +171,9 @@ namespace EternalGalaxy
         {
             signingIn = true;
             signInStatus = "Проверяем версию клиента…";
-            bool failed = false;
-            yield return ArrivalClientUpdate.Check(ShowMessage, () => { }, () => updateReady = true, () => failed = true);
+            yield return ArrivalClientUpdate.Check(available => updateReady = available);
             signingIn = false;
-            if (updateReady)
-                signInStatus = "Обновление готово к установке.";
-            else if (failed)
-                signInStatus = "Обновление не скачано. Можно продолжить игру.";
-            else
+            if (!updateReady)
                 StartCoroutine(ChooseEntry());
         }
 
@@ -330,7 +324,7 @@ namespace EternalGalaxy
         {
             if (opening || signingIn)
                 return;
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (discovering && !ArrivalServer.Configured)
                 return;
 #endif
@@ -340,7 +334,7 @@ namespace EternalGalaxy
                 return;
             }
 
-#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             string lanCode = ArrivalServer.LanCode;
             if (lanCode.Length > 0 && lanCode != checkedServerCode)
             {

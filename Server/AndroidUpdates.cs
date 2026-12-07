@@ -4,11 +4,10 @@ namespace EternalGalaxy.Server;
 
 internal static class AndroidUpdates
 {
-    private const int MaxApkBytes = 300 * 1024 * 1024;
     private static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "updates");
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private sealed record Release(int VersionCode, string Sha256, long Size);
+    private sealed record Release(int VersionCode);
 
     public static void Map(WebApplication app)
     {
@@ -21,19 +20,11 @@ internal static class AndroidUpdates
                 if (file.Length > 1024)
                     return Results.NoContent();
                 Release? release = JsonSerializer.Deserialize<Release>(file, Json);
-                if (release is { VersionCode: > 0, Size: > 0 and <= MaxApkBytes } && ValidHash(release.Sha256) &&
-                    new FileInfo(PackagePath(release.Sha256)).Length == release.Size)
+                if (release is { VersionCode: >= 3 })
                     return Results.Ok(release);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
             return Results.NoContent();
         });
-        app.MapGet("/client/update/{hash}", (string hash) => ValidHash(hash) && File.Exists(PackagePath(hash))
-            ? Results.File(PackagePath(hash), "application/vnd.android.package-archive") : Results.NotFound());
     }
-
-    private static string PackagePath(string hash) => Path.Combine(Folder, hash + ".apk");
-
-    private static bool ValidHash(string? value) => value is { Length: 64 } &&
-        !value.AsSpan().ContainsAnyExcept("0123456789abcdef");
 }
