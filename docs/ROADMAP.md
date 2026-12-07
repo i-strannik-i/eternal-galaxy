@@ -1,8 +1,8 @@
 # План разработки Eternal Galaxy
 
-## Текущий статус · Новая Эдем Альфа 5,001
+## Текущий статус · Новая Эдем Альфа 5,002
 
-Готов игровой прототип стартового района и учебного выхода на орбиту. [Android Альфа 5,001](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.001) работает с [сервером Windows Alpha 7](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.7). Сервер используется для входа, профилей, экономики и чата.
+Готов игровой прототип стартового района и учебного выхода на орбиту. [Android Альфа 5,002](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.002) работает с [сервером Windows Alpha 7](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.7). Сервер используется для входа, профилей, экономики и чата.
 
 | Что есть | Что подтверждено и что осталось |
 |---|---|
