@@ -10,18 +10,19 @@
 - Высадка на Новой Эдем, движение, обзор свайпом и разворот персонажа вместе с камерой. Компас показывает цель, глазок Эскина слева открывает навигатор со стрелками на земле.
 - Поселение с NPC и диалогами, задания «Первый сигнал» и «Полевые образцы».
 - Серверный учёт разрешений на добычу, квоты, кредитов, руды и сплава. На поверхности можно добывать, перерабатывать и торговать.
+- Автопоиск LAN-сервера и проверка версии Android-клиента. Найденный сервер подтверждается при первом входе. Установку загруженного обновления подтверждает игрок.
 
 Маршрут и интерфейс проверены в Unity и BlueStacks. Сервер проверен из распакованного ZIP. Полное прохождение на физическом телефоне ещё впереди.
 
 ## Скачать тестовую сборку
 
-Новая Эдем · Alpha 1
+Новая Эдем · Alpha 2
 
-- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.1/EternalGalaxy-Android-Test.apk)
-- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.1/EternalGalaxy-Server-Windows-x64.zip)
-- [Страница релиза с инструкцией по запуску](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.1)
+- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.2/EternalGalaxy-Android-Alpha2.apk)
+- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.2/EternalGalaxy-Server-Windows-x64.zip)
+- [Страница релиза с инструкцией по запуску](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.2)
 
-Распакуйте ZIP и на компьютере запустите `Start-EternalGalaxy-Server.cmd`. Подключите телефон к той же локальной сети, установите APK и на стартовом экране откройте «Сервер по Wi-Fi». Вставьте код из окна сервера. Для скачивания войдите в GitHub под аккаунтом с доступом к приватному репозиторию. Отладка Android не нужна.
+Распакуйте ZIP и запустите `Start-EternalGalaxy-Server.cmd` на компьютере. Подключите телефон к той же сети и установите APK. Сверьте код найденного сервера с кодом в его окне. Ручной ввод доступен через «Сервер по Wi-Fi». Для скачивания войдите в GitHub под аккаунтом с доступом к приватному репозиторию. Отладка Android не нужна.
 
 ## Что дальше
 
