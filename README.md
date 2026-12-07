@@ -23,11 +23,13 @@
 
 ## Скачать тестовую сборку
 
-Новая Эдем · Android Альфа 5,010 и сервер Windows Альфа 5,009
+Новая Эдем · Android и Windows Альфа 5,011
 
-- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.010/EternalGalaxy-Android-Alpha-5.010.apk)
-- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.009/EternalGalaxy-Server-Alpha-5.009-Windows-x64.zip)
-- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.010)
+- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.011/EternalGalaxy-Android-Alpha-5.011.apk)
+- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.011/EternalGalaxy-Server-Alpha-5.011-Windows-x64.zip)
+- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.011)
+
+Клиент проверяет версию и спрашивает «Скачать?». «Да» открывает страницу релизов GitHub, «Нет» пропускает эту версию.
 
 Первая цифра версии — этап разработки, три цифры после запятой — номер сборки в этом этапе. Номер виден на главном экране, фактический FPS — вверху игрового экрана.
 
