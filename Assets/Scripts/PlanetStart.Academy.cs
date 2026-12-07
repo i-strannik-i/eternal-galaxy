@@ -108,6 +108,7 @@ namespace EternalGalaxy
             stationDocked = stationMarketOpen = orbitalMapOpen = trainingCargo = false;
             CancelFlightAdjustment();
             orbitalRange = DefaultOrbitalRange;
+            warpRange = 35f;
             flightSpeedLimit = MaximumSchoolSpeed;
             BrakeTrainingShip();
             ResetPinch();
@@ -115,6 +116,9 @@ namespace EternalGalaxy
             orbitCameraPitch = 15f;
             orbitCameraDistance = 13f;
             flightNavigatorOpen = false;
+            flightBriefOpen = false;
+            flightActionsOpen = true;
+            flightSystemDetail = null;
             flightNavigatorScroll = Vector2.zero;
             flightStage = free ? FlightStage.FreeFlight : FlightStage.Launch;
             gateIndex = 0;
@@ -169,6 +173,7 @@ namespace EternalGalaxy
 
         private void CompleteFlightStage(FlightStage next)
         {
+            CancelFlightAdjustment();
             int completed = (int)next;
             if (completed > academyRecord)
             {

@@ -236,7 +236,11 @@ namespace EternalGalaxy
             Rect buttonArea = eskinPlacement.Area;
             if (Event.current.type == EventType.Repaint)
             {
-                DrawHudCard(buttonArea, chatOpen ? Aqua : default);
+                bool flight = inAcademyFlight && !stationDocked;
+                if (flight)
+                    DrawFlightDisc(buttonArea.center, buttonArea.width * 0.5f, Aqua, chatOpen);
+                else
+                    DrawHudCard(buttonArea, chatOpen ? Aqua : default);
                 if (serverRing == null)
                     serverRing = MakeControlDisc(true);
                 Color previous = GUI.color;
@@ -253,7 +257,7 @@ namespace EternalGalaxy
 #endif
 
                 Color icon = Aqua;
-                Vector2 center = buttonArea.center + Vector2.up * -7f;
+                Vector2 center = buttonArea.center + Vector2.up * (flight ? 0f : -7f);
                 var left = center + Vector2.left * 16;
                 var right = center + Vector2.right * 16;
                 var top = center + Vector2.up * -8;
@@ -263,9 +267,12 @@ namespace EternalGalaxy
                 DrawCompassLine(right, bottom, 1.75f, icon);
                 DrawCompassLine(bottom, left, 1.75f, icon);
                 FillPanel(new Rect(center.x - 3, center.y - 3, 6, 6), icon);
-                eskinCaption ??= new GUIStyle(hudSmall) { alignment = TextAnchor.MiddleCenter };
-                eskinCaption.normal.textColor = chatOpen ? icon : Color.white;
-                GUI.Label(new Rect(buttonArea.x, buttonArea.y + 35, buttonArea.width, 22), "Эскин", eskinCaption);
+                if (!flight)
+                {
+                    eskinCaption ??= new GUIStyle(hudSmall) { alignment = TextAnchor.MiddleCenter };
+                    eskinCaption.normal.textColor = chatOpen ? icon : Color.white;
+                    GUI.Label(new Rect(buttonArea.x, buttonArea.y + 35, buttonArea.width, 22), "Эскин", eskinCaption);
+                }
             }
             if (!eskinOpen)
                 return;
