@@ -3,11 +3,8 @@ using System.Collections;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
 using System.Net;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 #endif
-using System.Text;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace EternalGalaxy
 {
@@ -23,7 +20,7 @@ namespace EternalGalaxy
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
         public static string LanIdentity => PlayerPrefs.GetString(LanIdentityPreference,
             TryParseLanCode(LanCode, out _, out string pin) ? pin : "");
-        internal static UnityWebRequest ClientUpdateRequest(string suffix = "") => Request("GET", "/client/update" + suffix, null);
+        internal static ArrivalRequest ClientUpdateRequest(string suffix = "") => Request("GET", "/client/update" + suffix, null);
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
@@ -157,15 +154,15 @@ namespace EternalGalaxy
         public static IEnumerator EntryMode(Action<string> complete, Action<string> failure, int timeout = 15)
         {
             using var request = Request("GET", "/health", null);
-            request.timeout = timeout;
-            yield return request.SendWebRequest();
-            if (request.result != UnityWebRequest.Result.Success)
+            request.Timeout = timeout;
+            yield return request.Send();
+            if (!request.Success)
             {
                 failure("Сервер входа недоступен.");
                 yield break;
             }
             string mode = null;
-            try { mode = JsonUtility.FromJson<Health>(request.downloadHandler.text)?.authMode; }
+            try { mode = JsonUtility.FromJson<Health>(request.Text)?.authMode; }
             catch (ArgumentException) { }
             if (mode == "nickname" || mode == "yandex")
                 complete(mode);
@@ -188,13 +185,13 @@ namespace EternalGalaxy
             }
             string payload = JsonUtility.ToJson(new AlphaRegistration { nickname = nickname, deviceKey = deviceKey });
             using var request = Request("POST", "/auth/alpha/register", payload);
-            yield return request.SendWebRequest();
-            if (request.result != UnityWebRequest.Result.Success)
+            yield return request.Send();
+            if (!request.Success)
             {
                 failure(Explain(request));
                 yield break;
             }
-            var session = JsonUtility.FromJson<Session>(request.downloadHandler.text);
+            var session = JsonUtility.FromJson<Session>(request.Text);
             if (string.IsNullOrEmpty(session?.token) || string.IsNullOrEmpty(session.nickname))
             {
                 failure("Сервер не выдал игровую сессию.");
@@ -211,14 +208,14 @@ namespace EternalGalaxy
         {
             status("Подключаемся к серверу…");
             using var start = Request("POST", "/auth/yandex/start", "{}");
-            yield return start.SendWebRequest();
-            if (start.result != UnityWebRequest.Result.Success)
+            yield return start.Send();
+            if (!start.Success)
             {
-                status(start.responseCode == 503 ? "Яндекс ID ещё не настроен на сервере." : "Сервер входа недоступен.");
+                status(start.ResponseCode == 503 ? "Яндекс ID ещё не настроен на сервере." : "Сервер входа недоступен.");
                 yield break;
             }
 
-            var login = JsonUtility.FromJson<Login>(start.downloadHandler.text);
+            var login = JsonUtility.FromJson<Login>(start.Text);
             if (login == null || string.IsNullOrEmpty(login.state) || string.IsNullOrEmpty(login.pollSecret) ||
                 !Uri.TryCreate(login.authorizationUrl, UriKind.Absolute, out Uri url) ||
                 url.Scheme != Uri.UriSchemeHttps || url.Host != "oauth.yandex.ru")
@@ -234,15 +231,15 @@ namespace EternalGalaxy
             {
                 yield return new WaitForSecondsRealtime(2f);
                 using var finish = Request("POST", "/auth/yandex/finish", payload);
-                yield return finish.SendWebRequest();
-                if (finish.responseCode == 202)
+                yield return finish.Send();
+                if (finish.ResponseCode == 202)
                     continue;
-                if (finish.result != UnityWebRequest.Result.Success)
+                if (!finish.Success)
                 {
                     status("Вход не завершён. Попробуйте ещё раз.");
                     yield break;
                 }
-                token = JsonUtility.FromJson<Session>(finish.downloadHandler.text)?.token;
+                token = JsonUtility.FromJson<Session>(finish.Text)?.token;
                 Nickname = null;
                 if (SignedIn)
                     success();
@@ -256,9 +253,9 @@ namespace EternalGalaxy
         public static IEnumerator List(Action<Character[]> complete, Action<string> failure)
         {
             using var request = Request("GET", "/characters", null);
-            yield return request.SendWebRequest();
-            if (request.result == UnityWebRequest.Result.Success)
-                complete(JsonUtility.FromJson<Roster>(request.downloadHandler.text)?.characters ?? Array.Empty<Character>());
+            yield return request.Send();
+            if (request.Success)
+                complete(JsonUtility.FromJson<Roster>(request.Text)?.characters ?? Array.Empty<Character>());
             else
                 failure(Explain(request));
         }
@@ -266,9 +263,9 @@ namespace EternalGalaxy
         public static IEnumerator Save(Character draft, Action<Character> complete, Action<string> failure)
         {
             using var request = Request("POST", "/characters", JsonUtility.ToJson(draft));
-            yield return request.SendWebRequest();
-            if (request.result == UnityWebRequest.Result.Success)
-                complete(JsonUtility.FromJson<Character>(request.downloadHandler.text));
+            yield return request.Send();
+            if (request.Success)
+                complete(JsonUtility.FromJson<Character>(request.Text));
             else
                 failure(Explain(request));
         }
@@ -278,8 +275,8 @@ namespace EternalGalaxy
             string path = "/characters/" + characterId + "/new-eden";
             using var request = Request(order == null ? "GET" : "POST", path,
                 order == null ? null : JsonUtility.ToJson(order));
-            yield return request.SendWebRequest();
-            string text = request.downloadHandler.text;
+            yield return request.Send();
+            string text = request.Text;
             EdenReply reply = !string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith("{", StringComparison.Ordinal)
                 ? JsonUtility.FromJson<EdenReply>(text) : null;
             if (reply?.state != null)
@@ -313,11 +310,11 @@ namespace EternalGalaxy
         {
             using var request = Request("GET", $"/characters/{character}/chat?after={after}" +
                 (Guid.TryParse(stream, out Guid cursor) ? "&stream=" + cursor.ToString("D") : ""), null);
-            request.timeout = 5;
-            yield return request.SendWebRequest();
+            request.Timeout = 5;
+            yield return request.Send();
             ChatFeed feed = null;
-            if (request.result == UnityWebRequest.Result.Success)
-                try { feed = JsonUtility.FromJson<ChatFeed>(request.downloadHandler.text); }
+            if (request.Success)
+                try { feed = JsonUtility.FromJson<ChatFeed>(request.Text); }
                 catch (ArgumentException) { }
             complete(feed);
         }
@@ -325,9 +322,9 @@ namespace EternalGalaxy
         internal static IEnumerator SendChat(string character, ChatDraft draft, Action<string> complete)
         {
             using var request = Request("POST", $"/characters/{character}/chat", JsonUtility.ToJson(draft));
-            request.timeout = 6;
-            yield return request.SendWebRequest();
-            complete(request.result == UnityWebRequest.Result.Success ? null : request.responseCode switch
+            request.Timeout = 6;
+            yield return request.Send();
+            complete(request.Success ? null : request.ResponseCode switch
             {
                 429 => "Подождите перед отправкой.",
                 401 => "Войдите на сервер снова.",
@@ -336,14 +333,14 @@ namespace EternalGalaxy
             });
         }
 
-        private static string Explain(UnityWebRequest request)
+        private static string Explain(ArrivalRequest request)
         {
-            if (request.responseCode == 401)
+            if (request.ResponseCode == 401)
             {
                 token = null;
                 return "Сессия истекла. Вернитесь на главный экран.";
             }
-            string text = request.downloadHandler.text;
+            string text = request.Text;
             string error = !string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith("{", StringComparison.Ordinal)
                 ? JsonUtility.FromJson<ErrorReply>(text)?.error : null;
             return error switch
@@ -356,26 +353,13 @@ namespace EternalGalaxy
             };
         }
 
-        private static UnityWebRequest Request(string method, string path, string json)
+        private static ArrivalRequest Request(string method, string path, string json)
         {
-            var request = new UnityWebRequest(endpoint + path, method)
-            {
-                downloadHandler = new DownloadHandlerBuffer(),
-                timeout = 15,
-                redirectLimit = 0
-            };
+            string pin = null;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!string.IsNullOrEmpty(localCertificateHash))
-                request.certificateHandler = new LocalCertificate(localCertificateHash);
+            pin = localCertificateHash;
 #endif
-            if (json != null)
-            {
-                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
-                request.SetRequestHeader("Content-Type", "application/json");
-            }
-            if (SignedIn)
-                request.SetRequestHeader("Authorization", "Bearer " + token);
-            return request;
+            return new ArrivalRequest(endpoint + path, method, json, token, pin, 15);
         }
 
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
@@ -396,14 +380,14 @@ namespace EternalGalaxy
 
             var startBody = new PairStart { commitment = Convert.ToBase64String(LanPairingCode.Hash(clientNonce)) };
             using var start = PairRequest(address, hash, "/start", JsonUtility.ToJson(startBody));
-            yield return start.SendWebRequest();
-            if (start.result != UnityWebRequest.Result.Success || start.downloadHandler.data.Length > 512)
+            yield return start.Send();
+            if (!start.Success || start.BodyBytes > 512)
             {
                 complete(null, LanFailure(start, address, true));
                 yield break;
             }
             PairChallenge challenge = null;
-            try { challenge = JsonUtility.FromJson<PairChallenge>(start.downloadHandler.text); }
+            try { challenge = JsonUtility.FromJson<PairChallenge>(start.Text); }
             catch (ArgumentException) { }
             var serverNonce = new byte[LanPairingCode.NonceLength];
             if (challenge?.id == null || !Guid.TryParseExact(challenge.id, "N", out _) ||
@@ -415,8 +399,8 @@ namespace EternalGalaxy
             }
             var finishBody = new PairFinish { id = challenge.id, clientNonce = Convert.ToBase64String(clientNonce) };
             using var finish = PairRequest(address, hash, "/finish", JsonUtility.ToJson(finishBody));
-            yield return finish.SendWebRequest();
-            if (finish.result == UnityWebRequest.Result.Success && finish.responseCode == 204)
+            yield return finish.Send();
+            if (finish.Success && finish.ResponseCode == 204)
                 complete(LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)), null);
             else
                 complete(null, LanFailure(finish, address, true));
@@ -429,45 +413,31 @@ namespace EternalGalaxy
                 complete(false, "Недействительный адрес сервера.");
                 yield break;
             }
-            using var request = UnityWebRequest.Get(address + "/health");
-            request.certificateHandler = new LocalCertificate(hash);
-            request.redirectLimit = 0;
-            request.timeout = 3;
-            yield return request.SendWebRequest();
-            bool reachable = request.result == UnityWebRequest.Result.Success && request.responseCode == 200;
+            using var request = new ArrivalRequest(address + "/health", "GET", null, null, hash, 5);
+            yield return request.Send();
+            bool reachable = request.Success && request.ResponseCode == 200;
             complete(reachable, reachable ? null : LanFailure(request, address, false));
         }
 
-        private static string LanFailure(UnityWebRequest request, string address, bool pairing)
+        private static string LanFailure(ArrivalRequest request, string address, bool pairing)
         {
             string authority = new Uri(address).Authority;
-            if (request.certificateHandler is LocalCertificate certificate && certificate.Failure != null)
-                return authority + " · " + certificate.Failure;
-            if (pairing && request.responseCode == 404)
+            if (request.CertificateFailure != null)
+                return authority + " · " + request.CertificateFailure;
+            if (pairing && request.ResponseCode == 404)
                 return "Обновите сервер на ПК и запросите код снова.";
-            if (request.responseCode == 429)
+            if (request.ResponseCode == 429)
                 return "Подождите минуту и запросите код снова.";
-            if (request.error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                request.error?.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (request.Error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                request.Error?.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
                 return authority + " · Android не завершил защищённое соединение.";
-            if (request.result == UnityWebRequest.Result.ConnectionError)
+            if (request.ConnectionFailed)
                 return "Нет связи с " + authority + ". Проверьте Wi-Fi.";
             return "Сервер отклонил запрос. Запросите новый код.";
         }
 
-        private static UnityWebRequest PairRequest(string address, string hash, string suffix, string body)
-        {
-            var request = new UnityWebRequest(address + "/client/pair" + suffix, "POST")
-            {
-                downloadHandler = new DownloadHandlerBuffer(),
-                uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body)),
-                certificateHandler = new LocalCertificate(hash),
-                timeout = 5,
-                redirectLimit = 0
-            };
-            request.SetRequestHeader("Content-Type", "application/json");
-            return request;
-        }
+        private static ArrivalRequest PairRequest(string address, string hash, string suffix, string body) =>
+            new ArrivalRequest(address + "/client/pair" + suffix, "POST", body, null, hash, 5);
 
         public static bool UseLanCode(string code, string trustedIdentity = null)
         {
@@ -527,35 +497,6 @@ namespace EternalGalaxy
                 (octets[0] == 192 && octets[1] == 168);
         }
 
-        private sealed class LocalCertificate : CertificateHandler
-        {
-            private readonly string expectedHash;
-            public string Failure { get; private set; }
-
-            public LocalCertificate(string expectedHash) => this.expectedHash = expectedHash;
-
-            protected override bool ValidateCertificate(byte[] certificateData)
-            {
-                try
-                {
-                    using var certificate = new X509Certificate2(certificateData);
-                    using var sha256 = SHA256.Create();
-                    string actualHash = Convert.ToBase64String(sha256.ComputeHash(certificate.RawData));
-                    DateTime now = DateTime.UtcNow;
-                    Failure = null;
-                    if (!string.Equals(actualHash, expectedHash, StringComparison.Ordinal))
-                        Failure = "Отпечаток сертификата изменился.";
-                    else if (now < certificate.NotBefore.ToUniversalTime() || now > certificate.NotAfter.ToUniversalTime())
-                        Failure = "Дата телефона вне срока действия сертификата.";
-                    return Failure == null;
-                }
-                catch (CryptographicException)
-                {
-                    Failure = "Android не смог прочитать сертификат.";
-                    return false;
-                }
-            }
-        }
 #endif
     }
 }

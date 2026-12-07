@@ -6,7 +6,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace EternalGalaxy
 {
@@ -33,10 +32,10 @@ namespace EternalGalaxy
             }
 
             using var request = ArrivalServer.ClientUpdateRequest();
-            request.timeout = 4;
-            yield return request.SendWebRequest();
-            Release release = request.result == UnityWebRequest.Result.Success && request.responseCode == 200
-                ? ParseRelease(request.downloadHandler.text) : null;
+            request.Timeout = 4;
+            yield return request.Send();
+            Release release = request.Success && request.ResponseCode == 200
+                ? ParseRelease(request.Text) : null;
             complete(release != null && release.versionCode > installedVersion ? release : null);
         }
 
@@ -74,22 +73,11 @@ namespace EternalGalaxy
             try
             {
                 using var request = ArrivalServer.ClientUpdateRequest("/" + release.sha256.ToLowerInvariant());
-                request.downloadHandler.Dispose();
-                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
-                request.timeout = 180;
-                UnityWebRequestAsyncOperation operation = request.SendWebRequest();
-                while (!operation.isDone)
-                {
-                    if (request.downloadedBytes > (ulong)release.size)
-                    {
-                        request.Abort();
-                        complete(false);
-                        yield break;
-                    }
-                    progress((float)request.downloadedBytes / release.size);
-                    yield return null;
-                }
-                if (request.result != UnityWebRequest.Result.Success)
+                request.FilePath = path;
+                request.MaxFileBytes = release.size;
+                request.Timeout = 180;
+                yield return request.Send(bytes => progress((float)bytes / release.size));
+                if (!request.Success)
                 {
                     complete(false);
                     yield break;
