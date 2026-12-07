@@ -51,8 +51,6 @@ namespace EternalGalaxy
             Part(outpost, PrimitiveType.Cube, new Vector3(4.6f, 0.04f, 3.4f),
                 new Vector3(8.7f, 0.05f, 2.2f), plaza, false, concreteTexture, 0.8f);
 
-            AddFacilitySign(outpost, new Vector3(-8, 2.45f, -1.08f), "ЖИЛОЙ МОДУЛЬ", new Color32(90, 165, 182, 255));
-            AddFacilitySign(outpost, new Vector3(8, 2.45f, 3.92f), "МАСТЕРСКАЯ", Signal);
             BuildClinic(outpost);
 
             AddResident(outpost, Place.Mira, "Мира", new Vector3(1.05f, 0, -7.5f), true,
@@ -65,7 +63,7 @@ namespace EternalGalaxy
             var relayAnchor = new GameObject("Relay interaction").transform;
             relayAnchor.SetParent(outpost, false);
             relayAnchor.localPosition = Relay;
-            sites.Add(new Site(Place.Relay, "Ретранслятор", "Осмотреть", relayAnchor, 4.65f));
+            sites.Add(new Site(Place.Relay, "Ретранслятор", "Осмотреть", relayAnchor, 5.85f));
 
             BuildWetland(outpost);
             AddSample(outpost, Place.SampleOne, new Vector3(-16.4f, 0, 14.1f));
@@ -75,27 +73,26 @@ namespace EternalGalaxy
 
         private void BuildClinic(Transform outpost)
         {
-            Vector3 center = new Vector3(-8.8f, 0, 24.9f);
-            var wall = new Color32(188, 206, 211, 255);
-            var frame = new Color32(46, 83, 91, 255);
-            var stripe = new Color32(185, 113, 128, 255);
-
-            Part(outpost, PrimitiveType.Cube, center + Vector3.up * 1.35f, new Vector3(6.6f, 2.7f, 4.7f), wall);
-            Part(outpost, PrimitiveType.Cube, center + Vector3.up * 2.75f, new Vector3(7f, 0.28f, 5f), frame, false);
-            Part(outpost, PrimitiveType.Cube, center + new Vector3(0, 1.25f, -2.37f),
-                new Vector3(1.42f, 2.45f, 0.12f), frame, false);
-            Part(outpost, PrimitiveType.Cube, center + new Vector3(0, 2.38f, -3.1f),
-                new Vector3(3.05f, 0.14f, 1.6f), frame, false);
+            Transform root = Building(outpost, "Clinic · arrivals medical", new Vector3(-8.8f, 0, 24.9f));
+            var stripe = new Color32(181, 84, 78, 255);
+            Part(root, PrimitiveType.Cube, Vector3.up * 1.41f, new Vector3(6.8f, 2.82f, 4.75f),
+                Ceramic, true, concreteTexture, 0.47f);
+            Panel(root, new Vector3(0, 2.88f, 0), new Vector3(7.21f, 0.24f, 5.05f), Alloy);
+            Panel(root, new Vector3(0, 1.25f, -2.44f), new Vector3(1.59f, 2.48f, 0.20f), Frame);
+            Panel(root, new Vector3(0, 1.13f, -2.56f), new Vector3(1.30f, 2.16f, 0.06f), Glass, gloss: 0.4f);
+            Panel(root, new Vector3(0, 2.47f, -3.2f), new Vector3(3.6f, 0.20f, 1.76f), Ceramic);
+            Panel(root, new Vector3(0, 2.34f, -3.77f), new Vector3(2.78f, 0.065f, 0.08f), Safety, glow: 0.44f);
             for (int side = -1; side <= 1; side += 2)
             {
-                Part(outpost, PrimitiveType.Cube, center + new Vector3(side * 2.05f, 1.55f, -2.39f),
-                    new Vector3(1.7f, 0.75f, 0.15f), new Color32(80, 161, 167, 255), false);
-                Part(outpost, PrimitiveType.Cube, center + new Vector3(side * 1.38f, 1.15f, -3.76f),
-                    new Vector3(0.13f, 2.32f, 0.13f), wall, false);
-                Part(outpost, PrimitiveType.Cube, center + new Vector3(side * 2.88f, 0.55f, -2.39f),
-                    new Vector3(0.26f, 0.93f, 0.14f), stripe, false);
+                Panel(root, new Vector3(side * 2.04f, 1.54f, -2.46f), new Vector3(1.78f, 0.88f, 0.17f), Frame);
+                Panel(root, new Vector3(side * 2.04f, 1.54f, -2.56f), new Vector3(1.58f, 0.69f, 0.06f),
+                    Glass, gloss: 0.5f);
+                Panel(root, new Vector3(side * 1.58f, 1.18f, -3.96f), new Vector3(0.13f, 2.34f, 0.22f), Alloy);
+                Panel(root, new Vector3(side * 2.28f, 0.71f, -2.44f), new Vector3(1.94f, 0.17f, 0.13f), stripe);
             }
-            AddFacilitySign(outpost, center + new Vector3(0, 2.99f, -2.43f), "МЕДПУНКТ", stripe);
+            Panel(root, new Vector3(-2.61f, 2.73f, -2.6f), new Vector3(0.20f, 0.61f, 0.11f), stripe);
+            Panel(root, new Vector3(-2.61f, 2.73f, -2.61f), new Vector3(0.61f, 0.20f, 0.11f), stripe);
+            AddFacilitySign(root, new Vector3(0, 2.86f, -2.65f), "МЕДПУНКТ", stripe);
         }
 
         private void AddFacilitySign(Transform outpost, Vector3 position, string text, Color accent)
@@ -132,12 +129,7 @@ namespace EternalGalaxy
         {
             Vector3 pool = new Vector3(-21.8f, 0, 21.3f);
             var bank = new Color32(95, 116, 95, 255);
-            Part(outpost, PrimitiveType.Cylinder, pool + Vector3.up * 0.045f, new Vector3(14.2f, 0.045f, 10.1f),
-                bank, false);
-            Part(outpost, PrimitiveType.Cylinder, pool + Vector3.up * 0.125f, new Vector3(12.85f, 0.03f, 8.8f),
-                new Color32(55, 126, 139, 255), false);
-            Part(outpost, PrimitiveType.Cylinder, pool + new Vector3(-1.6f, 0.163f, 0.22f),
-                new Vector3(8.75f, 0.009f, 6.8f), new Color32(61, 143, 156, 255), false);
+            BuildPool(outpost, pool);
             // A shallow shore remains walkable. The deep channel has a physical boundary.
             var deepChannel = new GameObject("Deep water boundary").transform;
             deepChannel.SetParent(outpost, false);
@@ -154,7 +146,7 @@ namespace EternalGalaxy
                     float height = random.Next(4, 12) * 0.1f;
                     Vector3 offset = new Vector3((blade - 1) * 0.09f, height * 0.5f, blade * 0.06f);
                     var stalk = Part(outpost, PrimitiveType.Cube, edge + offset,
-                        new Vector3(0.045f, height, 0.048f), Color.Lerp(Leaf, bank, blade * 0.21f), false);
+                        new Vector3(0.023f, height, 0.026f), Color.Lerp(Leaf, bank, blade * 0.21f), false);
                     stalk.transform.localRotation = Quaternion.Euler(blade * 7 - 5, i * 13, blade * 9 - 8);
                 }
             }
@@ -164,40 +156,17 @@ namespace EternalGalaxy
                 bool west = i < 11;
                 float x = west ? -random.Next(16, 31) : random.Next(13, 30);
                 float z = west && i < 5 ? random.Next(-23, 8) : random.Next(27, 38);
-                BuildTree(outpost, new Vector3(x, 0, z), random.Next(22, 43) * 0.1f, random.Next(360));
-            }
-
-            for (int i = 0; i < 27; i++)
-            {
-                float x = (i % 2 == 0 ? -1 : 1) * random.Next(6, 31);
-                float z = random.Next(-27, 35);
-                if (x < -13 && z > 12 && z < 28)
-                    continue;
-                float width = random.Next(4, 13) * 0.1f;
-                Part(outpost, PrimitiveType.Sphere, new Vector3(x, width * 0.15f, z),
-                    new Vector3(width, width * 0.5f, width * 0.8f), Color.Lerp(Leaf, bank, (i % 5) * 0.16f), false);
+                BuildTree(outpost, new Vector3(x, GroundHeight(x, z), z), random.Next(22, 43) * 0.1f, random.Next(360));
             }
         }
 
         private void BuildTree(Transform outpost, Vector3 position, float height, float turn)
         {
-            var tree = new GameObject("New Eden tree").transform;
-            tree.SetParent(outpost, false);
-            tree.localPosition = position;
+            Transform tree = Building(outpost, "New Eden conifer", position);
             tree.localRotation = Quaternion.Euler(0, turn, 0);
             Part(tree, PrimitiveType.Cylinder, Vector3.up * (height * 0.42f),
-                new Vector3(height * 0.125f, height * 0.42f, height * 0.125f), Trunk);
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = i * 2.09f;
-                Vector3 side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                var branch = Part(tree, PrimitiveType.Cylinder, side * (height * 0.15f) + Vector3.up * (height * 0.68f),
-                    new Vector3(height * 0.07f, height * 0.20f, height * 0.07f), Trunk, false);
-                branch.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.up + side);
-                Part(tree, PrimitiveType.Sphere, side * (height * 0.29f) + Vector3.up * (height * (0.86f + i * 0.05f)),
-                    new Vector3(height * 0.78f, height * 0.48f, height * 0.65f),
-                    Color.Lerp(Leaf, new Color32(120, 157, 101, 255), i * 0.24f), false);
-            }
+                new Vector3(height * 0.064f, height * 0.42f, height * 0.064f), Trunk);
+            AddConiferCrown(tree, height, turn);
         }
 
         private void AddSample(Transform outpost, Place place, Vector3 position)

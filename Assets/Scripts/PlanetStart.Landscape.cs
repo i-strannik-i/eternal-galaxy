@@ -1,0 +1,316 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace EternalGalaxy
+{
+    public sealed partial class PlanetStart
+    {
+        private readonly List<Mesh> landscapeMeshes = new List<Mesh>();
+        private static readonly Color Haze = new Color32(147, 161, 174, 255);
+        private static readonly Vector3 DawnDirection = new Vector3(-0.76f, 0.41f, 0.51f).normalized;
+        private ShadowQuality previousShadows;
+        private float previousShadowDistance;
+        private bool dawnReady;
+
+        private void BuildDawnLight()
+        {
+            previousShadows = QualitySettings.shadows;
+            previousShadowDistance = QualitySettings.shadowDistance;
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowDistance = 36f;
+            dawnReady = true;
+
+            var lamp = new GameObject("New Eden dawn").AddComponent<Light>();
+            lamp.type = LightType.Directional;
+            lamp.transform.rotation = Quaternion.LookRotation(-DawnDirection);
+            lamp.color = new Color32(255, 197, 149, 255);
+            lamp.intensity = 1.15f;
+            lamp.shadows = LightShadows.Soft;
+            lamp.shadowStrength = 0.86f;
+            lamp.shadowBias = 0.08f;
+            lamp.shadowNormalBias = 0.35f;
+            lamp.shadowCustomResolution = 1024;
+            sky.SetVector("_DawnDirection", DawnDirection);
+            sky.SetColor("_Haze", Haze);
+        }
+
+        private void RestoreDawnQuality()
+        {
+            if (!dawnReady)
+                return;
+            QualitySettings.shadows = previousShadows;
+            QualitySettings.shadowDistance = previousShadowDistance;
+        }
+
+        private static float GroundHeight(float x, float z)
+        {
+            float edge = Mathf.Max(Mathf.Abs(x) - 25f, Mathf.Max(z - 31f, -z - 22f));
+            float foothills = Mathf.SmoothStep(0f, 1f, edge / 18f);
+            float ridges = Mathf.SmoothStep(0f, 1f, (edge - 13f) / 46f);
+            float rolling = Mathf.PerlinNoise(x * 0.036f + 19f, z * 0.036f + 51f);
+            float detail = Mathf.PerlinNoise(x * 0.128f + 6f, z * 0.128f + 8f);
+            float mainRidge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.018f + 91f, z * 0.024f + 20f) - 1f);
+            float valley = 0.28f + 0.72f * Mathf.SmoothStep(0f, 1f, Mathf.Abs(x + 13f) / 50f);
+            return -0.035f + foothills * (rolling * 3.2f + detail * 0.9f)
+                + ridges * Mathf.Pow(mainRidge, 3f) * rolling * valley * 48f;
+        }
+
+        private void BuildLandscape(Transform outpost)
+        {
+            const int columns = 105;
+            const int rows = 107;
+            const float stride = 2.45f;
+            var points = new Vector3[columns * rows];
+            var colors = new Color[points.Length];
+            var indices = new int[(columns - 1) * (rows - 1) * 6];
+            Color moss = new Color32(137, 156, 120, 255);
+            Color soil = new Color32(141, 122, 91, 255);
+            Color shale = new Color32(111, 126, 129, 255);
+
+            int face = 0;
+            for (int row = 0; row < rows; row++)
+            for (int col = 0; col < columns; col++)
+            {
+                int index = row * columns + col;
+                float x = (col - (columns - 1) * 0.5f) * stride;
+                float z = row * stride - 82f;
+                float y = GroundHeight(x, z);
+                points[index] = new Vector3(x, y, z);
+                float patch = Mathf.SmoothStep(0f, 1f, Mathf.PerlinNoise(x * 0.065f + 89, z * 0.065f + 46));
+                colors[index] = Color.Lerp(Color.Lerp(soil, moss, patch), shale, Mathf.InverseLerp(2f, 17f, y));
+                if (row == rows - 1 || col == columns - 1)
+                    continue;
+
+                indices[face++] = index;
+                indices[face++] = index + columns;
+                indices[face++] = index + 1;
+                indices[face++] = index + 1;
+                indices[face++] = index + columns;
+                indices[face++] = index + columns + 1;
+            }
+
+            Mesh ground = new Mesh { name = "New Eden terrain", vertices = points, colors = colors, triangles = indices };
+            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f);
+            terrain.gameObject.AddComponent<MeshCollider>().sharedMesh = ground;
+            terrain.shadowCastingMode = ShadowCastingMode.Off;
+
+            BuildGroundCover(outpost);
+            BuildGranite(outpost);
+            var rng = new System.Random(43);
+            for (int i = 0; i < 36; i++)
+            {
+                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 59);
+                float z = rng.Next(-18, 81);
+                if (x < -13 && z > 10 && z < 29)
+                    continue;
+                BuildTree(outpost, new Vector3(x, GroundHeight(x, z), z), rng.Next(34, 69) * 0.1f, rng.Next(360));
+            }
+        }
+
+        private MeshRenderer AddLandscapeMesh(Transform parent, Mesh mesh, Color tint,
+            Texture2D texture = null, float tiling = 0, float gloss = 0.04f)
+        {
+            if (!mesh.HasVertexAttribute(VertexAttribute.Normal))
+                mesh.RecalculateNormals();
+            landscapeMeshes.Add(mesh);
+            var item = new GameObject(mesh.name);
+            item.transform.SetParent(parent, false);
+            item.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = item.AddComponent<MeshRenderer>();
+            ApplySurface(renderer, tint, texture, tiling, gloss, vertexTint: mesh.HasVertexAttribute(VertexAttribute.Color));
+            return renderer;
+        }
+
+        private void BuildGroundCover(Transform parent)
+        {
+            var rng = new System.Random(302);
+            var points = new List<Vector3>();
+            var colors = new List<Color>();
+            var indices = new List<int>();
+            Color shadow = new Color32(53, 65, 38, 255);
+            Color sunlit = new Color32(117, 129, 67, 255);
+
+            for (int i = 0; i < 2600; i++)
+            {
+                float x = rng.Next(-450, 450) * 0.1f;
+                float z = rng.Next(-205, 485) * 0.1f;
+                if (Mathf.Abs(x) < 3.1f || (new Vector2(x, z) - new Vector2(Arrival.x, Arrival.z)).sqrMagnitude < 16f
+                    || (z > 9f && z < 19f && x > -18f && x < 5f)
+                    || (z > 2f && z < 5f && x > 0f && x < 10f)
+                    || (x < -13f && x > -30f && z > 12f && z < 28f))
+                    continue;
+                if (Mathf.PerlinNoise(x * 0.16f + 14f, z * 0.16f + 63f) < 0.43f)
+                    continue;
+
+                var root = new Vector3(x, GroundHeight(x, z) - 0.04f, z);
+                Color tip = Color.Lerp(shadow, sunlit, rng.Next(36, 100) * 0.01f);
+                for (int blade = 0; blade < 4; blade++)
+                {
+                    float angle = rng.Next(360) * Mathf.Deg2Rad;
+                    var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                    float height = rng.Next(14, 53) * 0.01f;
+                    int first = points.Count;
+                    points.Add(root - side * 0.028f);
+                    points.Add(root + side * 0.028f);
+                    points.Add(root + new Vector3(side.z * height * 0.43f, height, -side.x * height * 0.43f));
+                    colors.Add(shadow);
+                    colors.Add(shadow);
+                    colors.Add(tip);
+                    indices.AddRange(new[] { first, first + 1, first + 2, first + 2, first + 1, first });
+                }
+            }
+
+            var mesh = new Mesh { name = "Clumped meadow grasses" };
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            var normals = new List<Vector3>(points.Count);
+            for (int i = 0; i < points.Count; i++)
+                normals.Add(Vector3.up);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(indices, 0);
+            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
+            grass.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private void BuildGranite(Transform parent)
+        {
+            var rng = new System.Random(147);
+            var points = new List<Vector3>();
+            var indices = new List<int>();
+            var colors = new List<Color>();
+            var slate = new Color32(119, 124, 120, 255);
+            var moss = new Color32(111, 121, 71, 255);
+            var outcrops = new[]
+            {
+                new Vector2(-5.3f, -10.8f), new Vector2(5.2f, -9.1f), new Vector2(4.0f, -3.2f),
+                new Vector2(-5.3f, 9.2f), new Vector2(15.7f, 9.5f), new Vector2(-15.2f, 18.3f),
+                new Vector2(-24.4f, 25.9f), new Vector2(13.4f, 21.3f), new Vector2(5.8f, 26.4f),
+                new Vector2(-10f, 34f), new Vector2(20.3f, 28.7f), new Vector2(24.4f, 0.4f)
+            };
+            const int sides = 6;
+            foreach (Vector2 cluster in outcrops)
+            for (int rock = 0; rock < 6; rock++)
+            {
+                float x = cluster.x + rng.Next(-23, 24) * 0.1f;
+                float z = cluster.y + rng.Next(-16, 17) * 0.1f;
+                float scale = (rock == 0 ? 1f : 0.40f) * rng.Next(32, 99) * 0.01f;
+                Vector3 center = new Vector3(x, GroundHeight(x, z), z);
+                int start = points.Count;
+                points.Add(center + Vector3.up * scale * 0.78f + Vector3.right * scale * 0.19f);
+                colors.Add(Color.Lerp(slate, moss, rock % 3 * 0.31f));
+                for (int side = 0; side < sides; side++)
+                {
+                    float angle = (side * 60 + rock * 23) * Mathf.Deg2Rad;
+                    float radius = scale * rng.Next(60, 110) * 0.01f;
+                    points.Add(center + new Vector3(Mathf.Cos(angle) * radius,
+                        scale * rng.Next(-8, 24) * 0.01f, Mathf.Sin(angle) * radius * 0.69f));
+                    colors.Add(Color.Lerp(slate, moss, rng.Next(0, 60) * 0.01f));
+                    indices.Add(start);
+                    indices.Add(start + 1 + (side + 1) % sides);
+                    indices.Add(start + 1 + side);
+                }
+            }
+
+            var mesh = new Mesh { name = "Granite and moss outcrops" };
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices, 0);
+            AddLandscapeMesh(parent, mesh, Color.white, concreteTexture, 1.75f);
+        }
+
+        private void AddConiferCrown(Transform tree, float height, float turn)
+        {
+            const int segments = 9;
+            var points = new List<Vector3>(60);
+            var colors = new List<Color>(60);
+            var indices = new List<int>(252);
+            var shaded = new Color32(49, 74, 63, 255);
+            var needles = new Color32(108, 136, 99, 255);
+            for (int tier = 0; tier < 4; tier++)
+            {
+                int start = points.Count;
+                float lower = 0.39f + tier * 0.135f;
+                float radius = height * (0.25f - tier * 0.049f);
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    float angle = segment * (2f * Mathf.PI / segments) + tier * 0.81f;
+                    float spread = 0.77f + 0.25f * Mathf.PerlinNoise(segment * 1.41f, turn + tier);
+                    points.Add(new Vector3(Mathf.Cos(angle) * radius * spread,
+                        height * (lower + Mathf.Sin(segment * 2.3f + turn) * 0.031f),
+                        Mathf.Sin(angle) * radius * spread));
+                    colors.Add(Color.Lerp(shaded, needles, spread * 0.81f));
+                }
+                points.Add(new Vector3(0, height * (lower + 0.275f), 0));
+                colors.Add(needles);
+                points.Add(new Vector3(0, height * (lower - 0.036f), 0));
+                colors.Add(shaded);
+
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int current = start + segment;
+                    int next = start + (segment + 1) % segments;
+                    indices.Add(current);
+                    indices.Add(start + segments);
+                    indices.Add(next);
+                    indices.Add(current);
+                    indices.Add(next);
+                    indices.Add(start + segments + 1);
+                }
+            }
+
+            var mesh = new Mesh { name = "Conifer crown" };
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices, 0);
+            AddLandscapeMesh(tree, mesh, Color.white);
+        }
+
+        private void BuildPool(Transform parent, Vector3 center)
+        {
+            const int segments = 40;
+            const int rings = 5;
+            var points = new List<Vector3>(segments * rings + 1) { center + Vector3.up * 0.07f };
+            var colors = new List<Color>(points.Capacity) { new Color32(46, 85, 100, 255) };
+            var indices = new List<int>();
+            var shallow = new Color32(91, 131, 118, 255);
+            var bank = new Color32(99, 112, 82, 255);
+
+            for (int ring = 0; ring < rings; ring++)
+            for (int segment = 0; segment < segments; segment++)
+            {
+                float angle = segment * (2f * Mathf.PI / segments);
+                float shape = 1f + Mathf.Sin(angle * 3f) * 0.12f + Mathf.Sin(angle * 5f + 2.2f) * 0.067f;
+                float radius = shape * (ring + 1) / rings;
+                var radial = new Vector3(Mathf.Cos(angle) * 7.3f, 0, Mathf.Sin(angle) * 5.15f);
+                points.Add(center + radial * radius + Vector3.up * (ring == rings - 1 ? 0f : 0.07f));
+                Color water = Color.Lerp(colors[0], shallow, Mathf.Pow((ring + 1f) / rings, 3f));
+                colors.Add(ring == rings - 1 ? bank : water * (0.93f + 0.07f * Mathf.Sin(segment * 2.4f + ring)));
+
+                int current = 1 + ring * segments + segment;
+                int next = 1 + ring * segments + (segment + 1) % segments;
+                if (ring == 0)
+                {
+                    indices.Add(0);
+                    indices.Add(next);
+                    indices.Add(current);
+                }
+                else
+                {
+                    indices.Add(current - segments);
+                    indices.Add(next - segments);
+                    indices.Add(current);
+                    indices.Add(current);
+                    indices.Add(next - segments);
+                    indices.Add(next);
+                }
+            }
+
+            var mesh = new Mesh { name = "Wetland tarn and shoreline" };
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices, 0);
+            AddLandscapeMesh(parent, mesh, Color.white, gloss: 0.57f).shadowCastingMode = ShadowCastingMode.Off;
+        }
+    }
+}

@@ -9,43 +9,68 @@ Shader "EternalGalaxy/ColonySurface"
         _Bottom ("Boot height", Float) = 0
         _Clothing ("Uniform", Float) = 0
         _WorldTile ("World tiling", Float) = 0
+        _Gloss ("Specular", Range(0, 1)) = 0.06
+        _Glow ("Emission", Range(0, 1)) = 0
+        _VertexTint ("Vertex tint", Float) = 0
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" }
         Pass
         {
+            Tags { "LightMode" = "ForwardBase" }
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
+            #include "AutoLight.cginc"
             sampler2D _MainTex, _SkinTex;
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
+            half _Gloss, _Glow;
+            half _VertexTint;
 
             struct Varyings
             {
-                float4 position : SV_POSITION;
+                float4 pos : SV_POSITION;
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                fixed4 tint : COLOR;
+                SHADOW_COORDS(3)
             };
 
-            Varyings Vert(appdata_base input)
+            Varyings Vert(appdata_full v)
             {
                 Varyings o;
-                o.position = UnityObjectToClipPos(input.vertex);
-                o.world = mul(unity_ObjectToWorld, input.vertex).xyz;
-                o.normal = UnityObjectToWorldNormal(input.normal);
-                o.uv = input.texcoord.xy;
+                o.pos = UnityObjectToClipPos(v.vertex);
+                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.normal = UnityObjectToWorldNormal(v.normal);
+                o.uv = v.texcoord.xy;
+                o.tint = v.color;
+                TRANSFER_SHADOW(o)
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 n = normalize(i.normal);
-                float2 uv = _WorldTile > 0 ? i.world.xz * _WorldTile : i.uv;
-                half3 albedo = tex2D(_MainTex, uv).rgb * _Color.rgb;
+                half3 textureColor;
+                if (_WorldTile > 0)
+                {
+                    half3 blend = abs(n);
+                    blend *= blend;
+                    blend /= dot(blend, half3(1, 1, 1));
+                    float3 tiled = i.world * _WorldTile;
+                    textureColor = tex2D(_MainTex, tiled.zy).rgb * blend.x
+                        + tex2D(_MainTex, tiled.xz).rgb * blend.y
+                        + tex2D(_MainTex, tiled.xy).rgb * blend.z;
+                }
+                else
+                    textureColor = tex2D(_MainTex, i.uv).rgb;
+                half3 albedo = textureColor * _Color.rgb * lerp(1, i.tint.rgb, _VertexTint);
 
                 if (_Clothing > 0.5)
                 {
@@ -60,15 +85,22 @@ Shader "EternalGalaxy/ColonySurface"
                     albedo = lerp(suitColor, face, smoothstep(1.485, 1.51, height));
                 }
 
-                half diffuse = saturate(dot(n, normalize(half3(-0.45h, 0.78h, -0.5h))));
+                half3 sun = normalize(_WorldSpaceLightPos0.xyz);
+                half diffuse = saturate(dot(n, sun));
                 half sky = saturate(n.y * 0.5h + 0.5h);
-                half3 view = normalize(_WorldSpaceCameraPos.xyz - i.world);
-                half rim = pow(1 - saturate(dot(n, view)), 3) * sky;
-                half3 lit = albedo * (half3(0.43h, 0.53h, 0.68h) + diffuse * half3(0.73h, 0.64h, 0.50h)) + rim * 0.09h;
-                half fog = smoothstep(30, 95, distance(_WorldSpaceCameraPos.xyz, i.world));
-                return half4(lerp(lit, half3(0.57h, 0.68h, 0.72h), fog), 1);
+                half3 eye = normalize(_WorldSpaceCameraPos.xyz - i.world);
+                half rim = pow(1 - saturate(dot(n, eye)), 3) * sky;
+                half shadow = SHADOW_ATTENUATION(i);
+                half3 ambient = lerp(half3(0.36h, 0.38h, 0.44h), half3(0.68h, 0.75h, 0.85h), sky);
+                half3 lit = albedo * (ambient + diffuse * shadow * half3(1.02h, 0.70h, 0.43h));
+                half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
+                lit += (_Gloss * glint * shadow * half3(1.0h, 0.75h, 0.48h) + rim * half3(0.10h, 0.16h, 0.20h)) * (_Gloss + 0.10h);
+                lit += albedo * _Glow;
+                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 17) * 0.014h);
+                return half4(lerp(lit, half3(0.58h, 0.63h, 0.68h), fog), 1);
             }
             ENDCG
         }
+        UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
     }
 }

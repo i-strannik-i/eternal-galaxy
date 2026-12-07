@@ -4,7 +4,6 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart : MonoBehaviour
     {
-        private static readonly Color Metal = new Color(0.35f, 0.48f, 0.51f);
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
         private static readonly Vector3 Relay = new Vector3(0, 0, 14);
@@ -50,10 +49,12 @@ namespace EternalGalaxy
             view = new GameObject("Survey camera").AddComponent<Camera>();
             view.clearFlags = CameraClearFlags.Skybox;
             view.backgroundColor = new Color(0.49f, 0.68f, 0.74f);
-            view.fieldOfView = 54f;
+            view.fieldOfView = 55f;
+            view.farClipPlane = 260f;
+            BuildDawnLight();
             BuildOutpost();
             previewAnchor = new GameObject("Character preview").transform;
-            previewAnchor.position = Arrival + Vector3.up * 0.08f;
+            previewAnchor.position = Arrival + Vector3.up * 0.13f;
             view.transform.position = previewAnchor.position + new Vector3(-1.48f, 1.24f, -2.95f);
             view.transform.LookAt(previewAnchor.position + new Vector3(-1.48f, 0.94f, 0));
             RefreshPreview();
@@ -63,68 +64,19 @@ namespace EternalGalaxy
                 if (ArrivalServer.SignedIn)
                     LoadRoster();
                 else
-                    rosterMessage = "Войдите через Яндекс ID.";
+                    rosterMessage = "Войдите с главного экрана.";
             }
         }
 
         private void BuildOutpost()
         {
             var outpost = new GameObject("New Eden · Arrival Outpost").transform;
-            Part(outpost, PrimitiveType.Cube, new Vector3(0, -0.5f, 3), new Vector3(155, 1, 145),
-                new Color(0.94f, 0.91f, 0.82f), true, groundTexture, 0.33f);
-            var gravel = new Color(0.65f, 0.61f, 0.46f);
-            Part(outpost, PrimitiveType.Cube, new Vector3(0, 0.03f, 0), new Vector3(5, 0.04f, 35), gravel, false, concreteTexture, 0.60f);
-            Part(outpost, PrimitiveType.Cylinder, Arrival, new Vector3(5, 0.06f, 5), Metal);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int z = -10; z < 14; z += 5)
-                    Part(outpost, PrimitiveType.Cube, new Vector3(side * 2.8f, 0.35f, z),
-                        new Vector3(0.17f, 0.7f, 0.17f), Signal, false);
-
-                var module = new Vector3(side * 8, 1.4f, side == -1 ? 2 : 7);
-                Part(outpost, PrimitiveType.Cube, module, new Vector3(5, 2.8f, 6), Metal);
-                Part(outpost, PrimitiveType.Cube, module + Vector3.up * 1.55f,
-                    new Vector3(5.5f, 0.34f, 6.3f), gravel, false, concreteTexture, 0.60f);
-                var seam = new Color(0.13f, 0.19f, 0.25f);
-                Part(outpost, PrimitiveType.Cube, module + new Vector3(0, -0.96f, -3.11f),
-                    new Vector3(5.15f, 0.5f, 0.34f), seam, false);
-                Part(outpost, PrimitiveType.Cube, module + new Vector3(1.71f, -0.35f, -3.2f),
-                    new Vector3(1.04f, 2.10f, 0.22f), seam, false);
-                Part(outpost, PrimitiveType.Cube, module + new Vector3(1.71f, 0.64f, -3.34f),
-                    new Vector3(0.86f, 0.10f, 0.12f), Signal, false);
-                for (int vent = 0; vent < 4; vent++)
-                    Part(outpost, PrimitiveType.Cube, module + new Vector3(-1.75f, -0.57f + vent * 0.13f, -3.12f),
-                        new Vector3(0.84f, 0.05f, 0.2f), seam, false);
-                GameObject solar = Part(outpost, PrimitiveType.Cube, module + new Vector3(-0.65f, 1.97f, 0.4f),
-                    new Vector3(2.9f, 0.08f, 1.95f), new Color(0.12f, 0.31f, 0.43f), false);
-                solar.transform.rotation = Quaternion.Euler(-14, 0, 0);
-                for (int stripe = -2; stripe <= 2; stripe++)
-                    Part(solar.transform, PrimitiveType.Cube, new Vector3(stripe * 0.19f, 0.57f, 0),
-                        new Vector3(0.012f, 0.06f, 0.91f), Metal, false);
-                Part(outpost, PrimitiveType.Cube, module + new Vector3(0, 0.3f, -3.03f),
-                    new Vector3(3.2f, 0.58f, 0.14f), new Color(0.29f, 0.84f, 0.83f), false);
-            }
-
-            Part(outpost, PrimitiveType.Cylinder, Relay, new Vector3(4, 0.16f, 4), Metal);
-            Part(outpost, PrimitiveType.Cylinder, Relay + Vector3.up * 2, new Vector3(0.65f, 2, 0.65f), Metal);
-            Part(outpost, PrimitiveType.Sphere, Relay + Vector3.up * 4.2f, Vector3.one * 1.25f, Signal, false);
-
-            var random = new System.Random(47);
-            for (int i = 0; i < 32; i++)
-            {
-                int side = i % 2 == 0 ? -1 : 1;
-                float height = random.Next(3, 12) * 0.35f;
-                var position = new Vector3(side * random.Next(14, 30), height * 0.22f, random.Next(-23, 32));
-                GameObject stone = Part(outpost, PrimitiveType.Sphere, position,
-                    new Vector3(height * 1.5f, height, height * 1.3f), new Color(0.4f, 0.49f, 0.48f));
-                stone.transform.rotation = Quaternion.Euler(0, random.Next(360), 14);
-            }
-
+            BuildLandscape(outpost);
+            BuildArrivalRoad(outpost);
+            BuildHabitat(outpost);
+            BuildWorkshop(outpost);
+            BuildRelay(outpost);
             BuildSettlement(outpost);
-
-            for (int i = -3; i <= 3; i++)
-                Part(outpost, PrimitiveType.Sphere, new Vector3(i * 16, -3, 47 + i * i),
-                    new Vector3(23, 15 + Mathf.Abs(i * 2), 20), new Color(0.41f, 0.54f, 0.57f), false);
         }
 
         private void Spawn()
@@ -208,10 +160,10 @@ namespace EternalGalaxy
         private void Follow(bool instant)
         {
             Vector3 target = walker.transform.position;
-            Vector3 desired = target + new Vector3(0, 7.5f, -9);
+            Vector3 desired = target + new Vector3(0, 4.65f, -7.65f);
             view.transform.position = instant ? desired : Vector3.Lerp(view.transform.position, desired,
                 1 - Mathf.Exp(-8f * Time.deltaTime));
-            view.transform.LookAt(target + new Vector3(0, 1.1f, 3.8f));
+            view.transform.LookAt(target + new Vector3(0, 1.46f, 4.5f));
         }
 
         private void OnGUI()
@@ -324,12 +276,22 @@ namespace EternalGalaxy
         }
 
         private GameObject Part(Transform parent, PrimitiveType shape, Vector3 position, Vector3 size,
-            Color color, bool solid = true, Texture2D texture = null, float tiling = 0f)
+            Color color, bool solid = true, Texture2D texture = null, float tiling = 0f,
+            float gloss = 0.06f, float glow = 0f)
         {
             GameObject part = GameObject.CreatePrimitive(shape);
             part.transform.SetParent(parent, false);
             part.transform.localPosition = position;
             part.transform.localScale = size;
+            ApplySurface(part.GetComponent<Renderer>(), color, texture, tiling, gloss, glow);
+            if (!solid)
+                part.GetComponent<Collider>().enabled = false;
+            return part;
+        }
+
+        private void ApplySurface(Renderer renderer, Color color, Texture2D texture = null, float tiling = 0f,
+            float gloss = 0.06f, float glow = 0f, bool vertexTint = false)
+        {
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_Color", color);
             if (texture != null)
@@ -337,12 +299,11 @@ namespace EternalGalaxy
                 properties.SetTexture("_MainTex", texture);
                 properties.SetFloat("_WorldTile", tiling);
             }
-            var renderer = part.GetComponent<Renderer>();
+            properties.SetFloat("_Gloss", gloss);
+            properties.SetFloat("_Glow", glow);
+            properties.SetFloat("_VertexTint", vertexTint ? 1f : 0f);
             renderer.sharedMaterial = surface;
             renderer.SetPropertyBlock(properties);
-            if (!solid)
-                part.GetComponent<Collider>().enabled = false;
-            return part;
         }
 
         private void RefreshPreview()
@@ -363,8 +324,11 @@ namespace EternalGalaxy
             preview?.Dispose();
             appearance?.Dispose();
             DisposeResidents();
+            RestoreDawnQuality();
             if (RenderSettings.skybox == sky)
                 RenderSettings.skybox = null;
+            foreach (Mesh mesh in landscapeMeshes)
+                Destroy(mesh);
             Destroy(sky);
             Destroy(surface);
         }
