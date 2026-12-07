@@ -20,7 +20,7 @@ namespace EternalGalaxy
         private static string localCertificateHash;
         private const string LanCodePreference = "alpha-lan-server-code";
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
-        internal static UnityWebRequest ClientUpdateRequest() => Request("GET", "/client/update", null);
+        internal static UnityWebRequest ClientUpdateRequest(string suffix = "") => Request("GET", "/client/update" + suffix, null);
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
@@ -151,16 +151,19 @@ namespace EternalGalaxy
             public string deviceKey;
         }
 
-        public static IEnumerator EntryMode(Action<string> complete, Action<string> failure)
+        public static IEnumerator EntryMode(Action<string> complete, Action<string> failure, int timeout = 15)
         {
             using var request = Request("GET", "/health", null);
+            request.timeout = timeout;
             yield return request.SendWebRequest();
             if (request.result != UnityWebRequest.Result.Success)
             {
                 failure("Сервер входа недоступен.");
                 yield break;
             }
-            string mode = JsonUtility.FromJson<Health>(request.downloadHandler.text)?.authMode;
+            string mode = null;
+            try { mode = JsonUtility.FromJson<Health>(request.downloadHandler.text)?.authMode; }
+            catch (ArgumentException) { }
             if (mode == "nickname" || mode == "yandex")
                 complete(mode);
             else

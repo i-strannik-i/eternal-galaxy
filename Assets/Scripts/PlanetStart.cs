@@ -7,11 +7,8 @@ namespace EternalGalaxy
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
         private static readonly Vector3 Relay = new Vector3(0, 0, 14);
-        private static readonly Rect[] Directions = {
-            new Rect(100, 301, 72, 72), new Rect(100, 384, 72, 72),
-            new Rect(17, 384, 72, 72), new Rect(183, 384, 72, 72)
-        };
-        private static readonly string[] Arrows = { "▲", "▼", "◀", "▶" };
+        private static readonly Vector2 JoystickCenter = new Vector2(113, 375);
+        private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
 
@@ -38,7 +35,10 @@ namespace EternalGalaxy
         private float cameraYaw;
         private float cameraTilt;
         private int lookFinger = -1;
+        private int movementFinger = -1;
         private bool mouseLooking;
+        private bool mouseMoving;
+        private Vector2 joystickPosition;
         private Vector2 lastLookPointer;
         private float fallSpeed;
         private const float WalkSpeed = 5.4f;
@@ -109,6 +109,8 @@ namespace EternalGalaxy
             appearance = new ColonistAppearance(actor.transform, creator.Female, creator.Outfit, creator.Skin, colonyShader);
             appearance.Root.localRotation = Quaternion.Euler(0, 180f, 0);
             Follow(true);
+            if (ArrivalServer.Configured)
+                StartCoroutine(WatchServer());
         }
 
         private void Update()
@@ -125,7 +127,10 @@ namespace EternalGalaxy
             if (activeDialogue != null || edenOpen != null || edenMapOpen)
             {
                 lookFinger = -1;
+                movementFinger = -1;
                 mouseLooking = false;
+                mouseMoving = false;
+                joystickPosition = Vector2.zero;
                 movementVelocity = Vector3.zero;
                 actorTurn = 0f;
                 appearance.Animate(walker.transform.position.y, 0f, 0f, Time.deltaTime);
@@ -170,14 +175,23 @@ namespace EternalGalaxy
         {
             Rect area = InterfaceArea(out float scale);
             var movement = Vector2.zero;
+            joystickPosition = Vector2.zero;
             if (Input.touchCount > 0)
             {
                 mouseLooking = false;
+                mouseMoving = false;
+                bool movementSeen = false;
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
-                    if (touch.phase == TouchPhase.Began && lookFinger == -1 && CanStartLook(InterfacePoint(touch.position, area, scale)))
-                        lookFinger = touch.fingerId;
+                    Vector2 point = InterfacePoint(touch.position, area, scale);
+                    if (touch.phase == TouchPhase.Began)
+                    {
+                        if (movementFinger == -1 && OnJoystick(point))
+                            movementFinger = touch.fingerId;
+                        else if (lookFinger == -1 && CanStartLook(point))
+                            lookFinger = touch.fingerId;
+                    }
                     if (touch.fingerId == lookFinger)
                     {
                         if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
@@ -185,19 +199,30 @@ namespace EternalGalaxy
                         else if (touch.phase == TouchPhase.Moved)
                             RotateView(touch.deltaPosition / scale);
                     }
-                    else if (touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
-                        movement += TouchDirection(InterfacePoint(touch.position, area, scale));
+                    else if (touch.fingerId == movementFinger && touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
+                    {
+                        movementSeen = true;
+                        movement = ReadJoystick(point);
+                    }
                 }
+                if (!movementSeen)
+                    movementFinger = -1;
                 return movement;
             }
 
             lookFinger = -1;
+            movementFinger = -1;
             Vector2 pointer = Input.mousePosition;
+            Vector2 pointUnderMouse = InterfacePoint(pointer, area, scale);
             bool mobile = Application.isMobilePlatform;
             int lookButton = mobile ? 0 : 1;
+            if (Input.GetMouseButtonDown(0))
+                mouseMoving = OnJoystick(pointUnderMouse);
+            if (!Input.GetMouseButton(0))
+                mouseMoving = false;
             if (Input.GetMouseButtonDown(lookButton))
             {
-                mouseLooking = !mobile || CanStartLook(InterfacePoint(pointer, area, scale));
+                mouseLooking = !mobile || CanStartLook(pointUnderMouse);
                 lastLookPointer = pointer;
             }
             if (!Input.GetMouseButton(lookButton))
@@ -206,15 +231,14 @@ namespace EternalGalaxy
             {
                 RotateView((pointer - lastLookPointer) / scale);
                 lastLookPointer = pointer;
-                return Vector2.zero;
             }
-            return Input.GetMouseButton(0) ? TouchDirection(InterfacePoint(pointer, area, scale)) : Vector2.zero;
+            return mouseMoving ? ReadJoystick(pointUnderMouse) : Vector2.zero;
         }
 
         private bool CanStartLook(Vector2 point) =>
-            TouchDirection(point) == Vector2.zero
+            !OnJoystick(point)
             && !EskinButton.Contains(point)
-            && (!eskinOpen || !EskinPanel.Contains(point))
+            && (!eskinOpen || !EskinHitArea().Contains(point))
             && !EdenMapButton.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
@@ -231,9 +255,19 @@ namespace EternalGalaxy
             new Vector2((screen.x - area.x) / scale,
                 (Screen.height - screen.y - area.y) / scale);
 
-        private static Vector2 TouchDirection(Vector2 point) =>
-            new Vector2((Directions[3].Contains(point) ? 1 : 0) - (Directions[2].Contains(point) ? 1 : 0),
-                (Directions[0].Contains(point) ? 1 : 0) - (Directions[1].Contains(point) ? 1 : 0));
+        private static bool OnJoystick(Vector2 point) =>
+            (point - JoystickCenter).sqrMagnitude <= JoystickRadius * JoystickRadius;
+
+        private Vector2 ReadJoystick(Vector2 point)
+        {
+            const float maxTravel = 43f;
+            const float deadZone = 7f;
+            Vector2 delta = point - JoystickCenter;
+            joystickPosition = Vector2.ClampMagnitude(delta, maxTravel);
+            float strength = Mathf.InverseLerp(deadZone, maxTravel, delta.magnitude);
+            Vector2 direction = delta.normalized;
+            return new Vector2(direction.x, -direction.y) * strength;
+        }
 
         private void LateUpdate()
         {
@@ -242,6 +276,7 @@ namespace EternalGalaxy
                 Follow(false);
                 UpdateGroundRoute();
             }
+            UpdateFacilitySigns();
         }
 
         private void Follow(bool instant)

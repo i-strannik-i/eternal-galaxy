@@ -22,6 +22,7 @@ namespace EternalGalaxy
 
         private readonly SettlementQuests quests = new SettlementQuests();
         private readonly List<Site> sites = new List<Site>();
+        private readonly List<MeshRenderer> facilityLabels = new List<MeshRenderer>();
         private readonly Dictionary<Transform, ResidentMotion> residents = new Dictionary<Transform, ResidentMotion>();
         private SettlementQuests.Dialogue activeDialogue;
         private GUIStyle dialogueText;
@@ -33,6 +34,7 @@ namespace EternalGalaxy
         private GUIStyle hudPrimaryText;
         private GUIStyle hudSmall;
         private GUIStyle hudSiteName;
+        private Texture2D joystickDisc;
 
         private sealed class Site
         {
@@ -117,11 +119,24 @@ namespace EternalGalaxy
             var buildingLabel = labelObject.AddComponent<TextMesh>();
             buildingLabel.text = text;
             buildingLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            labelObject.GetComponent<MeshRenderer>().sharedMaterial = buildingLabel.font.material;
+            MeshRenderer labelRenderer = labelObject.GetComponent<MeshRenderer>();
+            labelRenderer.sharedMaterial = buildingLabel.font.material;
+            facilityLabels.Add(labelRenderer);
             buildingLabel.fontSize = 56;
             buildingLabel.characterSize = 0.034f;
             buildingLabel.anchor = TextAnchor.MiddleCenter;
             buildingLabel.color = new Color32(228, 242, 243, 255);
+        }
+
+        private void UpdateFacilitySigns()
+        {
+            Vector3 eye = view.transform.position;
+            foreach (MeshRenderer sign in facilityLabels)
+            {
+                Transform face = sign.transform;
+                // TextMesh uses the face pointing along the object's local negative Z axis.
+                sign.enabled = Vector3.Dot(-face.forward, eye - face.position) > 0f;
+            }
         }
 
         private void AddResident(Transform outpost, Place place, string name, Vector3 position, bool female, Color outfit)
@@ -285,8 +300,7 @@ namespace EternalGalaxy
                 DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale);
             }
 
-            for (int i = 0; i < Directions.Length; i++)
-                GUI.Box(Directions[i], Arrows[i], button);
+            DrawJoystick();
 
             DrawEskin();
             if (DrawHudButton(EdenMapButton, "Карта колонии"))
@@ -296,6 +310,43 @@ namespace EternalGalaxy
             string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
             if (action != null && DrawHudButton(InteractionButton, action, primary: true))
                 Interact();
+        }
+
+        private void DrawJoystick()
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            if (joystickDisc == null)
+                joystickDisc = MakeControlDisc(false);
+            if (serverRing == null)
+                serverRing = MakeControlDisc(true);
+
+            DrawStickTexture(joystickDisc, JoystickCenter, JoystickRadius, new Color32(9, 24, 35, 198));
+            DrawStickTexture(serverRing, JoystickCenter, JoystickRadius, new Color32(118, 178, 191, 170));
+            DrawStickTexture(serverRing, JoystickCenter, 45, new Color32(118, 178, 191, 80));
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = i * Mathf.PI * 0.5f;
+                var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+                var across = new Vector2(-axis.y, axis.x);
+                Vector2 tip = JoystickCenter + axis * 63;
+                Vector2 wings = tip - axis * 8;
+                Color arrow = Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230);
+                DrawCompassLine(wings + across * 7, tip, 2.4f, arrow);
+                DrawCompassLine(tip, wings - across * 7, 2.4f, arrow);
+            }
+            Vector2 thumb = JoystickCenter + joystickPosition;
+            DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
+            DrawStickTexture(serverRing, thumb, 20, Aqua);
+            DrawStickTexture(joystickDisc, thumb, 4, Aqua);
+        }
+
+        private static void DrawStickTexture(Texture2D texture, Vector2 center, float radius, Color tint)
+        {
+            Color previous = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), texture);
+            GUI.color = previous;
         }
 
         private void DrawNpcDialogue()

@@ -24,6 +24,7 @@ namespace EternalGalaxy
         private TouchScreenKeyboard keyboard;
         private GUIStyle nameInput;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+        private static bool showServerEntryOnLoad;
         private bool serverEntry;
         private string serverCode;
         private bool discovering;
@@ -31,6 +32,14 @@ namespace EternalGalaxy
         private string checkedServerCode;
         private bool updateReady;
 #endif
+
+        internal static void ReturnToServerEntry()
+        {
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            showServerEntryOnLoad = true;
+#endif
+            SceneManager.LoadSceneAsync("ArrivalTitle", LoadSceneMode.Single);
+        }
 
         private void Awake()
         {
@@ -52,7 +61,12 @@ namespace EternalGalaxy
             }
             shade.Apply(false, true);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)
+            if (showServerEntryOnLoad)
+            {
+                showServerEntryOnLoad = false;
+                OpenServerEntry();
+            }
+            else if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)
                 StartCoroutine(FindLanServer());
 #endif
         }
@@ -133,26 +147,43 @@ namespace EternalGalaxy
 
         private void DrawTitleEntry()
         {
+            bool configured = ArrivalServer.Configured;
             bool hovered = StartButton.Contains(Event.current.mousePosition);
             Fill(StartButton, hovered ? Color.Lerp(Accent, Color.white, 0.2f) : Accent);
-            if (GUI.Button(StartButton, ArrivalServer.Configured ? "Начать игру" : "Создать персонажа", action))
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            if (!configured)
+            {
+                if (GUI.Button(StartButton, "Подключиться по Wi-Fi", action))
+                    OpenServerEntry();
+                GUI.Label(new Rect(56, 382, 460, 28), discovering ? "Ищем сервер по Wi-Fi…" :
+                    "Сервер нужен для торговли и сохранения персонажа.", caption);
+                if (GUI.Button(new Rect(56, 415, 305, 37), "Играть без сервера", caption))
+                    OpenArrival();
+                return;
+            }
+#endif
+
+            if (GUI.Button(StartButton, configured ? "Начать игру" : "Создать персонажа", action))
                 BeginEntry();
-            if (!ArrivalServer.Configured || !string.IsNullOrEmpty(signInStatus))
+            if (!configured || !string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 382, 460, 28),
                     signInStatus ?? "Локальная версия", caption);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
-            {
-                serverCode = ArrivalServer.LanCode;
-                signInStatus = null;
-                serverEntry = true;
-                if (!discovering)
-                    StartCoroutine(FindLanServer());
-            }
+                OpenServerEntry();
 #endif
         }
 
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+        private void OpenServerEntry()
+        {
+            serverCode = ArrivalServer.LanCode;
+            signInStatus = null;
+            serverEntry = true;
+            if (!discovering)
+                StartCoroutine(FindLanServer());
+        }
+
         private void DrawUpdateReady()
         {
             GUI.Label(new Rect(56, 292, 515, 30), "Доступна новая версия клиента.", caption);
@@ -325,8 +356,11 @@ namespace EternalGalaxy
             if (opening || signingIn)
                 return;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (discovering && !ArrivalServer.Configured)
+            if (!ArrivalServer.Configured)
+            {
+                OpenServerEntry();
                 return;
+            }
 #endif
             if (!ArrivalServer.Configured || ArrivalServer.SignedIn)
             {

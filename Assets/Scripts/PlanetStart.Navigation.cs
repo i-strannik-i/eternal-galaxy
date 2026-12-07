@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -14,7 +15,9 @@ namespace EternalGalaxy
         private const string RoutePreference = "new-eden.show-route";
         private const float MarkerSpacing = 1.12f;
         private static readonly Rect EskinButton = new Rect(24, 208, 64, 64);
-        private static readonly Rect EskinPanel = new Rect(99, 163, 245, 136);
+        private static readonly Rect EskinPanel = new Rect(99, 141, 245, 158);
+        private static readonly Color ServerOnline = new Color32(75, 235, 123, 255);
+        private static readonly Color ServerOffline = new Color32(251, 100, 91, 255);
 
         private NavMeshPath groundPath;
         private readonly List<Vector3> routePoints = new List<Vector3>(256);
@@ -35,6 +38,14 @@ namespace EternalGalaxy
         private bool goalNearby;
         private bool showRoute;
         private bool eskinOpen;
+        private bool serverReachable;
+        private Texture2D serverRing;
+        private float updateProgress = -1f;
+        private bool updateDownloaded;
+        private string updateMessage;
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+        private ArrivalClientUpdate.Release clientUpdate;
+#endif
         private GUIStyle eskinCaption;
 
         private void PrepareGroundNavigation(Transform outpost)
@@ -189,12 +200,47 @@ namespace EternalGalaxy
             }
         }
 
+        private IEnumerator WatchServer()
+        {
+            var interval = new WaitForSecondsRealtime(6f);
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            float nextUpdateCheck = 0f;
+#endif
+            while (true)
+            {
+                yield return ArrivalServer.EntryMode(_ => serverReachable = true, _ => serverReachable = false, 3);
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+                if (serverReachable && updateProgress < 0f && !updateDownloaded && Time.realtimeSinceStartup >= nextUpdateCheck)
+                {
+                    nextUpdateCheck = Time.realtimeSinceStartup + 24f;
+                    yield return ArrivalClientUpdate.Find(release => clientUpdate = release);
+                }
+#endif
+                yield return interval;
+            }
+        }
+
         private void DrawEskin()
         {
             if (DrawHudButton(EskinButton, "", eskinOpen))
                 eskinOpen = !eskinOpen;
             if (Event.current.type == EventType.Repaint)
             {
+                if (serverRing == null)
+                    serverRing = MakeControlDisc(true);
+                Color previous = GUI.color;
+                GUI.color = serverReachable ? ServerOnline : ServerOffline;
+                GUI.DrawTexture(EskinButton, serverRing);
+                GUI.color = previous;
+                if (updateProgress >= 0f)
+                    DrawDownloadArc(EskinButton.center, Mathf.Clamp01(updateProgress));
+                if (updateDownloaded)
+                {
+                    var alert = new Rect(EskinButton.xMax - 17, EskinButton.y - 2, 20, 20);
+                    FillPanel(alert, DialogueBrass);
+                    GUI.Label(alert, "!", hudPrimaryText);
+                }
+
                 Color icon = eskinOpen ? new Color32(16, 43, 52, 255) : Aqua;
                 Vector2 center = EskinButton.center + Vector2.up * -7f;
                 var left = center + Vector2.left * 16;
@@ -213,7 +259,8 @@ namespace EternalGalaxy
             if (!eskinOpen)
                 return;
 
-            DrawHudCard(EskinPanel, Aqua);
+            DrawHudCard(EskinHitArea(), Aqua);
+            GUI.Label(new Rect(111, 148, 221, 21), serverReachable ? "Сервер в сети" : "Сервер недоступен", hudSmall);
             GUI.Label(new Rect(111, 173, 190, 25), "Навигатор EGO", dialogueTitle);
             if (DrawHudButton(new Rect(304, 172, 28, 27), "×"))
                 eskinOpen = false;
@@ -231,6 +278,89 @@ namespace EternalGalaxy
                 PlayerPrefs.SetInt(RoutePreference, showRoute ? 1 : 0);
                 routeAnchor = null;
             }
+            DrawEskinUpdate();
+        }
+
+        private Rect EskinHitArea()
+        {
+            Rect panel = EskinPanel;
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            if (clientUpdate != null || updateDownloaded || updateProgress >= 0f)
+                panel.yMin -= 37f;
+#endif
+            return panel;
+        }
+
+        private static void DrawDownloadArc(Vector2 center, float progress)
+        {
+            const int segments = 28;
+            const float radius = 34f;
+            Vector2 previous = center + Vector2.down * radius;
+            float angle = Mathf.PI * 2f * progress;
+            for (int i = 1; i <= segments * progress + 1f && i <= segments; i++)
+            {
+                float step = Mathf.Min(angle, i * Mathf.PI * 2f / segments);
+                var point = center + new Vector2(Mathf.Sin(step), -Mathf.Cos(step)) * radius;
+                if (previous != point)
+                    DrawCompassLine(previous, point, 2.4f, Aqua);
+                previous = point;
+            }
+        }
+
+        private void DrawEskinUpdate()
+        {
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            if (clientUpdate == null && !updateDownloaded && updateProgress < 0f)
+                return;
+            if (updateProgress >= 0f)
+            {
+                string status = updateProgress >= 1f ? "Проверяем APK…" : $"Загрузка · {updateProgress:P0}";
+                GUI.Label(new Rect(111, 106, 221, 28), status, hudCaption);
+                return;
+            }
+            string action = updateMessage ?? (updateDownloaded ? "Открыть загрузки" : "Скачать обновление");
+            if (!DrawHudButton(new Rect(111, 112, 221, 29), action, primary: true))
+                return;
+            if (updateDownloaded)
+            {
+                if (!ArrivalClientUpdate.OpenDownloads())
+                    updateMessage = "APK в «Загрузках» Android";
+            }
+            else if (clientUpdate.HasPackage && ArrivalClientUpdate.CanSaveDownload())
+            {
+                updateMessage = null;
+                updateProgress = 0f;
+                StartCoroutine(ArrivalClientUpdate.Download(clientUpdate, p => updateProgress = p, saved =>
+                {
+                    updateProgress = -1f;
+                    updateDownloaded = saved;
+                    updateMessage = saved ? null : "Повторить загрузку";
+                }));
+            }
+            else
+                Application.OpenURL("https://github.com/i-strannik-i/eternal-galaxy/releases");
+#endif
+        }
+
+        private static Texture2D MakeControlDisc(bool outline)
+        {
+            const int size = 96;
+            const float radius = 44f;
+            const float thickness = 3.8f;
+            var pixels = new Color32[size * size];
+            var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = (new Vector2(x, y) - center).magnitude;
+                float alpha = Mathf.Clamp01(outline ? thickness * 0.5f + 0.5f - Mathf.Abs(distance - radius) :
+                    radius + 0.5f - distance);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+            }
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = outline ? "HUD ring" : "HUD disc" };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         private void DisposeGroundNavigation()
@@ -242,6 +372,8 @@ namespace EternalGalaxy
             Destroy(groundNavMesh);
             Destroy(routeMesh);
             Destroy(routeMaterial);
+            Destroy(serverRing);
+            Destroy(joystickDisc);
         }
     }
 }

@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Apk,
     [Parameter(Mandatory = $true)][string]$ServerFolder,
-    [Parameter(Mandatory = $true)][string]$Aapt
+    [Parameter(Mandatory = $true)][string]$Aapt,
+    [switch]$OfferDownload
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +34,22 @@ if (Test-Path -LiteralPath $manifest) {
 }
 
 $stagingManifest = Join-Path $updates ('.json-' + [guid]::NewGuid().ToString('N'))
-@{ versionCode = $versionCode } | ConvertTo-Json -Compress |
+$release = @{ versionCode = $versionCode }
+if ($OfferDownload) {
+    $hash = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $target = Join-Path $updates "$hash.apk"
+    if (-not (Test-Path -LiteralPath $target)) {
+        $stagingPackage = Join-Path $updates ('.apk-' + [guid]::NewGuid().ToString('N'))
+        Copy-Item -LiteralPath $package.FullName -Destination $stagingPackage
+        Move-Item -LiteralPath $stagingPackage -Destination $target
+    }
+    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) {
+        throw 'Stored package checksum does not match the APK.'
+    }
+    $release.sha256 = $hash
+    $release.size = $package.Length
+}
+$release | ConvertTo-Json -Compress |
     Set-Content -LiteralPath $stagingManifest -Encoding ascii
 if (Test-Path -LiteralPath $manifest) {
     [System.IO.File]::Replace($stagingManifest, $manifest, $null)

@@ -213,11 +213,12 @@ namespace EternalGalaxy
             ArrivalServer.EdenState state = edenState;
             bool reserve = site.Id == "reserve";
             bool market = site.Id == "market";
-            string notice = string.IsNullOrEmpty(worldCharacterId) ? "Для операций войдите на сервер." : edenNotice;
-            bool retry = !reserve && state == null && !edenWaiting && !string.IsNullOrEmpty(worldCharacterId);
+            bool offline = string.IsNullOrEmpty(worldCharacterId);
+            string notice = offline ? "Вы играете без сервера. При переходе ко входу местные задания начнутся заново." : edenNotice;
+            bool retry = !reserve && state == null && !edenWaiting && !offline;
             float body = MeasureHudText(site.Rules, content, dialogueText);
             float status = reserve || string.IsNullOrEmpty(notice) ? 0 : MeasureHudText(notice, content, hudCaption) + 10;
-            float operations = reserve ? 0 : state == null ? (retry ? 38 : 0)
+            float operations = reserve ? 0 : state == null ? (retry || offline ? 38 : 0)
                 : market ? 140 : 100;
             float height = 50 + body + operations + status;
             float y = 455f - height;
@@ -241,7 +242,10 @@ namespace EternalGalaxy
             {
                 if (status > 0)
                     GUI.Label(new Rect(left, row, content, status - 10), notice, hudCaption);
-                if (retry && DrawHudButton(new Rect(left, row + status, content, 32), "Повторить запрос"))
+                var buttonArea = new Rect(left, row + status, content, 32);
+                if (offline && DrawHudButton(buttonArea, "Перейти ко входу", primary: true))
+                    ArrivalTitle.ReturnToServerEntry();
+                else if (retry && DrawHudButton(buttonArea, "Повторить запрос"))
                     SendEdenOrder();
                 return;
             }
