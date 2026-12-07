@@ -8,8 +8,9 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private static readonly Rect ChatPreview = new Rect(24, 296, 251, 153);
-        private static readonly Rect ChatPanel = new Rect(24, 111, 513, 339);
-        private static readonly Rect ChatTimeline = new Rect(146, 156, 374, 240);
+        private const float ChatContentX = 174f;
+        private static readonly Rect ChatPanel = new Rect(24, 111, 541, 339);
+        private static readonly Rect ChatTimeline = new Rect(ChatContentX, 156, 374, 240);
         private static readonly string[] ChatChannels = { "system", "local", "rookies" };
         private const int ChatLimit = 240;
         private const string ChatInput = "new-eden-chat-input";
@@ -151,9 +152,9 @@ namespace EternalGalaxy
             }
 
             DrawHudCard(ChatPanel, Aqua);
-            GUI.Label(new Rect(36, 119, 99, 32), "Каналы", dialogueTitle);
-            GUI.Label(new Rect(149, 119, 310, 32), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
-            if (DrawHudButton(new Rect(490, 118, 32, 30), "×"))
+            GUI.Label(new Rect(36, 119, 123, 32), "Каналы", dialogueTitle);
+            GUI.Label(new Rect(ChatContentX + 3, 119, 310, 32), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
+            if (DrawHudButton(new Rect(ChatPanel.xMax - 47, 118, 32, 30), "×"))
             {
                 chatOpen = false;
                 chatTyping = false;
@@ -164,9 +165,9 @@ namespace EternalGalaxy
                 return;
             }
 
-            FillPanel(new Rect(136, 155, 1, 278), HudRule);
+            FillPanel(new Rect(ChatContentX - 10, 155, 1, 278), HudRule);
             for (int i = 0; i < ChatChannels.Length; i++)
-                if (DrawHudButton(new Rect(35, 158 + 36 * i, 95, 31), ChannelName(ChatChannels[i]), i == chatChannel))
+                if (DrawHudButton(new Rect(35, 158 + 36 * i, 123, 31), ChannelName(ChatChannels[i]), i == chatChannel))
                 {
                     chatChannel = i;
                     chatFollow = true;
@@ -220,13 +221,13 @@ namespace EternalGalaxy
             if (chatChannel == 0 || !chatAvailable)
             {
                 chatTyping = false;
-                GUI.Label(new Rect(146, 406, 367, 30), chatChannel == 0 ? "Общая лента колонии" :
+                GUI.Label(new Rect(ChatContentX, 406, 367, 30), chatChannel == 0 ? "Общая лента колонии" :
                     "Канал доступен после подключения к серверу.", chatSender);
                 return;
             }
 
             bool mobile = Application.isMobilePlatform;
-            var field = new Rect(146, 403, mobile ? 211 : 267, 33);
+            var field = new Rect(ChatContentX, 403, mobile ? 211 : 267, 33);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !chatSending;
             GUI.SetNextControlName(ChatInput);
@@ -234,13 +235,13 @@ namespace EternalGalaxy
                 chatDraft = GUI.TextField(field, chatDraft, ChatLimit, chatInputStyle);
             else
                 GUI.Label(field, chatDraft, chatPreviewText);
-            if (mobile && DrawHudButton(new Rect(362, 403, 51, 33), "Ввод"))
+            if (mobile && DrawHudButton(new Rect(field.xMax + 5, 403, 51, 33), "Ввод"))
             {
                 chatKeyboard = TouchScreenKeyboard.Open(chatDraft, TouchScreenKeyboardType.Default,
                     false, false, false, false, "Сообщение", ChatLimit);
             }
             chatTyping = chatKeyboard != null || GUI.GetNameOfFocusedControl() == ChatInput;
-            bool submit = DrawHudButton(new Rect(420, 403, 100, 33), "Отправить", primary: true);
+            bool submit = DrawHudButton(new Rect(ChatContentX + 274, 403, 100, 33), "Отправить", primary: true);
             Event input = Event.current;
             if (chatTyping && input.type == EventType.KeyDown && input.keyCode is KeyCode.Return or KeyCode.KeypadEnter)
             {
@@ -251,7 +252,7 @@ namespace EternalGalaxy
             if (submit && !chatSending && !string.IsNullOrWhiteSpace(chatDraft))
                 PostChatMessage();
             if (!string.IsNullOrEmpty(chatStatus))
-                GUI.Label(new Rect(146, 433, 365, 17), chatStatus, chatSender);
+                GUI.Label(new Rect(ChatContentX, 433, 365, 17), chatStatus, chatSender);
         }
 
         private void PostChatMessage()
