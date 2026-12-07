@@ -11,3 +11,12 @@
 *.sln
 *.apk
 *.aab
+
+# Local ASP.NET build and player data
+/Server/bin/
+/Server/obj/
+/Server/App_Data/
+/Assets/Resources/Arrival/ServerEndpoint.txt
+/Assets/Resources/Arrival/ServerEndpoint.txt.meta
+/App_Data/
+!/Server/EternalGalaxy.Server.csproj
