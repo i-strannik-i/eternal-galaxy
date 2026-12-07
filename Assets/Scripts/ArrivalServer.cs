@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 #endif
@@ -33,7 +34,7 @@ namespace EternalGalaxy
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
-                    if (endpoint.Length > 0 && uri.Host == "10.0.2.2")
+                    if (endpoint.Length > 0 && IsLocalAndroidHost(uri))
                         localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
 #endif
                 }
@@ -313,6 +314,18 @@ namespace EternalGalaxy
         }
 
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private static bool IsLocalAndroidHost(Uri uri)
+        {
+            if (uri.IsLoopback)
+                return true;
+            if (uri.HostNameType != UriHostNameType.IPv4 || !IPAddress.TryParse(uri.Host, out IPAddress address))
+                return false;
+
+            byte[] octets = address.GetAddressBytes();
+            return octets[0] == 10 || (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
+                (octets[0] == 192 && octets[1] == 168);
+        }
+
         private sealed class LocalCertificate : CertificateHandler
         {
             private readonly string expectedHash;
