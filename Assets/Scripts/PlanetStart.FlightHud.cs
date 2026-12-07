@@ -15,6 +15,7 @@ namespace EternalGalaxy
         private GUIStyle flightBriefText;
         private GUIStyle flightMarkerText;
         private GUIStyle flightSpeedText;
+        private GUIStyle flightSystemText;
         private enum FlightAdjustment { None, Orbit, Speed }
         private FlightAdjustment flightAdjustment;
         private int flightAdjustmentControl;
@@ -101,7 +102,7 @@ namespace EternalGalaxy
         {
             DrawHudCard(FlightNavigatorPanel, Aqua);
             float top = FlightNavigatorPanel.y;
-            GUI.Label(new Rect(36, top + 9, 190, 25), "Маршрут · Гелиос", dialogueTitle);
+            GUI.Label(new Rect(36, top + 9, 190, 25), "Маршрут", dialogueTitle);
             if (DrawHudButton(new Rect(231, top + 8, 29, 28), "×"))
                 flightNavigatorOpen = false;
             if (flightStage == FlightStage.FreeFlight)
@@ -180,7 +181,8 @@ namespace EternalGalaxy
             flightSpeedText ??= new GUIStyle(hudButtonText) { wordWrap = false, fontSize = 14 };
             DrawSpeedDial(new Vector2(369, 424));
             GUI.Label(new Rect(386, 401, 50, 23), $"{shipSpeed:0} м/с", flightSpeedText);
-            GUI.Label(new Rect(391, 427, 45, 22), "Тяга ↕", flightSpeedText);
+            flightSystemText ??= new GUIStyle(flightSpeedText) { fontSize = 12 };
+            GUI.Label(new Rect(387, 427, 44, 22), "Тяга ↕", flightSystemText);
             DrawFlightSystem(460, "shield", "Щиты", Aqua);
             DrawFlightSystem(514, "armor", "Броня", DialogueBrass);
             DrawFlightSystem(568, "power", "Энергия", Aqua);
@@ -272,7 +274,7 @@ namespace EternalGalaxy
         private void DrawFlightSystem(float x, string icon, string label, Color color)
         {
             DrawFlightIcon(new Vector2(x, 413), icon, color);
-            GUI.Label(new Rect(x - 31, 430, 62, 18), label, flightSpeedText);
+            GUI.Label(new Rect(x - 26, 430, 52, 18), label, flightSystemText);
         }
 
         private static void DrawFlightIcon(Vector2 center, string icon, Color color)
