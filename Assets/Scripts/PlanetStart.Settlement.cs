@@ -12,7 +12,8 @@ namespace EternalGalaxy
         private static readonly Color PlantBlue = new Color32(54, 185, 225, 255);
         private static readonly Color Trunk = new Color32(108, 78, 70, 255);
         private static readonly Color Leaf = new Color32(67, 117, 88, 255);
-        private static readonly string[] DirectionNames = { "север", "восток", "юг", "запад" };
+        private static readonly Rect CompassPanel = new Rect(691, 21, 285, 96);
+        private static readonly string[] CompassDirections = { "С", "В", "Ю", "З" };
 
         private readonly SettlementQuests quests = new SettlementQuests();
         private readonly List<Site> sites = new List<Site>();
@@ -22,6 +23,7 @@ namespace EternalGalaxy
         private GUIStyle dialogueTitle;
         private GUIStyle hudCaption;
         private GUIStyle siteLabel;
+        private GUIStyle compassCardinal;
 
         private sealed class Site
         {
@@ -252,12 +254,7 @@ namespace EternalGalaxy
             Site target = NearestSite(true, float.PositiveInfinity);
             if (target != null)
             {
-                Vector3 offset = target.Anchor.position - walker.transform.position;
-                float angle = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
-                int index = Mathf.RoundToInt(Mathf.Repeat(angle, 360) / 90f) % DirectionNames.Length;
-                FillPanel(new Rect(691, 21, 285, 58), Ink);
-                GUI.Label(new Rect(708, 32, 251, 28),
-                    $"{target.Name} · {offset.magnitude:0} м · {DirectionNames[index]}", dialogueText);
+                DrawObjectiveCompass(target);
                 DrawSiteLabel(target, area, scale);
             }
 
@@ -269,6 +266,61 @@ namespace EternalGalaxy
                 Interact();
         }
 
+        private void DrawObjectiveCompass(Site target)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            compassCardinal ??= new GUIStyle(hudCaption)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                wordWrap = false
+            };
+            compassCardinal.normal.textColor = new Color32(181, 200, 206, 255);
+            FillPanel(CompassPanel, Ink);
+            FillPanel(new Rect(783, 35, 1, 68), new Color32(62, 86, 97, 255));
+
+            var center = new Vector2(737, 69);
+            Vector3 forward = view.transform.forward;
+            float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+            for (int i = 0; i < CompassDirections.Length; i++)
+            {
+                float angle = (i * 90f - heading) * Mathf.Deg2Rad;
+                var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+                Vector2 mark = center + axis * 33f;
+                GUI.Label(new Rect(mark.x - 10, mark.y - 10, 20, 20), CompassDirections[i], compassCardinal);
+                DrawCompassLine(center + axis * 22f, center + axis * 25f, 1f, compassCardinal.normal.textColor);
+            }
+
+            Vector3 offset = target.Anchor.position - walker.transform.position;
+            var horizontal = new Vector2(offset.x, offset.z);
+            FillPanel(new Rect(center.x - 2, center.y - 2, 4, 4), Signal);
+            if (horizontal.sqrMagnitude > 0.04f)
+            {
+                float relative = Mathf.Atan2(horizontal.x, horizontal.y) - heading * Mathf.Deg2Rad;
+                var direction = new Vector2(Mathf.Sin(relative), -Mathf.Cos(relative));
+                var across = new Vector2(-direction.y, direction.x);
+                Vector2 tip = center + direction * 19;
+                Vector2 wings = tip - direction * 7;
+                DrawCompassLine(center, tip, 2.5f, Signal);
+                DrawCompassLine(wings + across * 5, tip, 2.5f, Signal);
+                DrawCompassLine(wings - across * 5, tip, 2.5f, Signal);
+            }
+            GUI.Label(new Rect(799, 36, 166, 42), target.Name, dialogueTitle);
+            GUI.Label(new Rect(800, 77, 165, 21), $"{horizontal.magnitude:0} м", hudCaption);
+        }
+
+        private static void DrawCompassLine(Vector2 from, Vector2 to, float width, Color color)
+        {
+            Vector2 direction = to - from;
+            float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = previous * Matrix4x4.TRS(from, Quaternion.Euler(0, 0, angle), Vector3.one);
+            FillPanel(new Rect(0, -width * 0.5f, direction.magnitude, width), color);
+            GUI.matrix = previous;
+        }
+
         private void DrawSiteLabel(Site target, Rect area, float scale)
         {
             Vector3 projected = view.WorldToScreenPoint(target.Anchor.position + Vector3.up * target.LabelHeight);
@@ -278,7 +330,9 @@ namespace EternalGalaxy
             float y = (Screen.height - projected.y - area.y) / scale;
             if (x < 100 || x > 900 || y < 94 || y > 365 || (x < 450 && y < 154))
                 return;
-            GUI.Box(new Rect(x - 89, y - 25, 178, 31), target.Name, siteLabel);
+            var marker = new Rect(x - 89, y - 25, 178, 31);
+            if (!CompassPanel.Overlaps(marker))
+                GUI.Box(marker, target.Name, siteLabel);
         }
 
         private static GUIStyle HudStyle(int size, FontStyle weight, Color color)
