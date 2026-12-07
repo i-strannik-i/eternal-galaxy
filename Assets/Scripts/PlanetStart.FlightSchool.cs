@@ -7,11 +7,15 @@ namespace EternalGalaxy
         private const float MaximumSchoolSpeed = 46f;
         private const float DockRange = 13f;
         private const float DockSpeed = 4f;
-        private const float OrbitalRange = 32f;
+        private const float DefaultOrbitalRange = 32f;
+        private const int MinimumOrbitalRange = 16;
+        private const int MaximumOrbitalRange = 120;
         private const float HoldingRange = 24f;
         private static readonly Vector3 DockEntry = DockPoint - Vector3.forward * 29f;
         private enum FlightOrder { Stop, Manual, Approach, Orbit, Hold, Dock }
         private FlightOrder flightOrder;
+        private float orbitalRange = DefaultOrbitalRange;
+        private float flightSpeedLimit = MaximumSchoolSpeed;
         private bool dockFinal;
         private float orbitCameraYaw;
         private float orbitCameraPitch;
@@ -56,6 +60,7 @@ namespace EternalGalaxy
 
             if (stationDocked || orbitalMapOpen || chatOpen || eskinOpen)
             {
+                CancelFlightAdjustment();
                 lookFinger = -1;
                 mouseLooking = false;
                 ResetPinch();
@@ -103,6 +108,8 @@ namespace EternalGalaxy
                 }
             }
 
+            if (flightOrder != FlightOrder.Dock)
+                wantedSpeed = Mathf.Min(wantedSpeed, flightSpeedLimit);
             trainingShip.localRotation = Quaternion.Euler(flightPitch, shipHeading, 0);
             shipSpeed = Mathf.MoveTowards(shipSpeed, wantedSpeed, (flightOrder == FlightOrder.Manual ? 11f : 29f) * dt);
             Vector3 next = position + trainingShip.forward * (shipSpeed * dt);
@@ -129,8 +136,8 @@ namespace EternalGalaxy
                     float radius = radial.magnitude;
                     radial = radius >= 0.1f ? radial / radius : Vector3.back;
                     Vector3 tangent = Vector3.Cross(Vector3.up, radial);
-                    float correction = Mathf.Clamp((OrbitalRange - radius) / 8f, -1.7f, 1.7f);
-                    speed = Mathf.Min(16f, Mathf.Max(0f, (distance - OrbitalRange + 13f) * 2f));
+                    float correction = Mathf.Clamp((orbitalRange - radius) / 8f, -1.7f, 1.7f);
+                    speed = Mathf.Min(16f, Mathf.Max(0f, (distance - orbitalRange + 13f) * 2f));
                     speed = Mathf.Max(speed, 5f);
                     return tangent + radial * correction + Vector3.up * Mathf.Clamp(delta.y / 8f, -1.7f, 1.7f);
                 case FlightOrder.Hold:
@@ -181,8 +188,21 @@ namespace EternalGalaxy
 
         private void SetSchoolThrottle(float value)
         {
+            flightSpeedLimit = MaximumSchoolSpeed;
             throttle = Mathf.Clamp01(value);
             flightOrder = FlightOrder.Manual;
+        }
+
+        private void SetFlightSpeed(float value)
+        {
+            flightSpeedLimit = value;
+            if (value <= 0f)
+                BrakeTrainingShip();
+            else if (flightOrder == FlightOrder.Stop || flightOrder == FlightOrder.Manual)
+            {
+                throttle = value / MaximumSchoolSpeed;
+                StartFlightOrder(FlightOrder.Manual);
+            }
         }
 
         private void BrakeTrainingShip()
@@ -193,6 +213,8 @@ namespace EternalGalaxy
 
         private void StartFlightOrder(FlightOrder order)
         {
+            if (order != FlightOrder.Stop && flightSpeedLimit <= 0f)
+                flightSpeedLimit = MaximumSchoolSpeed;
             flightOrder = order;
             dockFinal = false;
         }
@@ -242,24 +264,24 @@ namespace EternalGalaxy
 
         private void DrawOrbitalMap()
         {
-            DrawHudCard(new Rect(211, 37, 578, 405), Aqua);
-            GUI.Label(new Rect(229, 49, 420, 26), "Гелиос · Карта системы", dialogueTitle);
-            GUI.Label(new Rect(229, 78, 530, 22), "Выберите объект, чтобы поставить орбитальный маяк.", hudCaption);
-            if (DrawHudButton(new Rect(743, 49, 29, 28), "×"))
+            DrawHudCard(new Rect(24, 98, 315, 69 + OrbitalDestinations.Length * 32), Aqua);
+            GUI.Label(new Rect(36, 105, 242, 26), "Гелиос · Карта системы", dialogueTitle);
+            GUI.Label(new Rect(36, 137, 287, 22), "Выберите пункт назначения", hudCaption);
+            if (DrawHudButton(new Rect(298, 105, 29, 28), "×"))
                 orbitalMapOpen = false;
             for (int i = 0; i < OrbitalDestinations.Length; i++)
             {
                 OrbitalDestination entry = OrbitalDestinations[i];
-                float y = 110 + 35 * i;
+                float y = 157 + 32 * i;
                 bool canSet = flightStage == FlightStage.FreeFlight || (flightStage == FlightStage.Survey && i == MoonIndex);
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && canSet;
-                if (DrawHudButton(new Rect(229, y, 229, 30), entry.Name, canSet && (i == orbitalTarget || flightStage == FlightStage.Survey)))
+                if (DrawHudButton(new Rect(36, y, 154, 28), entry.Name, canSet && (i == orbitalTarget || flightStage == FlightStage.Survey)))
                 {
                     SelectOrbitalDestination(i);
                 }
                 GUI.enabled = enabled;
-                GUI.Label(new Rect(473, y, 281, 30), entry.Kind, hudSmall);
+                GUI.Label(new Rect(200, y, 127, 28), entry.Kind, hudSmall);
             }
         }
 
@@ -270,36 +292,34 @@ namespace EternalGalaxy
             GUI.Label(new Rect(36, 35, 249, 25), "КВ-01 «Кадет»", dialogueTitle);
             GUI.Label(new Rect(36, 63, 249, 20), "Пристыкован · Ангар 01", hudCaption);
 
-            DrawHudCard(new Rect(721, 23, 255, 337), Aqua);
-            GUI.Label(new Rect(735, 37, 227, 26), "«Меридиан»", dialogueTitle);
-            GUI.Label(new Rect(735, 69, 227, 24), "Логистический терминал", hudCaption);
-            if (DrawHudButton(new Rect(735, 108, 227, 40), "Отстыковаться", true))
+            DrawHudCard(new Rect(744, 23, 232, 247), Aqua);
+            GUI.Label(new Rect(756, 31, 208, 26), "«Меридиан»", dialogueTitle);
+            GUI.Label(new Rect(756, 57, 208, 22), "Логистический терминал", hudCaption);
+            if (DrawHudButton(new Rect(756, 86, 208, 31), "Отстыковаться", true))
             {
                 UndockFromMeridian();
                 return;
             }
-            if (DrawHudButton(new Rect(735, 156, 227, 37), "Торговый терминал", stationMarketOpen))
+            if (DrawHudButton(new Rect(756, 122, 208, 31), "Торговый терминал", stationMarketOpen))
             {
                 stationMarketOpen = !stationMarketOpen;
                 if (stationMarketOpen)
                     SendEdenOrder();
             }
             if (flightStage == FlightStage.Freight && !trainingCargo &&
-                DrawHudButton(new Rect(735, 201, 227, 40), "Принять контейнер"))
+                DrawHudButton(new Rect(756, 158, 208, 31), "Принять контейнер"))
                 LoadTrainingCargo();
             string cargoStatus = flightStage == FlightStage.Freight
-                ? (trainingCargo ? "Контейнер на борту. Пункт назначения · буй М-02." : "Учебный контейнер готов к погрузке.")
+                ? (trainingCargo ? "Груз на борту · буй М-02" : "Контейнер готов к погрузке")
                 : "Транспорт и рынок колонии";
-            GUI.Label(new Rect(735, 248, 227, 48), cargoStatus, dialogueText);
-            if (DrawHudButton(new Rect(735, 307, 227, 39), "В космопорт"))
+            GUI.Label(new Rect(756, 193, 208, 27), cargoStatus, hudSmall);
+            if (DrawHudButton(new Rect(756, 227, 208, 31), "В космопорт"))
             {
                 EndAcademyFlight();
                 return;
             }
             if (stationMarketOpen)
             {
-                DrawHudCard(new Rect(124, 151, 565, 225), Aqua);
-                GUI.Label(new Rect(141, 160, 464, 27), "Рынок колонии", dialogueTitle);
                 DrawMeridianMarket();
             }
             DrawChatAndEskin();
@@ -337,20 +357,25 @@ namespace EternalGalaxy
 
         private void DrawMeridianMarket()
         {
+            DrawHudCard(new Rect(291, 276, 410, 188), Aqua);
+            GUI.Label(new Rect(303, 285, 340, 26), "Рынок колонии", dialogueTitle);
+            if (DrawHudButton(new Rect(660, 283, 29, 28), "×"))
+            {
+                stationMarketOpen = false;
+                return;
+            }
             if (string.IsNullOrEmpty(worldCharacterId))
-                GUI.Label(new Rect(141, 193, 506, 48), "Рынок колонии доступен после входа на сервер.", dialogueText);
+                GUI.Label(new Rect(303, 317, 386, 48), "Рынок колонии доступен после входа на сервер.", dialogueText);
             else if (edenState != null)
             {
-                GUI.Label(new Rect(141, 193, 503, 28), $"{edenState.credits} кр. · Руда {edenState.ore} · Сплав {edenState.alloy}", hudCaption);
+                GUI.Label(new Rect(303, 315, 386, 23), $"{edenState.credits} кр. · Руда {edenState.ore} · Сплав {edenState.alloy}", hudCaption);
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && !edenWaiting;
-                DrawMarketRow(141, 224, "Руда", edenState.oreStock, edenState.buyOre, edenState.sellOre, "ore");
-                DrawMarketRow(141, 263, "Сплав", edenState.alloyStock, edenState.buyAlloy, edenState.sellAlloy, "alloy");
+                DrawMarketRow(303, 341, "Руда", edenState.oreStock, edenState.buyOre, edenState.sellOre, "ore");
+                DrawMarketRow(303, 374, "Сплав", edenState.alloyStock, edenState.buyAlloy, edenState.sellAlloy, "alloy");
                 GUI.enabled = enabled;
             }
-            GUI.Label(new Rect(141, 307, 518, 34), edenNotice, hudSmall);
-            if (DrawHudButton(new Rect(638, 159, 32, 29), "×"))
-                stationMarketOpen = false;
+            GUI.Label(new Rect(303, 412, 386, 42), edenNotice, hudSmall);
         }
     }
 }

@@ -145,6 +145,7 @@ namespace EternalGalaxy
             caption = nearby.Name;
             if (open)
             {
+                dialogueScroll = Vector2.zero;
                 edenOpen = nearby;
                 if (edenDestination == nearby)
                     edenDestination = null;
@@ -219,7 +220,7 @@ namespace EternalGalaxy
                 DrawSpaceport();
                 return;
             }
-            const float width = 460;
+            const float width = 414;
             const float x = (1000f - width) * 0.5f;
             const float left = x + 14;
             const float content = width - 28;
@@ -230,10 +231,10 @@ namespace EternalGalaxy
             bool offline = string.IsNullOrEmpty(worldCharacterId);
             string notice = offline ? "Вы играете без сервера. При переходе ко входу местные задания начнутся заново." : edenNotice;
             bool retry = !reserve && state == null && !edenWaiting && !offline;
-            float body = MeasureHudText(site.Rules, content, dialogueText);
+            float body = Mathf.Min(63f, MeasureHudText(site.Rules, content, dialogueText) + 6f);
             float status = reserve || string.IsNullOrEmpty(notice) ? 0 : MeasureHudText(notice, content, hudCaption) + 10;
             float operations = reserve ? 0 : state == null ? (retry || offline ? 38 : 0)
-                : market ? 140 : 100;
+                : market ? 121 : 88;
             float height = 50 + body + operations + status;
             float y = 455f - height;
             bool hasPortrait = residents.ContainsKey(site.Anchor);
@@ -247,7 +248,7 @@ namespace EternalGalaxy
                 edenOpen = null;
                 return;
             }
-            GUI.Label(new Rect(left, y + 41, content, body), site.Rules, dialogueText);
+            DrawCompactDialogueText(new Rect(left, y + 41, content, body), site.Rules);
             if (reserve)
                 return;
 
@@ -270,7 +271,7 @@ namespace EternalGalaxy
 
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !edenWaiting;
-            var action = new Rect(left, row + 59, content, 33);
+            var action = new Rect(left, row + 54, content, 30);
             switch (site.Id)
             {
                 case "office":
@@ -293,8 +294,8 @@ namespace EternalGalaxy
                 case "market":
                     GUI.Label(new Rect(left, row + 32, content, 23),
                         $"Сбор при продаже {state.salesLevy} кр. уже учтён в цене.", hudSmall);
-                    DrawMarketRow(left, row + 57, "Руда", state.oreStock, state.buyOre, state.sellOre, "ore");
-                    DrawMarketRow(left, row + 94, "Сплав", state.alloyStock, state.buyAlloy, state.sellAlloy, "alloy");
+                    DrawMarketRow(left, row + 53, "Руда", state.oreStock, state.buyOre, state.sellOre, "ore");
+                    DrawMarketRow(left, row + 86, "Сплав", state.alloyStock, state.buyAlloy, state.sellAlloy, "alloy");
                     break;
             }
             GUI.enabled = wasEnabled;
@@ -304,10 +305,10 @@ namespace EternalGalaxy
 
         private void DrawMarketRow(float x, float y, string name, int stock, int buy, int sell, string item)
         {
-            GUI.Label(new Rect(x, y, 128, 31), $"{name} · {stock} ед.", dialogueText);
-            if (DrawHudButton(new Rect(x + 133, y, 145, 31), $"Купить · {buy} кр."))
+            GUI.Label(new Rect(x, y, 102, 30), $"{name} · {stock}", hudSmall);
+            if (DrawHudButton(new Rect(x + 105, y, 135, 30), $"Купить · {buy} кр."))
                 SendEdenOrder("buy-" + item, buy);
-            if (DrawHudButton(new Rect(x + 286, y, 146, 31), $"Продать · {sell} кр."))
+            if (DrawHudButton(new Rect(x + 245, y, 141, 30), $"Продать · {sell} кр."))
                 SendEdenOrder("sell-" + item, sell);
         }
 

@@ -75,21 +75,21 @@ namespace EternalGalaxy
 
         private void DrawAcademyBriefing()
         {
-            DrawHudCard(new Rect(248, 108, 504, 327), DialogueBrass);
-            GUI.Label(new Rect(266, 121, 395, 28), "Академия ВКС · Курс пилота", dialogueTitle);
-            GUI.Label(new Rect(266, 153, 453, 42), edenOpen.Rules, dialogueText);
-            if (DrawHudButton(new Rect(707, 120, 29, 28), "×"))
+            DrawHudCard(new Rect(302, 209, 396, 255), DialogueBrass);
+            GUI.Label(new Rect(314, 219, 335, 26), "Академия ВКС · Курс пилота", dialogueTitle);
+            GUI.Label(new Rect(314, 250, 372, 25), "Учебный «Кадет» всегда бесплатен", hudCaption);
+            if (DrawHudButton(new Rect(657, 217, 29, 28), "×"))
             {
                 edenOpen = null;
                 return;
             }
             int record = PlayerPrefs.GetInt(AcademyPreference, 0);
             for (int i = 0; i < LessonNames.Length; i++)
-                GUI.Label(new Rect(270, 201 + 27 * i, 453, 24),
+                GUI.Label(new Rect(315, 282 + 24 * i, 371, 22),
                     $"{(i < record ? "✓" : (i + 1).ToString())}   {LessonNames[i]}", i < record ? hudCaption : hudSmall);
-            bool launch = DrawHudButton(new Rect(266, 354, 332, 37),
+            bool launch = DrawHudButton(new Rect(314, 419, record >= 5 ? 151 : 372, 33),
                 record >= 5 ? "Повторить курс" : "Вылететь на «Кадете» · 0 кр.", primary: true);
-            bool free = record >= 5 && DrawHudButton(new Rect(266, 399, 332, 26), "Свободный полёт · 0 кр.");
+            bool free = record >= 5 && DrawHudButton(new Rect(472, 419, 214, 33), "Свободный полёт · 0 кр.");
             if (launch || free)
                 StartAcademyFlight(free);
         }
@@ -106,6 +106,9 @@ namespace EternalGalaxy
             movementVelocity = Vector3.zero;
             joystickPosition = Vector2.zero;
             stationDocked = stationMarketOpen = orbitalMapOpen = trainingCargo = false;
+            CancelFlightAdjustment();
+            orbitalRange = DefaultOrbitalRange;
+            flightSpeedLimit = MaximumSchoolSpeed;
             BrakeTrainingShip();
             ResetPinch();
             orbitCameraYaw = 0f;
@@ -149,6 +152,7 @@ namespace EternalGalaxy
 
         private void EndAcademyFlight()
         {
+            CancelFlightAdjustment();
             inAcademyFlight = false;
             SetChatOpen(false);
             eskinOpen = false;

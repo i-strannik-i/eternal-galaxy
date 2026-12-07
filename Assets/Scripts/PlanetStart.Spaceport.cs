@@ -33,17 +33,17 @@ namespace EternalGalaxy
 
         private void DrawSpaceport()
         {
-            DrawHudCard(new Rect(267, 159, 466, 239), Aqua);
-            GUI.Label(new Rect(284, 172, 397, 26), "Космопорт Новой Эдем", dialogueTitle);
-            if (DrawHudButton(new Rect(688, 170, 29, 28), "×"))
+            DrawHudCard(new Rect(315, 304, 370, 160), Aqua);
+            GUI.Label(new Rect(327, 314, 297, 26), "Космопорт Новой Эдем", dialogueTitle);
+            if (DrawHudButton(new Rect(644, 312, 29, 28), "×"))
             {
                 edenOpen = null;
                 return;
             }
-            GUI.Label(new Rect(284, 209, 423, 55), edenOpen.Rules, dialogueText);
-            GUI.Label(new Rect(284, 272, 423, 24), "Вылет · площадка 01    Возвращение · терминал прибытия", hudCaption);
+            GUI.Label(new Rect(327, 345, 346, 49), edenOpen.Rules, dialogueText);
+            GUI.Label(new Rect(327, 394, 346, 21), "Площадка 01 · Терминал прибытия", hudCaption);
             bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= 5;
-            if (DrawHudButton(new Rect(284, 316, 423, 49), qualified ? "Свободный вылет · 0 кр." : "Учебный вылет · 0 кр.", true))
+            if (DrawHudButton(new Rect(327, 420, 346, 34), qualified ? "Свободный вылет · 0 кр." : "Учебный вылет · 0 кр.", true))
                 StartAcademyFlight(qualified);
         }
 

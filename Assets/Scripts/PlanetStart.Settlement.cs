@@ -239,6 +239,7 @@ namespace EternalGalaxy
             Site site = NearestSite(false, InteractionRange);
             if (UseEdenService(site, true, out _) || site == null)
                 return;
+            dialogueScroll = Vector2.zero;
             activeDialogue = quests.Open(site.Place);
             dialogueSpeaker = activeDialogue != null ? site.Anchor : null;
             if (activeDialogue != null)
@@ -394,32 +395,49 @@ namespace EternalGalaxy
             GUI.color = previous;
         }
 
+        private Vector2 dialogueScroll;
+
         private void DrawNpcDialogue()
         {
-            const float width = 542f;
+            const float width = 382f;
             const float x = (1000f - width) * 0.5f;
             bool hasPortrait = dialogueSpeaker != null && residents.ContainsKey(dialogueSpeaker);
-            float left = x + (hasPortrait ? 125f : 16f);
-            float content = x + width - 16f - left;
-            float body = MeasureHudText(activeDialogue.Text, content, dialogueText);
-            float height = Mathf.Max(hasPortrait ? 132f : 0f, 96f + body);
-            float y = 455f - height;
+            const float left = x + 12f;
+            const float content = width - 24f;
+            float body = Mathf.Min(70f, MeasureHudText(activeDialogue.Text, content, dialogueText) + 6f);
+            float height = 88f + body;
+            float y = 464f - height;
             DrawHudCard(new Rect(x, y, width, height), DialogueBrass);
             if (hasPortrait)
-                DrawPortraitFrame(new Rect(x + 14, y + 14, 96, 96));
-            GUI.Label(new Rect(left, y + 12, content, 26), activeDialogue.Name, dialogueTitle);
-            FillPanel(new Rect(left, y + 41, content, 1), HudRule);
-            GUI.Label(new Rect(left, y + 48, content, body), activeDialogue.Text, dialogueText);
+                DrawPortraitFrame(new Rect(left, y + 7, 29, 29));
+            float titleInset = hasPortrait ? 39f : 0f;
+            GUI.Label(new Rect(left + titleInset, y + 9, content - titleInset, 26), activeDialogue.Name, dialogueTitle);
+            FillPanel(new Rect(left, y + 40, content, 1), HudRule);
+            DrawCompactDialogueText(new Rect(left, y + 44, content, body), activeDialogue.Text);
             if (activeDialogue.Action != "Закрыть" &&
-                DrawHudButton(new Rect(left, y + height - 42, 94, 33), "Уйти"))
+                DrawHudButton(new Rect(left, y + height - 38, 84, 30), "Уйти"))
             {
                 activeDialogue = null;
                 dialogueSpeaker = null;
                 return;
             }
-            if (DrawHudButton(new Rect(x + width - 207, y + height - 42, 191, 33),
+            if (DrawHudButton(new Rect(x + width - 212, y + height - 38, 200, 30),
                 activeDialogue.Action, primary: true))
                 Interact();
+        }
+
+        private void DrawCompactDialogueText(Rect area, string text)
+        {
+            if (MeasureHudText(text, area.width, dialogueText) + 6f <= area.height)
+            {
+                GUI.Label(area, text, dialogueText);
+                return;
+            }
+            float width = area.width - 22f;
+            float height = MeasureHudText(text, width, dialogueText) + 6f;
+            dialogueScroll = GUI.BeginScrollView(area, dialogueScroll, new Rect(0, 0, width, height), false, true);
+            GUI.Label(new Rect(0, 0, width, height), text, dialogueText);
+            GUI.EndScrollView();
         }
 
         private void DrawObjectiveCompass(string name, Vector3 position)

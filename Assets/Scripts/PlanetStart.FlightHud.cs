@@ -5,16 +5,28 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private static readonly Rect FlightBrief = new Rect(24, 23, 370, 111);
-        private static readonly Rect FlightActions = new Rect(726, 74, 250, 288);
+        private static readonly Rect FlightActions = new Rect(748, 74, 228, 172);
         private static readonly Rect FlightTools = new Rect(726, 23, 250, 40);
-        private static readonly Rect FlightReadout = new Rect(397, 390, 279, 72);
-        private static readonly Rect FlightNavigatorButton = new Rect(24, 146, 158, 34);
-        private static readonly Rect FlightNavigatorPanel = new Rect(96, 188, 266, 258);
+        private static readonly Rect FlightReadout = new Rect(331, 388, 338, 74);
+        private static readonly Rect FlightSpeedControl = new Rect(338, 393, 98, 64);
+        private static readonly Rect FlightNavigatorButton = new Rect(24, 146, 133, 34);
         private bool flightNavigatorOpen;
         private Vector2 flightNavigatorScroll;
         private GUIStyle flightBriefText;
         private GUIStyle flightMarkerText;
         private GUIStyle flightSpeedText;
+        private enum FlightAdjustment { None, Orbit, Speed }
+        private FlightAdjustment flightAdjustment;
+        private int flightAdjustmentControl;
+        private float flightAdjustmentStart;
+        private int flightAdjustmentInitialValue;
+        private int flightAdjustmentValue;
+        private bool flightAdjustmentDragged;
+
+        private Rect FlightNavigatorPanel => new Rect(24, 188, 249, flightStage == FlightStage.FreeFlight ? 241f
+            : flightStage == FlightStage.Survey && !surveyRouteSet ? 137f : 100f);
+
+        private bool FlightContextAction => SelectedStation || (flightStage == FlightStage.Freight && trainingCargo);
 
         private void DrawFlightHud()
         {
@@ -42,6 +54,7 @@ namespace EternalGalaxy
             string title = flightStage == FlightStage.FreeFlight ? "Гелиос · Свободный полёт" : LessonNames[(int)flightStage];
             GUI.Label(new Rect(36, 34, 346, 26), title, dialogueTitle);
             GUI.Label(new Rect(36, 65, 346, 62), FlightInstruction(), flightBriefText);
+            DrawFlightReadout();
 
             if (DrawHudButton(new Rect(726, 23, 119, 39), "Карта"))
                 orbitalMapOpen = true;
@@ -50,13 +63,15 @@ namespace EternalGalaxy
                 EndAcademyFlight();
                 return;
             }
-            if (DrawHudButton(FlightNavigatorButton, flightNavigatorOpen ? "Скрыть маршрут" : "Навигатор"))
+            if (DrawHudButton(FlightNavigatorButton, "    Навигатор", flightNavigatorOpen))
                 flightNavigatorOpen = !flightNavigatorOpen;
+            DrawFlightIcon(FlightNavigatorButton.position + new Vector2(17, 17), "route",
+                flightNavigatorOpen ? HudSurface : Aqua);
             if (flightNavigatorOpen)
                 DrawFlightNavigator();
             DrawFlightActions();
-            DrawFlightReadout();
             DrawOrbitMarker();
+            DrawFlightAdjustmentPreview();
             DrawChatAndEskin();
         }
 
@@ -86,54 +101,62 @@ namespace EternalGalaxy
         {
             DrawHudCard(FlightNavigatorPanel, Aqua);
             float top = FlightNavigatorPanel.y;
-            GUI.Label(new Rect(108, top + 9, 209, 25), "Маршрут · Гелиос", dialogueTitle);
-            if (DrawHudButton(new Rect(320, top + 8, 29, 28), "×"))
+            GUI.Label(new Rect(36, top + 9, 190, 25), "Маршрут · Гелиос", dialogueTitle);
+            if (DrawHudButton(new Rect(231, top + 8, 29, 28), "×"))
                 flightNavigatorOpen = false;
             if (flightStage == FlightStage.FreeFlight)
             {
-                var layout = new Rect(108, top + 46, 242, FlightNavigatorPanel.height - 61);
+                var layout = new Rect(36, top + 43, 224, FlightNavigatorPanel.height - 54);
                 flightNavigatorScroll = GUI.BeginScrollView(layout, flightNavigatorScroll,
-                    new Rect(0, 0, 222, OrbitalDestinations.Length * 34f), false, true);
+                    new Rect(0, 0, 204, OrbitalDestinations.Length * 34f), false, true);
                 for (int i = 0; i < OrbitalDestinations.Length; i++)
                 {
                     float y = i * 34f;
-                    if (DrawHudButton(new Rect(0, y, 147, 30), OrbitalDestinations[i].Name, i == orbitalTarget)
+                    if (DrawHudButton(new Rect(0, y, 139, 30), OrbitalDestinations[i].Name, i == orbitalTarget)
                         && i != orbitalTarget)
                         SelectOrbitalDestination(i);
                     float distance = Vector3.Distance(trainingShip.localPosition, OrbitalDestinations[i].Approach);
-                    GUI.Label(new Rect(155, y, 65, 30), $"{distance:0} м", hudCaption);
+                    GUI.Label(new Rect(146, y, 58, 30), $"{distance:0} м", hudCaption);
                 }
                 GUI.EndScrollView();
                 return;
             }
 
-            GUI.Label(new Rect(111, top + 51, 224, 29), FlightTargetName(), dialogueTitle);
-            GUI.Label(new Rect(111, top + 89, 224, 38), FlightRouteReady
+            GUI.Label(new Rect(36, top + 42, 221, 26), FlightTargetName(), dialogueTitle);
+            GUI.Label(new Rect(36, top + 70, 221, 22), FlightRouteReady
                 ? $"{Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м до цели"
                 : "Маршрут ещё не проложен", hudCaption);
             if (flightStage == FlightStage.Survey && !surveyRouteSet &&
-                DrawHudButton(new Rect(111, top + 145, 237, 36), "Выбрать Селену", true))
+                DrawHudButton(new Rect(36, top + 94, 224, 32), "Выбрать Селену", true))
                 SelectOrbitalDestination(MoonIndex);
         }
 
         private void DrawFlightActions()
         {
-            DrawHudCard(FlightActions, Aqua);
-            GUI.Label(new Rect(738, 87, 225, 28), FlightTargetName(), dialogueTitle);
-            GUI.Label(new Rect(738, 119, 225, 22), FlightRouteReady
+            var panel = FlightActions;
+            if (FlightContextAction)
+                panel.height += 40;
+            DrawHudCard(panel, Aqua);
+            GUI.Label(new Rect(758, 82, 208, 26), FlightTargetName(), dialogueTitle);
+            GUI.Label(new Rect(758, 110, 208, 20), FlightRouteReady
                 ? $"{Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м до цели"
                 : "Цель доступна в навигаторе", hudCaption);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && FlightRouteReady;
-            if (DrawHudButton(new Rect(738, 155, 226, 37), "Подойти", flightOrder == FlightOrder.Approach))
+            if (DrawHudButton(new Rect(758, 135, 208, 31), "Подойти", flightOrder == FlightOrder.Approach))
                 StartFlightOrder(FlightOrder.Approach);
-            if (DrawHudButton(new Rect(738, 200, 226, 37), $"Орбита · {OrbitalRange:0} м", flightOrder == FlightOrder.Orbit))
-                StartFlightOrder(FlightOrder.Orbit);
-            if (DrawHudButton(new Rect(738, 245, 226, 37), $"Держать · {HoldingRange:0} м", flightOrder == FlightOrder.Hold))
+            var orbitControl = new Rect(758, 170, 208, 31);
+            UpdateFlightAdjustment(orbitControl, FlightAdjustment.Orbit, Mathf.RoundToInt(orbitalRange),
+                MinimumOrbitalRange, MaximumOrbitalRange);
+            bool orbitSelected = flightOrder == FlightOrder.Orbit;
+            FillPanel(orbitControl, orbitSelected ? Aqua : new Color32(34, 57, 72, 255));
+            int range = flightAdjustment == FlightAdjustment.Orbit ? flightAdjustmentValue : Mathf.RoundToInt(orbitalRange);
+            GUI.Label(orbitControl, $"Орбита · {range} м  ↕", orbitSelected ? hudPrimaryText : hudButtonText);
+            if (DrawHudButton(new Rect(758, 205, 208, 31), $"Держать · {HoldingRange:0} м", flightOrder == FlightOrder.Hold))
                 StartFlightOrder(FlightOrder.Hold);
             GUI.enabled = enabled;
             if (SelectedStation &&
-                DrawHudButton(new Rect(738, 304, 226, 39), flightOrder == FlightOrder.Dock ? "Заходим в створ…" : "Стыковка", true))
+                DrawHudButton(new Rect(758, 245, 208, 31), flightOrder == FlightOrder.Dock ? "Заходим в створ…" : "Стыковка", true))
             {
                 if (CanDock)
                     DockAtMeridian();
@@ -143,7 +166,7 @@ namespace EternalGalaxy
             if (flightStage == FlightStage.Freight && trainingCargo)
             {
                 GUI.enabled = enabled && CanDeliverTrainingCargo;
-                if (DrawHudButton(new Rect(738, 304, 226, 39), "Передать груз", true))
+                if (DrawHudButton(new Rect(758, 245, 208, 31), "Передать груз", true))
                     DeliverTrainingCargo();
                 GUI.enabled = enabled;
             }
@@ -152,24 +175,132 @@ namespace EternalGalaxy
         private void DrawFlightReadout()
         {
             DrawHudCard(FlightReadout, Aqua);
-            flightSpeedText ??= HudStyle(22, FontStyle.Bold, Color.white);
-            GUI.Label(new Rect(411, 399, 107, 28), $"{shipSpeed:0} м/с", flightSpeedText);
-            string status = flightOrder switch
-            {
-                FlightOrder.Approach => "Подход",
-                FlightOrder.Orbit => "Орбита",
-                FlightOrder.Hold => "Дистанция",
-                FlightOrder.Dock => "Стыковка",
-                FlightOrder.Manual => "Ручной курс",
-                _ => shipSpeed > 0.1f ? "Торможение" : "Стоп"
-            };
-            GUI.Label(new Rect(411, 432, 152, 21), status, hudCaption);
-            const int segments = 13;
-            int filled = Mathf.CeilToInt(segments * Mathf.Clamp01(shipSpeed / MaximumSchoolSpeed));
-            for (int i = 0; i < segments; i++)
-                FillPanel(new Rect(520 + i * 5, 414, 3, 10), i < filled ? Aqua : Frame);
-            if (DrawHudButton(new Rect(593, 409, 70, 38), "Стоп"))
+            int currentSetting = Mathf.RoundToInt(flightOrder == FlightOrder.Stop ? shipSpeed : flightSpeedLimit);
+            UpdateFlightAdjustment(FlightSpeedControl, FlightAdjustment.Speed, currentSetting, 0, (int)MaximumSchoolSpeed);
+            flightSpeedText ??= new GUIStyle(hudButtonText) { wordWrap = false, fontSize = 14 };
+            DrawSpeedDial(new Vector2(369, 424));
+            GUI.Label(new Rect(386, 401, 50, 23), $"{shipSpeed:0} м/с", flightSpeedText);
+            GUI.Label(new Rect(391, 427, 45, 22), "Тяга ↕", flightSpeedText);
+            DrawFlightSystem(460, "shield", "Щиты", Aqua);
+            DrawFlightSystem(514, "armor", "Броня", DialogueBrass);
+            DrawFlightSystem(568, "power", "Энергия", Aqua);
+            if (DrawHudButton(new Rect(604, 406, 55, 37), "Стоп"))
                 BrakeTrainingShip();
+        }
+
+        private void DrawFlightAdjustmentPreview()
+        {
+            if (flightAdjustment == FlightAdjustment.None)
+                return;
+            bool speed = flightAdjustment == FlightAdjustment.Speed;
+            var preview = speed ? new Rect(342, 325, 182, 55) : new Rect(552, 155, 184, 55);
+            DrawHudCard(preview, Aqua);
+            string value = speed ? $"{flightAdjustmentValue} м/с" : $"{flightAdjustmentValue} м";
+            GUI.Label(new Rect(preview.x + 10, preview.y + 4, preview.width - 20, 25),
+                speed ? $"Задано · {value}" : $"Орбита · {value}", hudButtonText);
+            GUI.Label(new Rect(preview.x + 24, preview.y + 30, preview.width - 28, 17),
+                "Вверх +   Вниз −", hudSmall);
+        }
+
+        private void UpdateFlightAdjustment(Rect area, FlightAdjustment kind, int value, int minimum, int maximum)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive, area);
+            Event input = Event.current;
+            if (input.GetTypeForControl(id) == EventType.MouseDown && GUI.enabled && input.button == 0
+                && area.Contains(input.mousePosition))
+            {
+                flightAdjustment = kind;
+                flightAdjustmentControl = GUIUtility.hotControl = id;
+                flightAdjustmentStart = input.mousePosition.y;
+                flightAdjustmentInitialValue = flightAdjustmentValue = value;
+                flightAdjustmentDragged = false;
+                input.Use();
+            }
+            if (flightAdjustment != kind || GUIUtility.hotControl != id)
+                return;
+            EventType type = input.GetTypeForControl(id);
+            if (type != EventType.MouseDrag && type != EventType.MouseUp)
+                return;
+            float delta = flightAdjustmentStart - input.mousePosition.y;
+            flightAdjustmentDragged |= Mathf.Abs(delta) >= 5f;
+            if (flightAdjustmentDragged)
+                flightAdjustmentValue = Mathf.Clamp(flightAdjustmentInitialValue + Mathf.RoundToInt(delta / 3f), minimum, maximum);
+            if (type == EventType.MouseUp)
+            {
+                if (kind == FlightAdjustment.Orbit && (flightAdjustmentDragged || area.Contains(input.mousePosition)))
+                {
+                    orbitalRange = flightAdjustmentValue;
+                    StartFlightOrder(FlightOrder.Orbit);
+                }
+                else if (kind == FlightAdjustment.Speed && flightAdjustmentDragged)
+                    SetFlightSpeed(flightAdjustmentValue);
+                CancelFlightAdjustment();
+            }
+            input.Use();
+        }
+
+        private void CancelFlightAdjustment()
+        {
+            if (flightAdjustment == FlightAdjustment.None)
+                return;
+            if (GUIUtility.hotControl == flightAdjustmentControl)
+                GUIUtility.hotControl = 0;
+            flightAdjustment = FlightAdjustment.None;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                CancelFlightAdjustment();
+        }
+
+        private void DrawSpeedDial(Vector2 center)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            const int marks = 16;
+            int filled = Mathf.RoundToInt(marks * shipSpeed / MaximumSchoolSpeed);
+            for (int i = 0; i < marks; i++)
+            {
+                float angle = (135f + i * 18f) * Mathf.Deg2Rad;
+                var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                DrawCompassLine(center + axis * 17f, center + axis * 24f, 2.4f, i < filled ? Aqua : Frame);
+            }
+            DrawFlightIcon(center, "speed", Aqua);
+        }
+
+        private void DrawFlightSystem(float x, string icon, string label, Color color)
+        {
+            DrawFlightIcon(new Vector2(x, 413), icon, color);
+            GUI.Label(new Rect(x - 31, 430, 62, 18), label, flightSpeedText);
+        }
+
+        private static void DrawFlightIcon(Vector2 center, string icon, Color color)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            void Stroke(float x1, float y1, float x2, float y2) =>
+                DrawCompassLine(center + new Vector2(x1, y1), center + new Vector2(x2, y2), 1.8f, color);
+            switch (icon)
+            {
+                case "route":
+                    Stroke(-8, -4, 8, -8); Stroke(8, -8, 3, 8); Stroke(3, 8, 0, 0); Stroke(0, 0, -8, -4);
+                    break;
+                case "speed":
+                    Stroke(-7, 5, -4, -2); Stroke(-4, -2, 4, -2); Stroke(4, -2, 7, 5); Stroke(0, 4, 5, -6);
+                    break;
+                case "shield":
+                    Stroke(-7, -5, 0, -9); Stroke(0, -9, 7, -5); Stroke(7, -5, 6, 3);
+                    Stroke(6, 3, 0, 9); Stroke(0, 9, -6, 3); Stroke(-6, 3, -7, -5);
+                    break;
+                case "armor":
+                    Stroke(-8, -6, 0, -1); Stroke(0, -1, 8, -6);
+                    Stroke(-8, 1, 0, 6); Stroke(0, 6, 8, 1);
+                    break;
+                case "power":
+                    Stroke(1, -9, -5, 1); Stroke(-5, 1, 3, -1); Stroke(3, -1, -1, 9);
+                    break;
+            }
         }
 
         private void DrawOrbitMarker()
@@ -196,7 +327,9 @@ namespace EternalGalaxy
         }
 
         private bool CanStartOrbitLook(Vector2 point) =>
+            flightAdjustment == FlightAdjustment.None &&
             !FlightBrief.Contains(point) && !FlightTools.Contains(point) && !FlightActions.Contains(point)
+            && (!FlightContextAction || !new Rect(FlightActions.x, FlightActions.yMax, FlightActions.width, 40).Contains(point))
             && !FlightReadout.Contains(point) && !FlightNavigatorButton.Contains(point)
             && (!flightNavigatorOpen || !FlightNavigatorPanel.Contains(point))
             && !eskinPlacement.Area.Contains(point);
