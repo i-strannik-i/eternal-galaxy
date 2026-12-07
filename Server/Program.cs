@@ -3,7 +3,8 @@ using EternalGalaxy.Server;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
-string authMode = builder.Configuration["Auth:Mode"] ?? "nickname";
+using var lan = LanTestServer.Configure(builder);
+string authMode = lan is null ? builder.Configuration["Auth:Mode"] ?? "nickname" : "nickname";
 if (authMode is not ("nickname" or "yandex"))
     throw new InvalidOperationException("Set Auth:Mode to nickname or yandex.");
 bool nicknameMode = authMode == "nickname";
@@ -15,7 +16,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddHttpClient("yandex", client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<YandexLogin>();
-string storePath = builder.Configuration["Storage:Path"]
+string storePath = lan?.StorePath ?? builder.Configuration["Storage:Path"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "players.json");
 builder.Services.AddSingleton(new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
     builder.Configuration["Alpha:OwnerKeyHash"]));
@@ -31,6 +32,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+if (lan is not null)
+    app.Lifetime.ApplicationStarted.Register(lan.PrintConnectionCode);
 app.UseForwardedHeaders();
 app.Use(async (context, next) =>
 {

@@ -4,4 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="App_Data/**;**/*.local.json" />
+  </ItemGroup>
 </Project>
