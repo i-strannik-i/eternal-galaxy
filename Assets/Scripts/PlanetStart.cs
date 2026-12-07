@@ -59,7 +59,7 @@ namespace EternalGalaxy
             RefreshPreview();
             if (ArrivalServer.Configured)
             {
-                creator.ClearName();
+                creator.SuggestName(ArrivalServer.Nickname);
                 if (ArrivalServer.SignedIn)
                     LoadRoster();
                 else

@@ -10,6 +10,9 @@ namespace EternalGalaxy
     {
         private static string endpoint;
         private static string token;
+        public static string Nickname { get; private set; }
+        public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
+        private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(endpoint);
         public static bool SignedIn => !string.IsNullOrEmpty(token);
 
         public static bool Configured
@@ -20,11 +23,20 @@ namespace EternalGalaxy
                 {
                     string configured = Resources.Load<TextAsset>("Arrival/ServerEndpoint")?.text.Trim();
                     endpoint = Uri.TryCreate(configured, UriKind.Absolute, out Uri uri) &&
-                        uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 &&
+                        IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
                 }
                 return endpoint.Length > 0;
             }
+        }
+
+        private static bool IsAllowedEndpoint(Uri uri)
+        {
+#if UNITY_EDITOR
+            if (uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp)
+                return true;
+#endif
+            return uri.Scheme == Uri.UriSchemeHttps;
         }
 
         [Serializable]
@@ -39,6 +51,7 @@ namespace EternalGalaxy
         private sealed class Session
         {
             public string token;
+            public string nickname;
         }
 
         [Serializable]
@@ -63,6 +76,69 @@ namespace EternalGalaxy
         private sealed class ErrorReply
         {
             public string error;
+        }
+
+        [Serializable]
+        private sealed class Health
+        {
+            public string authMode;
+        }
+
+        [Serializable]
+        private sealed class AlphaRegistration
+        {
+            public string nickname;
+            public string deviceKey;
+        }
+
+        public static IEnumerator EntryMode(Action<string> complete, Action<string> failure)
+        {
+            using var request = Request("GET", "/health", null);
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                failure("Сервер входа недоступен.");
+                yield break;
+            }
+            string mode = JsonUtility.FromJson<Health>(request.downloadHandler.text)?.authMode;
+            if (mode == "nickname" || mode == "yandex")
+                complete(mode);
+            else
+                failure("Сервер вернул неизвестный способ входа.");
+        }
+
+        public static IEnumerator RegisterByNickname(string nickname, Action success, Action<string> failure)
+        {
+            string deviceKey;
+            try
+            {
+                deviceKey = AlphaDevice.Key(endpoint);
+            }
+            catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException
+                || error is AndroidJavaException)
+            {
+                failure("Не удалось сохранить ключ устройства.");
+                yield break;
+            }
+            string payload = JsonUtility.ToJson(new AlphaRegistration { nickname = nickname, deviceKey = deviceKey });
+            using var request = Request("POST", "/auth/alpha/register", payload);
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                failure(Explain(request));
+                yield break;
+            }
+            var session = JsonUtility.FromJson<Session>(request.downloadHandler.text);
+            if (string.IsNullOrEmpty(session?.token) || string.IsNullOrEmpty(session.nickname))
+            {
+                failure("Сервер не выдал игровую сессию.");
+                yield break;
+            }
+            token = session.token;
+            Nickname = session.nickname;
+            PlayerPrefs.SetString(NicknamePreference, Nickname);
+            PlayerPrefs.Save();
+            success();
         }
 
         public static IEnumerator SignIn(Action success, Action<string> status)
@@ -101,6 +177,7 @@ namespace EternalGalaxy
                     yield break;
                 }
                 token = JsonUtility.FromJson<Session>(finish.downloadHandler.text)?.token;
+                Nickname = null;
                 if (SignedIn)
                     success();
                 else
@@ -144,6 +221,7 @@ namespace EternalGalaxy
             {
                 "reserved-name" => "Это имя закреплено за другим аккаунтом.",
                 "name-taken" => "Это имя уже занято.",
+                "nickname-in-use" => "Этот ник уже зарегистрирован на другом устройстве.",
                 "invalid-name" => "Используйте одно или два слова и цифры в конце.",
                 _ => "Запрос не выполнен. Попробуйте ещё раз."
             };

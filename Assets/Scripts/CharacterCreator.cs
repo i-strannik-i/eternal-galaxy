@@ -38,9 +38,9 @@ namespace EternalGalaxy
         public Color Skin => SkinColors[complexion];
         public float Angle { get; private set; }
 
-        public void ClearName()
+        public void SuggestName(string name)
         {
-            Nickname = "";
+            Nickname = name ?? "";
         }
 
         public ArrivalServer.Character Draft() => new ArrivalServer.Character
