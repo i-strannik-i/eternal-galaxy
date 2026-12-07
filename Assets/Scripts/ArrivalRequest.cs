@@ -136,7 +136,7 @@ namespace EternalGalaxy
                     return certificateFailure == null;
                 }
             };
-            using var client = new HttpClient(handler);
+            using var client = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
             using var request = new HttpRequestMessage(new HttpMethod(method), address);
             if (json != null)
                 request.Content = new StringContent(json, Encoding.UTF8, "application/json");
@@ -156,7 +156,7 @@ namespace EternalGalaxy
                 if (response.Content.Headers.ContentLength > MaxFileBytes)
                     return;
                 using var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                using var target = new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var target = new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Delete);
                 var buffer = new byte[64 * 1024];
                 int count;
                 while ((count = await source.ReadAsync(buffer, 0, buffer.Length, stopping).ConfigureAwait(false)) > 0)
