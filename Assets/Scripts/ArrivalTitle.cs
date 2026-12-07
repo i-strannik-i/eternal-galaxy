@@ -26,6 +26,10 @@ namespace EternalGalaxy
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
         private bool serverEntry;
         private string serverCode;
+        private bool discovering;
+        private string discoveredCode;
+        private string checkedServerCode;
+        private bool updateReady;
 #endif
 
         private void Awake()
@@ -47,6 +51,10 @@ namespace EternalGalaxy
                 shade.SetPixel(x, 0, color);
             }
             shade.Apply(false, true);
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)
+                StartCoroutine(FindLanServer());
+#endif
         }
 
         private void Update()
@@ -77,7 +85,9 @@ namespace EternalGalaxy
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
             GUI.Label(new Rect(56, 263, 350, 29), "Новая Эдем", caption);
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
-            if (serverEntry)
+            if (updateReady)
+                DrawUpdateReady();
+            else if (serverEntry)
                 DrawServerEntry();
             else
 #endif
@@ -91,6 +101,8 @@ namespace EternalGalaxy
         private void PollEntryControls()
         {
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (updateReady)
+                return;
             if (serverEntry)
             {
                 if (keyboard != null && keyboard.status != TouchScreenKeyboard.Status.Visible)
@@ -127,21 +139,104 @@ namespace EternalGalaxy
                 BeginEntry();
             if (!ArrivalServer.Configured || !string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 382, 460, 28),
-                    ArrivalServer.Configured ? signInStatus : "Локальная версия", caption);
+                    signInStatus ?? "Локальная версия", caption);
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
             if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
             {
                 serverCode = ArrivalServer.LanCode;
                 signInStatus = null;
                 serverEntry = true;
+                if (!discovering)
+                    StartCoroutine(FindLanServer());
             }
 #endif
         }
 
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private void DrawUpdateReady()
+        {
+            GUI.Label(new Rect(56, 292, 515, 30), signInStatus, caption);
+            var install = new Rect(56, 331, 225, 45);
+            Fill(install, Accent);
+            if (GUI.Button(install, "Установить обновление", action))
+                signInStatus = ArrivalClientUpdate.Install() ? "После установки откройте игру снова." :
+                    "Android не открыл установщик.";
+            if (GUI.Button(new Rect(296, 331, 120, 45), "Позже", caption))
+            {
+                updateReady = false;
+                BeginEntry();
+            }
+        }
+
+        private System.Collections.IEnumerator CheckClientUpdate()
+        {
+            signingIn = true;
+            signInStatus = "Проверяем версию клиента…";
+            bool failed = false;
+            yield return ArrivalClientUpdate.Check(ShowMessage, () => { }, () => updateReady = true, () => failed = true);
+            signingIn = false;
+            if (updateReady)
+                signInStatus = "Обновление готово к установке.";
+            else if (failed)
+                signInStatus = "Обновление не скачано. Можно продолжить игру.";
+            else
+                StartCoroutine(ChooseEntry());
+        }
+
+        private System.Collections.IEnumerator FindLanServer()
+        {
+            discovering = true;
+            discoveredCode = null;
+            yield return ArrivalLanDiscovery.Find(matches =>
+            {
+                if (ArrivalServer.TryParseLanCode(ArrivalServer.LanCode, out _, out string trustedHash))
+                {
+                    foreach (string match in matches)
+                    {
+                        if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash)
+                        {
+                            if (match != ArrivalServer.LanCode && !signingIn && !opening)
+                                ArrivalServer.UseLanCode(match);
+                            return;
+                        }
+                    }
+                }
+                if (matches.Count == 1)
+                {
+                    discoveredCode = matches[0];
+                    if (!serverEntry && !ArrivalServer.Configured && !opening && keyboard == null)
+                    {
+                        serverCode = "";
+                        serverEntry = true;
+                    }
+                }
+                else if (serverEntry && keyboard == null)
+                    signInStatus = matches.Count == 0 ? "Сервер не найден. Можно ввести полный код." :
+                        "Найдено несколько серверов. Введите код нужного.";
+            });
+            discovering = false;
+        }
+
         private void DrawServerEntry()
         {
-            GUI.Label(new Rect(56, 292, 515, 30), "Вставьте код из окна сервера", caption);
+            if (discoveredCode != null && keyboard == null &&
+                ArrivalServer.TryParseLanCode(discoveredCode, out string address, out string hash))
+            {
+                string fingerprint = System.BitConverter.ToString(System.Convert.FromBase64String(hash), 0, 8).Replace("-", "");
+                GUI.Label(new Rect(56, 290, 515, 30), "Найден сервер · " + new System.Uri(address).Authority, caption);
+                GUI.Label(new Rect(56, 320, 515, 30), "Сверьте код в окне сервера · " + fingerprint, caption);
+                var trust = new Rect(56, 365, 193, 42);
+                Fill(trust, Accent);
+                if (GUI.Button(trust, "Код совпадает", action))
+                    ConnectLan(discoveredCode);
+                if (GUI.Button(new Rect(258, 365, 145, 42), "Ввести код", caption))
+                    discoveredCode = null;
+                if (GUI.Button(new Rect(414, 365, 82, 42), "Назад", caption))
+                    serverEntry = false;
+                return;
+            }
+
+            GUI.Label(new Rect(56, 292, 515, 30), discovering ? "Ищем сервер по Wi-Fi…" : "Вставьте код из окна сервера", caption);
             var field = new Rect(56, 325, 468, 43);
             Fill(field, new Color32(33, 54, 65, 255));
             GUI.Label(new Rect(67, 325, 447, 43), string.IsNullOrEmpty(serverCode) ? "Код сервера" : serverCode, caption);
@@ -152,15 +247,7 @@ namespace EternalGalaxy
             var connect = new Rect(56, 382, 185, 42);
             Fill(connect, Accent);
             if (keyboard == null && GUI.Button(connect, "Подключиться", action))
-            {
-                if (!ArrivalServer.UseLanCode(serverCode))
-                    signInStatus = "Проверьте код из окна сервера.";
-                else
-                {
-                    serverEntry = false;
-                    BeginEntry();
-                }
-            }
+                ConnectLan(serverCode);
             if (keyboard == null && GUI.Button(new Rect(252, 382, 105, 42), "Вставить", caption))
                 serverCode = GUIUtility.systemCopyBuffer.Trim();
             if (keyboard == null && GUI.Button(new Rect(375, 382, 90, 42), "Назад", caption))
@@ -170,6 +257,17 @@ namespace EternalGalaxy
             }
             if (!string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 426, 515, 30), signInStatus, caption);
+        }
+
+        private void ConnectLan(string code)
+        {
+            if (!ArrivalServer.UseLanCode(code ?? ""))
+            {
+                signInStatus = "Проверьте код из окна сервера.";
+                return;
+            }
+            serverEntry = false;
+            BeginEntry();
         }
 #endif
 
@@ -232,12 +330,25 @@ namespace EternalGalaxy
         {
             if (opening || signingIn)
                 return;
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (discovering && !ArrivalServer.Configured)
+                return;
+#endif
             if (!ArrivalServer.Configured || ArrivalServer.SignedIn)
             {
                 OpenArrival();
                 return;
             }
 
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            string lanCode = ArrivalServer.LanCode;
+            if (lanCode.Length > 0 && lanCode != checkedServerCode)
+            {
+                checkedServerCode = lanCode;
+                StartCoroutine(CheckClientUpdate());
+                return;
+            }
+#endif
             StartCoroutine(ChooseEntry());
         }
 

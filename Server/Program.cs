@@ -33,7 +33,14 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 if (lan is not null)
-    app.Lifetime.ApplicationStarted.Register(lan.PrintConnectionCode);
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        lan.PrintConnectionCode();
+        _ = lan.DiscoverAsync(app.Logger, app.Lifetime.ApplicationStopping);
+    });
+    AndroidUpdates.Map(app);
+}
 app.UseForwardedHeaders();
 app.Use(async (context, next) =>
 {

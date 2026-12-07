@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -25,6 +26,10 @@ namespace EternalGalaxy
 
             PlayerSettings.productName = "Eternal Galaxy";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.prototype");
+            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "2";
+            if (!int.TryParse(versionCode, out int buildNumber) || buildNumber < 2)
+                throw new BuildFailedException("EG_ANDROID_VERSION_CODE must be an integer of 2 or higher.");
+            PlayerSettings.Android.bundleVersionCode = buildNumber;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;

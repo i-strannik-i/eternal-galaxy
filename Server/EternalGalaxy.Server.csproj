@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Content Remove="App_Data/**;**/*.local.json" />
+    <Content Remove="App_Data/**;updates/**;**/*.local.json" />
   </ItemGroup>
 </Project>

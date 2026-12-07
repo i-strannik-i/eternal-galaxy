@@ -20,6 +20,7 @@ namespace EternalGalaxy
         private static string localCertificateHash;
         private const string LanCodePreference = "alpha-lan-server-code";
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
+        internal static UnityWebRequest ClientUpdateRequest(string suffix) => Request("GET", "/client/update" + suffix, null);
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
@@ -339,7 +340,7 @@ namespace EternalGalaxy
             return true;
         }
 
-        private static bool TryParseLanCode(string code, out string address, out string hash)
+        internal static bool TryParseLanCode(string code, out string address, out string hash)
         {
             address = null;
             hash = null;

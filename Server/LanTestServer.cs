@@ -9,6 +9,9 @@ namespace EternalGalaxy.Server;
 internal sealed class LanTestServer(IPAddress address, int port, X509Certificate2 certificate, string dataPath)
     : IDisposable
 {
+    private const int DiscoveryPort = 47777;
+    private const string DiscoveryHeader = "ETERNAL-GALAXY/1 ";
+    private byte[] Fingerprint => certificate.GetCertHash(HashAlgorithmName.SHA256);
     public string StorePath => Path.Combine(dataPath, "players.json");
 
     public static LanTestServer? Configure(WebApplicationBuilder builder)
@@ -33,8 +36,50 @@ internal sealed class LanTestServer(IPAddress address, int port, X509Certificate
     public void PrintConnectionCode()
     {
         Console.OutputEncoding = Encoding.UTF8;
-        string fingerprint = Convert.ToBase64String(certificate.GetCertHash(HashAlgorithmName.SHA256));
+        string fingerprint = Convert.ToBase64String(Fingerprint);
         Console.WriteLine($"\nКод для кнопки «Сервер по Wi-Fi» в Eternal Galaxy\n{address}:{port}#{fingerprint}\n");
+        Console.WriteLine($"Код проверки найденного сервера: {Convert.ToHexString(Fingerprint.AsSpan(0, 8))}");
+    }
+
+    public async Task DiscoverAsync(ILogger logger, CancellationToken stopping)
+    {
+        try
+        {
+            var subnet = NetworkInterface.GetAllNetworkInterfaces().SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+                .FirstOrDefault(entry => entry.Address.Equals(address))?.IPv4Mask;
+            if (subnet is null)
+                return;
+
+            using var socket = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+            byte[] fingerprint = Fingerprint;
+            while (!stopping.IsCancellationRequested)
+            {
+                var request = await socket.ReceiveAsync(stopping);
+                if (request.Buffer.Length != DiscoveryHeader.Length + 32 || !OnSubnet(request.RemoteEndPoint.Address, address, subnet))
+                    continue;
+
+                string message = Encoding.ASCII.GetString(request.Buffer);
+                if (!message.StartsWith(DiscoveryHeader, StringComparison.Ordinal) ||
+                    message.AsSpan(DiscoveryHeader.Length).ContainsAnyExcept("0123456789abcdef"))
+                    continue;
+
+                byte[] response = Encoding.ASCII.GetBytes($"{message} {address}:{port}#{Convert.ToBase64String(fingerprint)}");
+                await socket.SendAsync(response, request.RemoteEndPoint, stopping);
+            }
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { }
+        catch (System.Net.Sockets.SocketException error)
+        {
+            logger.LogWarning("Wi-Fi discovery unavailable: {Message}. Use the connection code.", error.Message);
+        }
+    }
+
+    private static bool OnSubnet(IPAddress peer, IPAddress local, IPAddress subnet)
+    {
+        byte[] remote = peer.GetAddressBytes();
+        byte[] addressBytes = local.GetAddressBytes();
+        byte[] mask = subnet.GetAddressBytes();
+        return remote.Length == 4 && Enumerable.Range(0, 4).All(i => (remote[i] & mask[i]) == (addressBytes[i] & mask[i]));
     }
 
     public void Dispose() => certificate.Dispose();
