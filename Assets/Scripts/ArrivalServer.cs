@@ -285,6 +285,54 @@ namespace EternalGalaxy
                 complete(null, Explain(request));
         }
 
+        [Serializable] internal sealed class ChatMessage
+        {
+            public long id;
+            public string channel;
+            public string author;
+            public string text;
+        }
+
+        [Serializable] internal sealed class ChatFeed
+        {
+            public string stream;
+            public ChatMessage[] messages;
+        }
+
+        [Serializable] internal sealed class ChatDraft
+        {
+            public string channel;
+            public string text;
+            public string clientId;
+        }
+
+        internal static IEnumerator ReadChat(string character, string stream, long after, Action<ChatFeed> complete)
+        {
+            using var request = Request("GET", $"/characters/{character}/chat?after={after}" +
+                (Guid.TryParse(stream, out Guid cursor) ? "&stream=" + cursor.ToString("D") : ""), null);
+            request.timeout = 5;
+            yield return request.SendWebRequest();
+            ChatFeed feed = null;
+            if (request.result == UnityWebRequest.Result.Success)
+                try { feed = JsonUtility.FromJson<ChatFeed>(request.downloadHandler.text); }
+                catch (ArgumentException) { }
+            complete(feed);
+        }
+
+        internal static IEnumerator SendChat(string character, ChatDraft draft, Action<string> complete)
+        {
+            using var request = Request("POST", $"/characters/{character}/chat", JsonUtility.ToJson(draft));
+            request.timeout = 6;
+            yield return request.SendWebRequest();
+            complete(request.result == UnityWebRequest.Result.Success ? null : request.responseCode switch
+            {
+                429 => "Подождите перед отправкой.",
+                401 => "Войдите на сервер снова.",
+                400 => "Проверьте текст сообщения.",
+                _ => "Сообщение не отправлено. Повторите попытку."
+            });
+        }
+
         private static string Explain(UnityWebRequest request)
         {
             if (request.responseCode == 401)

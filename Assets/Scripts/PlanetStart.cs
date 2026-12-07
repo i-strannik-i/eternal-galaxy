@@ -7,7 +7,7 @@ namespace EternalGalaxy
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
         private static readonly Vector3 Relay = new Vector3(0, 0, 14);
-        private static readonly Vector2 JoystickCenter = new Vector2(113, 375);
+        private static readonly Vector2 JoystickCenter = new Vector2(886, 375);
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
@@ -51,7 +51,10 @@ namespace EternalGalaxy
         private void Awake()
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+            Input.simulateMouseWithTouches = true;
             Application.targetFrameRate = 60;
+            compassPlacement.Load();
+            mapPlacement.Load();
             colonyShader = Resources.Load<Shader>("Colony/ColonySurface");
             surface = new Material(colonyShader);
             groundTexture = Resources.Load<Texture2D>("Colony/Ground");
@@ -111,6 +114,7 @@ namespace EternalGalaxy
             Follow(true);
             if (ArrivalServer.Configured)
                 StartCoroutine(WatchServer());
+            BeginWorldChat();
         }
 
         private void Update()
@@ -122,7 +126,8 @@ namespace EternalGalaxy
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.E))
+            TickChat();
+            if (!chatTyping && Input.GetKeyDown(KeyCode.E))
                 Interact();
             if (activeDialogue != null || edenOpen != null || edenMapOpen)
             {
@@ -137,7 +142,7 @@ namespace EternalGalaxy
                 return;
             }
 
-            var input = new Vector2(
+            var input = chatTyping ? Vector2.zero : new Vector2(
                 (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
                 - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
                 (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
@@ -239,7 +244,8 @@ namespace EternalGalaxy
             !OnJoystick(point)
             && !EskinButton.Contains(point)
             && (!eskinOpen || !EskinHitArea().Contains(point))
-            && !EdenMapButton.Contains(point)
+            && !(chatOpen ? ChatPanel : ChatPreview).Contains(point)
+            && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private void RotateView(Vector2 delta)

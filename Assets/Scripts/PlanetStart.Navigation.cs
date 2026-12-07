@@ -208,7 +208,7 @@ namespace EternalGalaxy
 #endif
             while (true)
             {
-                yield return ArrivalServer.EntryMode(_ => serverReachable = true, _ => serverReachable = false, 3);
+                yield return ArrivalServer.EntryMode(_ => SetServerReachability(true), _ => SetServerReachability(false), 3);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
                 if (serverReachable && updateProgress < 0f && !updateDownloaded && Time.realtimeSinceStartup >= nextUpdateCheck)
                 {
@@ -218,6 +218,13 @@ namespace EternalGalaxy
 #endif
                 yield return interval;
             }
+        }
+
+        private void SetServerReachability(bool reachable)
+        {
+            if (serverReachable != reachable)
+                AddSystemLine(reachable ? "Связь с сервером установлена." : "Связь с сервером потеряна.");
+            serverReachable = reachable;
         }
 
         private void DrawEskin()

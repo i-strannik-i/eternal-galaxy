@@ -141,6 +141,7 @@ app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, Acco
     EdenResponse(id, context, store, null));
 app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
     EdenResponse(id, context, store, order));
+ColonyChat.Map(app, Bearer);
 
 app.Run();
 
