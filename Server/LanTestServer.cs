@@ -6,11 +6,12 @@ using System.Text;
 
 namespace EternalGalaxy.Server;
 
-internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, X509Certificate2 certificate, string dataPath)
+internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, int emulatorPort, X509Certificate2 certificate, string dataPath)
     : IDisposable
 {
     private const int DiscoveryPort = 47777;
     private const string DiscoveryHeader = "ETERNAL-GALAXY/1 ";
+    private const string EmulatorDiscoveryHeader = "ETERNAL-GALAXY/EMU/1 ";
     private byte[] Fingerprint => certificate.GetCertHash(HashAlgorithmName.SHA256);
     public string StorePath => Path.Combine(dataPath, "players.json");
     public string CodePageUrl => $"http://127.0.0.1:{codePagePort}/client/pair/desktop";
@@ -28,6 +29,7 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
 
         int port = builder.Configuration.GetValue("Lan:Port", 7187);
         int codePagePort = builder.Configuration.GetValue("Lan:CodePagePort", 8767);
+        int emulatorPort = builder.Configuration.GetValue("Lan:EmulatorPort", 7189);
         string dataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "EternalGalaxy", "LanTestServer");
         Directory.CreateDirectory(dataPath);
@@ -35,9 +37,10 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
         builder.WebHost.ConfigureKestrel(options =>
         {
             options.Listen(address, port, listener => listener.UseHttps(certificate));
+            options.Listen(IPAddress.Loopback, emulatorPort, listener => listener.UseHttps(certificate));
             options.Listen(IPAddress.Loopback, codePagePort);
         });
-        return new LanTestServer(address, port, codePagePort, certificate, dataPath);
+        return new LanTestServer(address, port, codePagePort, emulatorPort, certificate, dataPath);
     }
 
     public void PrintConnectionCode()
@@ -62,15 +65,20 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
             while (!stopping.IsCancellationRequested)
             {
                 var request = await socket.ReceiveAsync(stopping);
-                if (request.Buffer.Length != DiscoveryHeader.Length + 32 || !OnSubnet(request.RemoteEndPoint.Address, address, subnet))
+                if (request.Buffer.Length > EmulatorDiscoveryHeader.Length + 32)
                     continue;
 
                 string message = Encoding.ASCII.GetString(request.Buffer);
-                if (!message.StartsWith(DiscoveryHeader, StringComparison.Ordinal) ||
-                    message.AsSpan(DiscoveryHeader.Length).ContainsAnyExcept("0123456789abcdef"))
+                bool emulator = IPAddress.IsLoopback(request.RemoteEndPoint.Address);
+                string header = emulator ? EmulatorDiscoveryHeader : DiscoveryHeader;
+                if (message.Length != header.Length + 32 || !message.StartsWith(header, StringComparison.Ordinal) ||
+                    message.AsSpan(header.Length).ContainsAnyExcept("0123456789abcdef") ||
+                    !emulator && !OnSubnet(request.RemoteEndPoint.Address, address, subnet))
                     continue;
 
-                byte[] response = Encoding.ASCII.GetBytes($"{message} {address}:{port}#{Convert.ToBase64String(fingerprint)}");
+                string authority = emulator ? $"10.0.2.2:{emulatorPort}" : $"{address}:{port}";
+                logger.LogDebug("Wi-Fi discovery reply to {Peer} for {Authority}", request.RemoteEndPoint.Address, authority);
+                byte[] response = Encoding.ASCII.GetBytes($"{message} {authority}#{Convert.ToBase64String(fingerprint)}");
                 await socket.SendAsync(response, request.RemoteEndPoint, stopping);
             }
         }

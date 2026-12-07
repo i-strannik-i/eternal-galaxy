@@ -132,14 +132,18 @@ namespace EternalGalaxy
                 return;
             if (serverEntry)
             {
-                if (keyboard != null && keyboard.status != TouchScreenKeyboard.Status.Visible)
+                if (expectedPin != null)
                 {
-                    if (keyboard.status == TouchScreenKeyboard.Status.Done)
-                        enteredPin = keyboard.text;
-                    keyboard = null;
+                    foreach (char character in Input.inputString)
+                    {
+                        if (character >= '0' && character <= '9')
+                            AppendPinDigit(character);
+                        else if (character == '\b')
+                            ErasePinDigit();
+                        if (expectedPin == null || !serverEntry)
+                            break;
+                    }
                 }
-                else if (keyboard == null && Input.GetKeyDown(KeyCode.Return) && expectedPin != null)
-                    ConfirmPin();
                 return;
             }
 #endif
@@ -170,8 +174,8 @@ namespace EternalGalaxy
             {
                 if (GUI.Button(StartButton, "Подключиться по Wi-Fi", action))
                     OpenServerEntry();
-                GUI.Label(new Rect(56, 382, 460, 28), discovering ? "Ищем сервер по Wi-Fi…" :
-                    "Сервер нужен для торговли и сохранения персонажа.", caption);
+                GUI.Label(new Rect(56, 381, 460, 32), discovering ? "Ищем сервер по Wi-Fi…" :
+                    "Для торговли нужен сервер.", caption);
                 if (GUI.Button(new Rect(56, 415, 305, 37), "Играть без сервера", caption))
                     OpenArrival();
                 return;
@@ -268,22 +272,21 @@ namespace EternalGalaxy
             expectedPin = null;
             pinAttempts = 0;
             signInStatus = null;
-            yield return ArrivalServer.PairWithServer(server, pin =>
+            yield return ArrivalServer.PairWithServer(server, (pin, error) =>
             {
                 if (generation != pairingGeneration)
                     return;
                 requestingPin = false;
                 expectedPin = pin;
                 pinExpires = Time.realtimeSinceStartup + 120f;
-                if (pin == null)
-                    signInStatus = "Сервер не выдал код. Проверьте версию сервера на ПК.";
+                signInStatus = error;
             });
         }
 
         private void DrawServerEntry()
         {
             var back = new Rect(473, 409, 73, 36);
-            if (keyboard == null && GUI.Button(back, "Назад", caption))
+            if (GUI.Button(back, "Назад", caption))
             {
                 serverEntry = false;
                 autoShowServer = false;
@@ -339,13 +342,48 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(cell.x + 12, cell.y, 26, 43),
                     i < enteredPin.Length ? enteredPin[i].ToString() : "·", nameInput);
             }
-            if (keyboard == null && GUI.Button(new Rect(56, 332, 174, 43), "", GUIStyle.none))
-                keyboard = TouchScreenKeyboard.Open(enteredPin, TouchScreenKeyboardType.NumberPad,
-                    false, false, false, false, "4 цифры", 4);
-            if (keyboard == null && PrimaryServerButton(new Rect(56, 382, 193, 42), "Подключиться"))
-                ConfirmPin();
+            DrawPinPad();
             if (!string.IsNullOrEmpty(signInStatus))
-                GUI.Label(new Rect(56, 429, 400, 30), signInStatus, caption);
+                GUI.Label(new Rect(56, 386, 221, 52), signInStatus, caption);
+        }
+
+        private void DrawPinPad()
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                int column = i == 9 ? 1 : i % 3;
+                char digit = i == 9 ? '0' : (char)('1' + i);
+                var cell = new Rect(289 + column * 55, 323 + i / 3 * 31, 51, 28);
+                if (PinButton(cell, digit.ToString()))
+                {
+                    AppendPinDigit(digit);
+                    return;
+                }
+            }
+            if (PinButton(new Rect(399, 416, 51, 28), "⌫"))
+                ErasePinDigit();
+        }
+
+        private bool PinButton(Rect area, string value)
+        {
+            Fill(area, area.Contains(Event.current.mousePosition) ? Accent : new Color32(99, 178, 169, 255));
+            return GUI.Button(area, value, action);
+        }
+
+        private void AppendPinDigit(char digit)
+        {
+            if (enteredPin.Length >= 4)
+                return;
+            enteredPin += digit;
+            signInStatus = null;
+            if (enteredPin.Length == 4)
+                ConfirmPin();
+        }
+
+        private void ErasePinDigit()
+        {
+            if (enteredPin.Length > 0)
+                enteredPin = enteredPin.Substring(0, enteredPin.Length - 1);
         }
 
         private bool PrimaryServerButton(Rect area, string text)
@@ -358,11 +396,6 @@ namespace EternalGalaxy
         {
             if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
                 return;
-            if (enteredPin.Length != 4)
-            {
-                signInStatus = "Введите четыре цифры.";
-                return;
-            }
             if (!string.Equals(enteredPin, expectedPin, System.StringComparison.Ordinal))
             {
                 enteredPin = "";

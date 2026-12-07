@@ -13,12 +13,16 @@ namespace EternalGalaxy
     internal static class ArrivalLanDiscovery
     {
         private const int DiscoveryPort = 47777;
+        private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
 
         public static IEnumerator Find(Action<List<string>> complete)
         {
             var matches = new List<string>();
-            string query = "ETERNAL-GALAXY/1 " + Guid.NewGuid().ToString("N");
+            string nonce = Guid.NewGuid().ToString("N");
+            string query = "ETERNAL-GALAXY/1 " + nonce;
+            string emulatorQuery = "ETERNAL-GALAXY/EMU/1 " + nonce;
             byte[] packet = Encoding.ASCII.GetBytes(query);
+            byte[] emulatorPacket = Encoding.ASCII.GetBytes(emulatorQuery);
             List<IPAddress> broadcasts = GetBroadcastAddresses();
             using var socket = new UdpClient(AddressFamily.InterNetwork);
             socket.EnableBroadcast = true;
@@ -30,6 +34,8 @@ namespace EternalGalaxy
                     try { socket.Send(packet, packet.Length, new IPEndPoint(broadcast, DiscoveryPort)); }
                     catch (SocketException) { }
                 }
+                try { socket.Send(emulatorPacket, emulatorPacket.Length, new IPEndPoint(EmulatorHost, DiscoveryPort)); }
+                catch (SocketException) { }
                 while (Time.realtimeSinceStartup - start < (attempt + 1) * 0.8f)
                 {
                     for (int received = 0; received < 8; received++)
@@ -46,9 +52,11 @@ namespace EternalGalaxy
                         if (reply.Length > 144 || sender.Port != DiscoveryPort)
                             continue;
                         string response = Encoding.ASCII.GetString(reply);
-                        if (!response.StartsWith(query + " ", StringComparison.Ordinal))
+                        string prefix = response.StartsWith(query + " ", StringComparison.Ordinal) ? query :
+                            sender.Address.Equals(EmulatorHost) && response.StartsWith(emulatorQuery + " ", StringComparison.Ordinal) ? emulatorQuery : null;
+                        if (prefix == null)
                             continue;
-                        string code = response.Substring(query.Length + 1);
+                        string code = response.Substring(prefix.Length + 1);
                         if (ArrivalServer.TryParseLanCode(code, out string address, out _) &&
                             new Uri(address).Host == sender.Address.ToString() && !matches.Contains(code))
                             matches.Add(code);

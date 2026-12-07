@@ -332,11 +332,11 @@ namespace EternalGalaxy
         [Serializable] private sealed class PairChallenge { public string id; public string serverNonce; }
         [Serializable] private sealed class PairFinish { public string id; public string clientNonce; }
 
-        public static IEnumerator PairWithServer(string server, Action<string> complete)
+        public static IEnumerator PairWithServer(string server, Action<string, string> complete)
         {
             if (!TryParseLanCode(server, out string address, out string hash))
             {
-                complete(null);
+                complete(null, "Адрес найденного сервера недействителен.");
                 yield break;
             }
             var clientNonce = new byte[LanPairingCode.NonceLength];
@@ -348,7 +348,7 @@ namespace EternalGalaxy
             yield return start.SendWebRequest();
             if (start.result != UnityWebRequest.Result.Success || start.downloadHandler.data.Length > 512)
             {
-                complete(null);
+                complete(null, PairFailure(start, address));
                 yield break;
             }
             PairChallenge challenge = null;
@@ -359,14 +359,30 @@ namespace EternalGalaxy
                 challenge.serverNonce == null || !Convert.TryFromBase64String(challenge.serverNonce, serverNonce, out int size) ||
                 size != serverNonce.Length)
             {
-                complete(null);
+                complete(null, "Сервер прислал неверный ответ подключения.");
                 yield break;
             }
             var finishBody = new PairFinish { id = challenge.id, clientNonce = Convert.ToBase64String(clientNonce) };
             using var finish = PairRequest(address, hash, "/finish", JsonUtility.ToJson(finishBody));
             yield return finish.SendWebRequest();
-            complete(finish.result == UnityWebRequest.Result.Success && finish.responseCode == 204
-                ? LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)) : null);
+            if (finish.result == UnityWebRequest.Result.Success && finish.responseCode == 204)
+                complete(LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)), null);
+            else
+                complete(null, PairFailure(finish, address));
+        }
+
+        private static string PairFailure(UnityWebRequest request, string address)
+        {
+            Debug.LogWarning($"LAN pairing {request.result} · {request.responseCode} · {request.error}");
+            if (request.responseCode == 404)
+                return "Обновите сервер на ПК и запросите код снова.";
+            if (request.responseCode == 429)
+                return "Подождите минуту и запросите код снова.";
+            if (request.error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Не удалось проверить сертификат сервера.";
+            if (request.result == UnityWebRequest.Result.ConnectionError)
+                return "Нет связи с " + new Uri(address).Authority + ". Проверьте Wi-Fi.";
+            return "Сервер отклонил запрос. Запросите новый код.";
         }
 
         private static UnityWebRequest PairRequest(string address, string hash, string suffix, string body)

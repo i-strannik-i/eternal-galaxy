@@ -12,15 +12,15 @@
 - Серверный учёт разрешений на добычу, квоты, кредитов, руды и сплава. На поверхности можно добывать, перерабатывать и торговать.
 - Автопоиск LAN-сервера и индикатор связи вокруг Эскина. При первом подключении игра запрашивает четыре цифры, после чего запоминает сервер. Шкала показывает скачивание обновления, «!» отмечает проверенный APK в системных «Загрузках».
 
-Маршрут и интерфейс проверены в Unity и BlueStacks. Сервер проверен из распакованного ZIP. Полное прохождение на физическом телефоне ещё впереди.
+В Alpha 6 в BlueStacks проверены автоматический поиск сервера, вход по четырём цифрам, создание персонажа и высадка. Подключение физического телефона по Wi-Fi ещё требует проверки.
 
 ## Скачать тестовую сборку
 
-Новая Эдем · Alpha 5
+Новая Эдем · Alpha 6
 
-- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.5/EternalGalaxy-Android-Alpha5.apk)
-- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.5/EternalGalaxy-Server-Alpha5-Windows-x64.zip)
-- [Страница релиза с инструкцией по запуску](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.5)
+- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.6/EternalGalaxy-Android-Alpha6.apk)
+- [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.6/EternalGalaxy-Server-Alpha6-Windows-x64.zip)
+- [Страница релиза с инструкцией по запуску](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.6)
 
 Распакуйте ZIP и запустите `Start-EternalGalaxy-Server.cmd` на компьютере. Подключите телефон к той же сети и установите APK. Игра найдёт сервер и попросит четыре цифры. Они появятся на странице, которую сервер откроет на ПК. Для скачивания войдите в GitHub под аккаунтом с доступом к приватному репозиторию. Отладка Android не нужна.
 

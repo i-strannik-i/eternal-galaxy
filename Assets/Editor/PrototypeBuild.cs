@@ -26,7 +26,7 @@ namespace EternalGalaxy
 
             PlayerSettings.productName = "Eternal Galaxy";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.prototype");
-            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "5";
+            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "6";
             if (!int.TryParse(versionCode, out int buildNumber) || buildNumber < 3)
                 throw new BuildFailedException("EG_ANDROID_VERSION_CODE must be an integer of 3 or higher.");
             PlayerSettings.Android.bundleVersionCode = buildNumber;
