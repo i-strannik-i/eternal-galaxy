@@ -4,12 +4,12 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private static readonly Rect FlightBrief = new Rect(24, 23, 370, 91);
+        private static readonly Rect FlightBrief = new Rect(24, 23, 370, 111);
         private static readonly Rect FlightActions = new Rect(726, 74, 250, 288);
         private static readonly Rect FlightTools = new Rect(726, 23, 250, 40);
         private static readonly Rect FlightReadout = new Rect(397, 390, 279, 72);
-        private static readonly Rect FlightNavigatorButton = new Rect(24, 126, 158, 34);
-        private static readonly Rect FlightNavigatorPanel = new Rect(96, 168, 266, 278);
+        private static readonly Rect FlightNavigatorButton = new Rect(24, 146, 158, 34);
+        private static readonly Rect FlightNavigatorPanel = new Rect(96, 188, 266, 258);
         private bool flightNavigatorOpen;
         private Vector2 flightNavigatorScroll;
         private GUIStyle flightBriefText;
@@ -41,9 +41,9 @@ namespace EternalGalaxy
             DrawHudCard(FlightBrief, DialogueBrass);
             string title = flightStage == FlightStage.FreeFlight ? "Гелиос · Свободный полёт" : LessonNames[(int)flightStage];
             GUI.Label(new Rect(36, 34, 346, 26), title, dialogueTitle);
-            GUI.Label(new Rect(36, 65, 346, 40), FlightInstruction(), flightBriefText);
+            GUI.Label(new Rect(36, 65, 346, 62), FlightInstruction(), flightBriefText);
 
-            if (DrawHudButton(new Rect(726, 23, 119, 39), "Карта системы"))
+            if (DrawHudButton(new Rect(726, 23, 119, 39), "Карта"))
                 orbitalMapOpen = true;
             if (DrawHudButton(new Rect(852, 23, 124, 39), "В космопорт"))
             {
@@ -85,12 +85,13 @@ namespace EternalGalaxy
         private void DrawFlightNavigator()
         {
             DrawHudCard(FlightNavigatorPanel, Aqua);
-            GUI.Label(new Rect(108, 177, 209, 25), "Маршрут · Гелиос", dialogueTitle);
-            if (DrawHudButton(new Rect(320, 176, 29, 28), "×"))
+            float top = FlightNavigatorPanel.y;
+            GUI.Label(new Rect(108, top + 9, 209, 25), "Маршрут · Гелиос", dialogueTitle);
+            if (DrawHudButton(new Rect(320, top + 8, 29, 28), "×"))
                 flightNavigatorOpen = false;
             if (flightStage == FlightStage.FreeFlight)
             {
-                var layout = new Rect(108, 214, 242, 217);
+                var layout = new Rect(108, top + 46, 242, FlightNavigatorPanel.height - 61);
                 flightNavigatorScroll = GUI.BeginScrollView(layout, flightNavigatorScroll,
                     new Rect(0, 0, 222, OrbitalDestinations.Length * 34f), false, true);
                 for (int i = 0; i < OrbitalDestinations.Length; i++)
@@ -106,12 +107,12 @@ namespace EternalGalaxy
                 return;
             }
 
-            GUI.Label(new Rect(111, 219, 224, 29), FlightTargetName(), dialogueTitle);
-            GUI.Label(new Rect(111, 257, 224, 38), FlightRouteReady
+            GUI.Label(new Rect(111, top + 51, 224, 29), FlightTargetName(), dialogueTitle);
+            GUI.Label(new Rect(111, top + 89, 224, 38), FlightRouteReady
                 ? $"{Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м до цели"
                 : "Маршрут ещё не проложен", hudCaption);
             if (flightStage == FlightStage.Survey && !surveyRouteSet &&
-                DrawHudButton(new Rect(111, 313, 237, 36), "Выбрать Селену", true))
+                DrawHudButton(new Rect(111, top + 145, 237, 36), "Выбрать Селену", true))
                 SelectOrbitalDestination(MoonIndex);
         }
 

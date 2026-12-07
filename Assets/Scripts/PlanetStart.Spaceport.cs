@@ -26,7 +26,7 @@ namespace EternalGalaxy
             for (int i = 0; i < 3; i++)
                 AddCargoCrate(port, new Vector3(5.5f, 0.06f, -2.35f + i * 1.18f), 90);
             AddEdenSite(port, SpaceportArrival - port.position, SpaceportId, "Космопорт", "Рэй · диспетчер космопорта",
-                "Наземный терминал рейсов к станции «Меридиан». Вылеты Академии ВКС на «Кадете» бесплатны.",
+                "Бесплатные рейсы на «Кадете» к станции «Меридиан».",
                 false, Alloy);
             AddEdenRoad(outpost, new Vector2(3.2f, -15.75f), new Vector2(11.9f, -15.75f));
         }

@@ -271,7 +271,7 @@ namespace EternalGalaxy
             GUI.Label(new Rect(36, 63, 249, 20), "Пристыкован · Ангар 01", hudCaption);
 
             DrawHudCard(new Rect(721, 23, 255, 337), Aqua);
-            GUI.Label(new Rect(735, 37, 227, 26), "Станция «Меридиан»", dialogueTitle);
+            GUI.Label(new Rect(735, 37, 227, 26), "«Меридиан»", dialogueTitle);
             GUI.Label(new Rect(735, 69, 227, 24), "Логистический терминал", hudCaption);
             if (DrawHudButton(new Rect(735, 108, 227, 40), "Отстыковаться", true))
             {
