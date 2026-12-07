@@ -121,11 +121,16 @@ namespace EternalGalaxy
             var resident = new GameObject(name).transform;
             resident.SetParent(outpost, false);
             resident.localPosition = position;
-            var model = new ColonistAppearance(resident, female, outfit, Color.white, colonyShader);
-            model.Root.localRotation = Quaternion.Euler(0, place == Place.Mira ? 14 : -18, 0);
-            model.UpdatePose(position.y, 0f);
-            residents.Add(model);
+            AddSettlementResident(resident, female, outfit, place == Place.Mira ? 14 : -18);
             sites.Add(new Site(place, name, "Поговорить", resident, 2.05f));
+        }
+
+        private void AddSettlementResident(Transform resident, bool female, Color outfit, float heading = 0)
+        {
+            var model = new ColonistAppearance(resident, female, outfit, Color.white, colonyShader);
+            model.Root.localRotation = Quaternion.Euler(0, heading, 0);
+            model.UpdatePose(resident.position.y, 0f);
+            residents.Add(model);
         }
 
         private void BuildWetland(Transform outpost)
@@ -194,6 +199,12 @@ namespace EternalGalaxy
 
         private void Interact()
         {
+            if (edenOpen != null || edenMapOpen)
+            {
+                edenOpen = null;
+                edenMapOpen = false;
+                return;
+            }
             if (activeDialogue != null)
             {
                 var finished = activeDialogue;
@@ -203,7 +214,7 @@ namespace EternalGalaxy
             }
 
             Site site = NearestSite(false, InteractionRange);
-            if (site == null)
+            if (UseEdenService(site, true, out _) || site == null)
                 return;
             activeDialogue = quests.Open(site.Place);
             if (quests.HasSample(site.Place))
@@ -242,6 +253,16 @@ namespace EternalGalaxy
             GUI.Label(new Rect(40, 54, 296, 23), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
             GUI.Label(new Rect(40, 81, 294, 45), quests.Instruction, dialogueText);
 
+            if (edenOpen != null)
+            {
+                DrawEdenService();
+                return;
+            }
+            if (edenMapOpen)
+            {
+                DrawEdenMap();
+                return;
+            }
             if (activeDialogue != null)
             {
                 FillPanel(new Rect(272, 291, 695, 168), Ink);
@@ -252,22 +273,30 @@ namespace EternalGalaxy
                 return;
             }
 
-            Site target = NearestSite(true, float.PositiveInfinity);
-            if (target != null)
+            if (edenDestination != null)
             {
-                DrawObjectiveCompass(target);
-                DrawSiteLabel(target, area, scale);
+                DrawObjectiveCompass(edenDestination.Name, edenDestination.Anchor.position);
+                DrawSiteLabel(edenDestination.Name, edenDestination.Anchor.position + Vector3.up * 2.15f, area, scale);
+            }
+            else if (NearestSite(true, float.PositiveInfinity) is { } target)
+            {
+                DrawObjectiveCompass(target.Name, target.Anchor.position);
+                DrawSiteLabel(target.Name, target.Anchor.position + Vector3.up * target.LabelHeight, area, scale);
             }
 
             for (int i = 0; i < Directions.Length; i++)
                 GUI.Box(Directions[i], Arrows[i], button);
 
+            if (GUI.Button(EdenMapButton, "Карта колонии", button))
+                edenMapOpen = true;
             Site nearby = NearestSite(false, InteractionRange);
-            if (nearby != null && GUI.Button(InteractionButton, $"{nearby.Verb} · {nearby.Name}", button))
+            bool service = UseEdenService(nearby, false, out string serviceName);
+            string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
+            if (action != null && GUI.Button(InteractionButton, action, button))
                 Interact();
         }
 
-        private void DrawObjectiveCompass(Site target)
+        private void DrawObjectiveCompass(string name, Vector3 position)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
@@ -294,7 +323,7 @@ namespace EternalGalaxy
                 DrawCompassLine(center + axis * 22f, center + axis * 25f, 1f, compassCardinal.normal.textColor);
             }
 
-            Vector3 offset = target.Anchor.position - walker.transform.position;
+            Vector3 offset = position - walker.transform.position;
             var horizontal = new Vector2(offset.x, offset.z);
             FillPanel(new Rect(center.x - 2, center.y - 2, 4, 4), Signal);
             if (horizontal.sqrMagnitude > 0.04f)
@@ -308,7 +337,7 @@ namespace EternalGalaxy
                 DrawCompassLine(wings + across * 5, tip, 2.5f, Signal);
                 DrawCompassLine(wings - across * 5, tip, 2.5f, Signal);
             }
-            GUI.Label(new Rect(799, 36, 166, 42), target.Name, dialogueTitle);
+            GUI.Label(new Rect(799, 36, 166, 42), name, dialogueTitle);
             GUI.Label(new Rect(800, 77, 165, 21), $"{horizontal.magnitude:0} м", hudCaption);
         }
 
@@ -322,9 +351,9 @@ namespace EternalGalaxy
             GUI.matrix = previous;
         }
 
-        private void DrawSiteLabel(Site target, Rect area, float scale)
+        private void DrawSiteLabel(string name, Vector3 position, Rect area, float scale)
         {
-            Vector3 projected = view.WorldToScreenPoint(target.Anchor.position + Vector3.up * target.LabelHeight);
+            Vector3 projected = view.WorldToScreenPoint(position);
             if (projected.z <= 0)
                 return;
             float x = (projected.x - area.x) / scale;
@@ -333,7 +362,7 @@ namespace EternalGalaxy
                 return;
             var marker = new Rect(x - 89, y - 25, 178, 31);
             if (!CompassPanel.Overlaps(marker))
-                GUI.Box(marker, target.Name, siteLabel);
+                GUI.Box(marker, name, siteLabel);
         }
 
         private static GUIStyle HudStyle(int size, FontStyle weight, Color color)

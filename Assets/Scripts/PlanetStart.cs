@@ -87,6 +87,7 @@ namespace EternalGalaxy
             BuildWorkshop(outpost);
             BuildRelay(outpost);
             BuildSettlement(outpost);
+            BuildEdenDistricts(outpost);
         }
 
         private void Spawn()
@@ -115,7 +116,7 @@ namespace EternalGalaxy
 
             if (Input.GetKeyDown(KeyCode.E))
                 Interact();
-            if (activeDialogue != null)
+            if (activeDialogue != null || edenOpen != null || edenMapOpen)
             {
                 lookFinger = -1;
                 mouseLooking = false;
@@ -194,7 +195,8 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) =>
             TouchDirection(point) == Vector2.zero
-            && (!InteractionButton.Contains(point) || NearestSite(false, InteractionRange) == null);
+            && !EdenMapButton.Contains(point)
+            && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private void RotateView(Vector2 delta)
         {
@@ -336,6 +338,7 @@ namespace EternalGalaxy
                 return;
             }
             creator.Apply(character);
+            worldCharacterId = character.id;
             Spawn();
         }
 

@@ -84,6 +84,43 @@ namespace EternalGalaxy
         }
 
         [Serializable]
+        internal sealed class EdenState
+        {
+            public long revision;
+            public long credits;
+            public bool permit;
+            public int ore;
+            public int alloy;
+            public int remainingQuota;
+            public int quarry;
+            public int oreStock;
+            public int alloyStock;
+            public int buyOre;
+            public int sellOre;
+            public int buyAlloy;
+            public int sellAlloy;
+            public int permitFee;
+            public int refineryFee;
+            public int salesLevy;
+        }
+
+        [Serializable]
+        private sealed class EdenReply
+        {
+            public EdenState state;
+            public string error;
+        }
+
+        [Serializable]
+        internal sealed class EdenOrder
+        {
+            public string site;
+            public string action;
+            public long revision;
+            public int price;
+        }
+
+        [Serializable]
         private sealed class ErrorReply
         {
             public string error;
@@ -216,6 +253,21 @@ namespace EternalGalaxy
                 complete(JsonUtility.FromJson<Character>(request.downloadHandler.text));
             else
                 failure(Explain(request));
+        }
+
+        public static IEnumerator Eden(string characterId, EdenOrder order, Action<EdenState, string> complete)
+        {
+            string path = "/characters/" + characterId + "/new-eden";
+            using var request = Request(order == null ? "GET" : "POST", path,
+                order == null ? null : JsonUtility.ToJson(order));
+            yield return request.SendWebRequest();
+            string text = request.downloadHandler.text;
+            EdenReply reply = !string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? JsonUtility.FromJson<EdenReply>(text) : null;
+            if (reply?.state != null)
+                complete(reply.state, reply.error);
+            else
+                complete(null, Explain(request));
         }
 
         private static string Explain(UnityWebRequest request)
