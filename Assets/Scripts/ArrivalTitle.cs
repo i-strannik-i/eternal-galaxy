@@ -42,6 +42,7 @@ namespace EternalGalaxy
         private string discoveryFailure;
         private GUIStyle connectionMessage;
         private GUIStyle connectionHeading;
+        private GUIStyle serverAddressLabel;
         private int pinAttempts;
         private int pairingGeneration;
         private string checkedServerCode;
@@ -382,11 +383,16 @@ namespace EternalGalaxy
                         signInStatus = null;
                         StartCoroutine(FindLanServer());
                     }
+                    serverAddressLabel ??= new GUIStyle(caption)
+                    {
+                        wordWrap = false,
+                        alignment = TextAnchor.MiddleLeft
+                    };
                     for (int i = 0; i < Mathf.Min(count, 3); i++)
                     {
                         string server = foundServers[i];
                         if (ArrivalServer.TryParseLanCode(server, out string address, out _) &&
-                            GUI.Button(new Rect(56 + i * 139, 376, 137, 29), new System.Uri(address).Authority, caption))
+                            GUI.Button(new Rect(56 + i * 168, 376, 166, 29), new System.Uri(address).Authority, serverAddressLabel))
                             StartCoroutine(RequestPin(server));
                     }
                     return;

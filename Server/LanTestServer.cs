@@ -14,6 +14,7 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
     private const int DiscoveryPort = 47777;
     private const string DiscoveryHeader = "ETERNAL-GALAXY/1 ";
     private const string EmulatorDiscoveryHeader = "ETERNAL-GALAXY/EMU/1 ";
+    private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
     private byte[] Fingerprint => certificate.GetCertHash(HashAlgorithmName.SHA256);
     public string StorePath => Path.Combine(dataPath, "players.json");
     public string CodePageUrl => $"http://127.0.0.1:{codePagePort}/client/pair/desktop";
@@ -35,10 +36,13 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
         string dataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "EternalGalaxy", "LanTestServer");
         Directory.CreateDirectory(dataPath);
-        X509Certificate2 certificate = LoadCertificate(Path.Combine(dataPath, "server.pfx"));
+        string certificatePath = Path.Combine(dataPath, "server.pfx");
         string identityPath = Path.Combine(dataPath, "server-identity.pfx");
+        if (!File.Exists(identityPath) && File.Exists(certificatePath))
+            File.Copy(certificatePath, identityPath);
+        X509Certificate2 certificate = LoadCertificate(certificatePath, address);
         if (!File.Exists(identityPath))
-            File.Copy(Path.Combine(dataPath, "server.pfx"), identityPath);
+            File.Copy(certificatePath, identityPath);
         X509Certificate2 identity = X509CertificateLoader.LoadPkcs12FromFile(identityPath, null, X509KeyStorageFlags.UserKeySet);
         builder.WebHost.ConfigureKestrel(options =>
         {
@@ -84,7 +88,7 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
                     !emulator && !OnSubnet(request.RemoteEndPoint.Address, address, subnet))
                     continue;
 
-                string authority = emulator ? $"10.0.2.2:{emulatorPort}" : $"{address}:{port}";
+                string authority = emulator ? $"{EmulatorHost}:{emulatorPort}" : $"{address}:{port}";
                 logger.LogDebug("Wi-Fi discovery reply to {Peer} for {Authority}", request.RemoteEndPoint.Address, authority);
                 string code = $"{authority}#{Convert.ToBase64String(fingerprint)}";
                 byte[] response = Encoding.ASCII.GetBytes(signed ? LanServerProof.Create(message, code, identity) : $"{message} {code}");
@@ -143,12 +147,15 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
             (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) || (octets[0] == 192 && octets[1] == 168));
     }
 
-    private static X509Certificate2 LoadCertificate(string path)
+    private static X509Certificate2 LoadCertificate(string path, IPAddress address)
     {
         if (File.Exists(path))
         {
             var saved = X509CertificateLoader.LoadPkcs12FromFile(path, null, X509KeyStorageFlags.UserKeySet);
-            if (saved.NotAfter > DateTime.Now.AddDays(1))
+            if (saved.HasPrivateKey && saved.NotBefore <= DateTime.Now &&
+                saved.NotAfter > DateTime.Now.AddDays(1) &&
+                saved.MatchesHostname(address.ToString(), allowCommonName: false) &&
+                saved.MatchesHostname(EmulatorHost.ToString(), allowCommonName: false))
                 return saved;
             saved.Dispose();
         }
@@ -161,6 +168,8 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new("1.3.6.1.5.5.7.3.1") }, true));
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName("eternal-galaxy.test");
+        names.AddIpAddress(address);
+        names.AddIpAddress(EmulatorHost);
         request.CertificateExtensions.Add(names.Build());
         using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddYears(1));
         byte[] bytes = created.Export(X509ContentType.Pfx);
