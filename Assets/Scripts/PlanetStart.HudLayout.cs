@@ -8,10 +8,32 @@ namespace EternalGalaxy
         private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 110, 300, 333));
         private readonly HudPlacement eskinPlacement = new HudPlacement("eskin", new Rect(24, 208, 64, 64));
 
+        private void UpdateHudPlacementBounds(Rect layout, float scale)
+        {
+            Rect bounds = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+            compassPlacement.SetBounds(bounds);
+            mapPlacement.SetBounds(bounds);
+            eskinPlacement.SetBounds(bounds);
+        }
+
+        private static Rect HudDragBounds(Rect safeArea, float screenHeight, Rect layout, float scale)
+        {
+            const float edgePadding = 3f;
+            return Rect.MinMaxRect(
+                (safeArea.xMin - layout.x) / scale + edgePadding,
+                (screenHeight - safeArea.yMax - layout.y) / scale + edgePadding,
+                (safeArea.xMax - layout.x) / scale - edgePadding,
+                (screenHeight - safeArea.yMin - layout.y) / scale - edgePadding);
+        }
+
         private sealed class HudPlacement
         {
             private readonly string key;
+            private readonly int controlHint;
+            private Rect bounds;
+            private Vector2 preferredPosition;
             private Vector2 grab;
+            private Vector2 pressPosition;
             private bool dragging;
             private bool moved;
             public Rect Area { get; private set; }
@@ -19,20 +41,35 @@ namespace EternalGalaxy
             public HudPlacement(string name, Rect initial)
             {
                 key = "new-eden.hud." + name;
+                controlHint = key.GetHashCode();
+                preferredPosition = initial.position;
                 Area = initial;
             }
 
-            public void Load() => Move(new Vector2(PlayerPrefs.GetFloat(key + ".x", Area.x),
-                PlayerPrefs.GetFloat(key + ".y", Area.y)));
+            public void Load()
+            {
+                preferredPosition = new Vector2(PlayerPrefs.GetFloat(key + ".x", preferredPosition.x),
+                    PlayerPrefs.GetFloat(key + ".y", preferredPosition.y));
+                Move(preferredPosition);
+            }
+
+            public void SetBounds(Rect value)
+            {
+                if (bounds.Equals(value))
+                    return;
+                bounds = value;
+                Move(dragging ? Area.position : preferredPosition);
+            }
 
             public bool Drag(Rect handle)
             {
-                int control = GUIUtility.GetControlID(FocusType.Passive);
+                int control = GUIUtility.GetControlID(controlHint, FocusType.Passive);
                 Event input = Event.current;
                 if (input.type == EventType.MouseDown && input.button == 0 && handle.Contains(input.mousePosition))
                 {
                     dragging = true;
                     moved = false;
+                    pressPosition = input.mousePosition;
                     grab = input.mousePosition - Area.position;
                     GUIUtility.hotControl = control;
                     input.Use();
@@ -60,7 +97,7 @@ namespace EternalGalaxy
             private void UpdatePosition(Vector2 mouse)
             {
                 Vector2 target = mouse - grab;
-                moved |= (target - Area.position).sqrMagnitude >= 25f;
+                moved |= (mouse - pressPosition).sqrMagnitude >= 25f;
                 if (moved)
                     Move(target);
             }
@@ -68,8 +105,8 @@ namespace EternalGalaxy
             private void Move(Vector2 position)
             {
                 var area = Area;
-                area.position = new Vector2(Mathf.Clamp(position.x, 8, 992 - area.width),
-                    Mathf.Clamp(position.y, 8, 472 - area.height));
+                area.position = new Vector2(Mathf.Clamp(position.x, bounds.xMin, bounds.xMax - area.width),
+                    Mathf.Clamp(position.y, bounds.yMin, bounds.yMax - area.height));
                 Area = area;
             }
 
@@ -80,8 +117,9 @@ namespace EternalGalaxy
                 dragging = false;
                 if (!moved)
                     return;
-                PlayerPrefs.SetFloat(key + ".x", Area.x);
-                PlayerPrefs.SetFloat(key + ".y", Area.y);
+                preferredPosition = Area.position;
+                PlayerPrefs.SetFloat(key + ".x", preferredPosition.x);
+                PlayerPrefs.SetFloat(key + ".y", preferredPosition.y);
                 PlayerPrefs.Save();
             }
         }

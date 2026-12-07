@@ -235,6 +235,7 @@ namespace EternalGalaxy
                 return;
             }
 
+            HandleEskin();
             DrawHudCard(new Rect(24, 23, 366, 113), DialogueBrass);
             string title = flightStage == FlightStage.FreeFlight ? "Гелиос · Свободный полёт" : LessonNames[(int)flightStage];
             GUI.Label(new Rect(36, 34, 340, 26), title, dialogueTitle);

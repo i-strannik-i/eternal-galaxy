@@ -296,6 +296,7 @@ namespace EternalGalaxy
                 return;
             }
 
+            HandleEskin();
             DrawHudCard(QuestPanel);
             GUI.Label(new Rect(36, 30, 254, 24), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
             GUI.Label(new Rect(36, 56, 254, 39), quests.Instruction, dialogueText);
@@ -319,7 +320,6 @@ namespace EternalGalaxy
 
         private void DrawChatAndEskin()
         {
-            HandleEskin();
             Matrix4x4 chatMatrix = GUI.matrix;
             GUI.matrix *= Matrix4x4.Translate(new Vector3(ChatOffset, 0, 0));
             DrawWorldChat();
@@ -394,7 +394,7 @@ namespace EternalGalaxy
 
         private void DrawObjectiveCompass(string name, Vector3 position)
         {
-            if (compassPlacement.Drag(chatOpen && ChatPanel.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
+            if (compassPlacement.Drag(chatOpen && ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
                 edenMapOpen = true;
             if (Event.current.type != EventType.Repaint)
                 return;

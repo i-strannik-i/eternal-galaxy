@@ -57,6 +57,8 @@ namespace EternalGalaxy
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Input.simulateMouseWithTouches = true;
             Application.targetFrameRate = 60;
+            Rect layout = InterfaceArea(out float scale);
+            UpdateHudPlacementBounds(layout, scale);
             compassPlacement.Load();
             mapPlacement.Load();
             eskinPlacement.Load();
@@ -334,6 +336,7 @@ namespace EternalGalaxy
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 22 };
             Rect area = InterfaceArea(out float scale);
+            UpdateHudPlacementBounds(area, scale);
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(area.x, area.y, 0), Quaternion.identity,
                 new Vector3(scale, scale, 1));
