@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/ArrivalTitle.unity
+    guid: 40213b3f8a544a34a7138e365e2d490b
+  - enabled: 1
     path: Assets/Scenes/PlanetStart.unity
     guid: 10656a0f79834369a08dbdc9b3b06b4e
   m_configObjects: {}
