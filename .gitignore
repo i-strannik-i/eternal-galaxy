@@ -18,5 +18,7 @@
 /Server/App_Data/
 /Assets/Resources/Arrival/ServerEndpoint.txt
 /Assets/Resources/Arrival/ServerEndpoint.txt.meta
+/Assets/Resources/Arrival/LocalServerCertificateSha256.txt
+/Assets/Resources/Arrival/LocalServerCertificateSha256.txt.meta
 /App_Data/
 !/Server/EternalGalaxy.Server.csproj

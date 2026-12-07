@@ -1,5 +1,9 @@
 using System;
 using System.Collections;
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+#endif
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -10,6 +14,9 @@ namespace EternalGalaxy
     {
         private static string endpoint;
         private static string token;
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private static string localCertificateHash;
+#endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
         private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(endpoint);
@@ -25,6 +32,10 @@ namespace EternalGalaxy
                     endpoint = Uri.TryCreate(configured, UriKind.Absolute, out Uri uri) &&
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+                    if (endpoint.Length > 0 && uri.Host == "10.0.2.2")
+                        localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
+#endif
                 }
                 return endpoint.Length > 0;
             }
@@ -235,6 +246,10 @@ namespace EternalGalaxy
                 timeout = 15,
                 redirectLimit = 0
             };
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!string.IsNullOrEmpty(localCertificateHash))
+                request.certificateHandler = new LocalCertificate(localCertificateHash);
+#endif
             if (json != null)
             {
                 request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
@@ -244,5 +259,30 @@ namespace EternalGalaxy
                 request.SetRequestHeader("Authorization", "Bearer " + token);
             return request;
         }
+
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private sealed class LocalCertificate : CertificateHandler
+        {
+            private readonly string expectedHash;
+
+            public LocalCertificate(string expectedHash) => this.expectedHash = expectedHash;
+
+            protected override bool ValidateCertificate(byte[] certificateData)
+            {
+                try
+                {
+                    using var certificate = new X509Certificate2(certificateData);
+                    using var sha256 = SHA256.Create();
+                    string actualHash = Convert.ToBase64String(sha256.ComputeHash(certificate.RawData));
+                    return DateTime.Now >= certificate.NotBefore && DateTime.Now <= certificate.NotAfter &&
+                        string.Equals(actualHash, expectedHash, StringComparison.Ordinal);
+                }
+                catch (CryptographicException)
+                {
+                    return false;
+                }
+            }
+        }
+#endif
     }
 }
