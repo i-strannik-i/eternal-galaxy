@@ -31,6 +31,7 @@ namespace EternalGalaxy
         private bool autoShowServer = true;
         private bool autoLanSignIn;
         private string bundledLanServer;
+        private string bundledLanTls;
         private float nextDiscovery;
         private System.Collections.Generic.List<string> foundServers;
         private string pendingServer;
@@ -73,7 +74,17 @@ namespace EternalGalaxy
             }
             shade.Apply(false, true);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            bundledLanServer = Resources.Load<TextAsset>("Arrival/TrustedLanServer")?.text.Trim();
+            string[] bundledCodes = Resources.Load<TextAsset>("Arrival/TrustedLanServer")?.text.Split(
+                new[] { '\r', '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
+            if (bundledCodes != null && bundledCodes.Length > 0)
+            {
+                bundledLanServer = bundledCodes[0].Trim();
+                if (bundledCodes.Length > 1 &&
+                    ArrivalServer.TryParseLanCode(bundledLanServer, out string identityAddress, out _) &&
+                    ArrivalServer.TryParseLanCode(bundledCodes[1].Trim(), out string tlsAddress, out _) &&
+                    identityAddress == tlsAddress)
+                    bundledLanTls = bundledCodes[1].Trim();
+            }
             if (showServerEntryOnLoad)
             {
                 showServerEntryOnLoad = false;
@@ -241,7 +252,8 @@ namespace EternalGalaxy
             System.Collections.Generic.Dictionary<string, string> verified = null;
             ArrivalServer.TryParseLanCode(bundledLanServer, out _, out string bundledIdentity);
             string[] identities = { ArrivalServer.LanIdentity, bundledIdentity };
-            yield return ArrivalLanDiscovery.Find(identities, (result, proofs) =>
+            string[] trust = { ArrivalServer.LanCode, bundledLanServer };
+            yield return ArrivalLanDiscovery.Find(identities, trust, (result, proofs) =>
             {
                 matches = result;
                 verified = proofs;
@@ -250,11 +262,12 @@ namespace EternalGalaxy
             if (!opening && !signingIn && generation == pairingGeneration && pendingServer == null)
             {
                 var tried = new System.Collections.Generic.HashSet<string>();
-                string[] trust = { ArrivalServer.LanCode, bundledLanServer };
                 bool knowsServer = false;
                 foreach (string candidate in verified.Keys)
                     tried.Add(candidate);
                 var candidates = new System.Collections.Generic.List<string>(verified.Keys);
+                if (bundledLanTls != null && tried.Add(bundledLanTls))
+                    candidates.Add(bundledLanTls);
                 foreach (string known in trust)
                 {
                     if (!ArrivalServer.TryParseLanCode(known, out _, out string trustedHash))
@@ -276,6 +289,8 @@ namespace EternalGalaxy
                         yield break;
                     }
                     verified.TryGetValue(candidate, out string identity);
+                    if (identity == null && candidate == bundledLanTls)
+                        identity = bundledIdentity;
                     if (!reachable || !ArrivalServer.UseLanCode(candidate, identity))
                         continue;
                     serverEntry = false;
@@ -512,6 +527,11 @@ namespace EternalGalaxy
             if (!ArrivalServer.Configured)
             {
                 OpenServerEntry();
+                return;
+            }
+            if (discovering && ArrivalServer.LanCode.Length > 0)
+            {
+                signInStatus = "Проверяем сертификат сервера…";
                 return;
             }
 #endif

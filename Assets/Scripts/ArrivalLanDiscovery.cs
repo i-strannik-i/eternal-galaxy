@@ -15,7 +15,8 @@ namespace EternalGalaxy
         private const int DiscoveryPort = 47777;
         private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
 
-        public static IEnumerator Find(IEnumerable<string> trustedIdentities, Action<List<string>, Dictionary<string, string>> complete)
+        public static IEnumerator Find(IEnumerable<string> trustedIdentities, IEnumerable<string> knownCodes,
+            Action<List<string>, Dictionary<string, string>> complete)
         {
             var matches = new List<string>();
             var verified = new Dictionary<string, string>();
@@ -29,11 +30,21 @@ namespace EternalGalaxy
             byte[] proofPacket = Encoding.ASCII.GetBytes(proofQuery);
             byte[] emulatorProofPacket = Encoding.ASCII.GetBytes(emulatorProofQuery);
             List<IPAddress> broadcasts = GetBroadcastAddresses();
+            var knownHosts = new HashSet<IPAddress>();
+            foreach (string code in knownCodes)
+                if (ArrivalServer.TryParseLanCode(code, out string address, out _) &&
+                    IPAddress.TryParse(new Uri(address).Host, out IPAddress host) && !host.Equals(EmulatorHost))
+                    knownHosts.Add(host);
             using var socket = new UdpClient(AddressFamily.InterNetwork);
             socket.EnableBroadcast = true;
             float start = Time.realtimeSinceStartup;
             for (int attempt = 0; attempt < 2; attempt++)
             {
+                foreach (IPAddress host in knownHosts)
+                {
+                    try { socket.Send(proofPacket, proofPacket.Length, new IPEndPoint(host, DiscoveryPort)); }
+                    catch (SocketException) { }
+                }
                 foreach (IPAddress broadcast in broadcasts)
                 {
                     try
