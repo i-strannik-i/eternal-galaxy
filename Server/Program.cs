@@ -116,7 +116,30 @@ app.MapGet("/characters/{id:guid}", (Guid id, HttpContext context, AccountStore 
     return character is null ? Results.NotFound() : Results.Ok(character);
 });
 
+app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, AccountStore store) =>
+    EdenResponse(id, context, store, null));
+app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
+    EdenResponse(id, context, store, order));
+
 app.Run();
+
+static IResult EdenResponse(Guid id, HttpContext context, AccountStore store, EdenOrder? order)
+{
+    var now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.Eden(owner, id, now, order);
+    if (state is null)
+        return Results.NotFound(new { error });
+    return error is null
+        ? Results.Ok(new { state })
+        : Results.Json(new { error, state }, statusCode: error switch
+        {
+            "protected-area" or "permit-required" => 403,
+            "invalid-action" => 400,
+            _ => 409
+        });
+}
 
 static string? Bearer(HttpContext context)
 {

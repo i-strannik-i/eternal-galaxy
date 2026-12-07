@@ -142,6 +142,33 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             return Read().Characters.Where(x => x.Account == account).Select(x => x.Character).ToArray();
     }
 
+    internal (EdenSnapshot? State, string? Error) Eden(Guid account, Guid character, DateTimeOffset now,
+        EdenOrder? order = null)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+
+            EdenCitizen citizen = data.EdenCitizens.TryGetValue(character, out var saved) ? saved : new();
+            NewEdenEconomy.Advance(data.EdenDistrict, citizen, now);
+            if (order is null)
+                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), null);
+            if (order.Revision != citizen.Revision)
+                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), "state-changed");
+
+            string? error = NewEdenEconomy.Apply(data.EdenDistrict, citizen, order);
+            if (error is null)
+            {
+                citizen.Revision++;
+                data.EdenCitizens[character] = citizen;
+                Write(data);
+            }
+            return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), error);
+        }
+    }
+
     internal (Character? Result, string? Error) Create(Guid account, CharacterDraft draft)
     {
         if (draft.Complexion is < 0 or > 2 || draft.Uniform is < 0 or > 2 || draft.Background is < 0 or > 2)
@@ -193,5 +220,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public Dictionary<string, AlphaAccount> AlphaAccounts { get; set; } = new(StringComparer.Ordinal);
         public Dictionary<string, SessionRecord> Sessions { get; set; } = new(StringComparer.Ordinal);
         public List<CharacterRecord> Characters { get; set; } = [];
+        public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
+        public EdenDistrict EdenDistrict { get; set; } = new();
     }
 }
