@@ -14,7 +14,7 @@ namespace EternalGalaxy
         private const string RoutePreference = "new-eden.show-route";
         private const float MarkerSpacing = 1.12f;
         private static readonly Rect EskinButton = new Rect(24, 208, 64, 64);
-        private static readonly Rect EskinPanel = new Rect(99, 174, 245, 139);
+        private static readonly Rect EskinPanel = new Rect(99, 163, 245, 136);
 
         private NavMeshPath groundPath;
         private readonly List<Vector3> routePoints = new List<Vector3>(256);
@@ -214,18 +214,18 @@ namespace EternalGalaxy
                 return;
 
             DrawHudCard(EskinPanel, Aqua);
-            GUI.Label(new Rect(111, 184, 160, 25), "Навигатор EGO", dialogueTitle);
-            if (DrawHudButton(new Rect(304, 183, 28, 27), "×"))
+            GUI.Label(new Rect(111, 173, 190, 25), "Навигатор EGO", dialogueTitle);
+            if (DrawHudButton(new Rect(304, 172, 28, 27), "×"))
                 eskinOpen = false;
             bool hasGoal = TryNavigationGoal(out _, out string name, out _);
-            GUI.Label(new Rect(111, 214, 221, 23), hasGoal ? name : "Нет активной цели", dialogueText);
+            GUI.Label(new Rect(111, 203, 221, 23), hasGoal ? name : "Нет активной цели", dialogueText);
             string status = !hasGoal ? "Выберите место на карте."
                 : goalNearby ? "Цель рядом"
                 : !showRoute ? "Маршрут скрыт"
                 : groundBake != null ? "Строю карту района…"
                 : routeFound ? $"{routeDistance:0} м по маршруту" : "Проход не найден";
-            GUI.Label(new Rect(111, 240, 221, 21), status, hudCaption);
-            if (DrawHudButton(new Rect(111, 269, 221, 32), showRoute ? "Скрыть маршрут" : "Показать маршрут"))
+            GUI.Label(new Rect(111, 229, 221, 21), status, hudCaption);
+            if (DrawHudButton(new Rect(111, 258, 221, 32), showRoute ? "Скрыть маршрут" : "Показать маршрут"))
             {
                 showRoute = !showRoute;
                 PlayerPrefs.SetInt(RoutePreference, showRoute ? 1 : 0);
