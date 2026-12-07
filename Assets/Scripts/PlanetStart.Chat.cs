@@ -7,13 +7,11 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private const float ChatContentX = 174f;
-        private static readonly Rect ChatPanel = new Rect(24, 111, 541, 339);
-        private static readonly Rect ChatTimeline = new Rect(ChatContentX, 156, 374, 240);
-        private float ChatOffset => eskinPlacement.Area.Overlaps(ChatPanel)
-            ? Mathf.Clamp(eskinPlacement.Area.xMax + 8f - ChatPanel.x, 0f, 976f - ChatPanel.xMax)
-            : 0f;
-        private Rect ChatHitArea => new Rect(ChatPanel.position + new Vector2(ChatOffset, 0), ChatPanel.size);
+        private const float ChatContentX = 139f;
+        private const float ChatComposerY = 218f;
+        private const float ChatHeaderButtonsWidth = 147f;
+        private static readonly Rect ChatTimeline = new Rect(ChatContentX, 43, 298, 166);
+        private Rect ChatHitArea => chatPlacement.Area;
         private static readonly string[] ChatChannels = { "system", "local", "rookies" };
         private const int ChatLimit = 240;
         private const string ChatInput = "new-eden-chat-input";
@@ -111,11 +109,12 @@ namespace EternalGalaxy
             if (Input.touchCount == 0)
                 chatScrollFinger = -1;
             Rect area = InterfaceArea(out float scale);
+            var scrollArea = new Rect(ChatHitArea.position + ChatTimeline.position, ChatTimeline.size);
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
                 if (touch.phase == TouchPhase.Began && chatScrollFinger < 0 &&
-                    ChatTimeline.Contains(InterfacePoint(touch.position, area, scale)))
+                    scrollArea.Contains(InterfacePoint(touch.position, area, scale)))
                     chatScrollFinger = touch.fingerId;
                 if (touch.fingerId != chatScrollFinger)
                     continue;
@@ -135,6 +134,7 @@ namespace EternalGalaxy
             chatFollow = true;
             if (open)
                 return;
+            chatScrollFinger = -1;
             chatTyping = false;
             if (chatKeyboard != null)
                 chatKeyboard.active = false;
@@ -151,24 +151,34 @@ namespace EternalGalaxy
             chatSender ??= new GUIStyle(hudCaption) { fontSize = 13, richText = false, wordWrap = false };
             chatPreviewText ??= new GUIStyle(chatText) { wordWrap = false, clipping = TextClipping.Clip };
             chatInputStyle ??= new GUIStyle(GUI.skin.textField) { fontSize = 16, richText = false };
-            DrawHudCard(ChatPanel, Aqua);
-            GUI.Label(new Rect(36, 119, 123, 32), "Каналы", dialogueTitle);
-            GUI.Label(new Rect(ChatContentX + 3, 119, 310, 32), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
-            if (DrawHudButton(new Rect(ChatPanel.xMax - 47, 118, 32, 30), "×"))
+            Rect panel = chatPlacement.Area;
+            chatPlacement.Drag(new Rect(panel.x, panel.y, panel.width - ChatHeaderButtonsWidth, 40));
+            GUI.BeginGroup(chatPlacement.Area);
+            DrawChatContents();
+            GUI.EndGroup();
+        }
+
+        private void DrawChatContents()
+        {
+            Vector2 size = chatPlacement.Area.size;
+            DrawHudCard(new Rect(Vector2.zero, size), Aqua);
+            GUI.Label(new Rect(12, 6, 116, 30), "Каналы", dialogueTitle);
+            GUI.Label(new Rect(ChatContentX, 6, 160, 30), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
+            if (DrawHudButton(new Rect(size.x - 39, 7, 27, 28), "×"))
             {
                 SetChatOpen(false);
                 return;
             }
-            if (DrawHudButton(new Rect(ChatPanel.xMax - 178, 118, 123, 30), "Навигатор"))
+            if (DrawHudButton(new Rect(size.x - 147, 7, 103, 28), "Навигатор"))
             {
                 SetChatOpen(false);
                 eskinOpen = true;
                 return;
             }
 
-            FillPanel(new Rect(ChatContentX - 10, 155, 1, 278), HudRule);
+            FillPanel(new Rect(ChatContentX - 8, 41, 1, size.y - 53), HudRule);
             for (int i = 0; i < ChatChannels.Length; i++)
-                if (DrawHudButton(new Rect(35, 158 + 36 * i, 123, 31), ChannelName(ChatChannels[i]), i == chatChannel))
+                if (DrawHudButton(new Rect(11, 43 + 32 * i, 114, 28), ChannelName(ChatChannels[i]), i == chatChannel))
                 {
                     chatChannel = i;
                     chatFollow = true;
@@ -183,7 +193,7 @@ namespace EternalGalaxy
         private void DrawChatTimeline()
         {
             string channel = ChatChannels[chatChannel];
-            const float width = 352f;
+            float width = ChatTimeline.width - 18;
             float height = 0;
             foreach (ArrivalServer.ChatMessage entry in chatLog)
                 if (chatChannel == 0 || entry.channel == channel)
@@ -191,7 +201,9 @@ namespace EternalGalaxy
 
             if (height <= 0f)
             {
-                GUI.Label(new Rect(ChatTimeline.x + 5, ChatTimeline.y + 8, 350, 28), "Сообщений пока нет", chatText);
+                chatScrollLimit = 0;
+                chatScroll = Vector2.zero;
+                GUI.Label(new Rect(ChatTimeline.x + 5, ChatTimeline.y + 8, width, 28), "Сообщений пока нет", chatText);
                 return;
             }
 
@@ -222,13 +234,13 @@ namespace EternalGalaxy
             if (chatChannel == 0 || !chatAvailable)
             {
                 chatTyping = false;
-                GUI.Label(new Rect(ChatContentX, 406, 367, 30), chatChannel == 0 ? "Общая лента колонии" :
-                    "Канал доступен после подключения к серверу.", chatSender);
+                GUI.Label(new Rect(ChatContentX, ChatComposerY, 298, 28), chatChannel == 0 ? "Общая лента колонии" :
+                    "Подключитесь к серверу для чата.", chatSender);
                 return;
             }
 
             bool mobile = Application.isMobilePlatform;
-            var field = new Rect(ChatContentX, 403, mobile ? 211 : 267, 33);
+            var field = new Rect(ChatContentX, ChatComposerY, mobile ? 151 : 200, 28);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !chatSending;
             GUI.SetNextControlName(ChatInput);
@@ -236,13 +248,13 @@ namespace EternalGalaxy
                 chatDraft = GUI.TextField(field, chatDraft, ChatLimit, chatInputStyle);
             else
                 GUI.Label(field, chatDraft, chatPreviewText);
-            if (mobile && DrawHudButton(new Rect(field.xMax + 5, 403, 51, 33), "Ввод"))
+            if (mobile && DrawHudButton(new Rect(field.xMax + 5, ChatComposerY, 44, 28), "Ввод"))
             {
                 chatKeyboard = TouchScreenKeyboard.Open(chatDraft, TouchScreenKeyboardType.Default,
                     false, false, false, false, "Сообщение", ChatLimit);
             }
             chatTyping = chatKeyboard != null || GUI.GetNameOfFocusedControl() == ChatInput;
-            bool submit = DrawHudButton(new Rect(ChatContentX + 274, 403, 100, 33), "Отправить", primary: true);
+            bool submit = DrawHudButton(new Rect(ChatContentX + 205, ChatComposerY, 93, 28), "Отправить", primary: true);
             Event input = Event.current;
             if (chatTyping && input.type == EventType.KeyDown && input.keyCode is KeyCode.Return or KeyCode.KeypadEnter)
             {
@@ -253,7 +265,7 @@ namespace EternalGalaxy
             if (submit && !chatSending && !string.IsNullOrWhiteSpace(chatDraft))
                 PostChatMessage();
             if (!string.IsNullOrEmpty(chatStatus))
-                GUI.Label(new Rect(ChatContentX, 433, 365, 17), chatStatus, chatSender);
+                GUI.Label(new Rect(ChatContentX, ChatComposerY + 28, 298, 17), chatStatus, chatSender);
         }
 
         private void PostChatMessage()

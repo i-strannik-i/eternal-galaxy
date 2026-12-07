@@ -17,6 +17,7 @@ namespace EternalGalaxy
         };
         private float nextWeatherUpdate;
         private int colonyMinutes;
+        private string colonyDayPhase;
         private ColonyWeather weather;
         private GameObject rain;
         private Mesh rainMesh;
@@ -48,6 +49,7 @@ namespace EternalGalaxy
 
             float angle = (day - 0.25f) * 2f * Mathf.PI;
             Vector3 direction = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle) * 0.82f, Mathf.Sin(angle) * 0.57f).normalized;
+            colonyDayPhase = DayPhase(direction.y, colonyMinutes);
             float light = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.23f, direction.y));
             float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y)) * (1f - cloud * 0.75f);
             float warmth = 1f - Mathf.InverseLerp(0f, 0.48f, Mathf.Abs(direction.y));
@@ -94,17 +96,22 @@ namespace EternalGalaxy
             _ => 0.009f
         };
 
-        private string WeatherCaption()
+        private static string DayPhase(float sunElevation, int localMinutes)
         {
-            string condition = weather switch
-            {
-                ColonyWeather.Rain => "дождь",
-                ColonyWeather.Fog => "туман",
-                ColonyWeather.Cloudy => "облачно",
-                _ => "ясно"
-            };
-            return $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00} · {condition}";
+            if (sunElevation < -0.10f)
+                return "ночь";
+            if (sunElevation > 0.10f)
+                return "день";
+            return localMinutes < 720 ? "рассвет" : "закат";
         }
+
+        private string WeatherCaption() => weather switch
+        {
+            ColonyWeather.Rain => "дождь",
+            ColonyWeather.Fog => "туман",
+            ColonyWeather.Cloudy => "облачно",
+            _ => "ясно"
+        };
 
         private void DrawRain()
         {

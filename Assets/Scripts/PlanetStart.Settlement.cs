@@ -12,7 +12,8 @@ namespace EternalGalaxy
         private static readonly Color PlantBlue = new Color32(54, 185, 225, 255);
         private static readonly Color Trunk = new Color32(108, 78, 70, 255);
         private static readonly Color Leaf = new Color32(67, 117, 88, 255);
-        private static readonly Rect QuestPanel = new Rect(24, 21, 278, 82);
+        private string deviceClock;
+        private float nextDeviceClockRefresh;
         private static readonly Rect InteractionButton = new Rect(578, 415, 224, 41);
         private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
         private static readonly Color HudRule = new Color32(59, 87, 100, 255);
@@ -297,16 +298,18 @@ namespace EternalGalaxy
             }
 
             HandleEskin();
-            DrawHudCard(QuestPanel);
-            GUI.Label(new Rect(36, 30, 254, 24), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
-            GUI.Label(new Rect(36, 56, 254, 39), quests.Instruction, dialogueText);
-            DrawHudCard(new Rect(24, 108, 146, 25));
-            GUI.Label(new Rect(34, 109, 128, 22), WeatherCaption(), hudCaption);
+            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
+            Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
+            DrawHudCard(questPanel);
+            GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
+                quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
+            GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), quests.Instruction, dialogueText);
+            DrawSettlementClock(safe);
 
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
             DrawObjectiveCompass(goalName, hasGoal ? goal.position : walker.transform.position);
             if (hasGoal)
-                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale);
+                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, questPanel);
 
             DrawJoystick();
 
@@ -318,12 +321,39 @@ namespace EternalGalaxy
                 Interact();
         }
 
+        private void DrawSettlementClock(Rect safe)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
+            {
+                deviceClock = "Время устройства · " + System.DateTime.Now.ToString("HH:mm",
+                    System.Globalization.CultureInfo.InvariantCulture);
+                nextDeviceClockRefresh = Time.unscaledTime + 1f;
+            }
+            Rect card = SettlementClockArea(safe, eskinPlacement.Area, compassPlacement.Area);
+            DrawHudCard(card);
+            GUI.Label(new Rect(card.x + 10, card.y + 5, card.width - 20, 20), deviceClock, hudSmall);
+            GUI.Label(new Rect(card.x + 10, card.y + 25, card.width - 20, 20),
+                $"Новая Эдем · {colonyMinutes / 60:00}:{colonyMinutes % 60:00} · {colonyDayPhase}", hudCaption);
+            GUI.Label(new Rect(card.x + 10, card.y + 45, card.width - 20, 20), $"Погода · {WeatherCaption()}", hudSmall);
+        }
+
+        private static Rect SettlementClockArea(Rect safe, Rect eskin, Rect compass)
+        {
+            var card = new Rect(safe.xMin + 12, safe.yMin + 12, 240, 70);
+            Rect first = eskin.xMin <= compass.xMin ? eskin : compass;
+            Rect second = eskin.xMin <= compass.xMin ? compass : eskin;
+            if (card.Overlaps(first))
+                card.x = first.xMax + 8;
+            if (card.Overlaps(second))
+                card.x = second.xMax + 8;
+            return card;
+        }
+
         private void DrawChatAndEskin()
         {
-            Matrix4x4 chatMatrix = GUI.matrix;
-            GUI.matrix *= Matrix4x4.Translate(new Vector3(ChatOffset, 0, 0));
             DrawWorldChat();
-            GUI.matrix = chatMatrix;
             DrawEskin();
         }
 
@@ -452,7 +482,7 @@ namespace EternalGalaxy
             GUI.matrix = previous;
         }
 
-        private void DrawSiteLabel(string name, Vector3 position, Rect area, float scale)
+        private void DrawSiteLabel(string name, Vector3 position, Rect area, float scale, Rect questPanel)
         {
             Vector3 projected = view.WorldToScreenPoint(position);
             if (projected.z <= 0)
@@ -463,7 +493,7 @@ namespace EternalGalaxy
                 return;
             float width = Mathf.Max(60f, hudSiteName.CalcSize(new GUIContent(name)).x + 20f);
             var marker = new Rect(x - width * 0.5f, y - 23, width, 24);
-            if (!compassPlacement.Area.Overlaps(marker) && !QuestPanel.Overlaps(marker))
+            if (!compassPlacement.Area.Overlaps(marker) && !questPanel.Overlaps(marker))
             {
                 FillPanel(marker, HudSurface);
                 GUI.Label(marker, name, hudSiteName);

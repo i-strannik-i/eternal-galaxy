@@ -69,6 +69,7 @@ namespace EternalGalaxy
             compassPlacement.Load();
             mapPlacement.Load();
             eskinPlacement.Load();
+            chatPlacement.Load();
             colonyShader = Resources.Load<Shader>("Colony/ColonySurface");
             surface = new Material(colonyShader);
             groundTexture = Resources.Load<Texture2D>("Colony/Ground");
