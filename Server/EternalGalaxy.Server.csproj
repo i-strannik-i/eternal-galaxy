@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Remove="App_Data/**;updates/**;**/*.local.json" />
+    <Compile Include="../Assets/Scripts/LanPairingCode.cs" Link="LanPairingCode.cs" />
   </ItemGroup>
 </Project>

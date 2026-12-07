@@ -328,6 +328,61 @@ namespace EternalGalaxy
         }
 
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+        [Serializable] private sealed class PairStart { public string commitment; }
+        [Serializable] private sealed class PairChallenge { public string id; public string serverNonce; }
+        [Serializable] private sealed class PairFinish { public string id; public string clientNonce; }
+
+        public static IEnumerator PairWithServer(string server, Action<string> complete)
+        {
+            if (!TryParseLanCode(server, out string address, out string hash))
+            {
+                complete(null);
+                yield break;
+            }
+            var clientNonce = new byte[LanPairingCode.NonceLength];
+            using (var random = RandomNumberGenerator.Create())
+                random.GetBytes(clientNonce);
+
+            var startBody = new PairStart { commitment = Convert.ToBase64String(LanPairingCode.Hash(clientNonce)) };
+            using var start = PairRequest(address, hash, "/start", JsonUtility.ToJson(startBody));
+            yield return start.SendWebRequest();
+            if (start.result != UnityWebRequest.Result.Success || start.downloadHandler.data.Length > 512)
+            {
+                complete(null);
+                yield break;
+            }
+            PairChallenge challenge = null;
+            try { challenge = JsonUtility.FromJson<PairChallenge>(start.downloadHandler.text); }
+            catch (ArgumentException) { }
+            var serverNonce = new byte[LanPairingCode.NonceLength];
+            if (challenge?.id == null || !Guid.TryParseExact(challenge.id, "N", out _) ||
+                challenge.serverNonce == null || !Convert.TryFromBase64String(challenge.serverNonce, serverNonce, out int size) ||
+                size != serverNonce.Length)
+            {
+                complete(null);
+                yield break;
+            }
+            var finishBody = new PairFinish { id = challenge.id, clientNonce = Convert.ToBase64String(clientNonce) };
+            using var finish = PairRequest(address, hash, "/finish", JsonUtility.ToJson(finishBody));
+            yield return finish.SendWebRequest();
+            complete(finish.result == UnityWebRequest.Result.Success && finish.responseCode == 204
+                ? LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)) : null);
+        }
+
+        private static UnityWebRequest PairRequest(string address, string hash, string suffix, string body)
+        {
+            var request = new UnityWebRequest(address + "/client/pair" + suffix, "POST")
+            {
+                downloadHandler = new DownloadHandlerBuffer(),
+                uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body)),
+                certificateHandler = new LocalCertificate(hash),
+                timeout = 5,
+                redirectLimit = 0
+            };
+            request.SetRequestHeader("Content-Type", "application/json");
+            return request;
+        }
+
         public static bool UseLanCode(string code)
         {
             code = code.Trim();

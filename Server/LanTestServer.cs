@@ -6,13 +6,15 @@ using System.Text;
 
 namespace EternalGalaxy.Server;
 
-internal sealed class LanTestServer(IPAddress address, int port, X509Certificate2 certificate, string dataPath)
+internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, X509Certificate2 certificate, string dataPath)
     : IDisposable
 {
     private const int DiscoveryPort = 47777;
     private const string DiscoveryHeader = "ETERNAL-GALAXY/1 ";
     private byte[] Fingerprint => certificate.GetCertHash(HashAlgorithmName.SHA256);
     public string StorePath => Path.Combine(dataPath, "players.json");
+    public string CodePageUrl => $"http://127.0.0.1:{codePagePort}/client/pair/desktop";
+    public void MapPairing(WebApplication app) => new LanPairing(Fingerprint).Map(app);
 
     public static LanTestServer? Configure(WebApplicationBuilder builder)
     {
@@ -25,20 +27,25 @@ internal sealed class LanTestServer(IPAddress address, int port, X509Certificate
             throw new InvalidOperationException("Lan:Listen must be a private IPv4 address on this computer.");
 
         int port = builder.Configuration.GetValue("Lan:Port", 7187);
+        int codePagePort = builder.Configuration.GetValue("Lan:CodePagePort", 8767);
         string dataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "EternalGalaxy", "LanTestServer");
         Directory.CreateDirectory(dataPath);
         X509Certificate2 certificate = LoadCertificate(Path.Combine(dataPath, "server.pfx"));
-        builder.WebHost.ConfigureKestrel(options => options.Listen(address, port, listener => listener.UseHttps(certificate)));
-        return new LanTestServer(address, port, certificate, dataPath);
+        builder.WebHost.ConfigureKestrel(options =>
+        {
+            options.Listen(address, port, listener => listener.UseHttps(certificate));
+            options.Listen(IPAddress.Loopback, codePagePort);
+        });
+        return new LanTestServer(address, port, codePagePort, certificate, dataPath);
     }
 
     public void PrintConnectionCode()
     {
         Console.OutputEncoding = Encoding.UTF8;
-        string fingerprint = Convert.ToBase64String(Fingerprint);
-        Console.WriteLine($"\nКод для кнопки «Сервер по Wi-Fi» в Eternal Galaxy\n{address}:{port}#{fingerprint}\n");
-        Console.WriteLine($"Код проверки найденного сервера: {Convert.ToHexString(Fingerprint.AsSpan(0, 8))}");
+        Console.WriteLine($"\nСервер Eternal Galaxy · {address}:{port}");
+        Console.WriteLine("Четыре цифры появятся здесь, когда телефон найдёт сервер и запросит подключение.");
+        Console.WriteLine(CodePageUrl + "\n");
     }
 
     public async Task DiscoverAsync(ILogger logger, CancellationToken stopping)

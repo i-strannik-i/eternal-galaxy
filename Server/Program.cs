@@ -38,8 +38,17 @@ if (lan is not null)
     {
         lan.PrintConnectionCode();
         _ = lan.DiscoverAsync(app.Logger, app.Lifetime.ApplicationStopping);
+        if (builder.Configuration.GetValue<bool>("Lan:OpenCodePage"))
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(lan.CodePageUrl) { UseShellExecute = true }); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                app.Logger.LogWarning("Open the pairing page manually at {Url}.", lan.CodePageUrl);
+            }
+        }
     });
     AndroidUpdates.Map(app);
+    lan.MapPairing(app);
 }
 app.UseForwardedHeaders();
 app.Use(async (context, next) =>
@@ -48,7 +57,9 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     bool localDevelopment = app.Environment.IsDevelopment() && context.Connection.RemoteIpAddress is { } address
         && System.Net.IPAddress.IsLoopback(address);
-    if (!context.Request.IsHttps && !localDevelopment && context.Request.Path != "/health")
+    bool localPairingDisplay = lan is not null && context.Connection.RemoteIpAddress is { } peer &&
+        System.Net.IPAddress.IsLoopback(peer) && context.Request.Path == "/client/pair/desktop";
+    if (!context.Request.IsHttps && !localDevelopment && !localPairingDisplay && context.Request.Path != "/health")
     {
         context.Response.StatusCode = 400;
         return;

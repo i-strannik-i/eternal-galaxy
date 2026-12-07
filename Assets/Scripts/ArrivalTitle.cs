@@ -26,9 +26,17 @@ namespace EternalGalaxy
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private static bool showServerEntryOnLoad;
         private bool serverEntry;
-        private string serverCode;
         private bool discovering;
-        private string discoveredCode;
+        private bool autoShowServer = true;
+        private float nextDiscovery;
+        private System.Collections.Generic.List<string> foundServers;
+        private string pendingServer;
+        private string expectedPin;
+        private string enteredPin = "";
+        private float pinExpires;
+        private bool requestingPin;
+        private int pinAttempts;
+        private int pairingGeneration;
         private string checkedServerCode;
         private bool updateReady;
 #endif
@@ -73,6 +81,11 @@ namespace EternalGalaxy
 
         private void Update()
         {
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            if (!discovering && !opening && !signingIn && !nicknameEntry && !updateReady && pendingServer == null &&
+                (serverEntry || !ArrivalServer.Configured && autoShowServer) && Time.realtimeSinceStartup >= nextDiscovery)
+                StartCoroutine(FindLanServer());
+#endif
             PollEntryControls();
         }
 
@@ -122,9 +135,11 @@ namespace EternalGalaxy
                 if (keyboard != null && keyboard.status != TouchScreenKeyboard.Status.Visible)
                 {
                     if (keyboard.status == TouchScreenKeyboard.Status.Done)
-                        serverCode = keyboard.text.Trim();
+                        enteredPin = keyboard.text;
                     keyboard = null;
                 }
+                else if (keyboard == null && Input.GetKeyDown(KeyCode.Return) && expectedPin != null)
+                    ConfirmPin();
                 return;
             }
 #endif
@@ -177,9 +192,9 @@ namespace EternalGalaxy
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private void OpenServerEntry()
         {
-            serverCode = ArrivalServer.LanCode;
             signInStatus = null;
             serverEntry = true;
+            autoShowServer = true;
             if (!discovering)
                 StartCoroutine(FindLanServer());
         }
@@ -211,86 +226,159 @@ namespace EternalGalaxy
         private System.Collections.IEnumerator FindLanServer()
         {
             discovering = true;
-            discoveredCode = null;
             yield return ArrivalLanDiscovery.Find(matches =>
             {
+                foundServers = matches;
+                if (opening || signingIn)
+                    return;
                 if (ArrivalServer.TryParseLanCode(ArrivalServer.LanCode, out _, out string trustedHash))
                 {
                     foreach (string match in matches)
                     {
                         if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash)
                         {
-                            if (match != ArrivalServer.LanCode && !signingIn && !opening)
+                            if (match != ArrivalServer.LanCode)
                                 ArrivalServer.UseLanCode(match);
+                            if (serverEntry && pendingServer == null)
+                            {
+                                serverEntry = false;
+                                BeginEntry();
+                            }
                             return;
                         }
                     }
                 }
-                if (matches.Count == 1)
-                {
-                    discoveredCode = matches[0];
-                    if (!serverEntry && !ArrivalServer.Configured && !opening && keyboard == null)
-                    {
-                        serverCode = "";
-                        serverEntry = true;
-                    }
-                }
-                else if (serverEntry && keyboard == null)
-                    signInStatus = matches.Count == 0 ? "Сервер не найден. Можно ввести полный код." :
-                        "Найдено несколько серверов. Введите код нужного.";
+                if (matches.Count == 0 || !serverEntry && (!autoShowServer || ArrivalServer.Configured))
+                    return;
+
+                serverEntry = true;
+                if (matches.Count == 1 && pendingServer == null)
+                    StartCoroutine(RequestPin(matches[0]));
             });
             discovering = false;
+            nextDiscovery = Time.realtimeSinceStartup + 3f;
+        }
+
+        private System.Collections.IEnumerator RequestPin(string server)
+        {
+            int generation = ++pairingGeneration;
+            requestingPin = true;
+            pendingServer = server;
+            enteredPin = "";
+            expectedPin = null;
+            pinAttempts = 0;
+            signInStatus = null;
+            yield return ArrivalServer.PairWithServer(server, pin =>
+            {
+                if (generation != pairingGeneration)
+                    return;
+                requestingPin = false;
+                expectedPin = pin;
+                pinExpires = Time.realtimeSinceStartup + 120f;
+                if (pin == null)
+                    signInStatus = "Сервер не выдал код. Проверьте версию сервера на ПК.";
+            });
         }
 
         private void DrawServerEntry()
         {
-            if (discoveredCode != null && keyboard == null &&
-                ArrivalServer.TryParseLanCode(discoveredCode, out string address, out string hash))
-            {
-                string fingerprint = System.BitConverter.ToString(System.Convert.FromBase64String(hash), 0, 8).Replace("-", "");
-                GUI.Label(new Rect(56, 290, 515, 30), "Найден сервер · " + new System.Uri(address).Authority, caption);
-                GUI.Label(new Rect(56, 320, 515, 30), "Сверьте код в окне сервера · " + fingerprint, caption);
-                var trust = new Rect(56, 365, 193, 42);
-                Fill(trust, Accent);
-                if (GUI.Button(trust, "Код совпадает", action))
-                    ConnectLan(discoveredCode);
-                if (GUI.Button(new Rect(258, 365, 145, 42), "Ввести код", caption))
-                    discoveredCode = null;
-                if (GUI.Button(new Rect(414, 365, 82, 42), "Назад", caption))
-                    serverEntry = false;
-                return;
-            }
-
-            GUI.Label(new Rect(56, 292, 515, 30), discovering ? "Ищем сервер по Wi-Fi…" : "Вставьте код из окна сервера", caption);
-            var field = new Rect(56, 325, 468, 43);
-            Fill(field, new Color32(33, 54, 65, 255));
-            GUI.Label(new Rect(67, 325, 447, 43), string.IsNullOrEmpty(serverCode) ? "Код сервера" : serverCode, caption);
-            if (keyboard == null && GUI.Button(field, "", GUIStyle.none))
-                keyboard = TouchScreenKeyboard.Open(serverCode, TouchScreenKeyboardType.ASCIICapable,
-                    false, false, false, false, "Код сервера", 96);
-
-            var connect = new Rect(56, 382, 185, 42);
-            Fill(connect, Accent);
-            if (keyboard == null && GUI.Button(connect, "Подключиться", action))
-                ConnectLan(serverCode);
-            if (keyboard == null && GUI.Button(new Rect(252, 382, 105, 42), "Вставить", caption))
-                serverCode = GUIUtility.systemCopyBuffer.Trim();
-            if (keyboard == null && GUI.Button(new Rect(375, 382, 90, 42), "Назад", caption))
+            var back = new Rect(473, 409, 73, 36);
+            if (keyboard == null && GUI.Button(back, "Назад", caption))
             {
                 serverEntry = false;
+                autoShowServer = false;
+                requestingPin = false;
+                pendingServer = null;
+                expectedPin = null;
+                pairingGeneration++;
                 signInStatus = null;
-            }
-            if (!string.IsNullOrEmpty(signInStatus))
-                GUI.Label(new Rect(56, 426, 515, 30), signInStatus, caption);
-        }
-
-        private void ConnectLan(string code)
-        {
-            if (!ArrivalServer.UseLanCode(code ?? ""))
-            {
-                signInStatus = "Проверьте код из окна сервера.";
                 return;
             }
+
+            if (pendingServer == null)
+            {
+                int count = foundServers?.Count ?? 0;
+                GUI.Label(new Rect(56, 294, 520, 28), count > 1 ? "Выберите сервер" : "Поиск сервера по Wi-Fi", caption);
+                if (count > 1)
+                {
+                    for (int i = 0; i < Mathf.Min(count, 3); i++)
+                    {
+                        string server = foundServers[i];
+                        if (ArrivalServer.TryParseLanCode(server, out string address, out _) &&
+                            GUI.Button(new Rect(56, 325 + i * 31, 325, 29), new System.Uri(address).Authority, caption))
+                            StartCoroutine(RequestPin(server));
+                    }
+                }
+                else
+                {
+                    GUI.Label(new Rect(56, 327, 555, 38), "Запустите сервер на ПК в той же сети Wi-Fi.", caption);
+                    if (PrimaryServerButton(new Rect(56, 379, 195, 43), "Найти сервер") && !discovering)
+                        StartCoroutine(FindLanServer());
+                }
+                return;
+            }
+
+            if (requestingPin)
+            {
+                GUI.Label(new Rect(56, 300, 510, 34), "Запрашиваем код на компьютере…", caption);
+                return;
+            }
+            if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
+            {
+                GUI.Label(new Rect(56, 292, 565, 36), signInStatus ?? "Запросите новый код.", caption);
+                if (PrimaryServerButton(new Rect(56, 348, 195, 43), "Новый код"))
+                    StartCoroutine(RequestPin(pendingServer));
+                return;
+            }
+
+            GUI.Label(new Rect(56, 292, 510, 33), "Введите 4 цифры со страницы сервера на ПК", caption);
+            for (int i = 0; i < 4; i++)
+            {
+                var cell = new Rect(56 + i * 45, 332, 39, 43);
+                Fill(cell, new Color32(33, 54, 65, 255));
+                GUI.Label(new Rect(cell.x + 12, cell.y, 26, 43),
+                    i < enteredPin.Length ? enteredPin[i].ToString() : "·", nameInput);
+            }
+            if (keyboard == null && GUI.Button(new Rect(56, 332, 174, 43), "", GUIStyle.none))
+                keyboard = TouchScreenKeyboard.Open(enteredPin, TouchScreenKeyboardType.NumberPad,
+                    false, false, false, false, "4 цифры", 4);
+            if (keyboard == null && PrimaryServerButton(new Rect(56, 382, 193, 42), "Подключиться"))
+                ConfirmPin();
+            if (!string.IsNullOrEmpty(signInStatus))
+                GUI.Label(new Rect(56, 429, 400, 30), signInStatus, caption);
+        }
+
+        private bool PrimaryServerButton(Rect area, string text)
+        {
+            Fill(area, Accent);
+            return GUI.Button(area, text, action);
+        }
+
+        private void ConfirmPin()
+        {
+            if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
+                return;
+            if (enteredPin.Length != 4)
+            {
+                signInStatus = "Введите четыре цифры.";
+                return;
+            }
+            if (!string.Equals(enteredPin, expectedPin, System.StringComparison.Ordinal))
+            {
+                enteredPin = "";
+                if (++pinAttempts >= 3)
+                {
+                    expectedPin = null;
+                    signInStatus = "Запросите новый код.";
+                }
+                else
+                    signInStatus = "Код не совпал. Проверьте страницу на ПК.";
+                return;
+            }
+            if (!ArrivalServer.UseLanCode(pendingServer))
+                return;
+            expectedPin = null;
+            pendingServer = null;
             serverEntry = false;
             BeginEntry();
         }

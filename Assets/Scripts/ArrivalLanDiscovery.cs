@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
@@ -18,14 +19,17 @@ namespace EternalGalaxy
             var matches = new List<string>();
             string query = "ETERNAL-GALAXY/1 " + Guid.NewGuid().ToString("N");
             byte[] packet = Encoding.ASCII.GetBytes(query);
-            var broadcast = new IPEndPoint(IPAddress.Broadcast, DiscoveryPort);
+            List<IPAddress> broadcasts = GetBroadcastAddresses();
             using var socket = new UdpClient(AddressFamily.InterNetwork);
             socket.EnableBroadcast = true;
             float start = Time.realtimeSinceStartup;
             for (int attempt = 0; attempt < 2; attempt++)
             {
-                try { socket.Send(packet, packet.Length, broadcast); }
-                catch (SocketException) { break; }
+                foreach (IPAddress broadcast in broadcasts)
+                {
+                    try { socket.Send(packet, packet.Length, new IPEndPoint(broadcast, DiscoveryPort)); }
+                    catch (SocketException) { }
+                }
                 while (Time.realtimeSinceStartup - start < (attempt + 1) * 0.8f)
                 {
                     for (int received = 0; received < 8; received++)
@@ -53,6 +57,33 @@ namespace EternalGalaxy
                 }
             }
             complete(matches);
+        }
+
+        private static List<IPAddress> GetBroadcastAddresses()
+        {
+            var targets = new List<IPAddress> { IPAddress.Broadcast };
+            try
+            {
+                foreach (NetworkInterface network in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (network.OperationalStatus != OperationalStatus.Up || network.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                        continue;
+                    foreach (UnicastIPAddressInformation local in network.GetIPProperties().UnicastAddresses)
+                    {
+                        if (local.Address.AddressFamily != AddressFamily.InterNetwork || local.IPv4Mask == null)
+                            continue;
+                        byte[] address = local.Address.GetAddressBytes();
+                        byte[] mask = local.IPv4Mask.GetAddressBytes();
+                        for (int i = 0; i < address.Length; i++)
+                            address[i] = (byte)(address[i] | ~mask[i]);
+                        var broadcast = new IPAddress(address);
+                        if (!targets.Contains(broadcast))
+                            targets.Add(broadcast);
+                    }
+                }
+            }
+            catch (Exception error) when (error is NetworkInformationException or NotSupportedException or NotImplementedException) { }
+            return targets;
         }
     }
 }
