@@ -52,7 +52,7 @@ if ($OfferDownload) {
 $release | ConvertTo-Json -Compress |
     Set-Content -LiteralPath $stagingManifest -Encoding ascii
 if (Test-Path -LiteralPath $manifest) {
-    [System.IO.File]::Replace($stagingManifest, $manifest, $null)
+    [System.IO.File]::Replace($stagingManifest, $manifest, [NullString]::Value)
 } else {
     Move-Item -LiteralPath $stagingManifest -Destination $manifest
 }
