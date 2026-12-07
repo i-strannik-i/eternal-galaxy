@@ -12,8 +12,12 @@ namespace EternalGalaxy
         private static readonly Color PlantBlue = new Color32(54, 185, 225, 255);
         private static readonly Color Trunk = new Color32(108, 78, 70, 255);
         private static readonly Color Leaf = new Color32(67, 117, 88, 255);
-        private static readonly Rect CompassPanel = new Rect(691, 21, 285, 96);
-        private static readonly Rect InteractionButton = new Rect(688, 399, 289, 56);
+        private static readonly Rect QuestPanel = new Rect(24, 21, 278, 82);
+        private static readonly Rect CompassPanel = new Rect(746, 21, 230, 76);
+        private static readonly Rect InteractionButton = new Rect(752, 415, 224, 41);
+        private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
+        private static readonly Color HudRule = new Color32(59, 87, 100, 255);
+        private static readonly Color HudMuted = new Color32(181, 200, 206, 255);
         private static readonly string[] CompassDirections = { "С", "В", "Ю", "З" };
 
         private readonly SettlementQuests quests = new SettlementQuests();
@@ -23,8 +27,12 @@ namespace EternalGalaxy
         private GUIStyle dialogueText;
         private GUIStyle dialogueTitle;
         private GUIStyle hudCaption;
-        private GUIStyle siteLabel;
         private GUIStyle compassCardinal;
+        private GUIStyle compassTitle;
+        private GUIStyle hudButtonText;
+        private GUIStyle hudPrimaryText;
+        private GUIStyle hudSmall;
+        private GUIStyle hudSiteName;
 
         private sealed class Site
         {
@@ -242,16 +250,13 @@ namespace EternalGalaxy
 
         private void DrawSettlementHud(Rect area, float scale)
         {
-            dialogueTitle ??= HudStyle(22, FontStyle.Bold, Color.white);
-            dialogueText ??= HudStyle(19, FontStyle.Normal, new Color32(222, 234, 237, 255));
+            dialogueTitle ??= HudStyle(20, FontStyle.Bold, Color.white);
+            dialogueText ??= HudStyle(17, FontStyle.Normal, new Color32(222, 234, 237, 255));
             hudCaption ??= HudStyle(15, FontStyle.Normal, Aqua);
-            siteLabel ??= new GUIStyle(label) { fontSize = 17 };
-            siteLabel.normal.textColor = Aqua;
-
-            FillPanel(new Rect(24, 21, 328, 117), Ink);
-            GUI.Label(new Rect(40, 31, 296, 22), $"{creator.Nickname} · {creator.Background}", hudCaption);
-            GUI.Label(new Rect(40, 54, 296, 23), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
-            GUI.Label(new Rect(40, 81, 294, 45), quests.Instruction, dialogueText);
+            hudSmall ??= HudStyle(15, FontStyle.Normal, HudMuted);
+            hudSiteName ??= new GUIStyle(hudCaption) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            hudButtonText ??= MakeHudButtonText(Color.white);
+            hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
             if (edenOpen != null)
             {
@@ -265,13 +270,13 @@ namespace EternalGalaxy
             }
             if (activeDialogue != null)
             {
-                FillPanel(new Rect(272, 291, 695, 168), Ink);
-                GUI.Label(new Rect(293, 304, 640, 28), activeDialogue.Name, dialogueTitle);
-                GUI.Label(new Rect(293, 343, 647, 51), activeDialogue.Text, dialogueText);
-                if (GUI.Button(new Rect(665, 406, 276, 42), activeDialogue.Action, button))
-                    Interact();
+                DrawNpcDialogue();
                 return;
             }
+
+            DrawHudCard(QuestPanel);
+            GUI.Label(new Rect(36, 30, 254, 24), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
+            GUI.Label(new Rect(36, 56, 254, 39), quests.Instruction, dialogueText);
 
             if (edenDestination != null)
             {
@@ -287,12 +292,27 @@ namespace EternalGalaxy
             for (int i = 0; i < Directions.Length; i++)
                 GUI.Box(Directions[i], Arrows[i], button);
 
-            if (GUI.Button(EdenMapButton, "Карта колонии", button))
+            if (DrawHudButton(EdenMapButton, "Карта колонии"))
                 edenMapOpen = true;
             Site nearby = NearestSite(false, InteractionRange);
             bool service = UseEdenService(nearby, false, out string serviceName);
             string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
-            if (action != null && GUI.Button(InteractionButton, action, button))
+            if (action != null && DrawHudButton(InteractionButton, action, primary: true))
+                Interact();
+        }
+
+        private void DrawNpcDialogue()
+        {
+            const float width = 484f;
+            const float x = (1000f - width) * 0.5f;
+            float body = MeasureHudText(activeDialogue.Text, width - 32, dialogueText);
+            float height = 87f + body;
+            float y = 455f - height;
+            DrawHudCard(new Rect(x, y, width, height), Aqua);
+            GUI.Label(new Rect(x + 16, y + 9, width - 32, 24), activeDialogue.Name, dialogueTitle);
+            GUI.Label(new Rect(x + 16, y + 38, width - 32, body), activeDialogue.Text, dialogueText);
+            if (DrawHudButton(new Rect(x + width - 220, y + body + 46, 204, 33),
+                activeDialogue.Action, primary: true))
                 Interact();
         }
 
@@ -307,20 +327,21 @@ namespace EternalGalaxy
                 fontStyle = FontStyle.Bold,
                 wordWrap = false
             };
-            compassCardinal.normal.textColor = new Color32(181, 200, 206, 255);
-            FillPanel(CompassPanel, Ink);
-            FillPanel(new Rect(783, 35, 1, 68), new Color32(62, 86, 97, 255));
+            compassCardinal.normal.textColor = HudMuted;
+            compassTitle ??= HudStyle(17, FontStyle.Bold, Color.white);
+            DrawHudCard(CompassPanel);
+            FillPanel(new Rect(823, 32, 1, 54), HudRule);
 
-            var center = new Vector2(737, 69);
+            var center = new Vector2(785, 59);
             Vector3 forward = view.transform.forward;
             float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
             for (int i = 0; i < CompassDirections.Length; i++)
             {
                 float angle = (i * 90f - heading) * Mathf.Deg2Rad;
                 var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
-                Vector2 mark = center + axis * 33f;
+                Vector2 mark = center + axis * 25f;
                 GUI.Label(new Rect(mark.x - 10, mark.y - 10, 20, 20), CompassDirections[i], compassCardinal);
-                DrawCompassLine(center + axis * 22f, center + axis * 25f, 1f, compassCardinal.normal.textColor);
+                DrawCompassLine(center + axis * 15f, center + axis * 17f, 1f, HudMuted);
             }
 
             Vector3 offset = position - walker.transform.position;
@@ -331,14 +352,14 @@ namespace EternalGalaxy
                 float relative = Mathf.Atan2(horizontal.x, horizontal.y) - heading * Mathf.Deg2Rad;
                 var direction = new Vector2(Mathf.Sin(relative), -Mathf.Cos(relative));
                 var across = new Vector2(-direction.y, direction.x);
-                Vector2 tip = center + direction * 19;
-                Vector2 wings = tip - direction * 7;
+                Vector2 tip = center + direction * 14;
+                Vector2 wings = tip - direction * 6;
                 DrawCompassLine(center, tip, 2.5f, Signal);
                 DrawCompassLine(wings + across * 5, tip, 2.5f, Signal);
                 DrawCompassLine(wings - across * 5, tip, 2.5f, Signal);
             }
-            GUI.Label(new Rect(799, 36, 166, 42), name, dialogueTitle);
-            GUI.Label(new Rect(800, 77, 165, 21), $"{horizontal.magnitude:0} м", hudCaption);
+            GUI.Label(new Rect(834, 30, 132, 38), name, compassTitle);
+            GUI.Label(new Rect(835, 68, 128, 19), $"{horizontal.magnitude:0} м", hudCaption);
         }
 
         private static void DrawCompassLine(Vector2 from, Vector2 to, float width, Color color)
@@ -360,9 +381,50 @@ namespace EternalGalaxy
             float y = (Screen.height - projected.y - area.y) / scale;
             if (x < 100 || x > 900 || y < 94 || y > 365 || (x < 450 && y < 154))
                 return;
-            var marker = new Rect(x - 89, y - 25, 178, 31);
-            if (!CompassPanel.Overlaps(marker))
-                GUI.Box(marker, name, siteLabel);
+            float width = Mathf.Max(60f, hudSiteName.CalcSize(new GUIContent(name)).x + 20f);
+            var marker = new Rect(x - width * 0.5f, y - 23, width, 24);
+            if (!CompassPanel.Overlaps(marker) && !QuestPanel.Overlaps(marker))
+            {
+                FillPanel(marker, HudSurface);
+                GUI.Label(marker, name, hudSiteName);
+            }
+        }
+
+        private static float MeasureHudText(string text, float width, GUIStyle style) =>
+            Mathf.Ceil(style.CalcHeight(new GUIContent(text), width));
+
+        private static void DrawHudCard(Rect area, Color? accent = null)
+        {
+            FillPanel(area, HudSurface);
+            FillPanel(new Rect(area.x, area.y, area.width, accent.HasValue ? 2 : 1), accent ?? HudRule);
+        }
+
+        private bool DrawHudButton(Rect area, string title, bool primary = false)
+        {
+            bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
+            Color fill = primary
+                ? (hover ? new Color32(173, 246, 232, 255) : Aqua)
+                : (hover ? new Color32(54, 84, 101, 255) : new Color32(34, 57, 72, 255));
+            if (!GUI.enabled)
+                fill = new Color32(46, 58, 65, 255);
+            FillPanel(area, fill);
+            return GUI.Button(area, title, primary && GUI.enabled ? hudPrimaryText : hudButtonText);
+        }
+
+        private static GUIStyle MakeHudButtonText(Color color)
+        {
+            var style = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 17,
+                fontStyle = FontStyle.Bold,
+                clipping = TextClipping.Clip
+            };
+            style.normal.textColor = color;
+            style.hover.textColor = color;
+            style.active.textColor = color;
+            style.focused.textColor = color;
+            return style;
         }
 
         private static GUIStyle HudStyle(int size, FontStyle weight, Color color)
