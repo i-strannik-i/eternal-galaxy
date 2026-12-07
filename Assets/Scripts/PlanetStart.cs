@@ -11,6 +11,8 @@ namespace EternalGalaxy
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
+        private const float MinCameraZoom = 0.42f;
+        private const float MaxCameraZoom = 1.65f;
 
         private readonly CharacterCreator creator = new CharacterCreator();
         private Material surface;
@@ -32,10 +34,15 @@ namespace EternalGalaxy
         private readonly RaycastHit[] cameraHits = new RaycastHit[8];
         private Vector3 cameraPivot;
         private float cameraDistance;
+        private float desiredCameraZoom = 1f;
+        private float cameraZoom = 1f;
         private float cameraYaw;
         private float cameraTilt;
         private int lookFinger = -1;
         private int movementFinger = -1;
+        private int pinchFirstFinger = -1;
+        private int pinchSecondFinger = -1;
+        private float pinchDistance;
         private bool mouseLooking;
         private bool mouseMoving;
         private Vector2 joystickPosition;
@@ -150,6 +157,7 @@ namespace EternalGalaxy
             {
                 lookFinger = -1;
                 movementFinger = -1;
+                ResetPinch();
                 mouseLooking = false;
                 mouseMoving = false;
                 joystickPosition = Vector2.zero;
@@ -202,6 +210,13 @@ namespace EternalGalaxy
             {
                 mouseLooking = false;
                 mouseMoving = false;
+                if (pinchFirstFinger >= 0)
+                {
+                    UpdatePinch();
+                    return Vector2.zero;
+                }
+                if (TryStartPinch(area, scale))
+                    return Vector2.zero;
                 bool movementSeen = false;
                 for (int i = 0; i < Input.touchCount; i++)
                 {
@@ -234,8 +249,12 @@ namespace EternalGalaxy
 
             lookFinger = -1;
             movementFinger = -1;
+            ResetPinch();
             Vector2 pointer = Input.mousePosition;
             Vector2 pointUnderMouse = InterfacePoint(pointer, area, scale);
+            float wheel = Input.mouseScrollDelta.y;
+            if (wheel != 0f && !chatTyping && CanStartLook(pointUnderMouse))
+                ApplyCameraZoom(Mathf.Pow(0.86f, wheel));
             bool mobile = Application.isMobilePlatform;
             int lookButton = mobile ? 0 : 1;
             if (Input.GetMouseButtonDown(0))
@@ -256,6 +275,77 @@ namespace EternalGalaxy
             }
             return mouseMoving ? ReadJoystick(pointUnderMouse) : Vector2.zero;
         }
+
+        private bool TryStartPinch(Rect area, float scale)
+        {
+            Touch first = default;
+            bool foundFirst = false;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                bool available = (touch.fingerId == lookFinger && IsActiveTouch(touch))
+                    || (touch.phase == TouchPhase.Began && CanStartLook(InterfacePoint(touch.position, area, scale)));
+                if (!available)
+                    continue;
+                if (!foundFirst)
+                {
+                    first = touch;
+                    foundFirst = true;
+                    continue;
+                }
+                pinchFirstFinger = first.fingerId;
+                pinchSecondFinger = touch.fingerId;
+                pinchDistance = Vector2.Distance(first.position, touch.position);
+                lookFinger = -1;
+                movementFinger = -1;
+                return true;
+            }
+            return false;
+        }
+
+        private void UpdatePinch()
+        {
+            Vector2 first = default;
+            Vector2 second = default;
+            int active = 0;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (!IsActiveTouch(touch))
+                    continue;
+                if (touch.fingerId == pinchFirstFinger)
+                {
+                    first = touch.position;
+                    active++;
+                }
+                else if (touch.fingerId == pinchSecondFinger)
+                {
+                    second = touch.position;
+                    active++;
+                }
+            }
+            if (active == 2)
+                ApplyPinchDistance(Vector2.Distance(first, second));
+        }
+
+        private void ApplyPinchDistance(float distance)
+        {
+            if (distance > 4f && pinchDistance > 4f)
+                ApplyCameraZoom(pinchDistance / distance);
+            pinchDistance = distance;
+        }
+
+        private static bool IsActiveTouch(Touch touch) => touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled);
+
+        private void ResetPinch()
+        {
+            pinchFirstFinger = -1;
+            pinchSecondFinger = -1;
+            pinchDistance = 0;
+        }
+
+        private void ApplyCameraZoom(float factor) =>
+            desiredCameraZoom = Mathf.Clamp(desiredCameraZoom * factor, MinCameraZoom, MaxCameraZoom);
 
         private bool CanStartLook(Vector2 point) =>
             !OnJoystick(point)
@@ -314,10 +404,11 @@ namespace EternalGalaxy
             Vector3 pivot = walker.transform.position + Vector3.up * 1.46f;
             float blend = 1 - Mathf.Exp(-8f * Time.deltaTime);
             cameraPivot = instant ? pivot : Vector3.Lerp(cameraPivot, pivot, blend);
+            cameraZoom = instant ? desiredCameraZoom : Mathf.Lerp(cameraZoom, desiredCameraZoom, 1 - Mathf.Exp(-13f * Time.deltaTime));
             Quaternion yaw = Quaternion.Euler(0, cameraYaw, 0);
             Vector3 arm = yaw * Quaternion.Euler(cameraTilt, 0, 0) * LookArm;
             Vector3 back = arm.normalized;
-            float limit = arm.magnitude;
+            float limit = arm.magnitude * cameraZoom;
             int hitCount = Physics.SphereCastNonAlloc(cameraPivot, 0.25f, back, cameraHits, limit,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hitCount; i++)
