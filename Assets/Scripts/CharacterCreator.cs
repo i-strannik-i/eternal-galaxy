@@ -38,6 +38,29 @@ namespace EternalGalaxy
         public Color Skin => SkinColors[complexion];
         public float Angle { get; private set; }
 
+        public void ClearName()
+        {
+            Nickname = "";
+        }
+
+        public ArrivalServer.Character Draft() => new ArrivalServer.Character
+        {
+            name = Nickname,
+            female = Female,
+            complexion = complexion,
+            uniform = uniform,
+            background = background
+        };
+
+        public void Apply(ArrivalServer.Character character)
+        {
+            Nickname = character.name;
+            Female = character.female;
+            complexion = character.complexion;
+            uniform = character.uniform;
+            background = character.background;
+        }
+
         public bool Draw()
         {
             InitializeStyles();

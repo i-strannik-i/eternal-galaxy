@@ -1,0 +1,170 @@
+using System;
+using System.Collections;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace EternalGalaxy
+{
+    internal static class ArrivalServer
+    {
+        private static string endpoint;
+        private static string token;
+        public static bool SignedIn => !string.IsNullOrEmpty(token);
+
+        public static bool Configured
+        {
+            get
+            {
+                if (endpoint == null)
+                {
+                    string configured = Resources.Load<TextAsset>("Arrival/ServerEndpoint")?.text.Trim();
+                    endpoint = Uri.TryCreate(configured, UriKind.Absolute, out Uri uri) &&
+                        uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 &&
+                        uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
+                }
+                return endpoint.Length > 0;
+            }
+        }
+
+        [Serializable]
+        private sealed class Login
+        {
+            public string state;
+            public string pollSecret;
+            public string authorizationUrl;
+        }
+
+        [Serializable]
+        private sealed class Session
+        {
+            public string token;
+        }
+
+        [Serializable]
+        internal sealed class Character
+        {
+            public string id;
+            public string name;
+            public bool female;
+            public int complexion;
+            public int uniform;
+            public int background;
+            public string spawnPoint;
+        }
+
+        [Serializable]
+        private sealed class Roster
+        {
+            public Character[] characters;
+        }
+
+        [Serializable]
+        private sealed class ErrorReply
+        {
+            public string error;
+        }
+
+        public static IEnumerator SignIn(Action success, Action<string> status)
+        {
+            status("Подключаемся к серверу…");
+            using var start = Request("POST", "/auth/yandex/start", "{}");
+            yield return start.SendWebRequest();
+            if (start.result != UnityWebRequest.Result.Success)
+            {
+                status(start.responseCode == 503 ? "Яндекс ID ещё не настроен на сервере." : "Сервер входа недоступен.");
+                yield break;
+            }
+
+            var login = JsonUtility.FromJson<Login>(start.downloadHandler.text);
+            if (login == null || string.IsNullOrEmpty(login.state) || string.IsNullOrEmpty(login.pollSecret) ||
+                !Uri.TryCreate(login.authorizationUrl, UriKind.Absolute, out Uri url) ||
+                url.Scheme != Uri.UriSchemeHttps || url.Host != "oauth.yandex.ru")
+            {
+                status("Сервер вернул неверный адрес входа.");
+                yield break;
+            }
+            Application.OpenURL(url.AbsoluteUri);
+            status("Завершите вход в браузере и вернитесь в игру.");
+            string payload = JsonUtility.ToJson(login);
+            var until = DateTime.UtcNow.AddMinutes(5);
+            while (DateTime.UtcNow < until)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                using var finish = Request("POST", "/auth/yandex/finish", payload);
+                yield return finish.SendWebRequest();
+                if (finish.responseCode == 202)
+                    continue;
+                if (finish.result != UnityWebRequest.Result.Success)
+                {
+                    status("Вход не завершён. Попробуйте ещё раз.");
+                    yield break;
+                }
+                token = JsonUtility.FromJson<Session>(finish.downloadHandler.text)?.token;
+                if (SignedIn)
+                    success();
+                else
+                    status("Сервер не выдал игровую сессию.");
+                yield break;
+            }
+            status("Время для входа истекло.");
+        }
+
+        public static IEnumerator List(Action<Character[]> complete, Action<string> failure)
+        {
+            using var request = Request("GET", "/characters", null);
+            yield return request.SendWebRequest();
+            if (request.result == UnityWebRequest.Result.Success)
+                complete(JsonUtility.FromJson<Roster>(request.downloadHandler.text)?.characters ?? Array.Empty<Character>());
+            else
+                failure(Explain(request));
+        }
+
+        public static IEnumerator Save(Character draft, Action<Character> complete, Action<string> failure)
+        {
+            using var request = Request("POST", "/characters", JsonUtility.ToJson(draft));
+            yield return request.SendWebRequest();
+            if (request.result == UnityWebRequest.Result.Success)
+                complete(JsonUtility.FromJson<Character>(request.downloadHandler.text));
+            else
+                failure(Explain(request));
+        }
+
+        private static string Explain(UnityWebRequest request)
+        {
+            if (request.responseCode == 401)
+            {
+                token = null;
+                return "Сессия истекла. Вернитесь на главный экран.";
+            }
+            string text = request.downloadHandler.text;
+            string error = !string.IsNullOrWhiteSpace(text) && text.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? JsonUtility.FromJson<ErrorReply>(text)?.error : null;
+            return error switch
+            {
+                "reserved-name" => "Это имя закреплено за другим аккаунтом.",
+                "name-taken" => "Это имя уже занято.",
+                "invalid-name" => "Используйте одно или два слова и цифры в конце.",
+                _ => "Запрос не выполнен. Попробуйте ещё раз."
+            };
+        }
+
+        private static UnityWebRequest Request(string method, string path, string json)
+        {
+            var request = new UnityWebRequest(endpoint + path, method)
+            {
+                downloadHandler = new DownloadHandlerBuffer(),
+                timeout = 15,
+                redirectLimit = 0
+            };
+            if (json != null)
+            {
+                request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json));
+                request.SetRequestHeader("Content-Type", "application/json");
+            }
+            if (SignedIn)
+                request.SetRequestHeader("Authorization", "Bearer " + token);
+            return request;
+        }
+    }
+}

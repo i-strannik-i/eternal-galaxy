@@ -24,6 +24,11 @@ namespace EternalGalaxy
         private ColonistAppearance appearance;
         private Transform previewAnchor;
         private bool previewFemale;
+        private bool creating;
+        private bool waitingForServer;
+        private string rosterMessage;
+        private Vector2 rosterScroll;
+        private ArrivalServer.Character[] roster;
         private Camera view;
         private CharacterController walker;
         private float fallSpeed;
@@ -52,6 +57,14 @@ namespace EternalGalaxy
             view.transform.position = previewAnchor.position + new Vector3(-1.48f, 1.24f, -2.95f);
             view.transform.LookAt(previewAnchor.position + new Vector3(-1.48f, 0.94f, 0));
             RefreshPreview();
+            if (ArrivalServer.Configured)
+            {
+                creator.ClearName();
+                if (ArrivalServer.SignedIn)
+                    LoadRoster();
+                else
+                    rosterMessage = "Войдите через Яндекс ID.";
+            }
         }
 
         private void BuildOutpost()
@@ -212,13 +225,94 @@ namespace EternalGalaxy
 
             if (walker == null)
             {
-                if (creator.Draw())
-                    Spawn();
+                DrawCharacterEntry();
             }
             else
                 DrawSettlementHud(area, scale);
 
             GUI.matrix = previous;
+        }
+
+        private void LoadRoster()
+        {
+            waitingForServer = true;
+            rosterMessage = "Загружаем персонажей…";
+            StartCoroutine(ArrivalServer.List(characters =>
+            {
+                waitingForServer = false;
+                roster = characters;
+                creating = characters.Length == 0;
+                rosterMessage = null;
+            }, ShowServerError));
+        }
+
+        private void ShowServerError(string message)
+        {
+            waitingForServer = false;
+            rosterMessage = message;
+        }
+
+        private void DrawCharacterEntry()
+        {
+            if (!ArrivalServer.Configured)
+            {
+                if (creator.Draw())
+                    Spawn();
+                return;
+            }
+
+            if (creating && ArrivalServer.SignedIn)
+            {
+                bool wasEnabled = GUI.enabled;
+                GUI.enabled = wasEnabled && !waitingForServer;
+                if (creator.Draw())
+                {
+                    waitingForServer = true;
+                    rosterMessage = "Сохраняем персонажа…";
+                    StartCoroutine(ArrivalServer.Save(creator.Draft(), EnterCharacter, ShowServerError));
+                }
+                GUI.enabled = wasEnabled;
+                if (!string.IsNullOrEmpty(rosterMessage))
+                    GUI.Box(new Rect(520, 315, 448, 49), rosterMessage, label);
+                return;
+            }
+
+            GUI.Box(new Rect(20, 42, 460, 386), "", label);
+            GUI.Label(new Rect(46, 60, 410, 42), "Ваши персонажи", label);
+            if (roster != null && ArrivalServer.SignedIn)
+            {
+                rosterScroll = GUI.BeginScrollView(new Rect(46, 117, 409, 224), rosterScroll,
+                    new Rect(0, 0, 389, Mathf.Max(224, roster.Length * 53)));
+                for (int i = 0; i < roster.Length; i++)
+                {
+                    if (GUI.Button(new Rect(0, i * 53, 378, 46), roster[i].name, button))
+                        EnterCharacter(roster[i]);
+                }
+                GUI.EndScrollView();
+                if (GUI.Button(new Rect(46, 356, 409, 51), "Создать персонажа", button))
+                    creating = true;
+            }
+            else
+            {
+                GUI.Box(new Rect(46, 126, 409, 62), rosterMessage ?? "", label);
+                if (!waitingForServer && ArrivalServer.SignedIn &&
+                    GUI.Button(new Rect(46, 210, 409, 51), "Повторить", button))
+                    LoadRoster();
+                if (!waitingForServer && GUI.Button(new Rect(46, 280, 409, 51), "На главный экран", button))
+                    UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("ArrivalTitle");
+            }
+        }
+
+        private void EnterCharacter(ArrivalServer.Character character)
+        {
+            waitingForServer = false;
+            if (character == null || character.spawnPoint != "new-eden-arrivals")
+            {
+                rosterMessage = "Сервер не подтвердил точку высадки.";
+                return;
+            }
+            creator.Apply(character);
+            Spawn();
         }
 
         private static Rect InterfaceArea(out float scale)

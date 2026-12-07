@@ -17,6 +17,8 @@ namespace EternalGalaxy
         private GUIStyle caption;
         private GUIStyle action;
         private bool opening;
+        private bool signingIn;
+        private string signInStatus;
 
         private void Awake()
         {
@@ -42,7 +44,7 @@ namespace EternalGalaxy
         private void Update()
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-                OpenArrival();
+                BeginEntry();
         }
 
         private void OnGUI()
@@ -68,10 +70,32 @@ namespace EternalGalaxy
             GUI.Label(new Rect(56, 263, 350, 29), "Новая Эдем", caption);
             bool hovered = StartButton.Contains(Event.current.mousePosition);
             Fill(StartButton, hovered ? Color.Lerp(Accent, Color.white, 0.2f) : Accent);
-            if (GUI.Button(StartButton, "Создать персонажа", action))
-                OpenArrival();
-            GUI.Label(new Rect(56, 389, 355, 26), "Локальная версия", caption);
+            if (GUI.Button(StartButton, ArrivalServer.Configured ? "Войти через Яндекс ID" : "Создать персонажа", action))
+                BeginEntry();
+            if (!ArrivalServer.Configured || !string.IsNullOrEmpty(signInStatus))
+                GUI.Label(new Rect(56, 382, 460, 28),
+                    ArrivalServer.Configured ? signInStatus : "Локальная версия", caption);
             GUI.matrix = previous;
+        }
+
+        private void BeginEntry()
+        {
+            if (opening || signingIn)
+                return;
+            if (!ArrivalServer.Configured || ArrivalServer.SignedIn)
+            {
+                OpenArrival();
+                return;
+            }
+
+            StartCoroutine(SignIn());
+        }
+
+        private System.Collections.IEnumerator SignIn()
+        {
+            signingIn = true;
+            yield return ArrivalServer.SignIn(OpenArrival, message => signInStatus = message);
+            signingIn = false;
         }
 
         private void OpenArrival()
