@@ -15,14 +15,19 @@ namespace EternalGalaxy
         private const int DiscoveryPort = 47777;
         private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
 
-        public static IEnumerator Find(Action<List<string>> complete)
+        public static IEnumerator Find(IEnumerable<string> trustedIdentities, Action<List<string>, Dictionary<string, string>> complete)
         {
             var matches = new List<string>();
+            var verified = new Dictionary<string, string>();
             string nonce = Guid.NewGuid().ToString("N");
             string query = "ETERNAL-GALAXY/1 " + nonce;
             string emulatorQuery = "ETERNAL-GALAXY/EMU/1 " + nonce;
+            string proofQuery = LanServerProof.LanHeader + nonce;
+            string emulatorProofQuery = LanServerProof.EmulatorHeader + nonce;
             byte[] packet = Encoding.ASCII.GetBytes(query);
             byte[] emulatorPacket = Encoding.ASCII.GetBytes(emulatorQuery);
+            byte[] proofPacket = Encoding.ASCII.GetBytes(proofQuery);
+            byte[] emulatorProofPacket = Encoding.ASCII.GetBytes(emulatorProofQuery);
             List<IPAddress> broadcasts = GetBroadcastAddresses();
             using var socket = new UdpClient(AddressFamily.InterNetwork);
             socket.EnableBroadcast = true;
@@ -31,10 +36,20 @@ namespace EternalGalaxy
             {
                 foreach (IPAddress broadcast in broadcasts)
                 {
-                    try { socket.Send(packet, packet.Length, new IPEndPoint(broadcast, DiscoveryPort)); }
+                    try
+                    {
+                        var destination = new IPEndPoint(broadcast, DiscoveryPort);
+                        socket.Send(proofPacket, proofPacket.Length, destination);
+                        socket.Send(packet, packet.Length, destination);
+                    }
                     catch (SocketException) { }
                 }
-                try { socket.Send(emulatorPacket, emulatorPacket.Length, new IPEndPoint(EmulatorHost, DiscoveryPort)); }
+                try
+                {
+                    var destination = new IPEndPoint(EmulatorHost, DiscoveryPort);
+                    socket.Send(emulatorProofPacket, emulatorProofPacket.Length, destination);
+                    socket.Send(emulatorPacket, emulatorPacket.Length, destination);
+                }
                 catch (SocketException) { }
                 while (Time.realtimeSinceStartup - start < (attempt + 1) * 0.8f)
                 {
@@ -49,9 +64,25 @@ namespace EternalGalaxy
                             reply = socket.Receive(ref sender);
                         }
                         catch (SocketException) { break; }
-                        if (reply.Length > 144 || sender.Port != DiscoveryPort)
+                        if (reply.Length > LanServerProof.MaximumReplyBytes || sender.Port != DiscoveryPort)
                             continue;
                         string response = Encoding.ASCII.GetString(reply);
+                        string challenge = sender.Address.Equals(EmulatorHost) ? emulatorProofQuery : proofQuery;
+                        if (response.StartsWith(challenge + " ", StringComparison.Ordinal))
+                        {
+                            foreach (string identity in trustedIdentities)
+                            {
+                                if (string.IsNullOrEmpty(identity) || !LanServerProof.Verify(response, challenge, identity, out string signedCode)
+                                    || !ArrivalServer.TryParseLanCode(signedCode, out string signedAddress, out _)
+                                    || new Uri(signedAddress).Host != sender.Address.ToString())
+                                    continue;
+                                verified[signedCode] = identity;
+                                break;
+                            }
+                            continue;
+                        }
+                        if (reply.Length > 144)
+                            continue;
                         string prefix = response.StartsWith(query + " ", StringComparison.Ordinal) ? query :
                             sender.Address.Equals(EmulatorHost) && response.StartsWith(emulatorQuery + " ", StringComparison.Ordinal) ? emulatorQuery : null;
                         if (prefix == null)
@@ -64,7 +95,7 @@ namespace EternalGalaxy
                     yield return null;
                 }
             }
-            complete(matches);
+            complete(matches, verified);
         }
 
         private static List<IPAddress> GetBroadcastAddresses()

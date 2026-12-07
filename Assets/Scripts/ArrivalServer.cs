@@ -19,7 +19,10 @@ namespace EternalGalaxy
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private static string localCertificateHash;
         private const string LanCodePreference = "alpha-lan-server-code";
+        private const string LanIdentityPreference = "alpha-lan-server-identity";
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
+        public static string LanIdentity => PlayerPrefs.GetString(LanIdentityPreference,
+            TryParseLanCode(LanCode, out _, out string pin) ? pin : "");
         internal static UnityWebRequest ClientUpdateRequest(string suffix = "") => Request("GET", "/client/update" + suffix, null);
 #endif
         public static string Nickname { get; private set; }
@@ -44,7 +47,7 @@ namespace EternalGalaxy
                     if (TryParseLanCode(LanCode, out string lanEndpoint, out string lanHash))
                     {
                         endpoint = lanEndpoint;
-                        serverIdentity = "lan:" + lanHash;
+                        serverIdentity = "lan:" + LanIdentity;
                         localCertificateHash = lanHash;
                     }
 #endif
@@ -463,15 +466,21 @@ namespace EternalGalaxy
             return request;
         }
 
-        public static bool UseLanCode(string code)
+        public static bool UseLanCode(string code, string trustedIdentity = null)
         {
             code = code.Trim();
-            if (!TryParseLanCode(code, out _, out _))
+            if (!TryParseLanCode(code, out _, out string fingerprint))
                 return false;
-            if (string.Equals(code, LanCode, StringComparison.Ordinal))
+            if (trustedIdentity == null && TryParseLanCode(LanCode, out _, out string previousFingerprint) &&
+                fingerprint == previousFingerprint)
+                trustedIdentity = LanIdentity;
+            trustedIdentity ??= fingerprint;
+            if (string.Equals(code, LanCode, StringComparison.Ordinal) &&
+                string.Equals(trustedIdentity, LanIdentity, StringComparison.Ordinal))
                 return true;
 
             PlayerPrefs.SetString(LanCodePreference, code);
+            PlayerPrefs.SetString(LanIdentityPreference, trustedIdentity);
             PlayerPrefs.Save();
             endpoint = null;
             localCertificateHash = null;

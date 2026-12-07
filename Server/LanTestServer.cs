@@ -3,10 +3,12 @@ using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using EternalGalaxy;
 
 namespace EternalGalaxy.Server;
 
-internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, int emulatorPort, X509Certificate2 certificate, string dataPath)
+internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, int emulatorPort,
+    X509Certificate2 certificate, X509Certificate2 identity, string dataPath)
     : IDisposable
 {
     private const int DiscoveryPort = 47777;
@@ -34,20 +36,24 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
             "EternalGalaxy", "LanTestServer");
         Directory.CreateDirectory(dataPath);
         X509Certificate2 certificate = LoadCertificate(Path.Combine(dataPath, "server.pfx"));
+        string identityPath = Path.Combine(dataPath, "server-identity.pfx");
+        if (!File.Exists(identityPath))
+            File.Copy(Path.Combine(dataPath, "server.pfx"), identityPath);
+        X509Certificate2 identity = X509CertificateLoader.LoadPkcs12FromFile(identityPath, null, X509KeyStorageFlags.UserKeySet);
         builder.WebHost.ConfigureKestrel(options =>
         {
             options.Listen(address, port, listener => listener.UseHttps(certificate));
             options.Listen(IPAddress.Loopback, emulatorPort, listener => listener.UseHttps(certificate));
             options.Listen(IPAddress.Loopback, codePagePort);
         });
-        return new LanTestServer(address, port, codePagePort, emulatorPort, certificate, dataPath);
+        return new LanTestServer(address, port, codePagePort, emulatorPort, certificate, identity, dataPath);
     }
 
     public void PrintConnectionCode()
     {
         Console.OutputEncoding = Encoding.UTF8;
         Console.WriteLine($"\nСервер Eternal Galaxy · {address}:{port}");
-        Console.WriteLine("Четыре цифры появятся здесь, когда телефон найдёт сервер и запросит подключение.");
+        Console.WriteLine("Знакомый клиент подключится автоматически. Для первого сопряжения новый клиент может запросить код.");
         Console.WriteLine(CodePageUrl + "\n");
     }
 
@@ -70,7 +76,9 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
 
                 string message = Encoding.ASCII.GetString(request.Buffer);
                 bool emulator = IPAddress.IsLoopback(request.RemoteEndPoint.Address);
-                string header = emulator ? EmulatorDiscoveryHeader : DiscoveryHeader;
+                string proofHeader = emulator ? LanServerProof.EmulatorHeader : LanServerProof.LanHeader;
+                bool signed = message.StartsWith(proofHeader, StringComparison.Ordinal);
+                string header = signed ? proofHeader : emulator ? EmulatorDiscoveryHeader : DiscoveryHeader;
                 if (message.Length != header.Length + 32 || !message.StartsWith(header, StringComparison.Ordinal) ||
                     message.AsSpan(header.Length).ContainsAnyExcept("0123456789abcdef") ||
                     !emulator && !OnSubnet(request.RemoteEndPoint.Address, address, subnet))
@@ -78,7 +86,8 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
 
                 string authority = emulator ? $"10.0.2.2:{emulatorPort}" : $"{address}:{port}";
                 logger.LogDebug("Wi-Fi discovery reply to {Peer} for {Authority}", request.RemoteEndPoint.Address, authority);
-                byte[] response = Encoding.ASCII.GetBytes($"{message} {authority}#{Convert.ToBase64String(fingerprint)}");
+                string code = $"{authority}#{Convert.ToBase64String(fingerprint)}";
+                byte[] response = Encoding.ASCII.GetBytes(signed ? LanServerProof.Create(message, code, identity) : $"{message} {code}");
                 await socket.SendAsync(response, request.RemoteEndPoint, stopping);
             }
         }
@@ -97,7 +106,11 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
         return remote.Length == 4 && Enumerable.Range(0, 4).All(i => (remote[i] & mask[i]) == (addressBytes[i] & mask[i]));
     }
 
-    public void Dispose() => certificate.Dispose();
+    public void Dispose()
+    {
+        certificate.Dispose();
+        identity.Dispose();
+    }
 
     private static string SelectInterface()
     {

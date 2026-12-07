@@ -28,8 +28,8 @@ namespace EternalGalaxy
             PlayerSettings.productName = "Eternal Galaxy";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.prototype");
             int stage = ReadBuildNumber("EG_ALPHA_STAGE", 5, 0, 9);
-            int revision = ReadBuildNumber("EG_ALPHA_REVISION", 2, 0, 999);
-            PlayerSettings.Android.bundleVersionCode = ReadBuildNumber("EG_ANDROID_VERSION_CODE", 12, 3, 2100000000);
+            int revision = ReadBuildNumber("EG_ALPHA_REVISION", 3, 0, 999);
+            PlayerSettings.Android.bundleVersionCode = ReadBuildNumber("EG_ANDROID_VERSION_CODE", 13, 3, 2100000000);
             PlayerSettings.bundleVersion = string.Format(CultureInfo.InvariantCulture, "{0},{1:D3}", stage, revision);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);

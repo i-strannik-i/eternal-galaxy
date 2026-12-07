@@ -238,42 +238,51 @@ namespace EternalGalaxy
             discovering = true;
             int generation = pairingGeneration;
             System.Collections.Generic.List<string> matches = null;
-            yield return ArrivalLanDiscovery.Find(result => matches = result);
+            System.Collections.Generic.Dictionary<string, string> verified = null;
+            ArrivalServer.TryParseLanCode(bundledLanServer, out _, out string bundledIdentity);
+            string[] identities = { ArrivalServer.LanIdentity, bundledIdentity };
+            yield return ArrivalLanDiscovery.Find(identities, (result, proofs) =>
+            {
+                matches = result;
+                verified = proofs;
+            });
             foundServers = matches;
             if (!opening && !signingIn && generation == pairingGeneration && pendingServer == null)
             {
                 var tried = new System.Collections.Generic.HashSet<string>();
                 string[] trust = { ArrivalServer.LanCode, bundledLanServer };
                 bool knowsServer = false;
+                foreach (string candidate in verified.Keys)
+                    tried.Add(candidate);
+                var candidates = new System.Collections.Generic.List<string>(verified.Keys);
                 foreach (string known in trust)
                 {
                     if (!ArrivalServer.TryParseLanCode(known, out _, out string trustedHash))
                         continue;
                     knowsServer = true;
-                    var candidates = new System.Collections.Generic.List<string>();
                     foreach (string match in matches)
-                        if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash)
+                        if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash && tried.Add(match))
                             candidates.Add(match);
-                    candidates.Add(known);
-                    foreach (string candidate in candidates)
+                    if (tried.Add(known))
+                        candidates.Add(known);
+                }
+                foreach (string candidate in candidates)
+                {
+                    bool reachable = false;
+                    yield return ArrivalServer.VerifyTrustedLanServer(candidate, trusted => reachable = trusted);
+                    if (opening || signingIn || generation != pairingGeneration)
                     {
-                        if (!tried.Add(candidate))
-                            continue;
-                        bool verified = false;
-                        yield return ArrivalServer.VerifyTrustedLanServer(candidate, trusted => verified = trusted);
-                        if (opening || signingIn || generation != pairingGeneration)
-                        {
-                            discovering = false;
-                            yield break;
-                        }
-                        if (!verified || !ArrivalServer.UseLanCode(candidate))
-                            continue;
-                        serverEntry = false;
                         discovering = false;
-                        autoLanSignIn = autoShowServer;
-                        BeginEntry();
                         yield break;
                     }
+                    verified.TryGetValue(candidate, out string identity);
+                    if (!reachable || !ArrivalServer.UseLanCode(candidate, identity))
+                        continue;
+                    serverEntry = false;
+                    discovering = false;
+                    autoLanSignIn = autoShowServer;
+                    BeginEntry();
+                    yield break;
                 }
                 if (matches.Count > 0 && (serverEntry || autoShowServer && !ArrivalServer.Configured))
                 {
