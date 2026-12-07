@@ -15,8 +15,6 @@ namespace EternalGalaxy
         private bool stationDocked;
         private bool stationMarketOpen;
         private bool trainingCargo;
-        private bool autoApproach;
-        private bool braking;
         private FlightStage flightStage;
         private int gateIndex;
         private int academyRecord;
@@ -108,7 +106,13 @@ namespace EternalGalaxy
             movementVelocity = Vector3.zero;
             joystickPosition = Vector2.zero;
             stationDocked = stationMarketOpen = orbitalMapOpen = trainingCargo = false;
-            autoApproach = braking = false;
+            BrakeTrainingShip();
+            ResetPinch();
+            orbitCameraYaw = 0f;
+            orbitCameraPitch = 15f;
+            orbitCameraDistance = 13f;
+            flightNavigatorOpen = false;
+            flightNavigatorScroll = Vector2.zero;
             flightStage = free ? FlightStage.FreeFlight : FlightStage.Launch;
             gateIndex = 0;
             throttle = shipSpeed = shipHeading = flightPitch = 0;
@@ -134,8 +138,8 @@ namespace EternalGalaxy
             BuildOrbit();
             ShowOrbitSky();
             view.farClipPlane = 1250f;
-            view.transform.position = trainingShip.position - Vector3.forward * 10f + Vector3.up * 3.1f;
-            view.transform.LookAt(trainingShip.position + Vector3.forward * 15f);
+            view.transform.position = trainingShip.position + new Vector3(0, 3.4f, -12.6f);
+            view.transform.LookAt(trainingShip.position);
             Vector3 orbitLight = (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
             colonySun.transform.rotation = Quaternion.LookRotation(-orbitLight);
             colonySun.intensity = 0.9f;
@@ -170,6 +174,8 @@ namespace EternalGalaxy
             }
             AddSystemLine($"Академия ВКС · {LessonNames[(int)flightStage]} пройдено.");
             flightStage = next;
+            if (next == FlightStage.Dock)
+                BrakeTrainingShip();
             RefreshFlightTarget();
         }
     }

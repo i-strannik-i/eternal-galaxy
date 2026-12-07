@@ -277,15 +277,16 @@ namespace EternalGalaxy
             return mouseMoving ? ReadJoystick(pointUnderMouse) : Vector2.zero;
         }
 
-        private bool TryStartPinch(Rect area, float scale)
+        private bool TryStartPinch(Rect area, float scale, bool orbitCamera = false)
         {
             Touch first = default;
             bool foundFirst = false;
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
+                Vector2 point = InterfacePoint(touch.position, area, scale);
                 bool available = (touch.fingerId == lookFinger && IsActiveTouch(touch))
-                    || (touch.phase == TouchPhase.Began && CanStartLook(InterfacePoint(touch.position, area, scale)));
+                    || (touch.phase == TouchPhase.Began && (orbitCamera ? CanStartOrbitLook(point) : CanStartLook(point)));
                 if (!available)
                     continue;
                 if (!foundFirst)
@@ -304,7 +305,7 @@ namespace EternalGalaxy
             return false;
         }
 
-        private void UpdatePinch()
+        private void UpdatePinch(bool orbitCamera = false)
         {
             Vector2 first = default;
             Vector2 second = default;
@@ -326,13 +327,18 @@ namespace EternalGalaxy
                 }
             }
             if (active == 2)
-                ApplyPinchDistance(Vector2.Distance(first, second));
+                ApplyPinchDistance(Vector2.Distance(first, second), orbitCamera);
         }
 
-        private void ApplyPinchDistance(float distance)
+        private void ApplyPinchDistance(float distance, bool orbitCamera)
         {
             if (distance > 4f && pinchDistance > 4f)
-                ApplyCameraZoom(pinchDistance / distance);
+            {
+                if (orbitCamera)
+                    ZoomOrbitCamera(pinchDistance / distance);
+                else
+                    ApplyCameraZoom(pinchDistance / distance);
+            }
             pinchDistance = distance;
         }
 

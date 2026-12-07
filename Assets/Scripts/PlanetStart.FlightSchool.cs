@@ -7,9 +7,15 @@ namespace EternalGalaxy
         private const float MaximumSchoolSpeed = 46f;
         private const float DockRange = 13f;
         private const float DockSpeed = 4f;
-        private static readonly Rect LaunchControls = new Rect(24, 348, 286, 104);
-        private int flightStickFinger = -1;
-        private bool flightMouseStick;
+        private const float OrbitalRange = 32f;
+        private const float HoldingRange = 24f;
+        private static readonly Vector3 DockEntry = DockPoint - Vector3.forward * 29f;
+        private enum FlightOrder { Stop, Manual, Approach, Orbit, Hold, Dock }
+        private FlightOrder flightOrder;
+        private bool dockFinal;
+        private float orbitCameraYaw;
+        private float orbitCameraPitch;
+        private float orbitCameraDistance;
 
         private Vector3 FlightTarget => flightStage switch
         {
@@ -24,12 +30,15 @@ namespace EternalGalaxy
         private bool CanDock => !stationDocked && shipSpeed <= DockSpeed
             && Vector3.Distance(trainingShip.localPosition, DockPoint) <= DockRange
             && Vector3.Dot(trainingShip.forward, Vector3.forward) > 0.90f;
+        private bool FlightRouteReady => flightStage != FlightStage.Survey || surveyRouteSet;
+        private bool SelectedStation => flightStage == FlightStage.Dock ||
+            (flightStage == FlightStage.Freight && !trainingCargo) ||
+            (flightStage == FlightStage.FreeFlight && orbitalTarget == StationIndex);
 
         private void RefreshFlightTarget()
         {
             orbitMarker.localPosition = FlightTarget;
-            orbitMarker.gameObject.SetActive(flightStage != FlightStage.Launch && !stationDocked
-                && (flightStage != FlightStage.Survey || surveyRouteSet));
+            orbitMarker.gameObject.SetActive(!stationDocked && FlightRouteReady);
         }
 
         private void TickAcademyFlight(float dt)
@@ -44,60 +53,59 @@ namespace EternalGalaxy
                     EnterTrainingOrbit();
                 return;
             }
+
             if (stationDocked || orbitalMapOpen || chatOpen || eskinOpen)
             {
-                joystickPosition = Vector2.zero;
-                flightStickFinger = -1;
-                flightMouseStick = false;
+                lookFinger = -1;
+                mouseLooking = false;
+                ResetPinch();
+                if (!stationDocked)
+                    AdvanceTrainingShip(dt, Vector2.zero);
                 return;
             }
 
+            ReadOrbitCamera();
             if (Input.GetKeyDown(KeyCode.W))
                 SetSchoolThrottle(throttle + 0.25f);
             if (Input.GetKeyDown(KeyCode.S))
                 SetSchoolThrottle(throttle - 0.25f);
             if (Input.GetKeyDown(KeyCode.Space))
                 BrakeTrainingShip();
-            Vector2 steer = ReadFlightStick();
-            Vector2 keys = new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
+            var steer = new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
                 - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0),
                 (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
-            steer = Vector2.ClampMagnitude(steer + keys, 1);
             if (steer.sqrMagnitude > 0.015f)
-                autoApproach = false;
-            AdvanceTrainingShip(dt, steer);
+                flightOrder = FlightOrder.Manual;
+            AdvanceTrainingShip(dt, Vector2.ClampMagnitude(steer, 1));
         }
 
         private void AdvanceTrainingShip(float dt, Vector2 steer)
         {
             Vector3 position = trainingShip.localPosition;
-            Vector3 delta = FlightTarget - position;
-            float distance = delta.magnitude;
-            float wantedSpeed = throttle * MaximumSchoolSpeed;
-            if (autoApproach)
+            float wantedSpeed = 0f;
+            if (flightOrder == FlightOrder.Manual)
             {
-                bool dockTarget = FlightTarget == DockPoint;
-                Vector3 aim = dockTarget && distance < 8f ? Vector3.forward : delta;
+                wantedSpeed = throttle * MaximumSchoolSpeed;
+                shipHeading = Mathf.Repeat(shipHeading + steer.x * 58f * dt, 360f);
+                flightPitch = Mathf.Clamp(flightPitch - steer.y * 48f * dt, -79f, 79f);
+            }
+            else if (flightOrder != FlightOrder.Stop)
+            {
+                Vector3 aim = FlightGuidance(position, out wantedSpeed);
                 if (aim.sqrMagnitude > 0.001f)
                 {
                     float yaw = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
                     float pitch = -Mathf.Atan2(aim.y, new Vector2(aim.x, aim.z).magnitude) * Mathf.Rad2Deg;
                     shipHeading = Mathf.MoveTowardsAngle(shipHeading, yaw, 74f * dt);
                     flightPitch = Mathf.MoveTowards(flightPitch, pitch, 63f * dt);
+                    Vector3 nose = Quaternion.Euler(flightPitch, shipHeading, 0) * Vector3.forward;
+                    wantedSpeed *= Mathf.InverseLerp(0.82f, 0.98f, Vector3.Dot(nose, aim.normalized));
                 }
-                float align = aim.sqrMagnitude > 0.001f ? Vector3.Dot(trainingShip.forward, aim.normalized) : 1;
-                wantedSpeed = align > 0.89f ? Mathf.Min(32f, Mathf.Max(0, (distance - (dockTarget ? 7f : 4f)) * 1.16f)) : 0f;
-            }
-            else
-            {
-                shipHeading = Mathf.Repeat(shipHeading + steer.x * 58f * dt, 360f);
-                flightPitch = Mathf.Clamp(flightPitch - steer.y * 48f * dt, -79f, 79f);
             }
 
             trainingShip.localRotation = Quaternion.Euler(flightPitch, shipHeading, 0);
-            shipSpeed = Mathf.MoveTowards(shipSpeed, braking ? 0f : wantedSpeed, (braking || autoApproach ? 29f : 11f) * dt);
-            Vector3 movement = trainingShip.forward * (shipSpeed * dt);
-            Vector3 next = position + movement;
+            shipSpeed = Mathf.MoveTowards(shipSpeed, wantedSpeed, (flightOrder == FlightOrder.Manual ? 11f : 29f) * dt);
+            Vector3 next = position + trainingShip.forward * (shipSpeed * dt);
             if (next.sqrMagnitude > 850f * 850f)
             {
                 BrakeTrainingShip();
@@ -106,6 +114,46 @@ namespace EternalGalaxy
             }
             trainingShip.localPosition = next;
             UpdateLessonProgress(next);
+            if (flightOrder == FlightOrder.Dock && dockFinal && CanDock)
+                DockAtMeridian();
+        }
+
+        private Vector3 FlightGuidance(Vector3 position, out float speed)
+        {
+            Vector3 delta = FlightTarget - position;
+            float distance = delta.magnitude;
+            switch (flightOrder)
+            {
+                case FlightOrder.Orbit:
+                    Vector3 radial = Vector3.ProjectOnPlane(position - FlightTarget, Vector3.up);
+                    float radius = radial.magnitude;
+                    radial = radius >= 0.1f ? radial / radius : Vector3.back;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+                    float correction = Mathf.Clamp((OrbitalRange - radius) / 8f, -1.7f, 1.7f);
+                    speed = Mathf.Min(16f, Mathf.Max(0f, (distance - OrbitalRange + 13f) * 2f));
+                    speed = Mathf.Max(speed, 5f);
+                    return tangent + radial * correction + Vector3.up * Mathf.Clamp(delta.y / 8f, -1.7f, 1.7f);
+                case FlightOrder.Hold:
+                    float error = distance - HoldingRange;
+                    speed = Mathf.Min(22f, Mathf.Max(0f, Mathf.Abs(error) - 0.65f) * 1.1f);
+                    if (distance < 0.1f)
+                        return Vector3.back;
+                    return error >= 0f ? delta : -delta;
+                case FlightOrder.Dock:
+                    Vector3 entry = DockEntry - position;
+                    if (entry.sqrMagnitude <= 16f)
+                        dockFinal = true;
+                    if (!dockFinal)
+                    {
+                        speed = Mathf.Min(26f, entry.magnitude * 1.15f);
+                        return entry;
+                    }
+                    speed = Mathf.Min(18f, Mathf.Max(0f, distance - 4f) * 1.1f);
+                    return distance < 8f ? Vector3.forward : delta;
+                default:
+                    speed = Mathf.Min(32f, Mathf.Max(0f, distance - 4f) * 1.16f);
+                    return delta;
+            }
         }
 
         private void UpdateLessonProgress(Vector3 position)
@@ -134,45 +182,19 @@ namespace EternalGalaxy
         private void SetSchoolThrottle(float value)
         {
             throttle = Mathf.Clamp01(value);
-            braking = autoApproach = false;
+            flightOrder = FlightOrder.Manual;
         }
 
         private void BrakeTrainingShip()
         {
             throttle = 0f;
-            autoApproach = false;
-            braking = true;
+            StartFlightOrder(FlightOrder.Stop);
         }
 
-        private Vector2 ReadFlightStick()
+        private void StartFlightOrder(FlightOrder order)
         {
-            Rect area = InterfaceArea(out float scale);
-            joystickPosition = Vector2.zero;
-            for (int i = 0; i < Input.touchCount; i++)
-            {
-                Touch touch = Input.GetTouch(i);
-                Vector2 point = InterfacePoint(touch.position, area, scale);
-                if (touch.phase == TouchPhase.Began && flightStickFinger < 0 && OnJoystick(point)
-                    && !eskinPlacement.Area.Contains(point))
-                    flightStickFinger = touch.fingerId;
-                if (touch.fingerId != flightStickFinger)
-                    continue;
-                if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
-                {
-                    flightStickFinger = -1;
-                    break;
-                }
-                return ReadJoystick(point);
-            }
-            if (Input.touchCount > 0)
-                return Vector2.zero;
-            flightStickFinger = -1;
-            Vector2 pointer = InterfacePoint(Input.mousePosition, area, scale);
-            if (Input.GetMouseButtonDown(0))
-                flightMouseStick = OnJoystick(pointer) && !eskinPlacement.Area.Contains(pointer);
-            if (!Input.GetMouseButton(0))
-                flightMouseStick = false;
-            return flightMouseStick ? ReadJoystick(pointer) : Vector2.zero;
+            flightOrder = order;
+            dockFinal = false;
         }
 
         private void FollowTrainingShip(float dt)
@@ -185,11 +207,12 @@ namespace EternalGalaxy
                 view.transform.LookAt(target);
                 return;
             }
-            Vector3 goal = trainingShip.position - trainingShip.forward * 10f + trainingShip.up * 3.1f;
+            Vector3 goal = trainingShip.position + Quaternion.Euler(orbitCameraPitch, orbitCameraYaw, 0) *
+                (Vector3.back * orbitCameraDistance);
             float smoothing = 1 - Mathf.Exp(-8f * dt);
             view.transform.position = Vector3.Lerp(view.transform.position, goal, smoothing);
             view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
-                Quaternion.LookRotation(trainingShip.position + trainingShip.forward * 17f - view.transform.position), smoothing);
+                Quaternion.LookRotation(trainingShip.position - view.transform.position), smoothing);
         }
 
         private void DockAtMeridian()
@@ -197,6 +220,7 @@ namespace EternalGalaxy
             if (!CanDock)
                 return;
             stationDocked = true;
+            orbitalMapOpen = false;
             BrakeTrainingShip();
             shipSpeed = 0f;
             trainingShip.localPosition = DockPoint;
@@ -215,97 +239,6 @@ namespace EternalGalaxy
             RefreshFlightTarget();
         }
 
-        private void DrawFlightHud()
-        {
-            if (departureCadet != null)
-            {
-                DrawHudCard(new Rect(24, 23, 366, 81), DialogueBrass);
-                GUI.Label(new Rect(36, 34, 340, 26), "КВ-01 «Кадет» · Старт", dialogueTitle);
-                GUI.Label(new Rect(36, 65, 340, 28), "Выход на учебную орбиту", hudCaption);
-                return;
-            }
-            if (orbitalMapOpen)
-            {
-                DrawOrbitalMap();
-                return;
-            }
-            if (stationDocked)
-            {
-                DrawMeridian();
-                return;
-            }
-
-            HandleEskin();
-            DrawHudCard(new Rect(24, 23, 366, 113), DialogueBrass);
-            string title = flightStage == FlightStage.FreeFlight ? "Гелиос · Свободный полёт" : LessonNames[(int)flightStage];
-            GUI.Label(new Rect(36, 34, 340, 26), title, dialogueTitle);
-            GUI.Label(new Rect(36, 64, 340, 49), FlightInstruction(), dialogueText);
-            GUI.Label(new Rect(36, 110, 340, 20), $"КВ-01 «Кадет»    {shipSpeed:0} м/с    Тяга {throttle:P0}", hudCaption);
-            if (DrawHudButton(new Rect(789, 23, 187, 39), "Карта системы"))
-                orbitalMapOpen = true;
-            if (DrawHudButton(new Rect(789, 69, 187, 35), "В космопорт"))
-            {
-                EndAcademyFlight();
-                return;
-            }
-            DrawOrbitMarker();
-            DrawJoystick();
-            DrawHudCard(LaunchControls);
-            if (DrawHudButton(new Rect(34, 357, 84, 36), "Тяга +"))
-                SetSchoolThrottle(throttle + 0.25f);
-            if (DrawHudButton(new Rect(124, 357, 82, 36), "Тяга −"))
-                SetSchoolThrottle(throttle - 0.25f);
-            if (DrawHudButton(new Rect(212, 357, 88, 36), "Тормоз"))
-                BrakeTrainingShip();
-            bool hasRoute = flightStage != FlightStage.Launch && (flightStage != FlightStage.Survey || surveyRouteSet);
-            if (hasRoute && DrawHudButton(new Rect(34, 403, 266, 38), autoApproach ? "Отключить автопилот" : "Автопилот к цели", autoApproach))
-            {
-                if (autoApproach)
-                    BrakeTrainingShip();
-                else
-                {
-                    braking = false;
-                    autoApproach = true;
-                }
-            }
-            if (CanDock && DrawHudButton(new Rect(400, 379, 201, 49), "Стыковаться", true))
-                DockAtMeridian();
-            if (CanDeliverTrainingCargo && DrawHudButton(new Rect(370, 379, 260, 49), "Передать груз бую М-02", true))
-                DeliverTrainingCargo();
-            DrawChatAndEskin();
-        }
-
-        private string FlightInstruction() => flightStage switch
-        {
-            FlightStage.Launch => "Добавьте тягу и пройдите прямо 18 м. Справа находится ручка курса.",
-            FlightStage.Gates => $"Пройдите световой маяк {gateIndex + 1} из {OrbitGates.Length}.",
-            FlightStage.Dock => "Подойдите к «Меридиану» по курсу маяка, сбросьте скорость до 4 м/с и состыкуйтесь.",
-            FlightStage.Freight => trainingCargo ? "Доставьте контейнер грузовому бую М-02. Сбавьте ход до 6 м/с."
-                : "Возьмите контейнер в логистическом терминале «Меридиана».",
-            FlightStage.Survey => surveyRouteSet ? "Подойдите к контрольной точке Селены на скорости до 9 м/с."
-                : "Откройте карту системы и выберите спутник Селену.",
-            _ => $"Цель · {OrbitalDestinations[orbitalTarget].Name}"
-        };
-
-        private void DrawOrbitMarker()
-        {
-            if (!orbitMarker.gameObject.activeSelf || Event.current.type != EventType.Repaint)
-                return;
-            Vector3 point = view.WorldToViewportPoint(orbitMarker.position);
-            bool ahead = point.z > 0f;
-            Vector2 logical = new Vector2(point.x * 1000f, (1f - point.y) * 480f);
-            if (!ahead)
-            {
-                Vector3 direction = view.transform.InverseTransformPoint(orbitMarker.position);
-                logical = new Vector2(direction.x >= 0 ? 886 : 114, 222);
-            }
-            logical.x = Mathf.Clamp(logical.x, 120, 880);
-            logical.y = Mathf.Clamp(logical.y, 147, 321);
-            float meters = Vector3.Distance(trainingShip.localPosition, FlightTarget);
-            var labelArea = new Rect(logical.x - 68, logical.y - 32, 136, 27);
-            DrawHudCard(labelArea, Aqua);
-            GUI.Label(labelArea, ahead ? $"Цель · {meters:0} м" : $"Разворот · {meters:0} м", hudButtonText);
-        }
 
         private void DrawOrbitalMap()
         {
@@ -332,34 +265,46 @@ namespace EternalGalaxy
 
         private void DrawMeridian()
         {
-            DrawHudCard(new Rect(224, 97, 552, 333), Aqua);
-            GUI.Label(new Rect(241, 109, 519, 27), "Меридиан · Орбитальный терминал", dialogueTitle);
-            GUI.Label(new Rect(241, 143, 515, 22), "Ангар 01 · Транспорт, торговля и обработка грузов", hudCaption);
-            if (stationMarketOpen)
-                DrawMeridianMarket();
-            else
+            HandleEskin();
+            DrawHudCard(new Rect(24, 23, 276, 69), DialogueBrass);
+            GUI.Label(new Rect(36, 35, 249, 25), "КВ-01 «Кадет»", dialogueTitle);
+            GUI.Label(new Rect(36, 63, 249, 20), "Пристыкован · Ангар 01", hudCaption);
+
+            DrawHudCard(new Rect(721, 23, 255, 337), Aqua);
+            GUI.Label(new Rect(735, 37, 227, 26), "Станция «Меридиан»", dialogueTitle);
+            GUI.Label(new Rect(735, 69, 227, 24), "Логистический терминал", hudCaption);
+            if (DrawHudButton(new Rect(735, 108, 227, 40), "Отстыковаться", true))
             {
-                string text = flightStage == FlightStage.Freight
-                    ? trainingCargo ? "Контейнер на борту. Вылетайте к грузовому бую М-02."
-                        : "Учебный контейнер с запчастями готов к отправке на грузовой буй М-02."
-                    : "Стыковочный узел обслуживает орбитальные перевозки и рынок колонии.";
-                GUI.Label(new Rect(241, 179, 511, 55), text, dialogueText);
-                if (flightStage == FlightStage.Freight && !trainingCargo
-                    && DrawHudButton(new Rect(241, 238, 317, 37), "Принять учебный контейнер", true))
-                {
-                    LoadTrainingCargo();
-                }
-                if (DrawHudButton(new Rect(241, 287, 274, 36), "Торговый терминал"))
-                {
-                    stationMarketOpen = true;
-                    SendEdenOrder();
-                }
-            }
-            if (DrawHudButton(new Rect(241, 375, 241, 39), "Отстыковаться", true))
                 UndockFromMeridian();
-            if (DrawHudButton(new Rect(491, 375, 266, 39), "Вернуться в космопорт"))
+                return;
+            }
+            if (DrawHudButton(new Rect(735, 156, 227, 37), "Торговый терминал", stationMarketOpen))
+            {
+                stationMarketOpen = !stationMarketOpen;
+                if (stationMarketOpen)
+                    SendEdenOrder();
+            }
+            if (flightStage == FlightStage.Freight && !trainingCargo &&
+                DrawHudButton(new Rect(735, 201, 227, 40), "Принять контейнер"))
+                LoadTrainingCargo();
+            string cargoStatus = flightStage == FlightStage.Freight
+                ? (trainingCargo ? "Контейнер на борту. Пункт назначения · буй М-02." : "Учебный контейнер готов к погрузке.")
+                : "Транспорт и рынок колонии";
+            GUI.Label(new Rect(735, 248, 227, 48), cargoStatus, dialogueText);
+            if (DrawHudButton(new Rect(735, 307, 227, 39), "В космопорт"))
+            {
                 EndAcademyFlight();
+                return;
+            }
+            if (stationMarketOpen)
+            {
+                DrawHudCard(new Rect(124, 151, 565, 225), Aqua);
+                GUI.Label(new Rect(141, 160, 464, 27), "Рынок колонии", dialogueTitle);
+                DrawMeridianMarket();
+            }
+            DrawChatAndEskin();
         }
+
 
         private bool CanDeliverTrainingCargo => flightStage == FlightStage.Freight && trainingCargo && shipSpeed <= 6f
             && Vector3.Distance(trainingShip.localPosition, FreightPoint) <= 12f;
@@ -393,18 +338,18 @@ namespace EternalGalaxy
         private void DrawMeridianMarket()
         {
             if (string.IsNullOrEmpty(worldCharacterId))
-                GUI.Label(new Rect(241, 177, 506, 48), "Рынок колонии доступен после входа на сервер.", dialogueText);
+                GUI.Label(new Rect(141, 193, 506, 48), "Рынок колонии доступен после входа на сервер.", dialogueText);
             else if (edenState != null)
             {
-                GUI.Label(new Rect(241, 177, 503, 28), $"{edenState.credits} кр. · Руда {edenState.ore} · Сплав {edenState.alloy}", hudCaption);
+                GUI.Label(new Rect(141, 193, 503, 28), $"{edenState.credits} кр. · Руда {edenState.ore} · Сплав {edenState.alloy}", hudCaption);
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && !edenWaiting;
-                DrawMarketRow(241, 208, "Руда", edenState.oreStock, edenState.buyOre, edenState.sellOre, "ore");
-                DrawMarketRow(241, 247, "Сплав", edenState.alloyStock, edenState.buyAlloy, edenState.sellAlloy, "alloy");
+                DrawMarketRow(141, 224, "Руда", edenState.oreStock, edenState.buyOre, edenState.sellOre, "ore");
+                DrawMarketRow(141, 263, "Сплав", edenState.alloyStock, edenState.buyAlloy, edenState.sellAlloy, "alloy");
                 GUI.enabled = enabled;
             }
-            GUI.Label(new Rect(241, 294, 506, 25), edenNotice, hudSmall);
-            if (DrawHudButton(new Rect(241, 322, 138, 30), "К логистике"))
+            GUI.Label(new Rect(141, 307, 518, 34), edenNotice, hudSmall);
+            if (DrawHudButton(new Rect(638, 159, 32, 29), "×"))
                 stationMarketOpen = false;
         }
     }
