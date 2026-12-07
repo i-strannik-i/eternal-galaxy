@@ -7,8 +7,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private readonly List<Mesh> landscapeMeshes = new List<Mesh>();
-        private static readonly Color Haze = new Color32(147, 161, 174, 255);
-        private static readonly Vector3 DawnDirection = new Vector3(-0.76f, 0.41f, 0.51f).normalized;
+        private Light colonySun;
         private ShadowQuality previousShadows;
         private float previousShadowDistance;
         private bool dawnReady;
@@ -21,18 +20,16 @@ namespace EternalGalaxy
             QualitySettings.shadowDistance = 36f;
             dawnReady = true;
 
-            var lamp = new GameObject("New Eden dawn").AddComponent<Light>();
+            var lamp = new GameObject("New Eden sun").AddComponent<Light>();
+            lamp.transform.SetParent(transform);
+            colonySun = lamp;
             lamp.type = LightType.Directional;
-            lamp.transform.rotation = Quaternion.LookRotation(-DawnDirection);
-            lamp.color = new Color32(255, 197, 149, 255);
-            lamp.intensity = 1.15f;
             lamp.shadows = LightShadows.Soft;
             lamp.shadowStrength = 0.86f;
             lamp.shadowBias = 0.08f;
             lamp.shadowNormalBias = 0.35f;
             lamp.shadowCustomResolution = 1024;
-            sky.SetVector("_DawnDirection", DawnDirection);
-            sky.SetColor("_Haze", Haze);
+            UpdateColonyWeather();
         }
 
         private void RestoreDawnQuality()

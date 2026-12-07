@@ -7,10 +7,13 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private static readonly Rect ChatPreview = new Rect(24, 296, 251, 153);
         private const float ChatContentX = 174f;
         private static readonly Rect ChatPanel = new Rect(24, 111, 541, 339);
         private static readonly Rect ChatTimeline = new Rect(ChatContentX, 156, 374, 240);
+        private float ChatOffset => eskinPlacement.Area.Overlaps(ChatPanel)
+            ? Mathf.Clamp(eskinPlacement.Area.xMax + 8f - ChatPanel.x, 0f, 976f - ChatPanel.xMax)
+            : 0f;
+        private Rect ChatHitArea => new Rect(ChatPanel.position + new Vector2(ChatOffset, 0), ChatPanel.size);
         private static readonly string[] ChatChannels = { "system", "local", "rookies" };
         private const int ChatLimit = 240;
         private const string ChatInput = "new-eden-chat-input";
@@ -126,42 +129,40 @@ namespace EternalGalaxy
             }
         }
 
+        private void SetChatOpen(bool open)
+        {
+            chatOpen = open;
+            chatFollow = true;
+            if (open)
+                return;
+            chatTyping = false;
+            if (chatKeyboard != null)
+                chatKeyboard.active = false;
+            chatKeyboard = null;
+            if (Event.current != null)
+                GUI.FocusControl(null);
+        }
+
         private void DrawWorldChat()
         {
+            if (!chatOpen)
+                return;
             chatText ??= new GUIStyle(dialogueText) { fontSize = 15, richText = false };
             chatSender ??= new GUIStyle(hudCaption) { fontSize = 13, richText = false, wordWrap = false };
             chatPreviewText ??= new GUIStyle(chatText) { wordWrap = false, clipping = TextClipping.Clip };
             chatInputStyle ??= new GUIStyle(GUI.skin.textField) { fontSize = 16, richText = false };
-            if (!chatOpen)
-            {
-                DrawHudCard(ChatPreview);
-                if (DrawHudButton(new Rect(34, 305, 91, 29), "Чат"))
-                {
-                    eskinOpen = false;
-                    chatOpen = true;
-                    chatFollow = true;
-                }
-                GUI.Label(new Rect(135, 305, 126, 28), "Система", chatSender);
-                int first = Mathf.Max(0, chatLog.Count - 3);
-                for (int i = first; i < chatLog.Count; i++)
-                {
-                    ArrivalServer.ChatMessage message = chatLog[i];
-                    GUI.Label(new Rect(35, 340 + (i - first) * 29, 228, 25), $"{message.author} · {message.text}", chatPreviewText);
-                }
-                return;
-            }
-
             DrawHudCard(ChatPanel, Aqua);
             GUI.Label(new Rect(36, 119, 123, 32), "Каналы", dialogueTitle);
             GUI.Label(new Rect(ChatContentX + 3, 119, 310, 32), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
             if (DrawHudButton(new Rect(ChatPanel.xMax - 47, 118, 32, 30), "×"))
             {
-                chatOpen = false;
-                chatTyping = false;
-                if (chatKeyboard != null)
-                    chatKeyboard.active = false;
-                chatKeyboard = null;
-                GUI.FocusControl(null);
+                SetChatOpen(false);
+                return;
+            }
+            if (DrawHudButton(new Rect(ChatPanel.xMax - 178, 118, 123, 30), "Навигатор"))
+            {
+                SetChatOpen(false);
+                eskinOpen = true;
                 return;
             }
 

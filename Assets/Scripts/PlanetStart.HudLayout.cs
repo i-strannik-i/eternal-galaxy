@@ -5,7 +5,8 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
-        private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 176, 300, 267));
+        private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 110, 300, 333));
+        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin", new Rect(24, 208, 64, 64));
 
         private sealed class HudPlacement
         {
@@ -91,6 +92,7 @@ namespace EternalGalaxy
                 return;
             compassPlacement.Save();
             mapPlacement.Save();
+            eskinPlacement.Save();
         }
     }
 }

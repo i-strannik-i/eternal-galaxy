@@ -31,6 +31,7 @@ Shader "EternalGalaxy/ColonySurface"
             float _Bottom, _Clothing, _WorldTile;
             half _Gloss, _Glow;
             half _VertexTint;
+            half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
 
             struct Varyings
             {
@@ -91,13 +92,13 @@ Shader "EternalGalaxy/ColonySurface"
                 half3 eye = normalize(_WorldSpaceCameraPos.xyz - i.world);
                 half rim = pow(1 - saturate(dot(n, eye)), 3) * sky;
                 half shadow = SHADOW_ATTENUATION(i);
-                half3 ambient = lerp(half3(0.36h, 0.38h, 0.44h), half3(0.68h, 0.75h, 0.85h), sky);
-                half3 lit = albedo * (ambient + diffuse * shadow * half3(1.02h, 0.70h, 0.43h));
+                half3 ambient = _ColonyAmbient.rgb * lerp(0.56h, 1.0h, sky);
+                half3 lit = albedo * (ambient + diffuse * shadow * _ColonySunlight.rgb);
                 half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
-                lit += (_Gloss * glint * shadow * half3(1.0h, 0.75h, 0.48h) + rim * half3(0.10h, 0.16h, 0.20h)) * (_Gloss + 0.10h);
+                lit += (_Gloss * glint * shadow * _ColonySunlight.rgb + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;
-                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 17) * 0.014h);
-                return half4(lerp(lit, half3(0.58h, 0.63h, 0.68h), fog), 1);
+                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a);
+                return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
             }
             ENDCG
         }

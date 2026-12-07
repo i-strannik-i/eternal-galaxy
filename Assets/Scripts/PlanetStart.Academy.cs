@@ -1,0 +1,175 @@
+using UnityEngine;
+
+namespace EternalGalaxy
+{
+    public sealed partial class PlanetStart
+    {
+        private const string AcademyId = "academy";
+        private enum FlightStage { Launch, Gates, Dock, Freight, Survey, FreeFlight }
+        private static readonly string[] LessonNames =
+        {
+            "Первый взлёт", "Орбитальный коридор", "Стандартный подход", "Учебный рейс", "Проверка навигации"
+        };
+        private bool inAcademyFlight;
+        private bool orbitalMapOpen;
+        private bool stationDocked;
+        private bool stationMarketOpen;
+        private bool trainingCargo;
+        private bool autoApproach;
+        private bool braking;
+        private FlightStage flightStage;
+        private int gateIndex;
+        private int academyRecord;
+        private float shipSpeed;
+        private float throttle;
+        private float shipHeading;
+        private float flightPitch;
+        private Transform orbit;
+        private Transform trainingShip;
+        private Transform departureCadet;
+        private Transform academyDisplay;
+        private Vector3 departurePoint;
+        private float departureElapsed;
+        private string AcademyPreference => "new-eden.academy.record." + (worldCharacterId ?? ("offline." + creator.Nickname));
+
+        private void BuildAcademy(Transform outpost)
+        {
+            Transform academy = Building(outpost, "Академия ВКС", new Vector3(-16.5f, 0.18f, -11.9f));
+            Part(academy, PrimitiveType.Cube, new Vector3(0, -0.10f, 0), new Vector3(11.6f, 0.2f, 8.6f),
+                Alloy, true, concreteTexture, 0.45f);
+            Panel(academy, new Vector3(0, 0.02f, -0.36f), new Vector3(7.7f, 0.09f, 6.4f), Frame);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Panel(academy, new Vector3(side * 4.5f, 0.76f, 1.65f), new Vector3(0.31f, 1.65f, 0.35f), Alloy);
+                Panel(academy, new Vector3(side * 4.5f, 1.64f, 1.65f), new Vector3(0.36f, 0.14f, 0.42f), Aqua, glow: 0.75f);
+                Panel(academy, new Vector3(side * 3.65f, 0.085f, -0.62f), new Vector3(0.10f, 0.035f, 5.7f), Safety, glow: 0.42f);
+            }
+            Panel(academy, new Vector3(0, 2.26f, 2.8f), new Vector3(10.3f, 0.23f, 1.45f), Ceramic);
+            Panel(academy, new Vector3(0, 1.78f, 3.25f), new Vector3(10.5f, 0.73f, 0.28f), Frame);
+            AddFacilitySign(academy, new Vector3(0, 2.04f, 2.96f), "АКАДЕМИЯ ВКС", Aqua);
+            academyDisplay = BuildCadet(academy, new Vector3(-1.1f, 0.78f, 0.25f), 0.82f);
+            academyDisplay.localRotation = Quaternion.Euler(0, 160, 0);
+            AddEdenSite(academy, new Vector3(4.05f, 0, -2.57f), AcademyId, "Академия ВКС", "Тая · инструктор полётов",
+                "Курс пилота Вооружённых космических сил. Учебный «Кадет» доступен бесплатно при каждом вылете.",
+                true, new Color32(68, 96, 143, 255));
+            AddEdenRoad(outpost, new Vector2(-12.2f, -14.9f), new Vector2(-3.28f, -14.9f));
+        }
+
+        private Transform BuildCadet(Transform parent, Vector3 position, float scale)
+        {
+            Transform ship = Building(parent, "КВ-01 «Кадет»", position);
+            ship.localScale = Vector3.one * scale;
+            Part(ship, PrimitiveType.Sphere, Vector3.zero, new Vector3(1.82f, 0.72f, 4.75f), Ceramic, false, gloss: 0.44f);
+            Part(ship, PrimitiveType.Sphere, new Vector3(0, 0.29f, 0.74f), new Vector3(1.24f, 0.64f, 2.25f), Glass, false, gloss: 0.68f);
+            Panel(ship, new Vector3(0, -0.26f, -0.05f), new Vector3(1.43f, 0.26f, 2.7f), Frame);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject wing = Panel(ship, new Vector3(side * 1.41f, -0.02f, -0.53f),
+                    new Vector3(2.07f, 0.12f, 0.85f), Alloy, gloss: 0.46f);
+                wing.transform.localRotation = Quaternion.Euler(0, side * 23, 0);
+                Part(ship, PrimitiveType.Sphere, new Vector3(side * 1.33f, 0, -1.02f),
+                    new Vector3(0.68f, 0.68f, 2.53f), Frame, false);
+                Panel(ship, new Vector3(side * 1.33f, 0.04f, -2.09f), new Vector3(0.34f, 0.18f, 0.13f), Aqua, glow: 0.92f);
+                Panel(ship, new Vector3(side * 2.22f, 0.05f, -0.85f), new Vector3(0.19f, 0.08f, 0.38f), Safety, glow: 0.72f);
+            }
+            return ship;
+        }
+
+        private void DrawAcademyBriefing()
+        {
+            DrawHudCard(new Rect(248, 108, 504, 327), DialogueBrass);
+            GUI.Label(new Rect(266, 121, 395, 28), "Академия ВКС · Курс пилота", dialogueTitle);
+            GUI.Label(new Rect(266, 153, 453, 42), edenOpen.Rules, dialogueText);
+            if (DrawHudButton(new Rect(707, 120, 29, 28), "×"))
+            {
+                edenOpen = null;
+                return;
+            }
+            int record = PlayerPrefs.GetInt(AcademyPreference, 0);
+            for (int i = 0; i < LessonNames.Length; i++)
+                GUI.Label(new Rect(270, 201 + 27 * i, 453, 24),
+                    $"{(i < record ? "✓" : (i + 1).ToString())}   {LessonNames[i]}", i < record ? hudCaption : hudSmall);
+            bool launch = DrawHudButton(new Rect(266, 354, 332, 37),
+                record >= 5 ? "Повторить курс" : "Вылететь на «Кадете» · 0 кр.", primary: true);
+            bool free = record >= 5 && DrawHudButton(new Rect(266, 399, 332, 26), "Свободный полёт · 0 кр.");
+            if (launch || free)
+                StartAcademyFlight(free);
+        }
+
+        private void StartAcademyFlight(bool free)
+        {
+            bool fromPort = edenOpen?.Id == SpaceportId;
+            academyRecord = PlayerPrefs.GetInt(AcademyPreference, 0);
+            edenOpen = null;
+            SetChatOpen(false);
+            eskinOpen = false;
+            lookFinger = movementFinger = -1;
+            mouseLooking = mouseMoving = false;
+            movementVelocity = Vector3.zero;
+            joystickPosition = Vector2.zero;
+            stationDocked = stationMarketOpen = orbitalMapOpen = trainingCargo = false;
+            autoApproach = braking = false;
+            flightStage = free ? FlightStage.FreeFlight : FlightStage.Launch;
+            gateIndex = 0;
+            throttle = shipSpeed = shipHeading = flightPitch = 0;
+            inAcademyFlight = true;
+            departureElapsed = 0f;
+            departurePoint = fromPort ? SpaceportPad : new Vector3(-17.6f, 0.96f, -11.65f);
+            departureCadet = BuildCadet(transform, departurePoint, 1f);
+            if (!fromPort)
+                academyDisplay.gameObject.SetActive(false);
+            view.transform.position = departurePoint + new Vector3(6, 3.8f, -8);
+            view.transform.LookAt(departurePoint + Vector3.up);
+            AddSystemLine("«Кадет» выделен академией бесплатно.");
+        }
+
+        private void EnterTrainingOrbit()
+        {
+            if (departureCadet != null)
+            {
+                Destroy(departureCadet.gameObject);
+                departureCadet = null;
+            }
+            academyDisplay.gameObject.SetActive(true);
+            BuildOrbit();
+            view.clearFlags = CameraClearFlags.SolidColor;
+            view.backgroundColor = new Color(0.015f, 0.024f, 0.054f);
+            view.farClipPlane = 1250f;
+            view.transform.position = trainingShip.position - Vector3.forward * 10f + Vector3.up * 3.1f;
+            view.transform.LookAt(trainingShip.position + Vector3.forward * 15f);
+            colonySun.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, -0.72f, 0.31f));
+            colonySun.intensity = 0.9f;
+            SetColonyLighting(new Color(0.53f, 0.61f, 0.74f), new Color(0.96f, 0.84f, 0.70f), Color.black, 0f);
+            RefreshFlightTarget();
+        }
+
+        private void EndAcademyFlight()
+        {
+            inAcademyFlight = false;
+            SetChatOpen(false);
+            eskinOpen = false;
+            DestroyOrbit();
+            view.clearFlags = CameraClearFlags.Skybox;
+            view.farClipPlane = 260;
+            nextWeatherUpdate = 0;
+            UpdateColonyWeather();
+            ArriveAtSpaceport();
+            Follow(true);
+            AddSystemLine("Вы вернулись в космопорт Новой Эдем.");
+        }
+
+        private void CompleteFlightStage(FlightStage next)
+        {
+            int completed = (int)next;
+            if (completed > academyRecord)
+            {
+                academyRecord = completed;
+                PlayerPrefs.SetInt(AcademyPreference, academyRecord);
+                PlayerPrefs.Save();
+            }
+            AddSystemLine($"Академия ВКС · {LessonNames[(int)flightStage]} пройдено.");
+            flightStage = next;
+            RefreshFlightTarget();
+        }
+    }
+}

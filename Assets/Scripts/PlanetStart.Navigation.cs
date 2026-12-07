@@ -14,7 +14,6 @@ namespace EternalGalaxy
         private const float WalkMaxZ = 34f;
         private const string RoutePreference = "new-eden.show-route";
         private const float MarkerSpacing = 1.12f;
-        private static readonly Rect EskinButton = new Rect(24, 208, 64, 64);
         private static readonly Rect EskinPanel = new Rect(99, 141, 245, 158);
         private static readonly Color ServerOnline = new Color32(75, 235, 123, 255);
         private static readonly Color ServerOffline = new Color32(251, 100, 91, 255);
@@ -227,29 +226,37 @@ namespace EternalGalaxy
             serverReachable = reachable;
         }
 
+        private void HandleEskin()
+        {
+            if (!eskinPlacement.Drag(eskinPlacement.Area))
+                return;
+            eskinOpen = false;
+            SetChatOpen(!chatOpen);
+        }
+
         private void DrawEskin()
         {
-            if (DrawHudButton(EskinButton, "", eskinOpen))
-                eskinOpen = !eskinOpen;
+            Rect buttonArea = eskinPlacement.Area;
             if (Event.current.type == EventType.Repaint)
             {
+                DrawHudCard(buttonArea, chatOpen ? Aqua : default);
                 if (serverRing == null)
                     serverRing = MakeControlDisc(true);
                 Color previous = GUI.color;
                 GUI.color = serverReachable ? ServerOnline : ServerOffline;
-                GUI.DrawTexture(EskinButton, serverRing);
+                GUI.DrawTexture(buttonArea, serverRing);
                 GUI.color = previous;
                 if (updateProgress >= 0f)
-                    DrawDownloadArc(EskinButton.center, Mathf.Clamp01(updateProgress));
+                    DrawDownloadArc(buttonArea.center, Mathf.Clamp01(updateProgress));
                 if (updateDownloaded)
                 {
-                    var alert = new Rect(EskinButton.xMax - 17, EskinButton.y - 2, 20, 20);
+                    var alert = new Rect(buttonArea.xMax - 17, buttonArea.y - 2, 20, 20);
                     FillPanel(alert, DialogueBrass);
                     GUI.Label(alert, "!", hudPrimaryText);
                 }
 
-                Color icon = eskinOpen ? new Color32(16, 43, 52, 255) : Aqua;
-                Vector2 center = EskinButton.center + Vector2.up * -7f;
+                Color icon = Aqua;
+                Vector2 center = buttonArea.center + Vector2.up * -7f;
                 var left = center + Vector2.left * 16;
                 var right = center + Vector2.right * 16;
                 var top = center + Vector2.up * -8;
@@ -260,8 +267,8 @@ namespace EternalGalaxy
                 DrawCompassLine(bottom, left, 1.75f, icon);
                 FillPanel(new Rect(center.x - 3, center.y - 3, 6, 6), icon);
                 eskinCaption ??= new GUIStyle(hudSmall) { alignment = TextAnchor.MiddleCenter };
-                eskinCaption.normal.textColor = eskinOpen ? icon : Color.white;
-                GUI.Label(new Rect(EskinButton.x, EskinButton.y + 35, EskinButton.width, 22), "Эскин", eskinCaption);
+                eskinCaption.normal.textColor = chatOpen ? icon : Color.white;
+                GUI.Label(new Rect(buttonArea.x, buttonArea.y + 35, buttonArea.width, 22), "Эскин", eskinCaption);
             }
             if (!eskinOpen)
                 return;
@@ -271,6 +278,18 @@ namespace EternalGalaxy
             GUI.Label(new Rect(111, 173, 190, 25), "Навигатор EGO", dialogueTitle);
             if (DrawHudButton(new Rect(304, 172, 28, 27), "×"))
                 eskinOpen = false;
+            if (inAcademyFlight)
+            {
+                GUI.Label(new Rect(111, 203, 221, 23), $"Курс · {shipHeading:0}°", dialogueText);
+                GUI.Label(new Rect(111, 229, 221, 21), $"До маяка · {Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м", hudCaption);
+                if (DrawHudButton(new Rect(111, 258, 221, 32), "Карта системы"))
+                {
+                    eskinOpen = false;
+                    orbitalMapOpen = true;
+                }
+                DrawEskinUpdate();
+                return;
+            }
             bool hasGoal = TryNavigationGoal(out _, out string name, out _);
             GUI.Label(new Rect(111, 203, 221, 23), hasGoal ? name : "Нет активной цели", dialogueText);
             string status = !hasGoal ? "Выберите место на карте."

@@ -55,6 +55,7 @@ namespace EternalGalaxy
             Application.targetFrameRate = 60;
             compassPlacement.Load();
             mapPlacement.Load();
+            eskinPlacement.Load();
             colonyShader = Resources.Load<Shader>("Colony/ColonySurface");
             surface = new Material(colonyShader);
             groundTexture = Resources.Load<Texture2D>("Colony/Ground");
@@ -95,6 +96,8 @@ namespace EternalGalaxy
             BuildRelay(outpost);
             BuildSettlement(outpost);
             BuildEdenDistricts(outpost);
+            BuildAcademy(outpost);
+            BuildSpaceport(outpost);
             PrepareGroundNavigation(outpost);
         }
 
@@ -119,6 +122,7 @@ namespace EternalGalaxy
 
         private void Update()
         {
+            UpdateColonyWeather();
             TickResidentsAndPortrait();
             if (walker == null)
             {
@@ -127,6 +131,11 @@ namespace EternalGalaxy
             }
 
             TickChat();
+            if (inAcademyFlight)
+            {
+                TickAcademyFlight(Time.deltaTime);
+                return;
+            }
             if (!chatTyping && Input.GetKeyDown(KeyCode.E))
                 Interact();
             if (activeDialogue != null || edenOpen != null || edenMapOpen)
@@ -192,7 +201,7 @@ namespace EternalGalaxy
                     Vector2 point = InterfacePoint(touch.position, area, scale);
                     if (touch.phase == TouchPhase.Began)
                     {
-                        if (movementFinger == -1 && OnJoystick(point))
+                        if (movementFinger == -1 && CanStartMovement(point))
                             movementFinger = touch.fingerId;
                         else if (lookFinger == -1 && CanStartLook(point))
                             lookFinger = touch.fingerId;
@@ -222,7 +231,7 @@ namespace EternalGalaxy
             bool mobile = Application.isMobilePlatform;
             int lookButton = mobile ? 0 : 1;
             if (Input.GetMouseButtonDown(0))
-                mouseMoving = OnJoystick(pointUnderMouse);
+                mouseMoving = CanStartMovement(pointUnderMouse);
             if (!Input.GetMouseButton(0))
                 mouseMoving = false;
             if (Input.GetMouseButtonDown(lookButton))
@@ -242,11 +251,15 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) =>
             !OnJoystick(point)
-            && !EskinButton.Contains(point)
+            && !eskinPlacement.Area.Contains(point)
             && (!eskinOpen || !EskinHitArea().Contains(point))
-            && !(chatOpen ? ChatPanel : ChatPreview).Contains(point)
+            && (!chatOpen || !ChatHitArea.Contains(point))
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
+
+        private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
+            && (!chatOpen || !ChatHitArea.Contains(point)) && (!eskinOpen || !EskinHitArea().Contains(point))
+            && !compassPlacement.Area.Contains(point);
 
         private void RotateView(Vector2 delta)
         {
@@ -277,12 +290,15 @@ namespace EternalGalaxy
 
         private void LateUpdate()
         {
-            if (walker != null)
+            if (inAcademyFlight)
+                FollowTrainingShip(Time.deltaTime);
+            else if (walker != null)
             {
                 Follow(false);
                 UpdateGroundRoute();
             }
             UpdateFacilitySigns();
+            DrawRain();
         }
 
         private void Follow(bool instant)
@@ -468,6 +484,8 @@ namespace EternalGalaxy
             DisposeResidents();
             DisposePortrait();
             DisposeGroundNavigation();
+            DisposeColonyWeather();
+            DestroyOrbit();
             RestoreDawnQuality();
             if (RenderSettings.skybox == sky)
                 RenderSettings.skybox = null;

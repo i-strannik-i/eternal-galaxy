@@ -150,7 +150,7 @@ namespace EternalGalaxy
                     edenDestination = null;
                 edenNotice = null;
                 edenState = null;
-                if (nearby.Id != "reserve")
+                if (nearby.Id is not ("reserve" or AcademyId or SpaceportId))
                     SendEdenOrder();
             }
             return true;
@@ -200,7 +200,7 @@ namespace EternalGalaxy
                     edenMapOpen = false;
                 }
             }
-            if (DrawHudButton(new Rect(panel.x + 14, panel.y + 221, 272, 32), "Вернуть цель задания"))
+            if (DrawHudButton(new Rect(panel.x + 14, panel.y + 56 + edenSites.Count * 33, 272, 32), "Вернуть цель задания"))
             {
                 edenDestination = null;
                 edenMapOpen = false;
@@ -209,6 +209,16 @@ namespace EternalGalaxy
 
         private void DrawEdenService()
         {
+            if (edenOpen.Id == AcademyId)
+            {
+                DrawAcademyBriefing();
+                return;
+            }
+            if (edenOpen.Id == SpaceportId)
+            {
+                DrawSpaceport();
+                return;
+            }
             const float width = 460;
             const float x = (1000f - width) * 0.5f;
             const float left = x + 14;

@@ -275,6 +275,11 @@ namespace EternalGalaxy
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
+            if (inAcademyFlight)
+            {
+                DrawFlightHud();
+                return;
+            }
             if (edenOpen != null)
             {
                 DrawEdenService();
@@ -294,6 +299,8 @@ namespace EternalGalaxy
             DrawHudCard(QuestPanel);
             GUI.Label(new Rect(36, 30, 254, 24), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
             GUI.Label(new Rect(36, 56, 254, 39), quests.Instruction, dialogueText);
+            DrawHudCard(new Rect(24, 108, 146, 25));
+            GUI.Label(new Rect(34, 109, 128, 22), WeatherCaption(), hudCaption);
 
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
             DrawObjectiveCompass(goalName, hasGoal ? goal.position : walker.transform.position);
@@ -302,14 +309,22 @@ namespace EternalGalaxy
 
             DrawJoystick();
 
-            if (!chatOpen)
-                DrawEskin();
-            DrawWorldChat();
+            DrawChatAndEskin();
             Site nearby = NearestSite(false, InteractionRange);
             bool service = UseEdenService(nearby, false, out string serviceName);
             string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
             if (action != null && DrawHudButton(InteractionButton, action, primary: true))
                 Interact();
+        }
+
+        private void DrawChatAndEskin()
+        {
+            HandleEskin();
+            Matrix4x4 chatMatrix = GUI.matrix;
+            GUI.matrix *= Matrix4x4.Translate(new Vector3(ChatOffset, 0, 0));
+            DrawWorldChat();
+            GUI.matrix = chatMatrix;
+            DrawEskin();
         }
 
         private void DrawJoystick()
