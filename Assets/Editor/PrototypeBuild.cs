@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -26,11 +27,10 @@ namespace EternalGalaxy
 
             PlayerSettings.productName = "Eternal Galaxy";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.prototype");
-            string versionCode = Environment.GetEnvironmentVariable("EG_ANDROID_VERSION_CODE") ?? "10";
-            if (!int.TryParse(versionCode, out int buildNumber) || buildNumber < 3)
-                throw new BuildFailedException("EG_ANDROID_VERSION_CODE must be an integer of 3 or higher.");
-            PlayerSettings.Android.bundleVersionCode = buildNumber;
-            PlayerSettings.bundleVersion = $"0.1.0-alpha.{buildNumber}";
+            int stage = ReadBuildNumber("EG_ALPHA_STAGE", 5, 0, 9);
+            int revision = ReadBuildNumber("EG_ALPHA_REVISION", 1, 0, 999);
+            PlayerSettings.Android.bundleVersionCode = ReadBuildNumber("EG_ANDROID_VERSION_CODE", 11, 3, 2100000000);
+            PlayerSettings.bundleVersion = string.Format(CultureInfo.InvariantCulture, "{0},{1:D3}", stage, revision);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
@@ -54,6 +54,16 @@ namespace EternalGalaxy
                 throw new BuildFailedException($"APK build result: {report.summary.result}.");
 
             Debug.Log($"APK: {Path.GetFullPath(Output)}");
+        }
+
+        private static int ReadBuildNumber(string name, int fallback, int min, int max)
+        {
+            string value = Environment.GetEnvironmentVariable(name);
+            if (value == null)
+                return fallback;
+            if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number >= min && number <= max)
+                return number;
+            throw new BuildFailedException($"{name} must be an integer between {min} and {max}.");
         }
     }
 }

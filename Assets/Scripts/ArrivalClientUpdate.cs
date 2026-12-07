@@ -25,9 +25,8 @@ namespace EternalGalaxy
 
         public static IEnumerator Find(Action<Release> complete)
         {
-            const string prefix = "0.1.0-alpha.";
-            if (!Application.version.StartsWith(prefix, StringComparison.Ordinal) ||
-                !int.TryParse(Application.version.Substring(prefix.Length), out int installedVersion))
+            long installedVersion = InstalledVersion();
+            if (installedVersion <= 0)
             {
                 complete(null);
                 yield break;
@@ -39,6 +38,20 @@ namespace EternalGalaxy
             Release release = request.result == UnityWebRequest.Result.Success && request.responseCode == 200
                 ? ParseRelease(request.downloadHandler.text) : null;
             complete(release != null && release.versionCode > installedVersion ? release : null);
+        }
+
+        private static long InstalledVersion()
+        {
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var manager = activity.Call<AndroidJavaObject>("getPackageManager");
+                using var package = manager.Call<AndroidJavaObject>("getPackageInfo", activity.Call<string>("getPackageName"), 0);
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                return version.GetStatic<int>("SDK_INT") >= 28 ? package.Call<long>("getLongVersionCode") : package.Get<int>("versionCode");
+            }
+            catch (AndroidJavaException) { return 0; }
         }
 
         private static Release ParseRelease(string json)
@@ -126,7 +139,11 @@ namespace EternalGalaxy
                 using var downloads = new AndroidJavaClass("android.provider.MediaStore$Downloads");
                 using var collection = downloads.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI");
                 using var values = new AndroidJavaObject("android.content.ContentValues");
-                values.Call("put", "_display_name", $"EternalGalaxy-Alpha{release.versionCode}.apk");
+                string versionName = candidate.Get<string>("versionName");
+                string downloadVersion = versionName?.Length == 5 && versionName[0] is >= '0' and <= '9' && versionName[1] == ','
+                    && versionName.Skip(2).All(character => character is >= '0' and <= '9')
+                    ? versionName : release.versionCode.ToString();
+                values.Call("put", "_display_name", $"EternalGalaxy-Alpha-{downloadVersion}.apk");
                 values.Call("put", "mime_type", "application/vnd.android.package-archive");
                 using var pending = new AndroidJavaObject("java.lang.Integer", 1);
                 values.Call("put", "is_pending", pending);

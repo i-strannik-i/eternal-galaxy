@@ -47,6 +47,10 @@ namespace EternalGalaxy
         private float actorTurn;
         private GUIStyle label;
         private GUIStyle button;
+        private GUIStyle frameRateStyle;
+        private string frameRateText = "— FPS";
+        private int frameRateFrames;
+        private float frameRateSeconds;
 
         private void Awake()
         {
@@ -123,6 +127,7 @@ namespace EternalGalaxy
 
         private void Update()
         {
+            SampleFrameRate(Time.unscaledDeltaTime);
             UpdateColonyWeather();
             TickResidentsAndPortrait();
             if (walker == null)
@@ -340,7 +345,32 @@ namespace EternalGalaxy
             else
                 DrawSettlementHud(area, scale);
 
+            if (Event.current.type == EventType.Repaint)
+                DrawFrameRate();
             GUI.matrix = previous;
+        }
+
+        private void SampleFrameRate(float elapsed)
+        {
+            frameRateFrames++;
+            frameRateSeconds += elapsed;
+            if (frameRateSeconds < 0.5f)
+                return;
+            frameRateText = $"{Mathf.RoundToInt(frameRateFrames / frameRateSeconds)} FPS";
+            frameRateFrames = 0;
+            frameRateSeconds = 0;
+        }
+
+        private void DrawFrameRate()
+        {
+            if (frameRateStyle == null)
+            {
+                frameRateStyle = HudStyle(14, FontStyle.Bold, new Color32(222, 234, 237, 255));
+                frameRateStyle.alignment = TextAnchor.MiddleCenter;
+            }
+            var area = new Rect(454, 7, 92, 23);
+            DrawHudCard(area);
+            GUI.Label(area, frameRateText, frameRateStyle);
         }
 
         private void LoadRoster()

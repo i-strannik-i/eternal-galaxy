@@ -23,6 +23,7 @@ namespace EternalGalaxy
         private bool nicknameEntry;
         private TouchScreenKeyboard keyboard;
         private GUIStyle nameInput;
+        private string buildCaption;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private static bool showServerEntryOnLoad;
         private bool serverEntry;
@@ -53,6 +54,7 @@ namespace EternalGalaxy
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Application.targetFrameRate = 60;
+            buildCaption = $"Новая Эдем · Альфа {Application.version}";
             panorama = Resources.Load<Texture2D>("Arrival/NewEdenDawn");
             shade = new Texture2D(128, 1, TextureFormat.RGBA32, false)
             {
@@ -110,7 +112,7 @@ namespace EternalGalaxy
             Fill(new Rect(57, 78, 40, 4), Accent);
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
-            GUI.Label(new Rect(56, 263, 350, 29), "Новая Эдем", caption);
+            GUI.Label(new Rect(56, 263, 350, 29), buildCaption, caption);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (updateReady)
                 DrawUpdateReady();

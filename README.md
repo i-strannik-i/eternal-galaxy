@@ -23,11 +23,13 @@
 
 ## Скачать тестовую сборку
 
-Новая Эдем · Android Alpha 10 и сервер Windows Alpha 7
+Новая Эдем · Android Альфа 5,001 и сервер Windows Alpha 7
 
-- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.10/EternalGalaxy-Android-Alpha10.apk)
+- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.001/EternalGalaxy-Android-Alpha-5.001.apk)
 - [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.1.0-alpha.7/EternalGalaxy-Server-Alpha7-Windows-x64.zip)
-- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.1.0-alpha.10)
+- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.001)
+
+Первая цифра версии — этап разработки, три цифры после запятой — номер сборки в этом этапе. Номер виден на главном экране, фактический FPS — вверху игрового экрана.
 
 Распакуйте ZIP и запустите `Start-EternalGalaxy-Server.cmd` на компьютере. Подключите телефон к той же сети и установите APK. Игра найдёт сервер и попросит четыре цифры. Они появятся на странице, которую сервер откроет на ПК. Для скачивания войдите в GitHub под аккаунтом с доступом к приватному репозиторию. Отладка Android не нужна.
 
