@@ -3,6 +3,10 @@ using EternalGalaxy.Server;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+string authMode = builder.Configuration["Auth:Mode"] ?? "nickname";
+if (authMode is not ("nickname" or "yandex"))
+    throw new InvalidOperationException("Set Auth:Mode to nickname or yandex.");
+bool nicknameMode = authMode == "nickname";
 // The callback query contains a one-time OAuth code.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 16 * 1024);
@@ -13,7 +17,8 @@ builder.Services.AddHttpClient("yandex", client => client.Timeout = TimeSpan.Fro
 builder.Services.AddSingleton<YandexLogin>();
 string storePath = builder.Configuration["Storage:Path"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "players.json");
-builder.Services.AddSingleton(new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"]));
+builder.Services.AddSingleton(new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
+    builder.Configuration["Alpha:OwnerKeyHash"]));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -42,9 +47,24 @@ app.Use(async (context, next) =>
 });
 app.UseRateLimiter();
 
-app.MapGet("/health", (YandexLogin login) => Results.Ok(new { status = "ok", yandexConfigured = login.Configured }));
+app.MapGet("/health", (YandexLogin login) => Results.Ok(new
+{
+    status = "ok", authMode, yandexConfigured = !nicknameMode && login.Configured
+}));
+app.MapPost("/auth/alpha/register", (AlphaRegistration entry, AccountStore store) =>
+{
+    if (!nicknameMode)
+        return Results.NotFound();
+    var result = store.RegisterAlpha(entry, DateTimeOffset.UtcNow);
+    if (result.Session is { } session)
+        return Results.Ok(session);
+    return Results.Json(new { error = result.Error },
+        statusCode: result.Error is "reserved-name" or "nickname-in-use" ? 409 : 400);
+}).RequireRateLimiting("start-login");
 app.MapPost("/auth/yandex/start", (YandexLogin login) =>
 {
+    if (nicknameMode)
+        return Results.NotFound();
     if (!login.Configured)
         return Results.Json(new { error = "yandex-not-configured" }, statusCode: 503);
     return login.Start(DateTimeOffset.UtcNow) is { } result
@@ -53,6 +73,8 @@ app.MapPost("/auth/yandex/start", (YandexLogin login) =>
 app.MapGet("/auth/yandex/callback", async (string? state, string? code, string? error,
     YandexLogin login, CancellationToken cancellation) =>
 {
+    if (nicknameMode)
+        return Results.NotFound();
     bool signedIn = await login.Callback(state, code, error, cancellation);
     return Results.Text(signedIn
         ? "Вход подтверждён. Вернитесь в Eternal Galaxy."
@@ -60,6 +82,8 @@ app.MapGet("/auth/yandex/callback", async (string? state, string? code, string? 
 });
 app.MapPost("/auth/yandex/finish", (FinishLogin intent, YandexLogin login, AccountStore store) =>
 {
+    if (nicknameMode)
+        return Results.NotFound();
     var result = login.Finish(intent.State, intent.PollSecret, store, DateTimeOffset.UtcNow);
     return result.Session is { } session ? Results.Ok(session) : Results.StatusCode(result.Status);
 });
