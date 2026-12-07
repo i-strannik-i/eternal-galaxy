@@ -23,6 +23,10 @@ namespace EternalGalaxy
         private bool nicknameEntry;
         private TouchScreenKeyboard keyboard;
         private GUIStyle nameInput;
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private bool serverEntry;
+        private string serverCode;
+#endif
 
         private void Awake()
         {
@@ -72,6 +76,11 @@ namespace EternalGalaxy
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
             GUI.Label(new Rect(56, 263, 350, 29), "Новая Эдем", caption);
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (serverEntry)
+                DrawServerEntry();
+            else
+#endif
             if (nicknameEntry)
                 DrawNicknameEntry();
             else
@@ -81,6 +90,18 @@ namespace EternalGalaxy
 
         private void PollEntryControls()
         {
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (serverEntry)
+            {
+                if (keyboard != null && keyboard.status != TouchScreenKeyboard.Status.Visible)
+                {
+                    if (keyboard.status == TouchScreenKeyboard.Status.Done)
+                        serverCode = keyboard.text.Trim();
+                    keyboard = null;
+                }
+                return;
+            }
+#endif
             if (keyboard != null)
             {
                 if (keyboard.status != TouchScreenKeyboard.Status.Canceled)
@@ -107,7 +128,50 @@ namespace EternalGalaxy
             if (!ArrivalServer.Configured || !string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 382, 460, 28),
                     ArrivalServer.Configured ? signInStatus : "Локальная версия", caption);
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
+            {
+                serverCode = ArrivalServer.LanCode;
+                signInStatus = null;
+                serverEntry = true;
+            }
+#endif
         }
+
+#if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        private void DrawServerEntry()
+        {
+            GUI.Label(new Rect(56, 292, 515, 30), "Вставьте код из окна сервера", caption);
+            var field = new Rect(56, 325, 468, 43);
+            Fill(field, new Color32(33, 54, 65, 255));
+            GUI.Label(new Rect(67, 325, 447, 43), string.IsNullOrEmpty(serverCode) ? "Код сервера" : serverCode, caption);
+            if (keyboard == null && GUI.Button(field, "", GUIStyle.none))
+                keyboard = TouchScreenKeyboard.Open(serverCode, TouchScreenKeyboardType.ASCIICapable,
+                    false, false, false, false, "Код сервера", 96);
+
+            var connect = new Rect(56, 382, 185, 42);
+            Fill(connect, Accent);
+            if (keyboard == null && GUI.Button(connect, "Подключиться", action))
+            {
+                if (!ArrivalServer.UseLanCode(serverCode))
+                    signInStatus = "Проверьте код из окна сервера.";
+                else
+                {
+                    serverEntry = false;
+                    BeginEntry();
+                }
+            }
+            if (keyboard == null && GUI.Button(new Rect(252, 382, 105, 42), "Вставить", caption))
+                serverCode = GUIUtility.systemCopyBuffer.Trim();
+            if (keyboard == null && GUI.Button(new Rect(375, 382, 90, 42), "Назад", caption))
+            {
+                serverEntry = false;
+                signInStatus = null;
+            }
+            if (!string.IsNullOrEmpty(signInStatus))
+                GUI.Label(new Rect(56, 426, 515, 30), signInStatus, caption);
+        }
+#endif
 
         private void DrawNicknameEntry()
         {

@@ -14,13 +14,16 @@ namespace EternalGalaxy
     internal static class ArrivalServer
     {
         private static string endpoint;
+        private static string serverIdentity;
         private static string token;
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
         private static string localCertificateHash;
+        private const string LanCodePreference = "alpha-lan-server-code";
+        public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
-        private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(endpoint);
+        private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(serverIdentity);
         public static bool SignedIn => !string.IsNullOrEmpty(token);
 
         public static bool Configured
@@ -33,9 +36,16 @@ namespace EternalGalaxy
                     endpoint = Uri.TryCreate(configured, UriKind.Absolute, out Uri uri) &&
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
+                    serverIdentity = endpoint;
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
                     if (endpoint.Length > 0 && IsLocalAndroidHost(uri))
                         localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
+                    if (TryParseLanCode(LanCode, out string lanEndpoint, out string lanHash))
+                    {
+                        endpoint = lanEndpoint;
+                        serverIdentity = "lan:" + lanHash;
+                        localCertificateHash = lanHash;
+                    }
 #endif
                 }
                 return endpoint.Length > 0;
@@ -161,7 +171,7 @@ namespace EternalGalaxy
             string deviceKey;
             try
             {
-                deviceKey = AlphaDevice.Key(endpoint);
+                deviceKey = AlphaDevice.Key(serverIdentity);
             }
             catch (Exception error) when (error is System.IO.IOException || error is UnauthorizedAccessException
                 || error is AndroidJavaException)
@@ -314,6 +324,44 @@ namespace EternalGalaxy
         }
 
 #if UNITY_ANDROID && DEVELOPMENT_BUILD && !UNITY_EDITOR
+        public static bool UseLanCode(string code)
+        {
+            code = code.Trim();
+            if (!TryParseLanCode(code, out _, out _))
+                return false;
+
+            PlayerPrefs.SetString(LanCodePreference, code);
+            PlayerPrefs.Save();
+            endpoint = null;
+            localCertificateHash = null;
+            token = null;
+            Nickname = null;
+            return true;
+        }
+
+        private static bool TryParseLanCode(string code, out string address, out string hash)
+        {
+            address = null;
+            hash = null;
+            int divider = code.IndexOf('#');
+            if (divider <= 0 || !Uri.TryCreate("https://" + code.Substring(0, divider), UriKind.Absolute, out Uri uri) ||
+                uri.HostNameType != UriHostNameType.IPv4 || !IsLocalAndroidHost(uri) || uri.IsLoopback ||
+                uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+                return false;
+
+            string fingerprint = code.Substring(divider + 1);
+            if (fingerprint.Length != 44)
+                return false;
+
+            var bytes = new byte[32];
+            if (!Convert.TryFromBase64String(fingerprint, bytes, out int size) || size != bytes.Length)
+                return false;
+
+            address = uri.GetLeftPart(UriPartial.Authority);
+            hash = Convert.ToBase64String(bytes);
+            return true;
+        }
+
         private static bool IsLocalAndroidHost(Uri uri)
         {
             if (uri.IsLoopback)
