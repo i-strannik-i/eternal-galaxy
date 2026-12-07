@@ -279,20 +279,16 @@ namespace EternalGalaxy
             GUI.Label(new Rect(36, 30, 254, 24), quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
             GUI.Label(new Rect(36, 56, 254, 39), quests.Instruction, dialogueText);
 
-            if (edenDestination != null)
+            if (TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight))
             {
-                DrawObjectiveCompass(edenDestination.Name, edenDestination.Anchor.position);
-                DrawSiteLabel(edenDestination.Name, edenDestination.Anchor.position + Vector3.up * 2.15f, area, scale);
-            }
-            else if (NearestSite(true, float.PositiveInfinity) is { } target)
-            {
-                DrawObjectiveCompass(target.Name, target.Anchor.position);
-                DrawSiteLabel(target.Name, target.Anchor.position + Vector3.up * target.LabelHeight, area, scale);
+                DrawObjectiveCompass(goalName, goal.position);
+                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale);
             }
 
             for (int i = 0; i < Directions.Length; i++)
                 GUI.Box(Directions[i], Arrows[i], button);
 
+            DrawEskin();
             if (DrawHudButton(EdenMapButton, "Карта колонии"))
                 edenMapOpen = true;
             Site nearby = NearestSite(false, InteractionRange);

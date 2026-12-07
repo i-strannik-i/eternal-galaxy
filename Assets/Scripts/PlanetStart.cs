@@ -92,6 +92,7 @@ namespace EternalGalaxy
             BuildRelay(outpost);
             BuildSettlement(outpost);
             BuildEdenDistricts(outpost);
+            PrepareGroundNavigation(outpost);
         }
 
         private void Spawn()
@@ -146,17 +147,17 @@ namespace EternalGalaxy
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
             Vector3 position = walker.transform.position;
             Vector3 destination = position + movementVelocity * dt;
-            destination.x = Mathf.Clamp(destination.x, -29, 29);
-            destination.z = Mathf.Clamp(destination.z, -28, 34);
+            destination.x = Mathf.Clamp(destination.x, WalkMinX, WalkMaxX);
+            destination.z = Mathf.Clamp(destination.z, WalkMinZ, WalkMaxZ);
             walker.Move(destination - position + Vector3.up * (fallSpeed * dt));
             if (movementVelocity.sqrMagnitude > 0.04f)
             {
                 float facing = Mathf.Atan2(-movementVelocity.x, -movementVelocity.z) * Mathf.Rad2Deg;
                 actorYaw = Mathf.SmoothDampAngle(actorYaw, facing, ref actorTurn, 0.135f, 720f, dt);
-                appearance.Root.rotation = Quaternion.Euler(0, actorYaw, 0);
             }
             else
                 actorTurn = 0f;
+            appearance.Root.rotation = Quaternion.Euler(0, actorYaw, 0);
 
             Vector3 travel = walker.transform.position - position;
             travel.y = 0f;
@@ -212,12 +213,17 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) =>
             TouchDirection(point) == Vector2.zero
+            && !EskinButton.Contains(point)
+            && (!eskinOpen || !EskinPanel.Contains(point))
             && !EdenMapButton.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private void RotateView(Vector2 delta)
         {
-            cameraYaw = Mathf.Repeat(cameraYaw + delta.x * LookSensitivity, 360f);
+            float turn = delta.x * LookSensitivity;
+            cameraYaw = Mathf.Repeat(cameraYaw + turn, 360f);
+            actorYaw = Mathf.Repeat(actorYaw + turn, 360f);
+            movementVelocity = Quaternion.Euler(0, turn, 0) * movementVelocity;
             cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, -18f, 35f);
         }
 
@@ -232,7 +238,10 @@ namespace EternalGalaxy
         private void LateUpdate()
         {
             if (walker != null)
+            {
                 Follow(false);
+                UpdateGroundRoute();
+            }
         }
 
         private void Follow(bool instant)
@@ -417,6 +426,7 @@ namespace EternalGalaxy
             appearance?.Dispose();
             DisposeResidents();
             DisposePortrait();
+            DisposeGroundNavigation();
             RestoreDawnQuality();
             if (RenderSettings.skybox == sky)
                 RenderSettings.skybox = null;
