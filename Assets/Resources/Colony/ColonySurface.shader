@@ -12,6 +12,7 @@ Shader "EternalGalaxy/ColonySurface"
         _Gloss ("Specular", Range(0, 1)) = 0.06
         _Glow ("Emission", Range(0, 1)) = 0
         _VertexTint ("Vertex tint", Float) = 0
+        _HullDetail ("Hull surface detail", Float) = 0
     }
     SubShader
     {
@@ -30,7 +31,7 @@ Shader "EternalGalaxy/ColonySurface"
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
             half _Gloss, _Glow;
-            half _VertexTint;
+            half _VertexTint, _HullDetail;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
 
             struct Varyings
@@ -72,6 +73,15 @@ Shader "EternalGalaxy/ColonySurface"
                 else
                     textureColor = tex2D(_MainTex, i.uv).rgb;
                 half3 albedo = textureColor * _Color.rgb * lerp(1, i.tint.rgb, _VertexTint);
+                if (_HullDetail > 0.5h)
+                {
+                    float2 panels = i.uv * float2(4, 3);
+                    float2 edges = min(frac(panels), 1 - frac(panels));
+                    half seam = smoothstep(0.018, 0.036 + max(fwidth(panels.x), fwidth(panels.y)), min(edges.x, edges.y));
+                    half brushed = 0.956h + 0.044h * sin(i.uv.y * 910 + sin(i.uv.x * 69));
+                    half tile = 0.92h + 0.12h * frac(sin(dot(floor(panels), float2(23.61, 93.57))) * 7159.67);
+                    albedo *= (0.75h + seam * 0.25h) * brushed * tile;
+                }
 
                 if (_Clothing > 0.5)
                 {

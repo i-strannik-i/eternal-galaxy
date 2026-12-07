@@ -52,8 +52,8 @@ namespace EternalGalaxy
             float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y)) * (1f - cloud * 0.75f);
             float warmth = 1f - Mathf.InverseLerp(0f, 0.48f, Mathf.Abs(direction.y));
             Color sunlight = Color.Lerp(new Color(1f, 0.93f, 0.83f), new Color(1f, 0.52f, 0.26f), warmth);
-            Color zenith = Color.Lerp(new Color(0.018f, 0.031f, 0.074f), new Color(0.27f, 0.45f, 0.65f), light);
-            Color horizon = Color.Lerp(new Color(0.042f, 0.062f, 0.12f), new Color(0.55f, 0.66f, 0.74f), light);
+            Color zenith = Color.Lerp(new Color(0.009f, 0.016f, 0.036f), new Color(0.27f, 0.45f, 0.65f), light);
+            Color horizon = Color.Lerp(new Color(0.031f, 0.049f, 0.092f), new Color(0.55f, 0.66f, 0.74f), light);
             horizon = Color.Lerp(horizon, new Color(0.68f, 0.38f, 0.26f), warmth * light * (1f - cloud) * 0.66f);
             horizon = Color.Lerp(horizon, new Color(0.40f, 0.47f, 0.54f) * Mathf.Lerp(0.26f, 1f, light), cloud * 0.62f);
             Color ambient = Color.Lerp(new Color(0.16f, 0.21f, 0.32f), new Color(0.70f, 0.76f, 0.86f), light);
@@ -66,6 +66,7 @@ namespace EternalGalaxy
             sky.SetColor("_Haze", horizon);
             sky.SetVector("_SunDirection", direction);
             sky.SetColor("_SunTint", sunlight);
+            SetSurfaceCelestialSky(cycle, day, cloud, fog);
             sky.SetVector("_Weather", new Vector4(light, cloud, (float)(elapsed % 1400 / 1400),
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.04f, 0.035f, direction.y)) * (1f - cloud * 0.90f)));
         }

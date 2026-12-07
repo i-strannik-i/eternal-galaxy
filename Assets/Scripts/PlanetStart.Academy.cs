@@ -132,14 +132,14 @@ namespace EternalGalaxy
             }
             academyDisplay.gameObject.SetActive(true);
             BuildOrbit();
-            view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = new Color(0.015f, 0.024f, 0.054f);
+            ShowOrbitSky();
             view.farClipPlane = 1250f;
             view.transform.position = trainingShip.position - Vector3.forward * 10f + Vector3.up * 3.1f;
             view.transform.LookAt(trainingShip.position + Vector3.forward * 15f);
-            colonySun.transform.rotation = Quaternion.LookRotation(new Vector3(0.62f, -0.72f, 0.31f));
+            Vector3 orbitLight = (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
+            colonySun.transform.rotation = Quaternion.LookRotation(-orbitLight);
             colonySun.intensity = 0.9f;
-            SetColonyLighting(new Color(0.53f, 0.61f, 0.74f), new Color(0.96f, 0.84f, 0.70f), Color.black, 0f);
+            SetColonyLighting(new Color(0.32f, 0.41f, 0.54f), new Color(1.0f, 0.88f, 0.73f), Color.black, 0f);
             RefreshFlightTarget();
         }
 
@@ -149,6 +149,7 @@ namespace EternalGalaxy
             SetChatOpen(false);
             eskinOpen = false;
             DestroyOrbit();
+            HideOrbitSky();
             view.clearFlags = CameraClearFlags.Skybox;
             view.farClipPlane = 260;
             nextWeatherUpdate = 0;

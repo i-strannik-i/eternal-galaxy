@@ -2,15 +2,15 @@ Shader "EternalGalaxy/OrbitalBody"
 {
     Properties
     {
-        _BaseColor ("Base", Color) = (0.3,0.35,0.45,1)
-        _HighColor ("Highlights", Color) = (0.8,0.8,0.85,1)
-        _Style ("Style", Float) = 0
-        _Seed ("Seed", Float) = 0
+        _MainTex ("Surface albedo", 2D) = "gray" {}
+        _Clouds ("Cloud cover", 2D) = "black" {}
+        _Atmosphere ("Atmosphere tint", Color) = (0,0,0,0)
+        _Style ("Body type", Float) = 0
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" }
-        Cull Off
+        Cull Back
         Pass
         {
             CGPROGRAM
@@ -18,8 +18,11 @@ Shader "EternalGalaxy/OrbitalBody"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "UnityCG.cginc"
-            float _Style, _Seed;
-            half4 _BaseColor, _HighColor;
+            #include "CelestialSky.cginc"
+            sampler2D _MainTex, _Clouds;
+            half4 _Atmosphere;
+            float _Style, _Longitude;
+            float3 _LightDirection;
             struct Varyings
             {
                 float4 position : SV_POSITION;
@@ -36,30 +39,61 @@ Shader "EternalGalaxy/OrbitalBody"
                 o.world = mul(unity_ObjectToWorld, input.vertex).xyz;
                 return o;
             }
+
+            float SolarNoise(float3 subpoint)
+            {
+                float3 index = floor(subpoint);
+                float3 position = frac(subpoint);
+                position *= position * (3 - 2 * position);
+                float number = dot(index, float3(1, 53, 137));
+                float4 lower = frac(sin(number + float4(0, 1, 53, 54)) * 43758.5453);
+                float4 upper = frac(sin(number + float4(137, 138, 190, 191)) * 43758.5453);
+                float4 slice = lerp(lower, upper, position.z);
+                return lerp(lerp(slice.x, slice.y, position.x), lerp(slice.z, slice.w, position.x), position.y);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
-                if (_Style > 3.5) return half4(0.68h, 0.76h, 0.91h, 1);
-                float3 p = i.local + _Seed;
-                half detail = 0.5h + 0.5h * (sin(p.x * 26 + cos(p.z * 14)) * sin(p.z * 19 + p.y * 19));
-                half grain = 0.5h + 0.5h * sin(p.x * 233 + sin(p.y * 99) * 2) * sin(p.z * 174 - p.y * 73);
+                float3 local = normalize(i.local);
                 half3 normal = normalize(i.normal);
-                half facing = saturate(dot(normal, normalize(_WorldSpaceCameraPos.xyz - i.world)));
-                half day = saturate(dot(normal, normalize(half3(-0.75h, 0.49h, -0.37h))) * 0.83h + 0.16h);
-                half3 tint = lerp(_BaseColor.rgb, _HighColor.rgb, detail * 0.79h + grain * 0.19h);
-                if (_Style > 2.5) return half4(tint * lerp(0.75h, 1.58h, facing), 1);
-                if (_Style > 1.5)
+                half3 eye = normalize(_WorldSpaceCameraPos.xyz - i.world);
+                half facing = saturate(dot(normal, eye));
+                if (_Style > 2.5)
                 {
-                    half belts = 0.5h + 0.5h * sin(i.local.y * 83 + sin(i.local.z * 19) * 0.6 + detail);
-                    tint = lerp(_BaseColor.rgb, _HighColor.rgb * 0.70h, belts);
+                    float seed = SolarNoise(local * 39 + _Time.y * 0.008) * 0.69
+                        + SolarNoise(local * 122) * 0.31;
+                    half grain = smoothstep(0.13h, 0.83h, seed);
+                    half limb = sqrt(facing);
+                    half3 plasma = lerp(half3(0.79h, 0.28h, 0.09h), half3(1.0h, 0.87h, 0.56h),
+                        saturate(limb * 0.77h + grain * 0.38h));
+                    return half4(plasma * (0.82h + 0.49h * limb), 1);
                 }
-                if (_Style > 0.5 && _Style < 1.5)
+
+                float2 uv = CelestialPanoramaUV(local);
+                uv.x = frac(uv.x + _Longitude);
+                half3 albedo = tex2D(_MainTex, uv).rgb;
+                half sunElevation = dot(normal, normalize(_LightDirection));
+                half softness = _Style > 0.5h ? 0.12h : 0.026h;
+                half day = smoothstep(-softness, softness, sunElevation);
+                half shade = pow(saturate(sunElevation), 0.61h);
+                half3 light = half3(1.0h, 0.94h, 0.83h) * (shade * 1.16h + day * softness);
+                half limbScatter = pow(1 - facing, 3.1h) * smoothstep(-0.2h, 0.41h, sunElevation);
+                half3 color = albedo * light + albedo * half3(0.021h, 0.029h, 0.045h);
+
+                if (_Style > 0.5h && _Style < 1.5h)
                 {
-                    half land = smoothstep(0.37h, 0.68h, detail * 0.78h + grain * 0.22h);
-                    half cloud = smoothstep(0.72h, 0.97h, detail * grain + abs(i.local.y) * 0.65h);
-                    tint = lerp(lerp(_BaseColor.rgb, _HighColor.rgb, land), half3(0.65h, 0.78h, 0.87h), cloud);
-                    tint += pow(1 - facing, 3) * half3(0.13h, 0.37h, 0.71h) * day;
+                    float2 movingClouds = uv;
+                    movingClouds.x = frac(uv.x + _Time.y * 0.0016);
+                    half cloud = tex2D(_Clouds, movingClouds).r;
+                    half cloudShadow = tex2D(_Clouds, float2(frac(movingClouds.x - 0.007), movingClouds.y + 0.003)).r;
+                    half3 reflection = normalize(normalize(_LightDirection) + eye);
+                    half water = saturate((albedo.b - albedo.r) * 4.2h);
+                    color *= 1 - cloudShadow * 0.26h * day;
+                    color += water * pow(saturate(dot(normal, reflection)), 58.0h) * day * (1 - cloud) * 0.54h;
+                    color = lerp(color, half3(0.74h, 0.83h, 0.91h) * (0.038h + light), cloud * 0.83h);
                 }
-                return half4(tint * (0.085h + day * 1.11h), 1);
+                color += _Atmosphere.rgb * _Atmosphere.a * (limbScatter * 0.76h + day * 0.034h);
+                return half4(color / (1 + color * 0.22h), 1);
             }
             ENDCG
         }

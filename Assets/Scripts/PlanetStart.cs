@@ -62,6 +62,7 @@ namespace EternalGalaxy
             concreteTexture = Resources.Load<Texture2D>("Colony/Concrete");
             sky = new Material(Resources.Load<Shader>("Colony/ColonySky"));
             sky.mainTexture = Resources.Load<Texture2D>("Colony/DaySky");
+            PrepareCelestialSky();
             RenderSettings.skybox = sky;
             view = new GameObject("Survey camera").AddComponent<Camera>();
             view.cullingMask &= ~(1 << PortraitLayer);
@@ -492,6 +493,7 @@ namespace EternalGalaxy
             foreach (Mesh mesh in landscapeMeshes)
                 Destroy(mesh);
             Destroy(sky);
+            Destroy(orbitSky);
             Destroy(surface);
         }
     }
