@@ -41,7 +41,10 @@ namespace EternalGalaxy
         private bool mouseLooking;
         private Vector2 lastLookPointer;
         private float fallSpeed;
-        private float gait;
+        private const float WalkSpeed = 5.4f;
+        private Vector3 movementVelocity;
+        private float actorYaw = 180f;
+        private float actorTurn;
         private GUIStyle label;
         private GUIStyle button;
 
@@ -57,6 +60,7 @@ namespace EternalGalaxy
             sky.mainTexture = Resources.Load<Texture2D>("Colony/DaySky");
             RenderSettings.skybox = sky;
             view = new GameObject("Survey camera").AddComponent<Camera>();
+            view.cullingMask &= ~(1 << PortraitLayer);
             view.clearFlags = CameraClearFlags.Skybox;
             view.backgroundColor = new Color(0.49f, 0.68f, 0.74f);
             view.fieldOfView = 55f;
@@ -108,6 +112,7 @@ namespace EternalGalaxy
 
         private void Update()
         {
+            TickResidentsAndPortrait();
             if (walker == null)
             {
                 RefreshPreview();
@@ -120,7 +125,9 @@ namespace EternalGalaxy
             {
                 lookFinger = -1;
                 mouseLooking = false;
-                appearance.UpdatePose(walker.transform.position.y, 0f);
+                movementVelocity = Vector3.zero;
+                actorTurn = 0f;
+                appearance.Animate(walker.transform.position.y, 0f, 0f, Time.deltaTime);
                 return;
             }
 
@@ -134,18 +141,28 @@ namespace EternalGalaxy
 
             float dt = Time.deltaTime;
             Vector3 direction = Quaternion.Euler(0, cameraYaw, 0) * new Vector3(input.x, 0, input.y);
+            float acceleration = input.sqrMagnitude > 0.001f ? 25f : 31f;
+            movementVelocity = Vector3.MoveTowards(movementVelocity, direction * WalkSpeed, acceleration * dt);
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
             Vector3 position = walker.transform.position;
-            Vector3 destination = position + direction * (5.4f * dt);
+            Vector3 destination = position + movementVelocity * dt;
             destination.x = Mathf.Clamp(destination.x, -29, 29);
             destination.z = Mathf.Clamp(destination.z, -28, 34);
             walker.Move(destination - position + Vector3.up * (fallSpeed * dt));
-            if (direction.sqrMagnitude > 0.01f)
-                appearance.Root.rotation = Quaternion.RotateTowards(appearance.Root.rotation, Quaternion.LookRotation(-direction), 720 * dt);
+            if (movementVelocity.sqrMagnitude > 0.04f)
+            {
+                float facing = Mathf.Atan2(-movementVelocity.x, -movementVelocity.z) * Mathf.Rad2Deg;
+                actorYaw = Mathf.SmoothDampAngle(actorYaw, facing, ref actorTurn, 0.135f, 720f, dt);
+                appearance.Root.rotation = Quaternion.Euler(0, actorYaw, 0);
+            }
+            else
+                actorTurn = 0f;
 
-            gait += dt * 13f * input.magnitude;
-            float swing = Mathf.Sin(gait) * 29f * input.magnitude;
-            appearance.UpdatePose(walker.transform.position.y, swing);
+            Vector3 travel = walker.transform.position - position;
+            travel.y = 0f;
+            float distance = travel.magnitude;
+            float speed = dt > 0f ? distance / (dt * WalkSpeed) : 0f;
+            appearance.Animate(walker.transform.position.y, speed, distance, dt, turn: actorTurn);
         }
 
         private Vector2 ReadPointerMovement()
@@ -391,7 +408,7 @@ namespace EternalGalaxy
             }
             preview.SetColors(creator.Outfit, creator.Skin);
             preview.Root.localRotation = Quaternion.Euler(0, creator.Angle, 0);
-            preview.UpdatePose(previewAnchor.position.y, 0f);
+            preview.Animate(previewAnchor.position.y, 0f, 0f, Time.deltaTime);
         }
 
         private void OnDestroy()
@@ -399,6 +416,7 @@ namespace EternalGalaxy
             preview?.Dispose();
             appearance?.Dispose();
             DisposeResidents();
+            DisposePortrait();
             RestoreDawnQuality();
             if (RenderSettings.skybox == sky)
                 RenderSettings.skybox = null;

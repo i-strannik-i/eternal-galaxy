@@ -22,7 +22,7 @@ namespace EternalGalaxy
 
         private readonly SettlementQuests quests = new SettlementQuests();
         private readonly List<Site> sites = new List<Site>();
-        private readonly List<ColonistAppearance> residents = new List<ColonistAppearance>();
+        private readonly Dictionary<Transform, ResidentMotion> residents = new Dictionary<Transform, ResidentMotion>();
         private SettlementQuests.Dialogue activeDialogue;
         private GUIStyle dialogueText;
         private GUIStyle dialogueTitle;
@@ -133,12 +133,11 @@ namespace EternalGalaxy
             sites.Add(new Site(place, name, "Поговорить", resident, 2.05f));
         }
 
-        private void AddSettlementResident(Transform resident, bool female, Color outfit, float heading = 0)
+        private void AddSettlementResident(Transform resident, bool female, Color outfit, float heading = 0,
+            Vector3 patrolOffset = default)
         {
             var model = new ColonistAppearance(resident, female, outfit, Color.white, colonyShader);
-            model.Root.localRotation = Quaternion.Euler(0, heading, 0);
-            model.UpdatePose(resident.position.y, 0f);
-            residents.Add(model);
+            residents.Add(resident, new ResidentMotion(resident, model, heading, patrolOffset));
         }
 
         private void BuildWetland(Transform outpost)
@@ -217,6 +216,7 @@ namespace EternalGalaxy
             {
                 var finished = activeDialogue;
                 activeDialogue = null;
+                dialogueSpeaker = null;
                 finished.Confirm();
                 return;
             }
@@ -225,6 +225,7 @@ namespace EternalGalaxy
             if (UseEdenService(site, true, out _) || site == null)
                 return;
             activeDialogue = quests.Open(site.Place);
+            dialogueSpeaker = activeDialogue != null ? site.Anchor : null;
             if (quests.HasSample(site.Place))
                 site.Anchor.gameObject.SetActive(false);
         }
@@ -303,15 +304,28 @@ namespace EternalGalaxy
 
         private void DrawNpcDialogue()
         {
-            const float width = 484f;
+            const float width = 542f;
             const float x = (1000f - width) * 0.5f;
-            float body = MeasureHudText(activeDialogue.Text, width - 32, dialogueText);
-            float height = 87f + body;
+            bool hasPortrait = dialogueSpeaker != null && residents.ContainsKey(dialogueSpeaker);
+            float left = x + (hasPortrait ? 125f : 16f);
+            float content = x + width - 16f - left;
+            float body = MeasureHudText(activeDialogue.Text, content, dialogueText);
+            float height = Mathf.Max(hasPortrait ? 132f : 0f, 96f + body);
             float y = 455f - height;
-            DrawHudCard(new Rect(x, y, width, height), Aqua);
-            GUI.Label(new Rect(x + 16, y + 9, width - 32, 24), activeDialogue.Name, dialogueTitle);
-            GUI.Label(new Rect(x + 16, y + 38, width - 32, body), activeDialogue.Text, dialogueText);
-            if (DrawHudButton(new Rect(x + width - 220, y + body + 46, 204, 33),
+            DrawHudCard(new Rect(x, y, width, height), DialogueBrass);
+            if (hasPortrait)
+                DrawPortraitFrame(new Rect(x + 14, y + 14, 96, 96));
+            GUI.Label(new Rect(left, y + 12, content, 26), activeDialogue.Name, dialogueTitle);
+            FillPanel(new Rect(left, y + 41, content, 1), HudRule);
+            GUI.Label(new Rect(left, y + 48, content, body), activeDialogue.Text, dialogueText);
+            if (activeDialogue.Action != "Закрыть" &&
+                DrawHudButton(new Rect(left, y + height - 42, 94, 33), "Уйти"))
+            {
+                activeDialogue = null;
+                dialogueSpeaker = null;
+                return;
+            }
+            if (DrawHudButton(new Rect(x + width - 207, y + height - 42, 191, 33),
                 activeDialogue.Action, primary: true))
                 Interact();
         }
@@ -450,8 +464,8 @@ namespace EternalGalaxy
 
         private void DisposeResidents()
         {
-            foreach (ColonistAppearance resident in residents)
-                resident.Dispose();
+            foreach (ResidentMotion resident in residents.Values)
+                resident.Model.Dispose();
             residents.Clear();
         }
     }

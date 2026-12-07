@@ -112,7 +112,8 @@ namespace EternalGalaxy
             Transform anchor = Building(parent, contact, position);
             edenSites.Add(new EdenSite(id, name, contact, rules, anchor));
             if (female.HasValue)
-                AddSettlementResident(anchor, female.Value, outfit);
+                AddSettlementResident(anchor, female.Value, outfit,
+                    patrolOffset: id == "quarry" ? Vector3.right * 1.65f : Vector3.zero);
         }
 
         private EdenSite NearestEdenService()
@@ -220,8 +221,12 @@ namespace EternalGalaxy
                 : market ? 140 : 100;
             float height = 50 + body + operations + status;
             float y = 455f - height;
-            DrawHudCard(new Rect(x, y, width, height), Aqua);
-            GUI.Label(new Rect(left, y + 8, content - 43, 26), site.Contact, dialogueTitle);
+            bool hasPortrait = residents.ContainsKey(site.Anchor);
+            DrawHudCard(new Rect(x, y, width, height), hasPortrait ? DialogueBrass : Aqua);
+            if (hasPortrait)
+                DrawPortraitFrame(new Rect(left, y + 7, 29, 29));
+            float titleInset = hasPortrait ? 39f : 0f;
+            GUI.Label(new Rect(left + titleInset, y + 8, content - 43 - titleInset, 26), site.Contact, dialogueTitle);
             if (DrawHudButton(new Rect(x + width - 44, y + 8, 30, 28), "×"))
             {
                 edenOpen = null;

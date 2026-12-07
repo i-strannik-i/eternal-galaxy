@@ -7,13 +7,27 @@ namespace EternalGalaxy
     {
         private readonly Material uniform;
         private readonly Material eyes;
-        private readonly Transform[] legs = new Transform[2];
-        private readonly Quaternion[] rest = new Quaternion[2];
+        private readonly Bone[] thighs = new Bone[2];
+        private readonly Bone[] calves = new Bone[2];
+        private readonly Bone[] arms = new Bone[2];
+        private readonly Bone[] forearms = new Bone[2];
+        private readonly Bone chest;
+        private readonly Bone neck;
+        private float clock;
+        private float phase;
+        private float strideBlend;
+        private float speechBlend;
+        private float headYaw;
+        private float turnBank;
 
         public Transform Root { get; }
+        public bool Female { get; }
+        public Color Outfit => uniform.GetColor("_Color");
+        public Color Complexion => uniform.GetColor("_SkinTint");
 
         public ColonistAppearance(Transform parent, bool female, Color outfit, Color complexion, Shader shader)
         {
+            Female = female;
             string model = female ? "Female" : "Male";
             Root = new GameObject("Colonist appearance").transform;
             Root.SetParent(parent, false);
@@ -48,29 +62,78 @@ namespace EternalGalaxy
                 renderer.updateWhenOffscreen = true;
             }
 
-            var bones = new Dictionary<string, Transform>();
+            var bones = new Dictionary<string, Transform>(System.StringComparer.OrdinalIgnoreCase);
             foreach (Transform bone in mesh.GetComponentsInChildren<Transform>())
                 bones[bone.name] = bone;
 
             LowerArm(bones, "l");
             LowerArm(bones, "r");
-            for (int i = 0; i < legs.Length; i++)
+            for (int i = 0; i < thighs.Length; i++)
             {
-                if (bones.TryGetValue(i == 0 ? "thigh_l" : "thigh_r", out legs[i]))
-                    rest[i] = legs[i].localRotation;
+                string side = i == 0 ? "_l" : "_r";
+                thighs[i] = FindBone(bones, "thigh" + side);
+                calves[i] = FindBone(bones, "calf" + side);
+                arms[i] = FindBone(bones, "upperarm" + side);
+                forearms[i] = FindBone(bones, "lowerarm" + side);
+            }
+            chest = FindBone(bones, "spine_02");
+            neck = bones.ContainsKey("head") ? FindBone(bones, "head") : FindBone(bones, "neck_01");
+        }
+
+        public void Animate(float footHeight, float speed, float distance, float dt,
+            float look = 0f, float turn = 0f, bool speaking = false, float cycleLength = 3.45f)
+        {
+            clock += dt;
+            phase = Mathf.Repeat(phase + distance * (2f * Mathf.PI / cycleLength), Mathf.PI * 2f);
+            float blend = 1f - Mathf.Exp(-10f * dt);
+            strideBlend = Mathf.Lerp(strideBlend, Mathf.Clamp01(speed), blend);
+            speechBlend = Mathf.Lerp(speechBlend, speaking ? 1f : 0f, blend);
+            headYaw = Mathf.Lerp(headYaw, Mathf.Clamp(look, -42f, 42f), blend);
+            turnBank = Mathf.Lerp(turnBank, Mathf.Clamp(turn * -0.022f, -5f, 5f), blend);
+
+            float breath = Mathf.Sin(clock * 2.4f);
+            float bob = 0.008f * breath * (1f - strideBlend)
+                + (0.5f - 0.5f * Mathf.Cos(phase * 2f)) * strideBlend * 0.042f;
+            Root.localPosition = Vector3.up * bob;
+            uniform.SetFloat("_Bottom", footHeight + bob);
+
+            chest.Pose(Root, -4.5f * strideBlend + breath * 1.2f,
+                Mathf.Sin(phase) * strideBlend * 4f, turnBank);
+            neck.Pose(Root, speechBlend * Mathf.Sin(clock * 4.8f) * 2.5f, headYaw);
+            for (int i = 0; i < thighs.Length; i++)
+            {
+                float step = phase + i * Mathf.PI;
+                float swing = Mathf.Sin(step) * strideBlend;
+                float knee = Mathf.Max(0f, Mathf.Cos(step)) * strideBlend;
+                float gesture = i == 1 ? speechBlend * (0.5f + 0.5f * Mathf.Sin(clock * 4.1f)) : 0f;
+                thighs[i].Pose(Root, swing * 27f);
+                calves[i].Pose(Root, -knee * 38f);
+                arms[i].Pose(Root, -swing * 17f + gesture * 13f + breath);
+                forearms[i].Pose(Root, knee * 10f + gesture * 24f);
             }
         }
 
-        public void UpdatePose(float footHeight, float stride)
+        private static Bone FindBone(Dictionary<string, Transform> bones, string name) =>
+            new Bone(bones.TryGetValue(name, out Transform joint) ? joint : null);
+
+        private readonly struct Bone
         {
-            uniform.SetFloat("_Bottom", footHeight);
-            for (int i = 0; i < legs.Length; i++)
+            private readonly Transform joint;
+            private readonly Quaternion rest;
+
+            internal Bone(Transform joint)
             {
-                Transform leg = legs[i];
-                if (leg == null)
-                    continue;
-                leg.localRotation = rest[i];
-                leg.Rotate(Root.right, (i == 0 ? stride : -stride), Space.World);
+                this.joint = joint;
+                rest = joint != null ? joint.localRotation : Quaternion.identity;
+            }
+
+            internal void Pose(Transform root, float pitch, float yaw = 0, float roll = 0)
+            {
+                if (joint == null)
+                    return;
+                joint.localRotation = rest;
+                Quaternion rotation = Quaternion.Euler(pitch, yaw, roll);
+                joint.rotation = root.rotation * rotation * Quaternion.Inverse(root.rotation) * joint.rotation;
             }
         }
 
@@ -96,7 +159,8 @@ namespace EternalGalaxy
         {
             Object.Destroy(uniform);
             Object.Destroy(eyes);
-            Object.Destroy(Root.gameObject);
+            if (Root != null)
+                Object.Destroy(Root.gameObject);
         }
     }
 }
