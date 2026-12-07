@@ -399,7 +399,7 @@ namespace EternalGalaxy
             yield return start.SendWebRequest();
             if (start.result != UnityWebRequest.Result.Success || start.downloadHandler.data.Length > 512)
             {
-                complete(null, PairFailure(start, address));
+                complete(null, LanFailure(start, address, true));
                 yield break;
             }
             PairChallenge challenge = null;
@@ -419,14 +419,14 @@ namespace EternalGalaxy
             if (finish.result == UnityWebRequest.Result.Success && finish.responseCode == 204)
                 complete(LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)), null);
             else
-                complete(null, PairFailure(finish, address));
+                complete(null, LanFailure(finish, address, true));
         }
 
-        public static IEnumerator VerifyTrustedLanServer(string server, Action<bool> complete)
+        public static IEnumerator VerifyTrustedLanServer(string server, Action<bool, string> complete)
         {
             if (!TryParseLanCode(server, out string address, out string hash))
             {
-                complete(false);
+                complete(false, "Недействительный адрес сервера.");
                 yield break;
             }
             using var request = UnityWebRequest.Get(address + "/health");
@@ -434,21 +434,24 @@ namespace EternalGalaxy
             request.redirectLimit = 0;
             request.timeout = 3;
             yield return request.SendWebRequest();
-            complete(request.result == UnityWebRequest.Result.Success && request.responseCode == 200);
+            bool reachable = request.result == UnityWebRequest.Result.Success && request.responseCode == 200;
+            complete(reachable, reachable ? null : LanFailure(request, address, false));
         }
 
-        private static string PairFailure(UnityWebRequest request, string address)
+        private static string LanFailure(UnityWebRequest request, string address, bool pairing)
         {
-            Debug.LogWarning($"LAN pairing {request.result} · {request.responseCode} · {request.error}");
-            if (request.responseCode == 404)
+            string authority = new Uri(address).Authority;
+            if (request.certificateHandler is LocalCertificate certificate && certificate.Failure != null)
+                return authority + " · " + certificate.Failure;
+            if (pairing && request.responseCode == 404)
                 return "Обновите сервер на ПК и запросите код снова.";
             if (request.responseCode == 429)
                 return "Подождите минуту и запросите код снова.";
             if (request.error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 request.error?.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Не удалось подтвердить сертификат. Проверьте дату устройства и найдите сервер заново.";
+                return authority + " · Android не завершил защищённое соединение.";
             if (request.result == UnityWebRequest.Result.ConnectionError)
-                return "Нет связи с " + new Uri(address).Authority + ". Проверьте Wi-Fi.";
+                return "Нет связи с " + authority + ". Проверьте Wi-Fi.";
             return "Сервер отклонил запрос. Запросите новый код.";
         }
 
@@ -527,6 +530,7 @@ namespace EternalGalaxy
         private sealed class LocalCertificate : CertificateHandler
         {
             private readonly string expectedHash;
+            public string Failure { get; private set; }
 
             public LocalCertificate(string expectedHash) => this.expectedHash = expectedHash;
 
@@ -537,11 +541,17 @@ namespace EternalGalaxy
                     using var certificate = new X509Certificate2(certificateData);
                     using var sha256 = SHA256.Create();
                     string actualHash = Convert.ToBase64String(sha256.ComputeHash(certificate.RawData));
-                    return DateTime.Now >= certificate.NotBefore && DateTime.Now <= certificate.NotAfter &&
-                        string.Equals(actualHash, expectedHash, StringComparison.Ordinal);
+                    DateTime now = DateTime.UtcNow;
+                    Failure = null;
+                    if (!string.Equals(actualHash, expectedHash, StringComparison.Ordinal))
+                        Failure = "Отпечаток сертификата изменился.";
+                    else if (now < certificate.NotBefore.ToUniversalTime() || now > certificate.NotAfter.ToUniversalTime())
+                        Failure = "Дата телефона вне срока действия сертификата.";
+                    return Failure == null;
                 }
                 catch (CryptographicException)
                 {
+                    Failure = "Android не смог прочитать сертификат.";
                     return false;
                 }
             }

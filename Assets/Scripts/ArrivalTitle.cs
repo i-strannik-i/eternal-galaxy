@@ -39,6 +39,9 @@ namespace EternalGalaxy
         private string enteredPin = "";
         private float pinExpires;
         private bool requestingPin;
+        private string discoveryFailure;
+        private GUIStyle connectionMessage;
+        private GUIStyle connectionHeading;
         private int pinAttempts;
         private int pairingGeneration;
         private string checkedServerCode;
@@ -247,6 +250,7 @@ namespace EternalGalaxy
         private System.Collections.IEnumerator FindLanServer()
         {
             discovering = true;
+            string failedProbe = null;
             int generation = pairingGeneration;
             System.Collections.Generic.List<string> matches = null;
             System.Collections.Generic.Dictionary<string, string> verified = null;
@@ -282,7 +286,11 @@ namespace EternalGalaxy
                 foreach (string candidate in candidates)
                 {
                     bool reachable = false;
-                    yield return ArrivalServer.VerifyTrustedLanServer(candidate, trusted => reachable = trusted);
+                    yield return ArrivalServer.VerifyTrustedLanServer(candidate, (trusted, error) =>
+                    {
+                        reachable = trusted;
+                        failedProbe ??= error;
+                    });
                     if (opening || signingIn || generation != pairingGeneration)
                     {
                         discovering = false;
@@ -293,18 +301,22 @@ namespace EternalGalaxy
                         identity = bundledIdentity;
                     if (!reachable || !ArrivalServer.UseLanCode(candidate, identity))
                         continue;
+                    discoveryFailure = null;
                     serverEntry = false;
                     discovering = false;
                     autoLanSignIn = autoShowServer;
                     BeginEntry();
                     yield break;
                 }
+                discoveryFailure = failedProbe;
                 if (matches.Count > 0 && (serverEntry || autoShowServer && !ArrivalServer.Configured))
                 {
                     serverEntry = true;
                     if (matches.Count == 1 && !knowsServer)
                         StartCoroutine(RequestPin(matches[0]));
                 }
+                else if (discoveryFailure != null && autoShowServer)
+                    serverEntry = true;
             }
             discovering = false;
             nextDiscovery = Time.realtimeSinceStartup + 3f;
@@ -319,6 +331,7 @@ namespace EternalGalaxy
             expectedPin = null;
             pinAttempts = 0;
             signInStatus = null;
+            discoveryFailure = null;
             yield return ArrivalServer.PairWithServer(server, (pin, error) =>
             {
                 if (generation != pairingGeneration)
@@ -327,6 +340,11 @@ namespace EternalGalaxy
                 expectedPin = pin;
                 pinExpires = Time.realtimeSinceStartup + 120f;
                 signInStatus = error;
+                if (error != null)
+                {
+                    pendingServer = null;
+                    nextDiscovery = Time.realtimeSinceStartup + 5f;
+                }
             });
         }
 
@@ -348,6 +366,31 @@ namespace EternalGalaxy
             if (pendingServer == null)
             {
                 int count = foundServers?.Count ?? 0;
+                string failure = discoveryFailure ?? signInStatus;
+                if (discovering)
+                {
+                    if (failure != null)
+                        DrawConnectionMessage(failure);
+                    GUI.Label(new Rect(56, 294, 520, 32), "Ищем и проверяем сервер по Wi-Fi…", caption);
+                    return;
+                }
+                if (failure != null)
+                {
+                    DrawConnectionMessage(failure);
+                    if (PrimaryServerButton(new Rect(56, 331, 195, 43), "Найти заново"))
+                    {
+                        signInStatus = null;
+                        StartCoroutine(FindLanServer());
+                    }
+                    for (int i = 0; i < Mathf.Min(count, 3); i++)
+                    {
+                        string server = foundServers[i];
+                        if (ArrivalServer.TryParseLanCode(server, out string address, out _) &&
+                            GUI.Button(new Rect(56 + i * 139, 376, 137, 29), new System.Uri(address).Authority, caption))
+                            StartCoroutine(RequestPin(server));
+                    }
+                    return;
+                }
                 GUI.Label(new Rect(56, 294, 520, 28), count > 0 ? "Выберите сервер" : "Поиск сервера по Wi-Fi", caption);
                 if (count > 0)
                 {
@@ -375,9 +418,14 @@ namespace EternalGalaxy
             }
             if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
             {
-                GUI.Label(new Rect(56, 292, 565, 36), signInStatus ?? "Запросите новый код.", caption);
-                if (PrimaryServerButton(new Rect(56, 348, 195, 43), "Новый код"))
-                    StartCoroutine(RequestPin(pendingServer));
+                DrawConnectionMessage(signInStatus ?? "Срок действия кода истёк.");
+                if (!discovering && PrimaryServerButton(new Rect(56, 331, 195, 43), "Найти заново"))
+                {
+                    pendingServer = null;
+                    expectedPin = null;
+                    signInStatus = null;
+                    StartCoroutine(FindLanServer());
+                }
                 return;
             }
 
@@ -392,6 +440,23 @@ namespace EternalGalaxy
             DrawPinPad();
             if (!string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 386, 221, 52), signInStatus, caption);
+        }
+
+        private void DrawConnectionMessage(string message)
+        {
+            connectionMessage ??= new GUIStyle(caption)
+            {
+                fontSize = 21,
+                wordWrap = true,
+                alignment = TextAnchor.UpperLeft
+            };
+            connectionMessage.normal.textColor = White;
+            connectionHeading ??= TextStyle(21, Accent, FontStyle.Bold);
+            var panel = new Rect(577, 282, 385, 135);
+            Fill(panel, Ink);
+            Fill(new Rect(panel.x, panel.y, panel.width, 3), Accent);
+            GUI.Label(new Rect(593, 292, 353, 28), "Ошибка подключения", connectionHeading);
+            GUI.Label(new Rect(593, 328, 353, 78), message, connectionMessage);
         }
 
         private void DrawPinPad()
