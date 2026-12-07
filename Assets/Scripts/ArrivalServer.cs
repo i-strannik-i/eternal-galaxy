@@ -419,6 +419,21 @@ namespace EternalGalaxy
                 complete(null, PairFailure(finish, address));
         }
 
+        public static IEnumerator VerifyTrustedLanServer(string server, Action<bool> complete)
+        {
+            if (!TryParseLanCode(server, out string address, out string hash))
+            {
+                complete(false);
+                yield break;
+            }
+            using var request = UnityWebRequest.Get(address + "/health");
+            request.certificateHandler = new LocalCertificate(hash);
+            request.redirectLimit = 0;
+            request.timeout = 3;
+            yield return request.SendWebRequest();
+            complete(request.result == UnityWebRequest.Result.Success && request.responseCode == 200);
+        }
+
         private static string PairFailure(UnityWebRequest request, string address)
         {
             Debug.LogWarning($"LAN pairing {request.result} · {request.responseCode} · {request.error}");
@@ -426,8 +441,9 @@ namespace EternalGalaxy
                 return "Обновите сервер на ПК и запросите код снова.";
             if (request.responseCode == 429)
                 return "Подождите минуту и запросите код снова.";
-            if (request.error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Не удалось проверить сертификат сервера.";
+            if (request.error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                request.error?.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Не удалось подтвердить сертификат. Проверьте дату устройства и найдите сервер заново.";
             if (request.result == UnityWebRequest.Result.ConnectionError)
                 return "Нет связи с " + new Uri(address).Authority + ". Проверьте Wi-Fi.";
             return "Сервер отклонил запрос. Запросите новый код.";
@@ -452,6 +468,8 @@ namespace EternalGalaxy
             code = code.Trim();
             if (!TryParseLanCode(code, out _, out _))
                 return false;
+            if (string.Equals(code, LanCode, StringComparison.Ordinal))
+                return true;
 
             PlayerPrefs.SetString(LanCodePreference, code);
             PlayerPrefs.Save();
@@ -466,7 +484,7 @@ namespace EternalGalaxy
         {
             address = null;
             hash = null;
-            int divider = code.IndexOf('#');
+            int divider = code?.IndexOf('#') ?? -1;
             if (divider <= 0 || !Uri.TryCreate("https://" + code.Substring(0, divider), UriKind.Absolute, out Uri uri) ||
                 uri.HostNameType != UriHostNameType.IPv4 || !IsLocalAndroidHost(uri) || uri.IsLoopback ||
                 uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0)

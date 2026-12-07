@@ -29,6 +29,8 @@ namespace EternalGalaxy
         private bool serverEntry;
         private bool discovering;
         private bool autoShowServer = true;
+        private bool autoLanSignIn;
+        private string bundledLanServer;
         private float nextDiscovery;
         private System.Collections.Generic.List<string> foundServers;
         private string pendingServer;
@@ -71,12 +73,13 @@ namespace EternalGalaxy
             }
             shade.Apply(false, true);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+            bundledLanServer = Resources.Load<TextAsset>("Arrival/TrustedLanServer")?.text.Trim();
             if (showServerEntryOnLoad)
             {
                 showServerEntryOnLoad = false;
                 OpenServerEntry();
             }
-            else if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)
+            else if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0 || !string.IsNullOrEmpty(bundledLanServer))
                 StartCoroutine(FindLanServer());
 #endif
         }
@@ -85,7 +88,8 @@ namespace EternalGalaxy
         {
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!discovering && !opening && !signingIn && !nicknameEntry && !updateReady && pendingServer == null &&
-                (serverEntry || !ArrivalServer.Configured && autoShowServer) && Time.realtimeSinceStartup >= nextDiscovery)
+                (serverEntry || autoShowServer && (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)) &&
+                Time.realtimeSinceStartup >= nextDiscovery)
                 StartCoroutine(FindLanServer());
 #endif
             PollEntryControls();
@@ -232,35 +236,52 @@ namespace EternalGalaxy
         private System.Collections.IEnumerator FindLanServer()
         {
             discovering = true;
-            yield return ArrivalLanDiscovery.Find(matches =>
+            int generation = pairingGeneration;
+            System.Collections.Generic.List<string> matches = null;
+            yield return ArrivalLanDiscovery.Find(result => matches = result);
+            foundServers = matches;
+            if (!opening && !signingIn && generation == pairingGeneration && pendingServer == null)
             {
-                foundServers = matches;
-                if (opening || signingIn)
-                    return;
-                if (ArrivalServer.TryParseLanCode(ArrivalServer.LanCode, out _, out string trustedHash))
+                var tried = new System.Collections.Generic.HashSet<string>();
+                string[] trust = { ArrivalServer.LanCode, bundledLanServer };
+                bool knowsServer = false;
+                foreach (string known in trust)
                 {
+                    if (!ArrivalServer.TryParseLanCode(known, out _, out string trustedHash))
+                        continue;
+                    knowsServer = true;
+                    var candidates = new System.Collections.Generic.List<string>();
                     foreach (string match in matches)
-                    {
                         if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash)
+                            candidates.Add(match);
+                    candidates.Add(known);
+                    foreach (string candidate in candidates)
+                    {
+                        if (!tried.Add(candidate))
+                            continue;
+                        bool verified = false;
+                        yield return ArrivalServer.VerifyTrustedLanServer(candidate, trusted => verified = trusted);
+                        if (opening || signingIn || generation != pairingGeneration)
                         {
-                            if (match != ArrivalServer.LanCode)
-                                ArrivalServer.UseLanCode(match);
-                            if (serverEntry && pendingServer == null)
-                            {
-                                serverEntry = false;
-                                BeginEntry();
-                            }
-                            return;
+                            discovering = false;
+                            yield break;
                         }
+                        if (!verified || !ArrivalServer.UseLanCode(candidate))
+                            continue;
+                        serverEntry = false;
+                        discovering = false;
+                        autoLanSignIn = autoShowServer;
+                        BeginEntry();
+                        yield break;
                     }
                 }
-                if (matches.Count == 0 || !serverEntry && (!autoShowServer || ArrivalServer.Configured))
-                    return;
-
-                serverEntry = true;
-                if (matches.Count == 1 && pendingServer == null)
-                    StartCoroutine(RequestPin(matches[0]));
-            });
+                if (matches.Count > 0 && (serverEntry || autoShowServer && !ArrivalServer.Configured))
+                {
+                    serverEntry = true;
+                    if (matches.Count == 1 && !knowsServer)
+                        StartCoroutine(RequestPin(matches[0]));
+                }
+            }
             discovering = false;
             nextDiscovery = Time.realtimeSinceStartup + 3f;
         }
@@ -303,8 +324,8 @@ namespace EternalGalaxy
             if (pendingServer == null)
             {
                 int count = foundServers?.Count ?? 0;
-                GUI.Label(new Rect(56, 294, 520, 28), count > 1 ? "Выберите сервер" : "Поиск сервера по Wi-Fi", caption);
-                if (count > 1)
+                GUI.Label(new Rect(56, 294, 520, 28), count > 0 ? "Выберите сервер" : "Поиск сервера по Wi-Fi", caption);
+                if (count > 0)
                 {
                     for (int i = 0; i < Mathf.Min(count, 3); i++)
                     {
@@ -514,6 +535,15 @@ namespace EternalGalaxy
                 nickname = ArrivalServer.LastNickname;
                 nicknameEntry = true;
                 signInStatus = null;
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+                bool useSavedName = autoLanSignIn && !string.IsNullOrWhiteSpace(nickname);
+                autoLanSignIn = false;
+                if (useSavedName)
+                {
+                    yield return Register();
+                    yield break;
+                }
+#endif
             }
             else if (mode == "yandex")
                 yield return ArrivalServer.SignIn(OpenArrival, ShowMessage);
