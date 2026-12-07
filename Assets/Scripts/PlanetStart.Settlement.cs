@@ -13,6 +13,7 @@ namespace EternalGalaxy
         private static readonly Color Trunk = new Color32(108, 78, 70, 255);
         private static readonly Color Leaf = new Color32(67, 117, 88, 255);
         private static readonly Rect CompassPanel = new Rect(691, 21, 285, 96);
+        private static readonly Rect InteractionButton = new Rect(688, 399, 289, 56);
         private static readonly string[] CompassDirections = { "С", "В", "Ю", "З" };
 
         private readonly SettlementQuests quests = new SettlementQuests();
@@ -262,7 +263,7 @@ namespace EternalGalaxy
                 GUI.Box(Directions[i], Arrows[i], button);
 
             Site nearby = NearestSite(false, InteractionRange);
-            if (nearby != null && GUI.Button(new Rect(688, 399, 289, 56), $"{nearby.Verb} · {nearby.Name}", button))
+            if (nearby != null && GUI.Button(InteractionButton, $"{nearby.Verb} · {nearby.Name}", button))
                 Interact();
         }
 

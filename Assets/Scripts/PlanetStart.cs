@@ -12,6 +12,8 @@ namespace EternalGalaxy
             new Rect(17, 384, 72, 72), new Rect(183, 384, 72, 72)
         };
         private static readonly string[] Arrows = { "▲", "▼", "◀", "▶" };
+        private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
+        private const float LookSensitivity = 0.21f;
 
         private readonly CharacterCreator creator = new CharacterCreator();
         private Material surface;
@@ -30,6 +32,14 @@ namespace EternalGalaxy
         private ArrivalServer.Character[] roster;
         private Camera view;
         private CharacterController walker;
+        private readonly RaycastHit[] cameraHits = new RaycastHit[8];
+        private Vector3 cameraPivot;
+        private float cameraDistance;
+        private float cameraYaw;
+        private float cameraTilt;
+        private int lookFinger = -1;
+        private bool mouseLooking;
+        private Vector2 lastLookPointer;
         private float fallSpeed;
         private float gait;
         private GUIStyle label;
@@ -107,6 +117,8 @@ namespace EternalGalaxy
                 Interact();
             if (activeDialogue != null)
             {
+                lookFinger = -1;
+                mouseLooking = false;
                 appearance.UpdatePose(walker.transform.position.y, 0f);
                 return;
             }
@@ -116,18 +128,11 @@ namespace EternalGalaxy
                 - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
                 (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
                 - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
-            for (int i = 0; i < Input.touchCount; i++)
-            {
-                Touch touch = Input.GetTouch(i);
-                if (touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled)
-                    input += TouchDirection(touch.position);
-            }
-            if (Input.touchCount == 0 && Input.GetMouseButton(0))
-                input += TouchDirection(Input.mousePosition);
+            input += ReadPointerMovement();
             input = Vector2.ClampMagnitude(input, 1);
 
             float dt = Time.deltaTime;
-            var direction = new Vector3(input.x, 0, input.y);
+            Vector3 direction = Quaternion.Euler(0, cameraYaw, 0) * new Vector3(input.x, 0, input.y);
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
             Vector3 position = walker.transform.position;
             Vector3 destination = position + direction * (5.4f * dt);
@@ -142,14 +147,68 @@ namespace EternalGalaxy
             appearance.UpdatePose(walker.transform.position.y, swing);
         }
 
-        private Vector2 TouchDirection(Vector2 screen)
+        private Vector2 ReadPointerMovement()
         {
             Rect area = InterfaceArea(out float scale);
-            var point = new Vector2((screen.x - area.x) / scale,
-                (Screen.height - screen.y - area.y) / scale);
-            return new Vector2((Directions[3].Contains(point) ? 1 : 0) - (Directions[2].Contains(point) ? 1 : 0),
-                (Directions[0].Contains(point) ? 1 : 0) - (Directions[1].Contains(point) ? 1 : 0));
+            var movement = Vector2.zero;
+            if (Input.touchCount > 0)
+            {
+                mouseLooking = false;
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    Touch touch = Input.GetTouch(i);
+                    if (touch.phase == TouchPhase.Began && lookFinger == -1 && CanStartLook(InterfacePoint(touch.position, area, scale)))
+                        lookFinger = touch.fingerId;
+                    if (touch.fingerId == lookFinger)
+                    {
+                        if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
+                            lookFinger = -1;
+                        else if (touch.phase == TouchPhase.Moved)
+                            RotateView(touch.deltaPosition / scale);
+                    }
+                    else if (touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
+                        movement += TouchDirection(InterfacePoint(touch.position, area, scale));
+                }
+                return movement;
+            }
+
+            lookFinger = -1;
+            Vector2 pointer = Input.mousePosition;
+            bool mobile = Application.isMobilePlatform;
+            int lookButton = mobile ? 0 : 1;
+            if (Input.GetMouseButtonDown(lookButton))
+            {
+                mouseLooking = !mobile || CanStartLook(InterfacePoint(pointer, area, scale));
+                lastLookPointer = pointer;
+            }
+            if (!Input.GetMouseButton(lookButton))
+                mouseLooking = false;
+            if (mouseLooking)
+            {
+                RotateView((pointer - lastLookPointer) / scale);
+                lastLookPointer = pointer;
+                return Vector2.zero;
+            }
+            return Input.GetMouseButton(0) ? TouchDirection(InterfacePoint(pointer, area, scale)) : Vector2.zero;
         }
+
+        private bool CanStartLook(Vector2 point) =>
+            TouchDirection(point) == Vector2.zero
+            && (!InteractionButton.Contains(point) || NearestSite(false, InteractionRange) == null);
+
+        private void RotateView(Vector2 delta)
+        {
+            cameraYaw = Mathf.Repeat(cameraYaw + delta.x * LookSensitivity, 360f);
+            cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, -18f, 35f);
+        }
+
+        private static Vector2 InterfacePoint(Vector2 screen, Rect area, float scale) =>
+            new Vector2((screen.x - area.x) / scale,
+                (Screen.height - screen.y - area.y) / scale);
+
+        private static Vector2 TouchDirection(Vector2 point) =>
+            new Vector2((Directions[3].Contains(point) ? 1 : 0) - (Directions[2].Contains(point) ? 1 : 0),
+                (Directions[0].Contains(point) ? 1 : 0) - (Directions[1].Contains(point) ? 1 : 0));
 
         private void LateUpdate()
         {
@@ -159,11 +218,24 @@ namespace EternalGalaxy
 
         private void Follow(bool instant)
         {
-            Vector3 target = walker.transform.position;
-            Vector3 desired = target + new Vector3(0, 4.65f, -7.65f);
-            view.transform.position = instant ? desired : Vector3.Lerp(view.transform.position, desired,
-                1 - Mathf.Exp(-8f * Time.deltaTime));
-            view.transform.LookAt(target + new Vector3(0, 1.46f, 4.5f));
+            Vector3 pivot = walker.transform.position + Vector3.up * 1.46f;
+            float blend = 1 - Mathf.Exp(-8f * Time.deltaTime);
+            cameraPivot = instant ? pivot : Vector3.Lerp(cameraPivot, pivot, blend);
+            Quaternion yaw = Quaternion.Euler(0, cameraYaw, 0);
+            Vector3 arm = yaw * Quaternion.Euler(cameraTilt, 0, 0) * LookArm;
+            Vector3 back = arm.normalized;
+            float limit = arm.magnitude;
+            int hitCount = Physics.SphereCastNonAlloc(cameraPivot, 0.25f, back, cameraHits, limit,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit hit = cameraHits[i];
+                if (hit.collider != walker)
+                    limit = Mathf.Min(limit, Mathf.Max(0.12f, hit.distance - 0.08f));
+            }
+            cameraDistance = instant || limit < cameraDistance ? limit : Mathf.Lerp(cameraDistance, limit, blend);
+            view.transform.position = cameraPivot + back * cameraDistance;
+            view.transform.LookAt(cameraPivot + yaw * Vector3.forward * (4.5f * cameraDistance / arm.magnitude));
         }
 
         private void OnGUI()
