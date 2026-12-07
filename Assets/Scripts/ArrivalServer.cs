@@ -20,7 +20,7 @@ namespace EternalGalaxy
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
         public static string LanIdentity => PlayerPrefs.GetString(LanIdentityPreference,
             TryParseLanCode(LanCode, out _, out string pin) ? pin : "");
-        internal static ArrivalRequest ClientUpdateRequest(string suffix = "") => Request("GET", "/client/update" + suffix, null);
+        internal static ArrivalRequest ClientUpdateRequest() => Request("GET", "/client/update", null);
 #endif
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";

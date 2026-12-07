@@ -46,7 +46,7 @@ namespace EternalGalaxy
         private int pinAttempts;
         private int pairingGeneration;
         private string checkedServerCode;
-        private bool updateReady;
+        private int offeredUpdate;
 #endif
 
         internal static void ReturnToServerEntry()
@@ -102,7 +102,7 @@ namespace EternalGalaxy
         private void Update()
         {
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!discovering && !opening && !signingIn && !nicknameEntry && !updateReady && pendingServer == null &&
+            if (!discovering && !opening && !signingIn && !nicknameEntry && offeredUpdate == 0 && pendingServer == null &&
                 (serverEntry || autoShowServer && (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)) &&
                 Time.realtimeSinceStartup >= nextDiscovery)
                 StartCoroutine(FindLanServer());
@@ -133,7 +133,7 @@ namespace EternalGalaxy
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
             GUI.Label(new Rect(56, 263, 350, 29), buildCaption, caption);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (updateReady)
+            if (offeredUpdate > 0)
                 DrawUpdateReady();
             else if (serverEntry)
                 DrawServerEntry();
@@ -149,7 +149,7 @@ namespace EternalGalaxy
         private void PollEntryControls()
         {
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (updateReady)
+            if (offeredUpdate > 0)
                 return;
             if (serverEntry)
             {
@@ -226,14 +226,15 @@ namespace EternalGalaxy
 
         private void DrawUpdateReady()
         {
-            GUI.Label(new Rect(56, 292, 515, 30), "Доступна новая версия клиента.", caption);
-            var releases = new Rect(56, 331, 225, 45);
+            GUI.Label(new Rect(56, 292, 515, 30), "Доступна новая версия. Скачать?", caption);
+            var releases = new Rect(56, 331, 130, 45);
             Fill(releases, Accent);
-            if (GUI.Button(releases, "Открыть GitHub Releases", action))
-                Application.OpenURL("https://github.com/i-strannik-i/eternal-galaxy/releases");
-            if (GUI.Button(new Rect(296, 331, 120, 45), "Позже", caption))
+            if (GUI.Button(releases, "Да", action))
+                ArrivalClientUpdate.OpenReleases();
+            if (GUI.Button(new Rect(202, 331, 120, 45), "Нет", caption))
             {
-                updateReady = false;
+                ArrivalClientUpdate.Skip(offeredUpdate);
+                offeredUpdate = 0;
                 BeginEntry();
             }
         }
@@ -242,9 +243,9 @@ namespace EternalGalaxy
         {
             signingIn = true;
             signInStatus = "Проверяем версию клиента…";
-            yield return ArrivalClientUpdate.Check(available => updateReady = available);
+            yield return ArrivalClientUpdate.Check(version => offeredUpdate = version);
             signingIn = false;
-            if (!updateReady)
+            if (offeredUpdate == 0)
                 StartCoroutine(ChooseEntry());
         }
 

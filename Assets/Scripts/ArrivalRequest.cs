@@ -3,7 +3,6 @@ using System.Collections;
 using System.Text;
 using UnityEngine.Networking;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Security;
@@ -18,8 +17,6 @@ namespace EternalGalaxy
     {
         private readonly UnityWebRequest web;
         public int Timeout { get; set; }
-        public string FilePath { get; set; }
-        public long MaxFileBytes { get; set; }
         public long ResponseCode { get; private set; }
         public string Error { get; private set; }
         public string Text { get; private set; }
@@ -34,7 +31,6 @@ namespace EternalGalaxy
         private readonly string token;
         private readonly string pin;
         private CancellationTokenSource cancellation;
-        private long downloadedBytes;
         private volatile string certificateFailure;
         public string CertificateFailure => certificateFailure;
 #endif
@@ -63,7 +59,7 @@ namespace EternalGalaxy
                 web.SetRequestHeader("Authorization", "Bearer " + token);
         }
 
-        public IEnumerator Send(Action<long> progress = null)
+        public IEnumerator Send()
         {
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (web == null)
@@ -71,10 +67,7 @@ namespace EternalGalaxy
                 cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(Timeout));
                 Task operation = SendLan(cancellation.Token);
                 while (!operation.IsCompleted)
-                {
-                    progress?.Invoke(Interlocked.Read(ref downloadedBytes));
                     yield return null;
-                }
                 if (operation.IsFaulted)
                 {
                     Error = operation.Exception?.GetBaseException().Message;
@@ -89,25 +82,14 @@ namespace EternalGalaxy
             }
 #endif
             web.timeout = Timeout;
-            web.downloadHandler = FilePath == null ? new DownloadHandlerBuffer() :
-                new DownloadHandlerFile(FilePath) { removeFileOnAbort = true };
-            var sending = web.SendWebRequest();
-            while (!sending.isDone)
-            {
-                if (FilePath != null && web.downloadedBytes > (ulong)MaxFileBytes)
-                    web.Abort();
-                progress?.Invoke((long)web.downloadedBytes);
-                yield return null;
-            }
+            web.downloadHandler = new DownloadHandlerBuffer();
+            yield return web.SendWebRequest();
             ResponseCode = web.responseCode;
             Error = web.error;
             Success = web.result == UnityWebRequest.Result.Success;
             ConnectionFailed = web.result == UnityWebRequest.Result.ConnectionError;
-            if (FilePath == null)
-            {
-                Text = web.downloadHandler.text;
-                BodyBytes = (int)web.downloadedBytes;
-            }
+            Text = web.downloadHandler.text;
+            BodyBytes = (int)web.downloadedBytes;
         }
 
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
@@ -142,31 +124,11 @@ namespace EternalGalaxy
                 request.Content = new StringContent(json, Encoding.UTF8, "application/json");
             if (!string.IsNullOrEmpty(token))
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var response = await client.SendAsync(request, FilePath == null ? HttpCompletionOption.ResponseContentRead :
-                HttpCompletionOption.ResponseHeadersRead, stopping).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, stopping).ConfigureAwait(false);
             ResponseCode = (int)response.StatusCode;
-            if (FilePath == null)
-            {
-                byte[] body = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                Text = Encoding.UTF8.GetString(body);
-                BodyBytes = body.Length;
-            }
-            else if (response.IsSuccessStatusCode)
-            {
-                if (response.Content.Headers.ContentLength > MaxFileBytes)
-                    return;
-                using var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                using var target = new FileStream(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Delete);
-                var buffer = new byte[64 * 1024];
-                int count;
-                while ((count = await source.ReadAsync(buffer, 0, buffer.Length, stopping).ConfigureAwait(false)) > 0)
-                {
-                    if (downloadedBytes + count > MaxFileBytes)
-                        return;
-                    await target.WriteAsync(buffer, 0, count, stopping).ConfigureAwait(false);
-                    Interlocked.Add(ref downloadedBytes, count);
-                }
-            }
+            byte[] body = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            Text = Encoding.UTF8.GetString(body);
+            BodyBytes = body.Length;
             Success = response.IsSuccessStatusCode;
         }
 #endif

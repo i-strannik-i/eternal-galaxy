@@ -39,11 +39,8 @@ namespace EternalGalaxy
         private bool eskinOpen;
         private bool serverReachable;
         private Texture2D serverRing;
-        private float updateProgress = -1f;
-        private bool updateDownloaded;
-        private string updateMessage;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-        private ArrivalClientUpdate.Release clientUpdate;
+        private int offeredClientVersion;
 #endif
         private GUIStyle eskinCaption;
 
@@ -209,10 +206,10 @@ namespace EternalGalaxy
             {
                 yield return ArrivalServer.EntryMode(_ => SetServerReachability(true), _ => SetServerReachability(false), 3);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-                if (serverReachable && updateProgress < 0f && !updateDownloaded && Time.realtimeSinceStartup >= nextUpdateCheck)
+                if (serverReachable && Time.realtimeSinceStartup >= nextUpdateCheck)
                 {
                     nextUpdateCheck = Time.realtimeSinceStartup + 24f;
-                    yield return ArrivalClientUpdate.Find(release => clientUpdate = release);
+                    yield return ArrivalClientUpdate.Check(version => offeredClientVersion = version);
                 }
 #endif
                 yield return interval;
@@ -246,14 +243,14 @@ namespace EternalGalaxy
                 GUI.color = serverReachable ? ServerOnline : ServerOffline;
                 GUI.DrawTexture(buttonArea, serverRing);
                 GUI.color = previous;
-                if (updateProgress >= 0f)
-                    DrawDownloadArc(buttonArea.center, Mathf.Clamp01(updateProgress));
-                if (updateDownloaded)
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+                if (offeredClientVersion > 0)
                 {
                     var alert = new Rect(buttonArea.xMax - 17, buttonArea.y - 2, 20, 20);
                     FillPanel(alert, DialogueBrass);
                     GUI.Label(alert, "!", hudPrimaryText);
                 }
+#endif
 
                 Color icon = Aqua;
                 Vector2 center = buttonArea.center + Vector2.up * -7f;
@@ -311,60 +308,25 @@ namespace EternalGalaxy
         {
             Rect panel = EskinPanel;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (clientUpdate != null || updateDownloaded || updateProgress >= 0f)
-                panel.yMin -= 37f;
+            if (offeredClientVersion > 0)
+                panel.yMin -= 64f;
 #endif
             return panel;
-        }
-
-        private static void DrawDownloadArc(Vector2 center, float progress)
-        {
-            const int segments = 28;
-            const float radius = 34f;
-            Vector2 previous = center + Vector2.down * radius;
-            float angle = Mathf.PI * 2f * progress;
-            for (int i = 1; i <= segments * progress + 1f && i <= segments; i++)
-            {
-                float step = Mathf.Min(angle, i * Mathf.PI * 2f / segments);
-                var point = center + new Vector2(Mathf.Sin(step), -Mathf.Cos(step)) * radius;
-                if (previous != point)
-                    DrawCompassLine(previous, point, 2.4f, Aqua);
-                previous = point;
-            }
         }
 
         private void DrawEskinUpdate()
         {
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (clientUpdate == null && !updateDownloaded && updateProgress < 0f)
+            if (offeredClientVersion <= 0)
                 return;
-            if (updateProgress >= 0f)
+            GUI.Label(new Rect(111, 83, 221, 23), "Новая версия. Скачать?", hudCaption);
+            if (DrawHudButton(new Rect(111, 109, 105, 30), "Да", primary: true))
+                ArrivalClientUpdate.OpenReleases();
+            if (DrawHudButton(new Rect(223, 109, 109, 30), "Нет"))
             {
-                string status = updateProgress >= 1f ? "Проверяем APK…" : $"Загрузка · {updateProgress:P0}";
-                GUI.Label(new Rect(111, 106, 221, 28), status, hudCaption);
-                return;
+                ArrivalClientUpdate.Skip(offeredClientVersion);
+                offeredClientVersion = 0;
             }
-            string action = updateMessage ?? (updateDownloaded ? "Открыть загрузки" : "Скачать обновление");
-            if (!DrawHudButton(new Rect(111, 112, 221, 29), action, primary: true))
-                return;
-            if (updateDownloaded)
-            {
-                if (!ArrivalClientUpdate.OpenDownloads())
-                    updateMessage = "APK в «Загрузках» Android";
-            }
-            else if (clientUpdate.HasPackage && ArrivalClientUpdate.CanSaveDownload())
-            {
-                updateMessage = null;
-                updateProgress = 0f;
-                StartCoroutine(ArrivalClientUpdate.Download(clientUpdate, p => updateProgress = p, saved =>
-                {
-                    updateProgress = -1f;
-                    updateDownloaded = saved;
-                    updateMessage = saved ? null : "Повторить загрузку";
-                }));
-            }
-            else
-                Application.OpenURL("https://github.com/i-strannik-i/eternal-galaxy/releases");
 #endif
         }
 
