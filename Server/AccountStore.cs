@@ -156,10 +156,10 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (order is null)
             {
                 if (advanced) Write(data);
-                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), null);
+                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), null);
             }
             if (order.Revision != citizen.Revision)
-                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), "state-changed");
+                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), "state-changed");
 
             string? error = NewEdenEconomy.Apply(data.EdenDistrict, citizen, order);
             if (error is null)
@@ -170,7 +170,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             }
             else if (advanced)
                 Write(data);
-            return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), error);
+            return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), error);
         }
     }
 
