@@ -49,21 +49,23 @@ namespace EternalGalaxy
             float detail = Mathf.PerlinNoise(x * 0.128f + 6f, z * 0.128f + 8f);
             float mainRidge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.018f + 91f, z * 0.024f + 20f) - 1f);
             float valley = 0.28f + 0.72f * Mathf.SmoothStep(0f, 1f, Mathf.Abs(x + 13f) / 50f);
-            return -0.035f + foothills * (rolling * 3.2f + detail * 0.9f)
+            float height = -0.035f + foothills * (rolling * 3.2f + detail * 0.9f)
                 + ridges * Mathf.Pow(mainRidge, 3f) * rolling * valley * 48f;
+            return ShapeRiverChannel(x, z, height);
         }
 
         private void BuildLandscape(Transform outpost)
         {
             const int columns = 105;
-            const int rows = 107;
-            const float stride = 2.45f;
+            const int rows = TerrainRows;
+            const float stride = TerrainStride;
             var points = new Vector3[columns * rows];
             var colors = new Color[points.Length];
             var indices = new int[(columns - 1) * (rows - 1) * 6];
             Color moss = new Color32(137, 156, 120, 255);
             Color soil = new Color32(141, 122, 91, 255);
             Color shale = new Color32(111, 126, 129, 255);
+            Color alluvium = new Color32(95, 107, 82, 255);
 
             int face = 0;
             for (int row = 0; row < rows; row++)
@@ -71,11 +73,16 @@ namespace EternalGalaxy
             {
                 int index = row * columns + col;
                 float x = (col - (columns - 1) * 0.5f) * stride;
-                float z = row * stride - 82f;
+                float z = row * stride + TerrainStartZ;
                 float y = GroundHeight(x, z);
                 points[index] = new Vector3(x, y, z);
                 float patch = Mathf.SmoothStep(0f, 1f, Mathf.PerlinNoise(x * 0.065f + 89, z * 0.065f + 46));
                 colors[index] = Color.Lerp(Color.Lerp(soil, moss, patch), shale, Mathf.InverseLerp(2f, 17f, y));
+                if (x > 28f)
+                {
+                    float moisture = 1f - Mathf.SmoothStep(0f, 1f, (DistanceFromRiverBank(x, z) + 0.6f) / 3.1f);
+                    colors[index] = Color.Lerp(colors[index], alluvium, moisture * 0.85f);
+                }
                 if (row == rows - 1 || col == columns - 1)
                     continue;
 
@@ -101,7 +108,10 @@ namespace EternalGalaxy
                 float z = rng.Next(-18, 81);
                 if (x < -13 && z > 10 && z < 29)
                     continue;
-                BuildTree(outpost, new Vector3(x, GroundHeight(x, z), z), rng.Next(34, 69) * 0.1f, rng.Next(360));
+                float height = rng.Next(34, 69) * 0.1f;
+                int turn = rng.Next(360);
+                if (x <= 28f || DistanceFromRiverBank(x, z) > 2.5f)
+                    BuildTree(outpost, new Vector3(x, SampleLandscapeSurface(x, z) - 0.12f, z), height, turn);
             }
         }
 
@@ -135,7 +145,8 @@ namespace EternalGalaxy
                 if (Mathf.Abs(x) < 3.1f || (new Vector2(x, z) - new Vector2(Arrival.x, Arrival.z)).sqrMagnitude < 16f
                     || (z > 9f && z < 19f && x > -18f && x < 5f)
                     || (z > 2f && z < 5f && x > 0f && x < 10f)
-                    || (x < -13f && x > -30f && z > 12f && z < 28f))
+                    || (x < -13f && x > -30f && z > 12f && z < 28f)
+                    || (x > 28f && DistanceFromRiverBank(x, z) < 1.2f))
                     continue;
                 if (Mathf.PerlinNoise(x * 0.16f + 14f, z * 0.16f + 63f) < 0.43f)
                     continue;

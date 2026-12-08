@@ -64,6 +64,7 @@ namespace EternalGalaxy
             colonySun.color = sunlight;
             colonySun.intensity = sun;
             SetColonyLighting(ambient, sunlight * sun, horizon, fog);
+            Shader.SetGlobalVector("_ColonySunDirection", direction);
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);
             sky.SetVector("_SunDirection", direction);

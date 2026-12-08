@@ -646,6 +646,7 @@ namespace EternalGalaxy
                 Destroy(mesh);
             Destroy(sky);
             Destroy(orbitSky);
+            Destroy(riverMaterial);
             Destroy(surface);
         }
     }
