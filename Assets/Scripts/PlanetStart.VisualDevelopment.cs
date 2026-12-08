@@ -40,6 +40,7 @@ namespace EternalGalaxy
             BuildValleyRiver(outpost);
             BuildRiverMargins(outpost);
             BuildRiverReeds(outpost);
+            BuildRiverStones(outpost);
         }
 
         private void BuildDistantRidge(Transform parent, int layer, float depth, float heightScale,
@@ -171,6 +172,73 @@ namespace EternalGalaxy
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
             }
+        }
+
+        private void BuildRiverStones(Transform parent)
+        {
+            const int stones = 112;
+            const int ringSegments = 6;
+            var vertices = new List<Vector3>(stones * 8);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(stones * ringSegments * 6);
+            var random = new System.Random(27183);
+            Color[] stonePalette =
+            {
+                new Color32(91, 101, 99, 255),
+                new Color32(117, 112, 99, 255),
+                new Color32(137, 132, 116, 255),
+                new Color32(78, 91, 91, 255)
+            };
+
+            for (int i = 0; i < stones; i++)
+            {
+                float z = -72f + random.NextDouble() * 144f;
+                int side = random.Next(2) == 0 ? -1 : 1;
+                float bankDistance = RiverHalfWidth(z) + 2.7f + (float)random.NextDouble() * 3.2f;
+                float x = RiverCenter(z) + side * bankDistance;
+                float radius = 0.18f + (float)random.NextDouble() * 0.42f;
+                float height = radius * (0.28f + (float)random.NextDouble() * 0.34f);
+                float y = SampleLandscapeSurface(x, z) + height * 0.42f;
+                float rotation = (float)random.NextDouble() * Mathf.PI * 2f;
+                float firstRadius = radius * (0.72f + (float)random.NextDouble() * 0.48f);
+                int first = vertices.Count;
+
+                vertices.Add(new Vector3(x, y + height, z));
+                vertices.Add(new Vector3(x, y - height * 0.72f, z));
+                colors.Add(stonePalette[random.Next(stonePalette.Length)] * 1.12f);
+                colors.Add(stonePalette[random.Next(stonePalette.Length)] * 0.72f);
+
+                for (int segment = 0; segment < ringSegments; segment++)
+                {
+                    float angle = rotation + segment * Mathf.PI * 2f / ringSegments;
+                    float variation = 0.78f + (float)random.NextDouble() * 0.38f;
+                    vertices.Add(new Vector3(
+                        x + Mathf.Cos(angle) * firstRadius * variation,
+                        y + ((float)random.NextDouble() - 0.5f) * height * 0.22f,
+                        z + Mathf.Sin(angle) * radius * variation));
+                    colors.Add(stonePalette[random.Next(stonePalette.Length)]);
+                }
+
+                for (int segment = 0; segment < ringSegments; segment++)
+                {
+                    int current = first + 2 + segment;
+                    int next = first + 2 + (segment + 1) % ringSegments;
+                    triangles.Add(first);
+                    triangles.Add(current);
+                    triangles.Add(next);
+                    triangles.Add(first + 1);
+                    triangles.Add(next);
+                    triangles.Add(current);
+                }
+            }
+
+            var mesh = new Mesh { name = "New Eden scattered river cobbles" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, gloss: 0.12f);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void BuildRiverReeds(Transform parent)
