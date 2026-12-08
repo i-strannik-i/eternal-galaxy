@@ -228,8 +228,10 @@ namespace EternalGalaxy
                 {
                     float angle = rng.Next(360) * Mathf.Deg2Rad;
                     float radius = size * rng.Next(18, 46) * 0.01f;
-                    Vector3 center = new Vector3(x + Mathf.Cos(angle) * radius, ground,
-                        z + Mathf.Sin(angle) * radius);
+                    float lobeX = x + Mathf.Cos(angle) * radius;
+                    float lobeZ = z + Mathf.Sin(angle) * radius;
+                    // Sample each lobe independently so shrub crowns follow sloped terrain instead of floating on a flat cluster base.
+                    Vector3 center = new Vector3(lobeX, GroundHeight(lobeX, lobeZ) - 0.025f, lobeZ);
                     float width = size * rng.Next(48, 78) * 0.01f;
                     float height = size * rng.Next(55, 105) * 0.01f;
                     int first = vertices.Count;
