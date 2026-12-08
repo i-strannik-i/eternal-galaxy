@@ -152,6 +152,30 @@ internal static class NewEdenLogistics
         return (ToSnapshot(batch), null);
     }
 
+    internal static bool AdvanceDispatch(EdenLogisticsState logistics, DateTimeOffset now)
+    {
+        bool carrierBusy = logistics.CargoBatches.Any(x =>
+            x.CarrierNpcId == CarrierNpcId
+            && x.Status is "ASSIGNED_TO_CARRIER" or "LOADED" or "IN_TRANSIT");
+        if (carrierBusy)
+            return false;
+
+        EdenCargoBatch? next = logistics.CargoBatches
+            .Where(x => x.Status == "READY_FOR_PICKUP" && x.DispatchRequestId is null)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .FirstOrDefault();
+        if (next is null)
+            return false;
+
+        next.DispatchRequestId = Guid.NewGuid();
+        next.DispatcherNpcId = DispatcherNpcId;
+        next.CarrierNpcId = CarrierNpcId;
+        next.AssignedAt = now;
+        next.Status = "ASSIGNED_TO_CARRIER";
+        return true;
+    }
+
     internal static EdenLogisticsSnapshot Snapshot(EdenDistrict district, EdenLogisticsState logistics,
         DateTimeOffset now)
     {
