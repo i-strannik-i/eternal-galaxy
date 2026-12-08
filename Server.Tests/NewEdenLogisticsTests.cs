@@ -35,14 +35,14 @@ public sealed class NewEdenLogisticsTests
         NewEdenLogistics.Advance(district, logistics, Morning);
         NewEdenLogistics.Advance(district, logistics, Morning.AddHours(4));
 
-        Assert.Equal(4, logistics.QuarryBufferOre);
-        Assert.Equal(6, district.Quarry);
+        Assert.Equal(7, logistics.QuarryBufferOre);
+        Assert.Equal(3, district.Quarry);
         Assert.Equal("BREAK", NewEdenLogistics.Snapshot(district, logistics,
             new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)).QuarryTaskStatus);
         NewEdenLogistics.Advance(district, logistics,
             new DateTimeOffset(2026, 1, 1, 13, 30, 0, TimeSpan.Zero));
-        Assert.Equal(5, logistics.QuarryBufferOre);
-        Assert.Equal(5, district.Quarry);
+        Assert.Equal(9, logistics.QuarryBufferOre);
+        Assert.Equal(1, district.Quarry);
     }
 
     [Fact]
