@@ -196,7 +196,12 @@ namespace EternalGalaxy
             tree.localRotation = Quaternion.Euler(0, turn, 0);
             Part(tree, PrimitiveType.Cylinder, Vector3.up * (height * 0.42f),
                 new Vector3(height * 0.064f, height * 0.42f, height * 0.064f), Trunk);
-            AddConiferCrown(tree, height, turn);
+            // Keep the species mix deterministic: roughly one tree in three is broadleaf,
+            // while the remaining trees retain the established conifer silhouette.
+            if (Mathf.Abs(Mathf.RoundToInt(turn / 7f)) % 3 == 0)
+                AddBroadleafCrown(tree, height, turn);
+            else
+                AddConiferCrown(tree, height, turn);
         }
 
         private void AddSample(Transform outpost, Place place, Vector3 position)
