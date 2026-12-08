@@ -133,6 +133,8 @@ namespace EternalGalaxy
             Follow(true);
             if (ArrivalServer.Configured)
                 StartCoroutine(WatchServer());
+            if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
+                StartCoroutine(WatchWorkshopSchedule());
             BeginWorldChat();
         }
 
