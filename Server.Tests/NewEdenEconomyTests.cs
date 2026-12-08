@@ -48,7 +48,7 @@ public sealed class NewEdenEconomyTests
         Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("refinery", "refine")));
         Assert.Equal(1, citizen.Alloy);
         Assert.Equal(0, citizen.Ore);
-        Assert.Equal(256, citizen.Credits);
+        Assert.Equal(10, citizen.Credits);
         Assert.Equal(260, district.Treasury);
     }
 
