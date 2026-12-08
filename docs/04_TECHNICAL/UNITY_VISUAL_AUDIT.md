@@ -375,3 +375,16 @@ This is a minimal shared-district NPC workshop simulation, not yet a full employ
 - Confirmed the existing API snapshot only gains additive production counters.
 - Confirmed read-only requests persist time advancement and error responses persist any elapsed world changes.
 - No .NET build, automated tests, live API integration, concurrency load test or production database migration test has been run.
+
+
+## 16. P1 server economy — workshop staffing gate
+
+**Branch:** `codex/new-eden-p1-workshop-staffing`
+
+The shared district workshop now has a persisted worker-assignment count (defaulting to one when older JSON saves are deserialized). Production batches are only completed when at least one worker is assigned. The snapshot reports the assigned worker count and whether the workshop currently has the minimum conditions to operate (staff present, at least 2 ore, and free alloy capacity).
+
+The production bound now clamps free alloy capacity to zero before calculating catch-up batches, protecting the inventory conversion from invalid over-capacity saved state.
+
+**Scope boundary:** the count is an abstract district staffing allocation, not yet linked to named residents, attendance, wages, individual shifts, or per-enterprise employment. Production remains a deterministic 30-minute UTC batch process; an actual shift/attendance roster is a later slice.
+
+**Source-level checks:** additive JSON property with default value; worker gate; non-negative output capacity; additive snapshot fields. No .NET build or runtime integration test has been run.
