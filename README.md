@@ -25,11 +25,11 @@
 
 ## Скачать тестовую сборку
 
-Новая Эдем · Android Альфа 5,018 и сервер Windows Альфа 5,011
+Новая Эдем · Android Альфа 5,019 и сервер Windows Альфа 5,011
 
-- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.018/EternalGalaxy-Android-Alpha-5.018.apk)
+- [APK для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.019/EternalGalaxy-Android-Alpha-5.019.apk)
 - [Сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.011/EternalGalaxy-Server-Alpha-5.011-Windows-x64.zip)
-- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.018)
+- [Страница релиза](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.019)
 
 Клиент проверяет версию и спрашивает «Скачать?». «Да» открывает страницу релизов GitHub, «Нет» пропускает эту версию.
 
