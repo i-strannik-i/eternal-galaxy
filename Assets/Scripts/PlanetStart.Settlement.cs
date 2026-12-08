@@ -163,6 +163,10 @@ namespace EternalGalaxy
             resident.SetParent(outpost, false);
             resident.localPosition = position;
             AddSettlementResident(resident, female, outfit, place == Place.Mira ? 14 : -18, dutyOffset);
+            if (place == Place.Lev)
+                residents[resident].SetWorkshopStations(
+                    outpost.TransformPoint(new Vector3(8.0f, 0, 3.35f)),
+                    outpost.TransformPoint(new Vector3(4.6f, 0, 10.2f)));
             sites.Add(new Site(place, name, "Поговорить", resident, 2.05f));
         }
 
