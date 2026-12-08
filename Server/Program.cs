@@ -143,6 +143,13 @@ app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, Acco
     EdenResponse(id, context, store, null));
 app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
     EdenResponse(id, context, store, order));
+app.MapGet("/characters/{id:guid}/new-eden/logistics", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.EdenLogistics(owner, id, DateTimeOffset.UtcNow);
+    return state is null ? Results.NotFound(new { error }) : Results.Ok(new { state });
+});
 ColonyChat.Map(app, Bearer);
 
 app.Run();
