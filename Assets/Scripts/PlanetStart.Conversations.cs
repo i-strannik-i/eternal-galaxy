@@ -137,7 +137,8 @@ namespace EternalGalaxy
             {
                 yield return ArrivalServer.Eden(worldCharacterId, null, (state, error) =>
                 {
-                    if (state == null || state.workshopLeadNpcId != "NPC-NE-002")
+                    if (state == null || (state.workshopLeadNpcId != "NPC-NE-002"
+                        && state.workshopTaskStatus != "UNSTAFFED"))
                         return;
                     foreach (var resident in residents)
                     {
