@@ -191,7 +191,7 @@ public sealed class NewEdenEconomyTests
                 new EdenOrder("office", "permit", initial.Revision)).State!;
 
             JsonNode saved = JsonNode.Parse(File.ReadAllText(path))!;
-            saved["edenDistrict"]!["oreStock"] = 2;
+            saved["edenDistrict"]!["oreStock"] = 5;
             saved["edenDistrict"]!["alloyStock"] = 0;
             File.WriteAllText(path, saved.ToJsonString());
 
