@@ -252,13 +252,36 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     private void Write(StoreData data)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        string temporary = path + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        // Use a per-write temporary file so independent store instances can never collide.
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            JsonSerializer.Serialize(stream, data, Json);
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, data, Json);
+                stream.Flush(flushToDisk: true);
+            }
+
+            // Windows can briefly deny replacement while another reader releases the old snapshot.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, path, overwrite: true);
+                    break;
+                }
+                catch (Exception ex) when (attempt < 4 &&
+                    (ex is IOException || ex is UnauthorizedAccessException))
+                {
+                    Thread.Sleep(20 * (attempt + 1));
+                }
+            }
         }
-        File.Move(temporary, path, overwrite: true);
+        finally
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+        }
     }
 
     internal sealed record AlphaAccount(string Nickname, Guid PlayerId, string DeviceHash);
