@@ -63,6 +63,16 @@ namespace EternalGalaxy
                 Panel(root, new Vector3(3.28f, 0.42f, panel * 1.65f), new Vector3(0.11f, 0.56f, 1.51f), Frame);
                 Panel(root, new Vector3(3.30f, 1.77f, panel * 1.65f), new Vector3(0.09f, 0.91f, 1.36f), Glass, gloss: 0.45f);
             }
+            // Recessed facade frame gives the panoramic glazing a readable architectural depth.
+            Panel(root, new Vector3(-0.88f, 2.30f, -3.25f), new Vector3(4.72f, 0.105f, 0.18f), Alloy);
+            Panel(root, new Vector3(-0.88f, 0.84f, -3.25f), new Vector3(4.72f, 0.105f, 0.18f), Alloy);
+            for (int fin = -1; fin <= 1; fin++)
+            {
+                Panel(root, new Vector3(fin * 2.12f, 1.57f, -2.91f),
+                    new Vector3(0.13f, 1.65f, 0.34f), Ceramic);
+                Panel(root, new Vector3(fin * 2.12f, 1.57f, -3.10f),
+                    new Vector3(0.045f, 1.39f, 0.045f), Safety, glow: 0.08f);
+            }
             AddSolarArray(root, new Vector3(-0.68f, 2.99f, 0.49f));
             AddFacilitySign(root, new Vector3(-0.23f, 2.57f, -3.52f), "ЖИЛОЙ МОДУЛЬ", new Color32(88, 178, 184, 255));
         }
@@ -89,6 +99,17 @@ namespace EternalGalaxy
             for (int rib = 0; rib < 5; rib++)
                 Panel(root, new Vector3(-3.59f, 1.49f, -2.40f + rib * 1.18f),
                     new Vector3(0.18f, 2.93f, 0.13f), Alloy);
+            // Roof-mounted ventilation and service equipment make the workshop read as an operating facility.
+            for (int vent = -1; vent <= 1; vent++)
+            {
+                float x = vent * 1.72f;
+                Panel(root, new Vector3(x, 3.96f, 1.55f), new Vector3(0.88f, 0.22f, 1.08f), Frame);
+                Panel(root, new Vector3(x, 4.10f, 1.55f), new Vector3(0.69f, 0.10f, 0.84f), Alloy);
+                for (int grille = 0; grille < 3; grille++)
+                    Panel(root, new Vector3(x, 4.16f, 1.24f + grille * 0.28f),
+                        new Vector3(0.55f, 0.025f, 0.035f), Safety);
+            }
+            Panel(root, new Vector3(3.51f, 2.35f, 1.55f), new Vector3(0.12f, 0.48f, 2.1f), Safety, glow: 0.07f);
             AddCargoCrate(root, new Vector3(2.81f, 0f, -4.46f), -9f);
             AddCargoCrate(root, new Vector3(3.85f, 0f, -4.37f), 12f);
             AddFacilitySign(root, new Vector3(-0.20f, 3.52f, -3.42f), "МАСТЕРСКАЯ", Safety);
