@@ -123,8 +123,9 @@ namespace EternalGalaxy
                 yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref turnVelocity, 0.27f, 255f, dt);
                 Model.Root.rotation = Quaternion.Euler(0, yaw, 0);
                 float glance = attentive ? Mathf.DeltaAngle(yaw, targetYaw) * 0.72f : 0f;
+                bool working = serverDirected && workshopStatus == "PRODUCING";
                 Model.Animate(anchor.position.y, distance > 0f && dt > 0f ? distance / (dt * 2.1f) : 0f,
-                    distance, dt, glance, turnVelocity, speaking, cycleLength: 1.6f);
+                    distance, dt, glance, turnVelocity, speaking, cycleLength: 1.6f, working: working);
             }
 
             private static float Facing(Vector3 direction) =>
