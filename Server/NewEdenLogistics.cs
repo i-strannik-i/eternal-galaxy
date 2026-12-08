@@ -228,7 +228,10 @@ internal static class NewEdenLogistics
 
         // Move accepted ore from the addressable warehouse into Lev's dedicated input buffer.
         int availableInput = Math.Max(0, WorkshopInputCapacity - district.WorkshopInputOre);
-        int transfer = Math.Min(availableInput, logistics.WorkshopWarehouseOre);
+        int eligibleWarehouseOre = logistics.CargoBatches
+            .Where(x => x.Status == "ACCEPTED" && x.AcceptedAt is { } accepted && now >= accepted.AddMinutes(1))
+            .Sum(x => x.Quantity);
+        int transfer = Math.Min(Math.Min(availableInput, logistics.WorkshopWarehouseOre), eligibleWarehouseOre);
         if (transfer > 0)
         {
             logistics.WorkshopWarehouseOre -= transfer;

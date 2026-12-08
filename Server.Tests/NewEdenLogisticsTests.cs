@@ -374,7 +374,7 @@ public sealed class NewEdenLogisticsTests
     public void WarehouseCapacityPreventsPartialOrDuplicateAcceptance()
     {
         var logistics = new EdenLogisticsState { WorkshopWarehouseOre = 22 };
-        var district = new EdenDistrict();
+        var district = new EdenDistrict { WorkshopInputOre = EdenLogisticsState.WorkshopInputCapacity, WorkshopInputInitialized = true };
         var batch = new EdenCargoBatch
         {
             Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CreatedByCharacterId = Guid.NewGuid(),
@@ -394,6 +394,7 @@ public sealed class NewEdenLogisticsTests
         var district = new EdenDistrict
         {
             OreStock = 12, WorkshopInputOre = 2, WorkshopInputInitialized = true,
+            MarketTick = Morning.AddMinutes(30).ToUnixTimeSeconds() / 60 / 10,
             WorkshopTick = Morning.ToUnixTimeSeconds() / 60 / 30
         };
         NewEdenEconomy.AdvanceDistrict(district, Morning.AddMinutes(30));
