@@ -24,12 +24,16 @@ internal sealed class EdenDistrict
     public long WorkshopTick { get; set; }
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
+    public int WorkshopWorkersAssigned { get; set; } = 1;
+    public bool WorkshopWorkstationOperational { get; set; } = true;
+    public string WorkshopTask { get; set; } = "alloy-smelting";
 }
 
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
     int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
-    long WorkshopJobsCompleted, long WorkshopOreConsumed);
+    long WorkshopJobsCompleted, long WorkshopOreConsumed, int WorkshopWorkersAssigned,
+    bool WorkshopWorkstationOperational, string WorkshopTask, bool WorkshopShiftActive);
 
 internal static class NewEdenEconomy
 {
@@ -41,6 +45,10 @@ internal static class NewEdenEconomy
     private const int RefineryFee = 2;
     private const int SalesLevy = 1;
     private const int CargoLimit = 99;
+    private const int WorkshopIntervalMinutes = 30;
+    private const int WorkshopShiftStartMinute = 8 * 60;
+    private const int WorkshopShiftEndMinute = 16 * 60;
+    private const int WorkshopIntervalsPerDay = 24 * 60 / WorkshopIntervalMinutes;
 
     internal static bool Advance(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
@@ -70,16 +78,24 @@ internal static class NewEdenEconomy
         if (district.MarketTick != Math.Max(district.MarketTick, marketTick)) changed = true;
         district.MarketTick = Math.Max(district.MarketTick, marketTick);
 
-        // The NPC workshop runs one scheduled batch per 30-minute world interval.
-        // Catch-up is bounded by real input stock and available output capacity.
-        long workshopTick = minute / 30;
+        // A staffed, operational workstation runs alloy smelting during the
+        // district's 08:00-16:00 UTC shift. Each eligible 30-minute slot is one job.
+        long workshopTick = minute / WorkshopIntervalMinutes;
         if (district.WorkshopTick == 0)
+        {
             district.WorkshopTick = workshopTick;
+            changed = true;
+        }
         else if (workshopTick > district.WorkshopTick)
         {
-            long elapsed = workshopTick - district.WorkshopTick;
-            long possible = Math.Min(elapsed, Math.Min(district.OreStock / 2,
-                AlloyCapacity - district.AlloyStock));
+            long elapsedShiftSlots = CountShiftSlotsThrough(workshopTick) -
+                CountShiftSlotsThrough(district.WorkshopTick);
+            bool canRun = district.WorkshopWorkersAssigned > 0 &&
+                district.WorkshopWorkstationOperational &&
+                string.Equals(district.WorkshopTask, "alloy-smelting", StringComparison.Ordinal);
+            long scheduledJobs = canRun ? elapsedShiftSlots : 0;
+            long outputSpace = Math.Max(0, AlloyCapacity - district.AlloyStock);
+            long possible = Math.Min(scheduledJobs, Math.Min(district.OreStock / 2, outputSpace));
             if (possible > 0)
             {
                 int batches = (int)possible;
@@ -95,14 +111,35 @@ internal static class NewEdenEconomy
         return changed;
     }
 
-    internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen)
+    private static long CountShiftSlotsThrough(long tick)
+    {
+        // Tick N represents the half-hour slot beginning at N * 30 minutes.
+        // Count eligible tick indices in [1, tick] without iterating long downtime.
+        if (tick <= 0) return 0;
+        long fullDays = tick / WorkshopIntervalsPerDay;
+        int remainder = (int)(tick % WorkshopIntervalsPerDay);
+        int partialDaySlots = Math.Clamp(remainder - (WorkshopShiftStartMinute / WorkshopIntervalMinutes) + 1,
+            0, (WorkshopShiftEndMinute - WorkshopShiftStartMinute) / WorkshopIntervalMinutes);
+        return fullDays * ((WorkshopShiftEndMinute - WorkshopShiftStartMinute) / WorkshopIntervalMinutes)
+            + partialDaySlots;
+    }
+
+    private static bool IsWorkshopShiftActive(DateTimeOffset now)
+    {
+        int minuteOfDay = now.UtcDateTime.Hour * 60 + now.UtcDateTime.Minute;
+        return minuteOfDay >= WorkshopShiftStartMinute && minuteOfDay < WorkshopShiftEndMinute;
+    }
+
+    internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
         int saleOre = OreBid(district);
         int saleAlloy = AlloyBid(district);
         return new(citizen.Revision, citizen.Credits, citizen.Permit, citizen.Ore, citizen.Alloy,
             Math.Max(0, DailyQuota - citizen.MinedToday), district.Quarry, district.OreStock, district.AlloyStock,
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
-            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed);
+            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
+            Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkstationOperational,
+            district.WorkshopTask ?? "unassigned", IsWorkshopShiftActive(now));
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)

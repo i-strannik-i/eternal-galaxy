@@ -375,3 +375,32 @@ This is a minimal shared-district NPC workshop simulation, not yet a full employ
 - Confirmed the existing API snapshot only gains additive production counters.
 - Confirmed read-only requests persist time advancement and error responses persist any elapsed world changes.
 - No .NET build, automated tests, live API integration, concurrency load test or production database migration test has been run.
+
+
+## 16. P1 server economy — staffed workshop shift and job assignment
+
+**Branch:** `codex/new-eden-p1-workshop-shifts`
+
+Extended the shared-district workshop from an unconditional 30-minute production opportunity into a minimal enterprise/workstation model:
+
+- Persisted district state now includes assigned workshop worker count, workstation operational state and the assigned task identifier (`alloy-smelting`). Defaults preserve the existing one-operator/one-workstation prototype when older JSON saves omit the new properties.
+- Alloy smelting is scheduled only during the daily 08:00–16:00 UTC shift.
+- A staffed and operational workstation with the expected task can complete at most one batch per eligible 30-minute slot.
+- Shift catch-up counts eligible slots arithmetically rather than iterating every elapsed slot, then clamps production by available ore and non-negative remaining alloy capacity.
+- The economy snapshot additively exposes assigned workers, workstation state, task identifier and whether the current UTC time is inside the shift.
+- Initializing the workshop tick is now marked as a state change, ensuring the first cursor value is persisted even when no other economy field changes.
+
+### Source-level checks
+
+- Confirmed shift slots are counted in [08:00, 16:00) UTC, with 16 eligible half-hour slots per day.
+- Confirmed production is disabled when worker count is zero, the workstation is offline, or the task identifier does not match.
+- Confirmed the maximum output is bounded by eligible shift slots, ore stock divided by two and non-negative alloy capacity.
+- Confirmed legacy JSON compatibility relies only on additive properties with defaults; snapshot additions are appended.
+- Confirmed no per-interval loop is used for long offline periods.
+- Confirmed workshop cursor initialization reports a state change.
+
+### Scope boundary / not verified
+
+This remains a single shared district workshop prototype. It does not yet bind a named resident to a persisted employee record, calculate attendance or wages, model skills/quality, consume maintenance parts, or use procurement/contracts/logistics. It is not a continuous background worker.
+
+No .NET build, automated tests, API integration, concurrency load test or save migration test has been run. Runtime status and client UI presentation remain unverified.
