@@ -300,7 +300,7 @@ public sealed class NewEdenLogisticsTests
             var retry = restarted.DispatchEdenCargo(account, character.Id,
                 new EdenCargoDispatchRequest(dispatchRequestId, reserved.Batch.Id), Morning.AddMinutes(3));
 
-            Assert.Equal("ASSIGNED_TO_CARRIER", snapshot.State!.CargoBatches.Single().Status);
+            Assert.Equal("LOADED", snapshot.State!.CargoBatches.Single().Status);
             Assert.Equal(NewEdenNpcRegistry.MiraId, snapshot.State.CargoBatches.Single().DispatcherNpcId);
             Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, snapshot.State.CargoBatches.Single().CarrierNpcId);
             Assert.Equal(dispatched.Batch!.Id, retry.Batch!.Id);
@@ -385,7 +385,7 @@ public sealed class NewEdenLogisticsTests
         Assert.False(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(1)));
         Assert.Equal("DELIVERED", batch.Status);
         Assert.Equal(22, logistics.WorkshopWarehouseOre);
-        Assert.Equal(0, district.WorkshopInputOre);
+        Assert.Equal(EdenLogisticsState.WorkshopInputCapacity, district.WorkshopInputOre);
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class NewEdenLogisticsTests
     {
         var district = new EdenDistrict
         {
-            OreStock = 12, WorkshopInputOre = 2, WorkshopInputInitialized = true,
+            OreStock = 12, AlloyStock = 0, WorkshopInputOre = 2, WorkshopInputInitialized = true,
             MarketTick = Morning.AddMinutes(30).ToUnixTimeSeconds() / 60 / 10,
             WorkshopTick = Morning.ToUnixTimeSeconds() / 60 / 30
         };
@@ -403,6 +403,33 @@ public sealed class NewEdenLogisticsTests
         Assert.Equal(0, district.WorkshopInputOre);
         Assert.Equal(1, district.AlloyStock);
         Assert.Equal(1, district.WorkshopJobsCompleted);
+    }
+
+    [Fact]
+    public void PreviouslyTransferredBatchCannotTransferAgainWhenNewWarehouseOreArrives()
+    {
+        var logistics = new EdenLogisticsState { WorkshopWarehouseOre = 3 };
+        var district = new EdenDistrict { WorkshopInputOre = 0, WorkshopInputInitialized = true };
+        var oldBatch = new EdenCargoBatch
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CreatedByCharacterId = Guid.NewGuid(),
+            Quantity = 3, TransferredToWorkshop = 3, Status = "ACCEPTED",
+            CreatedAt = Morning, AcceptedAt = Morning
+        };
+        var newBatch = new EdenCargoBatch
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CreatedByCharacterId = Guid.NewGuid(),
+            Quantity = 2, Status = "ACCEPTED",
+            CreatedAt = Morning.AddMinutes(2), AcceptedAt = Morning.AddMinutes(2)
+        };
+        logistics.CargoBatches.Add(oldBatch);
+        logistics.CargoBatches.Add(newBatch);
+
+        Assert.True(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(4)));
+        Assert.Equal(2, district.WorkshopInputOre);
+        Assert.Equal(1, logistics.WorkshopWarehouseOre);
+        Assert.Equal(3, oldBatch.TransferredToWorkshop);
+        Assert.Equal(2, newBatch.TransferredToWorkshop);
     }
 
     [Fact]
