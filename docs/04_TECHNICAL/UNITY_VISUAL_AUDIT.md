@@ -155,3 +155,25 @@ Added to the existing runtime landscape path:
 
 ### Still pending
 No Unity Editor or command-line Unity compilation has been run. No Play Mode inspection, screenshots, Android build, physical-device test, frame-time/GPU/memory/thermal profiling or visual sign-off has been performed. These additions are source changes, not yet verified in a running build.
+
+
+## 6. P0 visual development — river cobble pass
+
+**Commit:** `630a6f347dce31610442a97205a35af6dda00e62`
+
+Added a deterministic, batched low-poly cobble mesh along both sides of the existing valley river:
+- 112 individually varied stones with four muted mineral colour variants.
+- Irregular horizontal radii, flattened profiles, varied heights and deterministic placement.
+- Stones sample the same terrain surface interpolation used by the riverbank details.
+- One combined mesh is submitted through the existing landscape material path; shadow casting and receiving are disabled for this small detail layer.
+- Triangle winding was checked and corrected so the upper and lower faces point outward.
+
+### Source-level validation
+- Confirmed the build method is called from `BuildVisualDevelopmentPass`.
+- Confirmed the method definition and generated mesh are present in the branch.
+- Configured geometry: 112 stones × 8 vertices = 896 vertices; 112 × 6 segments × 2 faces = 1,344 triangles.
+- Braces and expected integration points were checked in the fetched source.
+
+### Not verified
+No C# compiler, Unity Editor, Play Mode, screenshot review, Android build or device profiling was available in this GitHub-only pass. The mesh appearance, terrain contact, culling and material response remain runtime checks.
+
