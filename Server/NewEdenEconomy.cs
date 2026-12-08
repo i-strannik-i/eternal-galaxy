@@ -24,6 +24,9 @@ internal sealed class EdenDistrict
     public long WorkshopTick { get; set; }
     // Backward-compatible default for existing district JSON saves.
     public int WorkshopWorkersAssigned { get; set; } = 1;
+    // Canonical key-NPC assignment from STARTING_ROSTER.md (NPC-NE-002).
+    public string WorkshopLeadNpcId { get; set; } = "NPC-NE-002";
+    public string WorkshopLeadName { get; set; } = "Лев";
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
 }
@@ -32,7 +35,8 @@ internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, in
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
     int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
     long WorkshopJobsCompleted, long WorkshopOreConsumed,
-    int WorkshopWorkersAssigned, bool WorkshopOperational);
+    int WorkshopWorkersAssigned, bool WorkshopOperational,
+    string WorkshopLeadNpcId, string WorkshopLeadName, string WorkshopTaskStatus);
 
 internal static class NewEdenEconomy
 {
@@ -112,7 +116,16 @@ internal static class NewEdenEconomy
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
             PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
             Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkersAssigned > 0
-                && district.OreStock >= 2 && district.AlloyStock < AlloyCapacity);
+                && district.OreStock >= 2 && district.AlloyStock < AlloyCapacity,
+            district.WorkshopLeadNpcId, district.WorkshopLeadName, WorkshopStatus(district));
+    }
+
+    private static string WorkshopStatus(EdenDistrict district)
+    {
+        if (district.WorkshopWorkersAssigned <= 0) return "UNSTAFFED";
+        if (district.OreStock < 2) return "WAITING_FOR_ORE";
+        if (district.AlloyStock >= AlloyCapacity) return "OUTPUT_STORAGE_FULL";
+        return "ASSIGNED_AND_READY";
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)
