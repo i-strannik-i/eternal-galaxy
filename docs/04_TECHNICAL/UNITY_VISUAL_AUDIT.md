@@ -217,3 +217,25 @@ Corrected the native shrub cluster placement in `PlanetStart.Landscape.cs`:
 
 ### Not verified
 No Unity compilation, Play Mode inspection, screenshots, Android build or physical-device performance/thermal profiling was run. Terrain contact and visual quality still require runtime inspection.
+
+
+## 9. P0 visual development — mixed tree silhouettes
+
+**Commits:**
+- `62f73ed14d6923487d93cd7a2be7093dba100a88` — broadleaf canopy mesh.
+- `fe2d4f0039c9625119efcd5be78b2c47c9c722a9` — deterministic species selection in tree construction.
+
+Added a second tree silhouette to the existing New Eden vegetation system:
+- A broadleaf canopy is built as one combined low-poly mesh with four or five overlapping, irregular crown lobes.
+- Vertex colours vary between shaded inner foliage, mid-tone leaves and sunlit upper surfaces.
+- Existing conifers remain unchanged; tree construction now selects a broadleaf variant deterministically from the existing per-tree rotation value.
+- The broadleaf mesh is attached to the existing tree transform and uses the existing landscape material path. No per-leaf GameObjects or new packages are introduced.
+
+### Source-level checks
+- Confirmed `BuildTree` selects between broadleaf and conifer crowns.
+- Confirmed the broadleaf method builds a single mesh and submits it through `AddLandscapeMesh`.
+- Confirmed both canopy types remain attached to the same tree transform and preserve existing tree placement calls.
+- Confirmed deterministic selection uses the existing `turn` value; no new random state or nondeterministic runtime behaviour is introduced.
+
+### Not verified
+No Unity compilation, Play Mode screenshot review, canopy lighting/face-culling inspection, Android build, physical-device test or frame-time/GPU/memory/thermal profiling was run. Tree species proportions, silhouettes, shadow cost and visual blending need runtime validation.
