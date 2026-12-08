@@ -21,6 +21,7 @@ internal sealed class EdenDistrict
     public long QuarryTick { get; set; }
     public long MarketTick { get; set; }
     public long Treasury { get; set; } = 250;
+    public bool TreasuryInitialized { get; set; }
     public long WorkshopTick { get; set; }
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
@@ -60,6 +61,13 @@ internal static class NewEdenEconomy
     internal static bool Advance(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
         bool changed = false;
+        if (!district.TreasuryInitialized)
+        {
+            if (district.Treasury <= 0)
+                district.Treasury = 250;
+            district.TreasuryInitialized = true;
+            changed = true;
+        }
         int day = DateOnly.FromDateTime(now.UtcDateTime).DayNumber;
         if (day > citizen.MiningDay)
         {
