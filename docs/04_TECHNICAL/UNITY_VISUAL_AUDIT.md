@@ -349,3 +349,29 @@ This is **client-side visible routine movement only**. It does not claim that re
 - Confirmed route movement is disabled while a resident is speaking or the player is within the existing attention radius.
 - Confirmed endpoint pauses and existing animation / facing calls are retained.
 - No Unity compilation, Play Mode, collision/path-obstacle inspection, screenshots, Android build, or device performance test has been run. Route clearance and appearance must be validated in Unity before treating this slice as runtime-verified.
+
+
+## 15. P1 server economy — autonomous NPC workshop batch
+
+**Branch:** `codex/new-eden-p1-autonomous-workshop`
+
+Implemented the first bounded, server-authoritative NPC production loop in the shared New Eden district:
+
+- The workshop receives one production opportunity per 30-minute UTC world interval.
+- One completed batch consumes 2 units of shared district ore and creates 1 unit of alloy in the shared district market stock.
+- Catch-up after downtime is capped by elapsed intervals, available ore and remaining alloy storage capacity; it cannot create materials without inputs or exceed the configured stock capacity.
+- The server persists completed batch and ore-consumption counters and exposes them in the existing New Eden economy snapshot.
+- The district advancement result is now persisted on read-only economy requests as well as successful/failed order requests, so offline catch-up is not lost when the client only opens the economy panel.
+- The operation is serialized under the existing AccountStore lock and advances from a persisted interval cursor, preventing duplicate batch execution across repeated requests in the same interval.
+
+### Scope boundary
+
+This is a minimal shared-district NPC workshop simulation, not yet a full employee model. It does not simulate named NPC attendance, wages, quality, equipment wear, input procurement, contracts, logistics or per-enterprise ownership. It is not a continuous background worker: elapsed world intervals are processed deterministically when the authenticated economy state is accessed.
+
+### Source-level checks
+
+- Confirmed the production calculation is bounded by elapsed 30-minute intervals, ore input and alloy capacity.
+- Confirmed the interval cursor and production counters are persisted in the existing district JSON store.
+- Confirmed the existing API snapshot only gains additive production counters.
+- Confirmed read-only requests persist time advancement and error responses persist any elapsed world changes.
+- No .NET build, automated tests, live API integration, concurrency load test or production database migration test has been run.
