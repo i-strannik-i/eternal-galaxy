@@ -97,6 +97,104 @@ public sealed class NewEdenLogisticsTests
     }
 
     [Fact]
+    public void CargoReservationMovesOreExactlyOnce_AndIsIdempotent()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 8 };
+        Guid character = Guid.NewGuid();
+        Guid requestId = Guid.NewGuid();
+        var request = new EdenCargoLoadRequest(requestId, 3);
+
+        var first = NewEdenLogistics.ReserveCargo(logistics, character, request, Morning);
+        var retry = NewEdenLogistics.ReserveCargo(logistics, character, request, Morning.AddMinutes(1));
+
+        Assert.Null(first.Error);
+        Assert.Null(retry.Error);
+        Assert.Equal(first.Batch!.Id, retry.Batch!.Id);
+        Assert.Equal(5, logistics.QuarryBufferOre);
+        Assert.Single(logistics.CargoBatches);
+        Assert.Equal(3, retry.Batch.Quantity);
+        Assert.Equal("READY_FOR_PICKUP", retry.Batch.Status);
+    }
+
+    [Fact]
+    public void CargoReservationRejectsInsufficientOreAndInvalidQuantity()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 2 };
+        Guid character = Guid.NewGuid();
+
+        var insufficient = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), 3), Morning);
+        var tooLarge = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), EdenLogisticsState.MaxCargoBatchUnits + 1), Morning);
+        var zero = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), 0), Morning);
+
+        Assert.Equal("insufficient-quarry-buffer", insufficient.Error);
+        Assert.Equal("invalid-cargo-request", tooLarge.Error);
+        Assert.Equal("invalid-cargo-request", zero.Error);
+        Assert.Equal(2, logistics.QuarryBufferOre);
+        Assert.Empty(logistics.CargoBatches);
+    }
+
+    [Fact]
+    public void ReusingRequestIdWithDifferentPayloadIsRejected()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 8 };
+        Guid character = Guid.NewGuid();
+        Guid requestId = Guid.NewGuid();
+
+        var first = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(requestId, 2), Morning);
+        var changedQuantity = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(requestId, 3), Morning);
+        var changedOwner = NewEdenLogistics.ReserveCargo(logistics, Guid.NewGuid(),
+            new EdenCargoLoadRequest(requestId, 2), Morning);
+
+        Assert.Null(first.Error);
+        Assert.Equal("idempotency-conflict", changedQuantity.Error);
+        Assert.Equal("idempotency-conflict", changedOwner.Error);
+        Assert.Equal(6, logistics.QuarryBufferOre);
+        Assert.Single(logistics.CargoBatches);
+    }
+
+    [Fact]
+    public void CargoReservationPersistsAndDoesNotDuplicateAfterRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-cargo-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("CargoPilot", false, 0, 0, 0)).Result!;
+            store.AdvanceWorld(Morning);
+            store.AdvanceWorld(Morning.AddHours(1));
+
+            // Set up a known buffer through the persisted JSON using the same store schema.
+            var json = File.ReadAllText(path);
+            json = json.Replace("\"quarryBufferOre\":0", "\"quarryBufferOre\":4");
+            File.WriteAllText(path, json);
+
+            Guid requestId = Guid.NewGuid();
+            var first = store.ReserveEdenCargo(account, character.Id,
+                new EdenCargoLoadRequest(requestId, 2), Morning.AddHours(1));
+            var restarted = new AccountStore(path, null);
+            var retry = restarted.ReserveEdenCargo(account, character.Id,
+                new EdenCargoLoadRequest(requestId, 2), Morning.AddHours(1).AddMinutes(1));
+            var snapshot = restarted.EdenLogistics(account, character.Id, Morning.AddHours(1));
+
+            Assert.Null(first.Error);
+            Assert.Null(retry.Error);
+            Assert.Equal(first.Batch!.Id, retry.Batch!.Id);
+            Assert.Equal(2, snapshot.State!.QuarryBufferOre);
+            Assert.Single(snapshot.State.CargoBatches);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void LegacySaveWithoutLogisticsSection_UsesEmptyState()
     {
         var data = JsonSerializer.Deserialize<AccountStore.StoreData>(
