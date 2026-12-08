@@ -21,6 +21,12 @@ internal sealed record GameSession(string Token, DateTimeOffset ExpiresAt);
 
 internal sealed record AlphaRegistration(string? Nickname, string? DeviceKey);
 internal sealed record AlphaSession(string Nickname, string Token, DateTimeOffset ExpiresAt);
+internal sealed record AccountRegistration(string? Login, string? Password, bool RememberMe);
+internal sealed record AccountLogin(string? Login, string? Password, bool RememberMe);
+internal sealed record RefreshSessionRequest(string? RefreshToken);
+internal sealed record AuthSession(string AccessToken, DateTimeOffset ExpiresAt, string? RefreshToken,
+    DateTimeOffset? RefreshExpiresAt, string Login);
+internal sealed record AuthResult(AuthSession? Session, string? Error);
 
 internal sealed class AccountStore(string path, string? ownerYandexId, string? alphaOwnerKeyHash = null)
 {
@@ -28,6 +34,11 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string ReservedName = "СТРАННИК";
+    private const int PasswordIterations = 310_000;
+    private static readonly Regex LoginPattern = new(@"\\A[A-Za-z0-9_]{3,24}\\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    private static readonly TimeSpan AccessLifetime = TimeSpan.FromMinutes(20);
+    private static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
     private readonly object gate = new();
 
     internal GameSession SignIn(string providerId, DateTimeOffset now)
@@ -89,6 +100,138 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         Write(data);
         return new GameSession(token, expiration);
     }
+
+    internal AuthResult RegisterAccount(AccountRegistration entry, DateTimeOffset now)
+    {
+        if (!TryNormalizeLogin(entry.Login, out string login, out string key))
+            return new(null, "invalid-login");
+        if (!ValidPassword(entry.Password))
+            return new(null, "invalid-password");
+
+        lock (gate)
+        {
+            var data = Read();
+            if (data.PasswordAccounts.ContainsKey(key))
+                return new(null, "login-in-use");
+
+            Guid playerId = Guid.NewGuid();
+            string providerKey = "password:" + key;
+            data.Players.Add(providerKey, new Player(playerId, providerKey));
+            byte[] salt = RandomNumberGenerator.GetBytes(16);
+            byte[] hash = DerivePassword(entry.Password!, salt, PasswordIterations);
+            data.PasswordAccounts.Add(key, new PasswordAccount(login,
+                Convert.ToBase64String(salt), Convert.ToBase64String(hash), PasswordIterations, playerId));
+            var session = IssueAuthSession(data, playerId, login, now, entry.RememberMe);
+            return new(session, null);
+        }
+    }
+
+    internal AuthResult LoginAccount(AccountLogin entry, DateTimeOffset now)
+    {
+        if (!TryNormalizeLogin(entry.Login, out _, out string key) ||
+            entry.Password is not { Length: >= 1 and <= 128 })
+            return new(null, "invalid-credentials");
+
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.PasswordAccounts.TryGetValue(key, out PasswordAccount? account))
+                return new(null, "invalid-credentials");
+            byte[] salt;
+            byte[] expected;
+            try
+            {
+                salt = Convert.FromBase64String(account.Salt);
+                expected = Convert.FromBase64String(account.PasswordHash);
+            }
+            catch (FormatException)
+            {
+                throw new InvalidDataException("Stored password verifier is invalid.");
+            }
+            byte[] actual = DerivePassword(entry.Password, salt, account.Iterations);
+            if (!CryptographicOperations.FixedTimeEquals(actual, expected))
+                return new(null, "invalid-credentials");
+
+            return new(IssueAuthSession(data, account.PlayerId, account.Login, now, entry.RememberMe), null);
+        }
+    }
+
+    internal AuthResult RefreshAccountSession(string? refreshToken, DateTimeOffset now)
+    {
+        if (refreshToken is not { Length: 43 })
+            return new(null, "invalid-refresh-token");
+        lock (gate)
+        {
+            var data = Read();
+            string hash = Tokens.Hash(refreshToken);
+            if (!data.RefreshSessions.Remove(hash, out RefreshRecord? record) || record.ExpiresAt <= now)
+                return new(null, "invalid-refresh-token");
+            var account = data.PasswordAccounts.Values.FirstOrDefault(x => x.PlayerId == record.PlayerId);
+            if (account is null)
+                return new(null, "invalid-refresh-token");
+            var session = IssueAuthSession(data, record.PlayerId, account.Login, now, true);
+            return new(session, null);
+        }
+    }
+
+    internal int RevokeAllSessions(Guid playerId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            int removed = 0;
+            foreach (string key in data.Sessions.Where(x => x.Value.PlayerId == playerId).Select(x => x.Key).ToArray())
+            {
+                data.Sessions.Remove(key);
+                removed++;
+            }
+            foreach (string key in data.RefreshSessions.Where(x => x.Value.PlayerId == playerId).Select(x => x.Key).ToArray())
+            {
+                data.RefreshSessions.Remove(key);
+                removed++;
+            }
+            if (removed > 0) Write(data);
+            return removed;
+        }
+    }
+
+    private AuthSession IssueAuthSession(StoreData data, Guid playerId, string login,
+        DateTimeOffset now, bool rememberMe)
+    {
+        foreach (string expired in data.RefreshSessions.Where(x => x.Value.ExpiresAt <= now)
+            .Select(x => x.Key).ToArray())
+            data.RefreshSessions.Remove(expired);
+        string access = Tokens.Create();
+        DateTimeOffset accessExpires = now.Add(AccessLifetime);
+        data.Sessions.Add(Tokens.Hash(access), new SessionRecord(playerId, accessExpires));
+        string? refresh = null;
+        DateTimeOffset? refreshExpires = null;
+        if (rememberMe)
+        {
+            refresh = Tokens.Create();
+            refreshExpires = now.Add(RefreshLifetime);
+            data.RefreshSessions.Add(Tokens.Hash(refresh), new RefreshRecord(playerId, refreshExpires.Value));
+        }
+        Write(data);
+        return new AuthSession(access, accessExpires, refresh, refreshExpires, login);
+    }
+
+    private static bool TryNormalizeLogin(string? input, out string login, out string key)
+    {
+        login = key = "";
+        if (input is null || input.Length > 24 || !LoginPattern.IsMatch(input))
+            return false;
+        login = input;
+        key = input.ToUpperInvariant();
+        return true;
+    }
+
+    private static bool ValidPassword(string? password) =>
+        password is { Length: >= 12 and <= 128 } && password.Any(char.IsLetter) &&
+        password.Any(char.IsDigit);
+
+    private static byte[] DerivePassword(string password, byte[] salt, int iterations) =>
+        Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
 
     private Player? FindYandexOwner(StoreData data) => !string.IsNullOrWhiteSpace(ownerYandexId)
         && data.Players.TryGetValue(ownerYandexId, out Player? owner) ? owner : null;
@@ -234,12 +377,16 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     }
 
     internal sealed record AlphaAccount(string Nickname, Guid PlayerId, string DeviceHash);
+    internal sealed record PasswordAccount(string Login, string Salt, string PasswordHash, int Iterations, Guid PlayerId);
+    internal sealed record RefreshRecord(Guid PlayerId, DateTimeOffset ExpiresAt);
     internal sealed record SessionRecord(Guid PlayerId, DateTimeOffset ExpiresAt);
     internal sealed record CharacterRecord(Guid Account, string NameKey, Character Character);
     internal sealed class StoreData
     {
         public Dictionary<string, Player> Players { get; set; } = new(StringComparer.Ordinal);
         public Dictionary<string, AlphaAccount> AlphaAccounts { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, PasswordAccount> PasswordAccounts { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, RefreshRecord> RefreshSessions { get; set; } = new(StringComparer.Ordinal);
         public Dictionary<string, SessionRecord> Sessions { get; set; } = new(StringComparer.Ordinal);
         public List<CharacterRecord> Characters { get; set; } = [];
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
