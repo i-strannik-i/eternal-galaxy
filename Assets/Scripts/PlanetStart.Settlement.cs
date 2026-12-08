@@ -67,11 +67,11 @@ namespace EternalGalaxy
             BuildClinic(outpost);
 
             // Duty loops stay local to the arrival lane and avoid the clinic / workshop footprints.
-            AddResident(outpost, Place.Mira, "Мира", new Vector3(1.05f, 0, -7.5f), true,
+            AddResident(outpost, Place.Mira, "Мира", "NPC-NE-001", "DISPATCHER", new Vector3(1.05f, 0, -7.5f), true,
                 new Color32(39, 130, 126, 255), new Vector3(0.0f, 0, 3.0f));
-            AddResident(outpost, Place.Lev, "Лев", new Vector3(7.7f, 0, 2.4f), false,
+            AddResident(outpost, Place.Lev, "Лев", "NPC-NE-002", "WORKSHOP_MASTER", new Vector3(7.7f, 0, 2.4f), false,
                 new Color32(176, 97, 52, 255), new Vector3(-2.0f, 0, 0.6f));
-            AddResident(outpost, Place.Medic, "Ада", new Vector3(-7.3f, 0, 19.7f), true,
+            AddResident(outpost, Place.Medic, "Ада", "NPC-NE-003", "MEDIC", new Vector3(-7.3f, 0, 19.7f), true,
                 new Color32(156, 179, 183, 255), new Vector3(-0.8f, 0, 2.0f));
 
             var relayAnchor = new GameObject("Relay interaction").transform;
@@ -157,11 +157,12 @@ namespace EternalGalaxy
             }
         }
 
-        private void AddResident(Transform outpost, Place place, string name, Vector3 position, bool female, Color outfit, Vector3 dutyOffset)
+        private void AddResident(Transform outpost, Place place, string name, string npcId, string role, Vector3 position, bool female, Color outfit, Vector3 dutyOffset)
         {
             var resident = new GameObject(name).transform;
             resident.SetParent(outpost, false);
             resident.localPosition = position;
+            resident.gameObject.AddComponent<SettlementNpcIdentity>().Initialize(npcId, role);
             AddSettlementResident(resident, female, outfit, place == Place.Mira ? 14 : -18, dutyOffset);
             if (place == Place.Lev)
                 residents[resident].SetWorkshopStations(
