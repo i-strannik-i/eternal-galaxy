@@ -224,11 +224,11 @@ namespace EternalGalaxy
                     int current = first + 2 + segment;
                     int next = first + 2 + (segment + 1) % ringSegments;
                     triangles.Add(first);
-                    triangles.Add(current);
                     triangles.Add(next);
+                    triangles.Add(current);
                     triangles.Add(first + 1);
-                    triangles.Add(next);
                     triangles.Add(current);
+                    triangles.Add(next);
                 }
             }
 
