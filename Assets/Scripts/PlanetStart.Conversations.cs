@@ -138,13 +138,14 @@ namespace EternalGalaxy
             {
                 yield return ArrivalServer.Eden(worldCharacterId, null, (state, error) =>
                 {
-                    if (state == null || (state.workshopLeadNpcId != "NPC-NE-002"
-                        && state.workshopTaskStatus != "UNSTAFFED"))
+                    if (state == null)
                         return;
+                    string status = state.workshopLeadNpcId == "NPC-NE-002"
+                        ? state.workshopTaskStatus : "UNSTAFFED";
                     foreach (var resident in residents)
                     {
                         if (resident.Key != null && resident.Key.name == "Лев")
-                            resident.Value.SetWorkshopStatus(state.workshopTaskStatus);
+                            resident.Value.SetWorkshopStatus(status);
                     }
                 });
                 yield return new WaitForSecondsRealtime(30f);
