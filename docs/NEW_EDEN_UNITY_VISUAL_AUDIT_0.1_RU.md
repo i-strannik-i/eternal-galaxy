@@ -1,0 +1,127 @@
+# NEW EDEN — Unity visual audit and implementation log 0.1
+
+**Repository:** `i-strannik-i/eternal-galaxy`  
+**Code branch:** `codex/new-eden-economy`  
+**Unity version:** `6000.0.77f1`  
+**Status:** source audit completed; first visual-development code pass committed; Unity build/device validation pending.
+
+## 1. What was inspected
+
+The active Unity project is in the `codex/new-eden-economy` branch. The documentation-only branch `docs/world-development-1.0` does not contain the Unity source tree, so visual implementation was correctly made in the code branch rather than mixing source changes into the documentation branch.
+
+Inspected:
+- `ProjectSettings/ProjectVersion.txt`
+- `Packages/manifest.json`
+- `Assets/Scenes/PlanetStart.unity`
+- `Assets/Scripts/PlanetStart.cs`
+- `Assets/Scripts/PlanetStart.Landscape.cs`
+- `Assets/Scripts/PlanetStart.Architecture.cs`
+- `Assets/Scripts/PlanetStart.Weather.cs`
+- `Assets/Scripts/PlanetStart.Settlement.cs`
+- `Assets/Resources/Colony/`
+
+## 2. Confirmed project facts
+
+### 2.1 Unity and rendering dependencies
+
+- The project version is Unity `6000.0.77f1`.
+- `Packages/manifest.json` contains Unity built-in modules only. It does not declare URP, HDRP, or another Scriptable Render Pipeline package.
+- The surface, sky, rain, orbital and atmosphere shader assets are maintained under `Assets/Resources/Colony`.
+- The current implementation configures the skybox and lighting at runtime through `RenderSettings`, `Light`, `QualitySettings` and shader globals.
+
+**Decision:** do not migrate the prototype to URP in this pass. First stabilize and profile the existing rendering path; a pipeline migration would affect all current custom shaders and needs a separate tested conversion.
+
+### 2.2 Scene construction
+
+`Assets/Scenes/PlanetStart.unity` is a very small bootstrap scene. Its root object carries the `PlanetStart` component; the playable outpost and environment are assembled procedurally at runtime by partial `PlanetStart` classes.
+
+This means the immediate visual development work belongs in the runtime scene-building code and its Resources, not in an assumed pre-authored Terrain scene.
+
+### 2.3 Existing visual systems
+
+The inspected source already includes:
+- a procedural terrain mesh generated from a height function;
+- vertex-coloured ground and a ground-cover mesh;
+- rock outcrops and procedural conifers;
+- a wetland pool;
+- modular habitat, workshop, relay, academy, spaceport and settlement structures;
+- a custom sky shader and HDR sky resource;
+- cloud and surface textures;
+- a directional sun, changing time of day and weather;
+- rain effects and a colony lighting model.
+
+The terrain mesh currently uses a 105 × 107 vertex grid. The grass pass samples up to 2,600 clump positions before filtering. The main landscape pass places 36 conifers; the settlement pass adds further vegetation. These are source-code counts, not measured GPU or memory budgets.
+
+### 2.4 Known limitations from this audit
+
+- The terrain and structures are generated procedurally at runtime; there is no evidence in the inspected scene file of a sculpted, artist-authored terrain asset.
+- The visual code uses many primitive-based modular objects. Their visual quality and draw-call cost must be measured in the running build.
+- The project source does not include captured profiling results for representative physical Android devices in the inspected files.
+- No Unity Editor build or device test was run as part of this source-only GitHub operation.
+
+## 3. First implementation pass
+
+### 3.1 New source file
+
+Added:
+
+`Assets/Scripts/PlanetStart.VisualDevelopment.cs`
+
+The new partial class adds `BuildVisualDevelopmentPass`, called from `PlanetStart.BuildOutpost()` immediately after the existing terrain is created.
+
+It adds two concrete visual features:
+
+1. **Three layered distant mountain ridges.** Each ridge is a lightweight vertex-coloured mesh with a different depth, silhouette and atmospheric colour. They extend the valley's horizon and strengthen the sense that the playable outpost sits inside a larger landscape.
+2. **A winding valley river ribbon.** A terrain-following strip mesh runs through the right-hand side of the valley. Its vertices sample the existing terrain height function and use a restrained blue-green vertex-colour gradient. It is decorative at this stage and does not change player navigation or server state.
+
+The code uses the existing `AddLandscapeMesh` and surface-material path, so this pass does not introduce a new package or replace the current shaders.
+
+### 3.2 Unity metadata and scene hook
+
+Added Unity metadata:
+
+`Assets/Scripts/PlanetStart.VisualDevelopment.cs.meta`
+
+Updated:
+
+`Assets/Scripts/PlanetStart.cs`
+
+The call is inserted after `BuildLandscape(outpost)`, preserving the existing spawn, settlement, quest, navigation and server flow.
+
+## 4. Validation status
+
+### Completed
+- Read the actual Unity version and package manifest.
+- Read the active scene bootstrap and relevant procedural environment code.
+- Confirmed the source files and Unity metadata exist on the code branch after commit.
+- Confirmed the integration call exists in `PlanetStart.cs`.
+- Performed source-level structural checks on the new file (balanced braces and expected method names).
+
+### Not yet completed
+- Unity C# compilation.
+- Scene Play Mode review.
+- Android APK build.
+- Visual inspection on device.
+- GPU/CPU/frame-time/memory/thermal profiling.
+- Confirmation that the distant ridges and river compose correctly from every player route.
+
+These checks require the Unity Editor/build environment and target devices. A successful GitHub commit is not a substitute for them.
+
+## 5. Next engineering tasks
+
+1. Open the project in Unity 6000.0.77f1 and compile.
+2. Enter Play Mode and inspect the first-arrival camera, all walking routes, and the river's terrain contact.
+3. Check ridge silhouette visibility and ensure the mountains do not look like flat cut-outs from the intended player camera.
+4. Inspect the river at both banks for gaps, terrain intersections, excessive shine and visible mesh edges.
+5. Build Android development APK and test on at least one lower-tier and one higher-tier physical device.
+6. Profile the existing procedural vegetation and primitive-based buildings before increasing object density.
+7. Only after these checks, decide whether to add bank stones, water surface animation, improved tree silhouettes, terrain material blending or a dedicated render-pipeline migration.
+
+## 6. Change record
+
+- `Assets/Scripts/PlanetStart.VisualDevelopment.cs` — added.
+- `Assets/Scripts/PlanetStart.VisualDevelopment.cs.meta` — added.
+- `Assets/Scripts/PlanetStart.cs` — integrated the new visual pass.
+- Existing scenes, server logic, quests, player spawn and economy were not intentionally changed.
+
+**Current classification:** source code added and GitHub-verified; Unity runtime behaviour is not yet verified.
