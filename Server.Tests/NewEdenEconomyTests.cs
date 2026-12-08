@@ -95,6 +95,49 @@ public sealed class NewEdenEconomyTests
     }
 
     [Fact]
+    public void AccountStore_PersistsCitizenAndSharedDistrictAcrossRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-economy-{Guid.NewGuid():N}.json");
+        try
+        {
+            Guid account = Guid.NewGuid();
+            var store = new AccountStore(path, null);
+            var created = store.Create(account, new CharacterDraft("Pilot", false, 0, 0, 0));
+            Assert.Null(created.Error);
+            Assert.NotNull(created.Result);
+
+            var initial = store.Eden(account, created.Result.Id, Morning);
+            Assert.Null(initial.Error);
+            var permit = store.Eden(account, created.Result.Id, Morning,
+                new EdenOrder("office", "permit", initial.State!.Revision));
+            Assert.Null(permit.Error);
+            var mined = store.Eden(account, created.Result.Id, Morning,
+                new EdenOrder("quarry", "extract", permit.State!.Revision));
+            Assert.Null(mined.Error);
+            Assert.Equal(1, mined.State!.Ore);
+
+            var restartedStore = new AccountStore(path, null);
+            var restored = restartedStore.Eden(account, created.Result.Id, Morning.AddMinutes(1));
+            Assert.Null(restored.Error);
+            Assert.True(restored.State!.Permit);
+            Assert.Equal(1, restored.State.Ore);
+            Assert.Equal(12, restored.State.Credits);
+            Assert.Equal(258, restored.State.Treasury);
+
+            Guid secondAccount = Guid.NewGuid();
+            var secondCharacter = restartedStore.Create(secondAccount,
+                new CharacterDraft("PilotTwo", false, 0, 0, 0));
+            Assert.Null(secondCharacter.Error);
+            var shared = restartedStore.Eden(secondAccount, secondCharacter.Result!.Id, Morning.AddMinutes(1));
+            Assert.Equal(258, shared.State!.Treasury);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Workshop_ProducesOneBatchAtShiftStart_WhenStaffedAndSupplied()
     {
         var district = new EdenDistrict { OreStock = 4, AlloyStock = 6 };
