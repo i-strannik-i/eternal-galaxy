@@ -20,7 +20,7 @@ internal sealed class EdenDistrict
     public int AlloyStock { get; set; } = 6;
     public long QuarryTick { get; set; }
     public long MarketTick { get; set; }
-    public long Treasury { get; set; }
+    public long Treasury { get; set; } = 250;
     public long WorkshopTick { get; set; }
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
@@ -36,7 +36,7 @@ internal sealed class EdenDistrict
 
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
-    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
+    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy, long Treasury,
     long WorkshopJobsCompleted, long WorkshopOreConsumed, int WorkshopWorkersAssigned,
     bool WorkshopWorkstationOperational, string WorkshopTask, bool WorkshopShiftActive,
     string WorkshopEmployeeNpcId, string WorkshopEmployeeName, string WorkshopEmployeeProfession,
@@ -147,7 +147,7 @@ internal static class NewEdenEconomy
         return new(citizen.Revision, citizen.Credits, citizen.Permit, citizen.Ore, citizen.Alloy,
             Math.Max(0, DailyQuota - citizen.MinedToday), district.Quarry, district.OreStock, district.AlloyStock,
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
-            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
+            PermitFee, RefineryFee, SalesLevy, Math.Max(0, district.Treasury), district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
             Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkstationOperational,
             district.WorkshopTask ?? "unassigned", IsWorkshopShiftActive(now),
             district.WorkshopEmployeeNpcId ?? "unassigned", district.WorkshopEmployeeName ?? "Не назначен",
@@ -241,11 +241,13 @@ internal static class NewEdenEconomy
                 return "insufficient-material";
             if (stock >= (alloy ? AlloyCapacity : OreCapacity))
                 return "market-full";
-            district.Treasury += SalesLevy;
+            if (district.Treasury < price)
+                return "treasury-insufficient";
         }
 
         int direction = buying ? 1 : -1;
         citizen.Credits -= price * direction;
+        district.Treasury += buying ? price : -price;
         if (alloy)
         {
             citizen.Alloy += direction;
