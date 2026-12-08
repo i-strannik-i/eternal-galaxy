@@ -282,3 +282,24 @@ Updated `Assets/Scripts/PlanetStart.Architecture.cs` with a focused detail pass 
 
 ### Not verified
 Unity C# compilation, Play Mode visual inspection, lighting/shadow review, Android build, device testing and performance profiling have not been run. In particular, roof vent clearance, facade overlap from oblique camera angles, and additional primitive draw-call cost require runtime review.
+
+
+## 12. P0 visual development — clinic architectural detailing
+
+**Commit:** `49a52e6ddd79dfef6d4cb4f931f48e9dd5e7a162`
+
+Extended the existing arrivals clinic in `Assets/Scripts/PlanetStart.Settlement.cs`:
+
+- Added paired ceramic entrance fins with restrained medical-red inset accents to strengthen the entrance hierarchy and align the clinic with the habitat/workshop facade vocabulary.
+- Added two low-profile rooftop filtration housings with grille details to communicate medical air-handling infrastructure.
+- Added a compact side service panel using the existing glass/alloy/frame palette.
+- Preserved the existing medical cross, windows, entrance glazing, facility sign, root transform and interaction/site setup. No new materials, shaders, packages or standalone scene objects were introduced; all details use the existing `Panel` helper.
+
+### Source-level checks
+- Confirmed the additions are inside `BuildClinic` and use the established `Panel` helper and existing palette values.
+- Confirmed the medical cross and `AddFacilitySign` call remain present.
+- Confirmed the rooftop details sit above the existing roof slab by their configured local coordinates; exact visual clearance and overlap still require Unity inspection.
+- Confirmed balanced braces and the clinic build call remains in `BuildSettlement`.
+
+### Not verified
+No Unity compilation, Play Mode inspection, rendered screenshots, Android build, physical-device test or performance profiling was run. Facade overlap from oblique views, roof equipment silhouette, lighting response and primitive draw-call impact remain runtime validation items.
