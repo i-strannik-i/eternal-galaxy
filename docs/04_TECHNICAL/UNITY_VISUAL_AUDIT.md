@@ -388,3 +388,21 @@ The production bound now clamps free alloy capacity to zero before calculating c
 **Scope boundary:** the count is an abstract district staffing allocation, not yet linked to named residents, attendance, wages, individual shifts, or per-enterprise employment. Production remains a deterministic 30-minute UTC batch process; an actual shift/attendance roster is a later slice.
 
 **Source-level checks:** additive JSON property with default value; worker gate; non-negative output capacity; additive snapshot fields. No .NET build or runtime integration test has been run.
+
+
+## 17. P1 key-NPC employment — Lev assigned to the workshop
+
+**Branch:** `codex/new-eden-p1-lev-workshop-role`
+
+The server-side New Eden district now identifies the workshop lead using the canonical roster entry **NPC-NE-002 — Lev, мастер**. The assignment is persisted in the district save and surfaced in the economy snapshot alongside a compact operational task status:
+
+- `UNSTAFFED` — no assigned workshop workers;
+- `WAITING_FOR_ORE` — the recipe input (2 ore) is unavailable;
+- `OUTPUT_STORAGE_FULL` — no alloy storage capacity remains;
+- `ASSIGNED_AND_READY` — the workshop has staff, inputs and output capacity for its next scheduled batch.
+
+The existing batch remains the authoritative production action; this change binds its staffing identity to the documented key NPC rather than introducing a duplicate resident.
+
+**Scope boundary:** this does not yet simulate Lev's attendance, daily shift, wages, skill progression, personal inventory, animation-to-task synchronization or dialogue state. The status is a server-derived readiness state, not a claim that a continuously running worker animation or real-time job is active. The existing district worker count remains an aggregate capacity gate.
+
+**Source-level checks:** canonical NPC ID/name, persisted assignment defaults, snapshot exposure, and all four status branches. No .NET build or runtime test has been run.
