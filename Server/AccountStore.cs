@@ -159,7 +159,10 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), null);
             }
             if (order.Revision != citizen.Revision)
+            {
+                if (advanced) Write(data);
                 return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), "state-changed");
+            }
 
             string? error = NewEdenEconomy.Apply(data.EdenDistrict, citizen, order);
             if (error is null)
