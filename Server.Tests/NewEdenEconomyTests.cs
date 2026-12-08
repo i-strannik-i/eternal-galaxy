@@ -24,7 +24,7 @@ public sealed class NewEdenEconomyTests
     public void OldJsonWithoutTreasuryFields_UsesSafeDefaults()
     {
         var district = JsonSerializer.Deserialize<EdenDistrict>(
-            "{\\"quarry\\":3}", new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            """{"quarry":3}""", new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.NotNull(district);
         Assert.Equal(250, district.Treasury);
         Assert.False(district.TreasuryInitialized);
