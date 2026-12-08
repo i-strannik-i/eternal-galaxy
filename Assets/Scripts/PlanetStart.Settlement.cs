@@ -105,6 +105,23 @@ namespace EternalGalaxy
             }
             Panel(root, new Vector3(-2.61f, 2.73f, -2.6f), new Vector3(0.20f, 0.61f, 0.11f), stripe);
             Panel(root, new Vector3(-2.61f, 2.73f, -2.61f), new Vector3(0.61f, 0.20f, 0.11f), stripe);
+            // Ceramic entrance fins and inset medical-red light strips establish a consistent facility facade language.
+            for (int fin = -1; fin <= 1; fin += 2)
+            {
+                Panel(root, new Vector3(fin * 1.03f, 1.56f, -2.72f), new Vector3(0.16f, 2.26f, 0.31f), Ceramic);
+                Panel(root, new Vector3(fin * 1.03f, 1.56f, -2.90f), new Vector3(0.045f, 1.72f, 0.045f), stripe, glow: 0.10f);
+            }
+            // Low-profile rooftop filtration units read as medical infrastructure without changing the building silhouette substantially.
+            for (int unit = -1; unit <= 1; unit += 2)
+            {
+                float x = unit * 1.82f;
+                Panel(root, new Vector3(x, 3.10f, 0.52f), new Vector3(1.02f, 0.18f, 1.22f), Frame);
+                Panel(root, new Vector3(x, 3.22f, 0.52f), new Vector3(0.83f, 0.08f, 1.02f), Alloy);
+                for (int grille = 0; grille < 3; grille++)
+                    Panel(root, new Vector3(x, 3.27f, 0.22f + grille * 0.28f), new Vector3(0.67f, 0.025f, 0.035f), Safety);
+            }
+            Panel(root, new Vector3(3.47f, 1.55f, 0.34f), new Vector3(0.12f, 0.62f, 1.18f), Frame);
+            Panel(root, new Vector3(3.55f, 1.57f, 0.34f), new Vector3(0.035f, 0.38f, 0.82f), Glass, gloss: 0.42f);
             AddFacilitySign(root, new Vector3(0, 2.86f, -2.65f), "МЕДПУНКТ", stripe);
         }
 
