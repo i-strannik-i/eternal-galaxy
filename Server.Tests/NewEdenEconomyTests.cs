@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using EternalGalaxy.Server;
 using Xunit;
 
@@ -169,6 +170,41 @@ public sealed class NewEdenEconomyTests
             Assert.Equal(afterA.Treasury, afterB.Treasury);
             Assert.Equal(1, afterA.Ore + afterB.Ore);
             Assert.Equal(29, afterA.Credits + afterB.Credits);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void WorldTicker_AdvancesWorkshopWithoutPlayerApiRequest()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-world-tick-{Guid.NewGuid():N}.json");
+        try
+        {
+            Guid account = Guid.NewGuid();
+            var store = new AccountStore(path, null);
+            var character = store.Create(account, new CharacterDraft("TickerPilot", false, 0, 0, 0)).Result!;
+            var initial = store.Eden(account, character.Id, Morning).State!;
+            var permitted = store.Eden(account, character.Id, Morning,
+                new EdenOrder("office", "permit", initial.Revision)).State!;
+
+            JsonNode saved = JsonNode.Parse(File.ReadAllText(path))!;
+            saved["edenDistrict"]!["oreStock"] = 2;
+            saved["edenDistrict"]!["alloyStock"] = 0;
+            File.WriteAllText(path, saved.ToJsonString());
+
+            // Simulates the hosted server ticker: no player endpoint is called during this interval.
+            store.AdvanceWorld(Morning.AddMinutes(30));
+
+            var afterTick = store.Eden(account, character.Id, Morning.AddMinutes(30)).State!;
+            Assert.Equal(0, afterTick.OreStock);
+            Assert.Equal(1, afterTick.AlloyStock);
+            Assert.Equal(1, afterTick.WorkshopJobsCompleted);
+            Assert.Equal(2, afterTick.WorkshopOreConsumed);
+            Assert.True(afterTick.Permit);
+            Assert.Equal(permitted.Revision, afterTick.Revision);
         }
         finally
         {
