@@ -282,7 +282,7 @@ public sealed class NewEdenLogisticsTests
             store.AdvanceWorld(Morning);
 
             var json = File.ReadAllText(path);
-            json = json.Replace("\\"quarryBufferOre\\":0", "\\"quarryBufferOre\\":4");
+            json = json.Replace("\"quarryBufferOre\":0", "\"quarryBufferOre\":4");
             File.WriteAllText(path, json);
 
             Guid cargoRequestId = Guid.NewGuid();
