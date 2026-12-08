@@ -16,7 +16,8 @@ public sealed class NewEdenNpcRegistryTests
         Assert.Equal("WORKSHOP_MASTER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.LevId, out var lev) ? lev.Role : null);
         Assert.Equal("MEDIC", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.AdaId, out var ada) ? ada.Role : null);
         Assert.Equal("LAND_BUREAU_INSPECTOR", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.NayaId, out var naya) ? naya.Role : null);
-        Assert.Equal("QUARRY_OPERATOR", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.RomanId, out var roman) ? roman.Role : null);\n        Assert.Equal("LOGISTICS_CARRIER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.BackgroundCarrierId, out var carrier) ? carrier.Role : null);
+        Assert.Equal("QUARRY_OPERATOR", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.RomanId, out var roman) ? roman.Role : null);
+        Assert.Equal("LOGISTICS_CARRIER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.BackgroundCarrierId, out var carrier) ? carrier.Role : null);
     }
 
     [Fact]
