@@ -8,7 +8,7 @@ internal static class NewEdenNpcRegistry
     internal const string LevId = "NPC-NE-002";
     internal const string AdaId = "NPC-NE-003";
     internal const string NayaId = "NPC-NE-004";
-    internal const string RomanId = "NPC-NE-005";
+    internal const string RomanId = "NPC-NE-005";\n    internal const string BackgroundCarrierId = "NPC-NE-006";
 
     private static readonly IReadOnlyDictionary<string, EdenNpcDefinition> ById =
         new Dictionary<string, EdenNpcDefinition>(StringComparer.Ordinal)
@@ -17,7 +17,7 @@ internal static class NewEdenNpcRegistry
             [LevId] = new(LevId, "Лев", "WORKSHOP_MASTER"),
             [AdaId] = new(AdaId, "Ада", "MEDIC"),
             [NayaId] = new(NayaId, "Ная", "LAND_BUREAU_INSPECTOR"),
-            [RomanId] = new(RomanId, "Роман", "QUARRY_OPERATOR")
+            [RomanId] = new(RomanId, "Роман", "QUARRY_OPERATOR"),\n            [BackgroundCarrierId] = new(BackgroundCarrierId, "Перевозчик колонии", "LOGISTICS_CARRIER")
         };
 
     internal static IReadOnlyCollection<EdenNpcDefinition> All => ById.Values.ToArray();
