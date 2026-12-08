@@ -38,6 +38,7 @@ namespace EternalGalaxy
             BuildDistantRidge(outpost, 2, 222f, 1.48f,
                 new Color32(90, 110, 126, 255), new Color32(121, 142, 157, 255));
             BuildValleyRiver(outpost);
+            BuildRiverMargins(outpost);
             BuildRiverReeds(outpost);
         }
 
@@ -112,6 +113,63 @@ namespace EternalGalaxy
             else
             {
                 ApplySurface(renderer, new Color32(61, 110, 116, 255), gloss: 0.65f);
+            }
+        }
+
+        private void BuildRiverMargins(Transform parent)
+        {
+            const float marginWidth = 3.4f;
+            const float surfaceOffset = 0.025f;
+            Color dampSoil = new Color32(68, 78, 61, 255);
+            Color wetGrass = new Color32(105, 117, 78, 255);
+            Color dryGrass = new Color32(129, 139, 94, 255);
+
+            // Separate strips keep both banks correctly front-facing while following the actual terrain mesh.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var vertices = new List<Vector3>(TerrainRows * 2);
+                var colors = new List<Color>(vertices.Capacity);
+                var triangles = new List<int>((TerrainRows - 1) * 6);
+
+                for (int row = 0; row < TerrainRows; row++)
+                {
+                    float z = TerrainStartZ + row * TerrainStride;
+                    float center = RiverCenter(z);
+                    float inner = RiverHalfWidth(z) + 2.45f;
+                    float outer = inner + marginWidth;
+                    float innerX = center + side * inner;
+                    float outerX = center + side * outer;
+                    vertices.Add(new Vector3(innerX, SampleLandscapeSurface(innerX, z) + surfaceOffset, z));
+                    vertices.Add(new Vector3(outerX, SampleLandscapeSurface(outerX, z) + surfaceOffset, z));
+                    colors.Add(dampSoil);
+                    colors.Add(Color.Lerp(wetGrass, dryGrass, 0.42f));
+
+                    if (row < TerrainRows - 1)
+                    {
+                        int first = row * 2;
+                        if (side > 0)
+                            AddLandscapeQuad(triangles, first, 2);
+                        else
+                        {
+                            int count = triangles.Count;
+                            AddLandscapeQuad(triangles, first, 2);
+                            for (int i = count; i < triangles.Count; i += 3)
+                            {
+                                int swap = triangles[i];
+                                triangles[i] = triangles[i + 2];
+                                triangles[i + 2] = swap;
+                            }
+                        }
+                    }
+                }
+
+                var mesh = new Mesh { name = side < 0 ? "New Eden west wet riverbank" : "New Eden east wet riverbank" };
+                mesh.SetVertices(vertices);
+                mesh.SetColors(colors);
+                mesh.SetTriangles(triangles, 0);
+                MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, gloss: 0.09f);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
             }
         }
 
