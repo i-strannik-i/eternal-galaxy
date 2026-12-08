@@ -25,12 +25,15 @@ namespace EternalGalaxy
         public static string Nickname { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
         private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(serverIdentity);
-        public static bool SignedIn => !string.IsNullOrEmpty(token);
+        public static bool OfflineMode { get; set; }
+        public static bool SignedIn => !OfflineMode && !string.IsNullOrEmpty(token);
 
         public static bool Configured
         {
             get
             {
+                if (OfflineMode)
+                    return false;
                 if (endpoint == null)
                 {
                     string configured = Resources.Load<TextAsset>("Arrival/ServerEndpoint")?.text.Trim();

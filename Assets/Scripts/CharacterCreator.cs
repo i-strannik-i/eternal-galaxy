@@ -26,7 +26,7 @@ namespace EternalGalaxy
         private GUIStyle caption;
         private GUIStyle centered;
         private GUIStyle input;
-        private TouchScreenKeyboard keyboard;
+        private readonly NicknameInput nicknameInput = new NicknameInput();
         private int background;
         private int uniform = 1;
         private int complexion;
@@ -37,6 +37,9 @@ namespace EternalGalaxy
         public Color Outfit => UniformColors[uniform];
         public Color Skin => SkinColors[complexion];
         public float Angle { get; private set; }
+        public bool EditingName => nicknameInput.IsEditing;
+
+        public void PollNickname() => Nickname = nicknameInput.Poll(Nickname);
 
         public void SuggestName(string name)
         {
@@ -64,32 +67,21 @@ namespace EternalGalaxy
         public bool Draw()
         {
             InitializeStyles();
-            if (keyboard != null)
-            {
-                Nickname = keyboard.text;
-                if (keyboard.status != TouchScreenKeyboard.Status.Visible)
-                    keyboard = null;
-            }
-
-            Fill(new Rect(0, 0, 490, 480), Panel);
-            Fill(new Rect(488, 0, 2, 480), new Color32(54, 91, 98, 255));
+            float panelHeight = EditingName ? 165 : 480;
+            Fill(new Rect(0, 0, 490, panelHeight), Panel);
+            Fill(new Rect(488, 0, 2, panelHeight), new Color32(54, 91, 98, 255));
             GUI.Label(new Rect(32, 19, 411, 43), "Создание персонажа", title);
             GUI.Label(new Rect(34, 68, 410, 23), "Имя", caption);
+            var nameField = new Rect(34, 94, 420, 40);
+            Fill(nameField, Field);
+            Nickname = nicknameInput.Draw(nameField, Nickname, input, centered);
             string normalized = Nickname.Trim().Normalize(NormalizationForm.FormC);
             bool valid = normalized.Length <= 24 && NicknamePattern.IsMatch(normalized);
-            Fill(new Rect(34, 94, 420, 40), Field);
-            float nameWidth = Application.isMobilePlatform ? 339 : 420;
-            if (keyboard == null)
-                Nickname = GUI.TextField(new Rect(34, 94, nameWidth, 40), Nickname, 24, input);
-            else
-                GUI.Label(new Rect(34, 94, nameWidth, 40), Nickname, input);
-            if (Application.isMobilePlatform && Action(new Rect(380, 94, 74, 40), "Ввод"))
-                keyboard = TouchScreenKeyboard.Open(Nickname, TouchScreenKeyboardType.Default,
-                    false, false, false, false, "", 24);
-
             GUI.Label(new Rect(34, 137, 420, 21), valid
                 ? "До двух слов, цифры в конце"
                 : "Введите одно или два слова и до 24 символов", caption);
+            if (EditingName)
+                return false;
             GUI.Label(new Rect(34, 162, 420, 20), "Облик", caption);
             Female = Select(185, BodyTypes, Female ? 1 : 0) == 1;
             GUI.Label(new Rect(34, 230, 420, 20), "Тон кожи", caption);

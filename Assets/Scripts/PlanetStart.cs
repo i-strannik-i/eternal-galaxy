@@ -142,6 +142,7 @@ namespace EternalGalaxy
             TickResidentsAndPortrait();
             if (walker == null)
             {
+                creator.PollNickname();
                 RefreshPreview();
                 return;
             }
@@ -493,12 +494,22 @@ namespace EternalGalaxy
             rosterMessage = message;
         }
 
+        private bool switchingCharacterEntry;
+
         private void DrawCharacterEntry()
         {
+            if (switchingCharacterEntry)
+                return;
             if (!ArrivalServer.Configured)
             {
                 if (creator.Draw())
                     Spawn();
+                else if (ArrivalServer.OfflineMode && !creator.EditingName &&
+                    GUI.Button(new Rect(688, 313, 267, 41), "К подключению", button))
+                {
+                    switchingCharacterEntry = true;
+                    ArrivalTitle.ReturnToServerEntry();
+                }
                 return;
             }
 
@@ -515,10 +526,13 @@ namespace EternalGalaxy
                 GUI.enabled = wasEnabled;
                 if (!string.IsNullOrEmpty(rosterMessage))
                     GUI.Box(new Rect(520, 315, 448, 49), rosterMessage, label);
+                if (!waitingForServer && !creator.EditingName &&
+                    GUI.Button(new Rect(688, 266, 267, 41), "К списку персонажей", button))
+                    creating = false;
                 return;
             }
 
-            GUI.Box(new Rect(20, 42, 460, 386), "", label);
+            GUI.Box(new Rect(20, 42, 460, 427), "", label);
             GUI.Label(new Rect(46, 60, 410, 42), "Ваши персонажи", label);
             if (roster != null && ArrivalServer.SignedIn)
             {
@@ -541,6 +555,12 @@ namespace EternalGalaxy
                     LoadRoster();
                 if (!waitingForServer && GUI.Button(new Rect(46, 280, 409, 51), "На главный экран", button))
                     UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("ArrivalTitle");
+            }
+            if (GUI.Button(new Rect(46, 415, 409, 39), "Играть без сервера", button))
+            {
+                switchingCharacterEntry = true;
+                ArrivalServer.OfflineMode = true;
+                UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PlanetStart");
             }
         }
 

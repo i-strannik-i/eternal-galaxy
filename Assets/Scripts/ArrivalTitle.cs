@@ -21,7 +21,7 @@ namespace EternalGalaxy
         private string signInStatus;
         private string nickname;
         private bool nicknameEntry;
-        private TouchScreenKeyboard keyboard;
+        private readonly NicknameInput nicknameInput = new NicknameInput();
         private GUIStyle nameInput;
         private string buildCaption;
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
@@ -59,6 +59,7 @@ namespace EternalGalaxy
 
         private void Awake()
         {
+            ArrivalServer.OfflineMode = false;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             Application.targetFrameRate = 60;
             buildCaption = $"Новая Эдем · Альфа {Application.version}";
@@ -128,6 +129,13 @@ namespace EternalGalaxy
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(position, Quaternion.identity, new Vector3(scale, scale, 1));
 
+            if (nicknameInput.IsEditing)
+            {
+                DrawNicknameEntry();
+                GUI.matrix = previous;
+                return;
+            }
+
             Fill(new Rect(57, 78, 40, 4), Accent);
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
@@ -143,6 +151,7 @@ namespace EternalGalaxy
                 DrawNicknameEntry();
             else
                 DrawTitleEntry();
+            DrawOfflineEntry();
             GUI.matrix = previous;
         }
 
@@ -168,12 +177,9 @@ namespace EternalGalaxy
                 return;
             }
 #endif
-            if (keyboard != null)
+            if (nicknameInput.IsEditing)
             {
-                if (keyboard.status != TouchScreenKeyboard.Status.Canceled)
-                    nickname = keyboard.text;
-                if (keyboard.status != TouchScreenKeyboard.Status.Visible)
-                    keyboard = null;
+                nickname = nicknameInput.Poll(nickname);
                 return;
             }
 
@@ -197,8 +203,6 @@ namespace EternalGalaxy
                     OpenServerEntry();
                 GUI.Label(new Rect(56, 381, 460, 32), discovering ? "Ищем сервер по Wi-Fi…" :
                     "Для торговли нужен сервер.", caption);
-                if (GUI.Button(new Rect(56, 415, 305, 37), "Играть без сервера", caption))
-                    OpenArrival();
                 return;
             }
 #endif
@@ -212,6 +216,19 @@ namespace EternalGalaxy
             if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
                 OpenServerEntry();
 #endif
+        }
+
+        private void DrawOfflineEntry()
+        {
+            if (opening)
+                return;
+            var area = new Rect(713, 422, 249, 35);
+            Fill(area, Ink);
+            if (GUI.Button(new Rect(area.x + 14, area.y, area.width - 22, area.height), "Играть без сервера", caption))
+            {
+                ArrivalServer.OfflineMode = true;
+                OpenArrival();
+            }
         }
 
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
@@ -538,22 +555,21 @@ namespace EternalGalaxy
 
         private void DrawNicknameEntry()
         {
-            GUI.Label(new Rect(56, 294, 380, 28), "Ник · до двух слов, цифры в конце", caption);
-            Fill(new Rect(56, 326, 350, 43), new Color32(33, 54, 65, 255));
+            bool editing = nicknameInput.IsEditing;
+            float top = editing ? 18 : 294;
+            if (editing)
+                Fill(new Rect(42, top - 8, 449, 85), Ink);
+            GUI.Label(new Rect(56, top, 415, 28), "Ник · до двух слов, цифры в конце", caption);
+            var field = new Rect(56, top + 32, 421, 43);
+            Fill(field, new Color32(33, 54, 65, 255));
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !signingIn;
-            float width = Application.isMobilePlatform ? 252 : 325;
-            if (keyboard == null)
-                nickname = GUI.TextField(new Rect(70, 326, width, 43), nickname ?? "", 24, nameInput);
-            else
-                GUI.Label(new Rect(70, 326, width, 43), nickname, nameInput);
-            if (Application.isMobilePlatform)
+            field.xMin += 12;
+            nickname = nicknameInput.Draw(field, nickname, nameInput, caption);
+            if (editing || nicknameInput.IsEditing)
             {
-                var openKeyboard = new Rect(334, 329, 69, 37);
-                Fill(openKeyboard, Accent);
-                if (GUI.Button(openKeyboard, "Ввод", action))
-                    keyboard = TouchScreenKeyboard.Open(nickname ?? "", TouchScreenKeyboardType.Default,
-                        false, false, false, false, "", 24);
+                GUI.enabled = wasEnabled;
+                return;
             }
             var register = new Rect(56, 379, 245, 42);
             Fill(register, Accent);
