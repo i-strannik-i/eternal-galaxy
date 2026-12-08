@@ -30,7 +30,8 @@ internal sealed class EdenCargoBatch
 
 internal sealed record EdenCargoBatchSnapshot(
     Guid Id, Guid RequestId, string Resource, int Quantity, string Source,
-    string Destination, string Status, DateTimeOffset CreatedAt,\n    string? DispatcherNpcId, string? CarrierNpcId, DateTimeOffset? AssignedAt);
+    string Destination, string Status, DateTimeOffset CreatedAt,
+    string? DispatcherNpcId, string? CarrierNpcId, DateTimeOffset? AssignedAt);
 
 internal sealed record EdenLogisticsSnapshot(
     string QuarryOperatorNpcId,
@@ -43,11 +44,14 @@ internal sealed record EdenLogisticsSnapshot(
     string NextLogisticsStep,
     IReadOnlyList<EdenCargoBatchSnapshot> CargoBatches);
 
-internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);\ninternal sealed record EdenCargoDispatchRequest(Guid RequestId, Guid CargoBatchId);
+internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);
+internal sealed record EdenCargoDispatchRequest(Guid RequestId, Guid CargoBatchId);
 
 internal static class NewEdenLogistics
 {
-    internal const string RomanNpcId = NewEdenNpcRegistry.RomanId;\n    internal const string DispatcherNpcId = NewEdenNpcRegistry.MiraId;\n    internal const string CarrierNpcId = NewEdenNpcRegistry.BackgroundCarrierId;
+    internal const string RomanNpcId = NewEdenNpcRegistry.RomanId;
+    internal const string DispatcherNpcId = NewEdenNpcRegistry.MiraId;
+    internal const string CarrierNpcId = NewEdenNpcRegistry.BackgroundCarrierId;
     private const int IntervalMinutes = 30;
     private const int MorningStart = 8 * 60;
     private const int BreakStart = 12 * 60;
