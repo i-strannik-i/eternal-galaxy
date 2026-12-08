@@ -22,6 +22,8 @@ internal sealed class EdenDistrict
     public long MarketTick { get; set; }
     public long Treasury { get; set; }
     public long WorkshopTick { get; set; }
+    // Backward-compatible default for existing district JSON saves.
+    public int WorkshopWorkersAssigned { get; set; } = 1;
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
 }
@@ -29,7 +31,8 @@ internal sealed class EdenDistrict
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
     int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
-    long WorkshopJobsCompleted, long WorkshopOreConsumed);
+    long WorkshopJobsCompleted, long WorkshopOreConsumed,
+    int WorkshopWorkersAssigned, bool WorkshopOperational);
 
 internal static class NewEdenEconomy
 {
@@ -78,8 +81,10 @@ internal static class NewEdenEconomy
         else if (workshopTick > district.WorkshopTick)
         {
             long elapsed = workshopTick - district.WorkshopTick;
-            long possible = Math.Min(elapsed, Math.Min(district.OreStock / 2,
-                AlloyCapacity - district.AlloyStock));
+            long availableOutputSpace = Math.Max(0, AlloyCapacity - district.AlloyStock);
+            long possible = district.WorkshopWorkersAssigned > 0
+                ? Math.Min(elapsed, Math.Min(district.OreStock / 2, availableOutputSpace))
+                : 0;
             if (possible > 0)
             {
                 int batches = (int)possible;
@@ -102,7 +107,9 @@ internal static class NewEdenEconomy
         return new(citizen.Revision, citizen.Credits, citizen.Permit, citizen.Ore, citizen.Alloy,
             Math.Max(0, DailyQuota - citizen.MinedToday), district.Quarry, district.OreStock, district.AlloyStock,
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
-            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed);
+            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
+            Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkersAssigned > 0
+                && district.OreStock >= 2 && district.AlloyStock < AlloyCapacity);
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)
