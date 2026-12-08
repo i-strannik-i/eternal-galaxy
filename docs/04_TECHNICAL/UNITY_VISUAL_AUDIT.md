@@ -303,3 +303,24 @@ Extended the existing arrivals clinic in `Assets/Scripts/PlanetStart.Settlement.
 
 ### Not verified
 No Unity compilation, Play Mode inspection, rendered screenshots, Android build, physical-device test or performance profiling was run. Facade overlap from oblique views, roof equipment silhouette, lighting response and primitive draw-call impact remain runtime validation items.
+
+
+## 13. P0 visual development — arrival route infrastructure pass
+
+**Commit:** `6a6fcf4b6139bb06d455a78449fd96b8cb283a9b`
+
+Extended `BuildArrivalRoad` in `Assets/Scripts/PlanetStart.Architecture.cs`:
+
+- Added paired low-profile utility raceways alongside the road, with regularly spaced service covers.
+- Added eight shielded wayfinding bollards (four per side) with layered housings, bases and restrained cyan emissive lenses.
+- The bollards use the existing `Panel` / `Part` path and emissive material parameter; no real-time point lights were added, avoiding an unmeasured per-light cost on Android.
+- Existing road surface, arrival platform, edge markers and posts remain unchanged. The new infrastructure is placed outside the 5.3 m road slab.
+
+### Source-level checks
+- Confirmed the details are inside the existing `BuildArrivalRoad` method, which is still called during `BuildOutpost`.
+- Confirmed two utility raceways and eight bollard assemblies are generated deterministically from fixed loops.
+- Confirmed all details use existing helper methods and existing palette/material flow; no new dependencies or standalone scripts were introduced.
+- Confirmed balanced braces and retained original road/platform construction calls.
+
+### Not verified
+No Unity compilation, Play Mode inspection, night-scene screenshot, Android build, physical-device test or performance profiling was run. Actual emissive visibility, terrain clearance, camera readability, material response and draw-call impact remain to be checked in Unity. The bollards are visual wayfinding markers, not physically illuminating light sources.
