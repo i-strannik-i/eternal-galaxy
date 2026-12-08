@@ -310,4 +310,36 @@ public sealed class NewEdenLogisticsTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void WorldTicker_AutonomouslyDispatchesReadyCargoThroughMira()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-auto-dispatch-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("AutoDispatchPilot", false, 0, 0, 0)).Result!;
+            store.AdvanceWorld(Morning);
+            var json = File.ReadAllText(path);
+            var lines = json.Replace("\\"quarryBufferOre\\":0", "\\"quarryBufferOre\\":4");
+            File.WriteAllText(path, lines);
+
+            var reserved = store.ReserveEdenCargo(account, character.Id,
+                new EdenCargoLoadRequest(Guid.NewGuid(), 3), Morning.AddMinutes(1));
+            Assert.Null(reserved.Error);
+
+            store.AdvanceWorld(Morning.AddMinutes(2));
+            var snapshot = store.EdenLogistics(account, character.Id, Morning.AddMinutes(2));
+
+            Assert.Equal("ASSIGNED_TO_CARRIER", snapshot.State!.CargoBatches.Single().Status);
+            Assert.Equal(NewEdenNpcRegistry.MiraId, snapshot.State.CargoBatches.Single().DispatcherNpcId);
+            Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, snapshot.State.CargoBatches.Single().CarrierNpcId);
+            Assert.NotNull(snapshot.State.CargoBatches.Single().AssignedAt);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }
