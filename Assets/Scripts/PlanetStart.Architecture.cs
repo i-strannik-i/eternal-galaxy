@@ -41,6 +41,32 @@ namespace EternalGalaxy
                     Panel(outpost, post + Vector3.up * 0.59f, new Vector3(0.15f, 0.085f, 0.24f), Safety, glow: 0.35f);
                 }
             }
+
+            // Low-profile utility raceways and service covers make the arrival route read as maintained infrastructure.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Panel(outpost, new Vector3(side * 3.52f, 0.075f, 0), new Vector3(0.16f, 0.12f, 34.2f), Frame);
+                for (int cover = -2; cover <= 2; cover++)
+                {
+                    Panel(outpost, new Vector3(side * 3.52f, 0.145f, cover * 6.7f),
+                        new Vector3(0.22f, 0.045f, 0.42f), Alloy);
+                }
+            }
+
+            // Shielded wayfinding bollards use emissive lenses instead of costly real-time point lights.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int lamp = 0; lamp < 4; lamp++)
+                {
+                    float z = -12f + lamp * 8.0f;
+                    Vector3 foot = new Vector3(side * 3.34f, 0, z);
+                    Panel(outpost, foot + Vector3.up * 0.58f, new Vector3(0.22f, 1.16f, 0.22f), Frame);
+                    Panel(outpost, foot + Vector3.up * 1.17f, new Vector3(0.32f, 0.13f, 0.32f), Alloy);
+                    Panel(outpost, foot + Vector3.up * 1.25f, new Vector3(0.24f, 0.035f, 0.24f),
+                        new Color32(105, 190, 190, 255), glow: 0.62f);
+                    Panel(outpost, foot + new Vector3(0, 0.12f, 0), new Vector3(0.34f, 0.12f, 0.34f), Safety);
+                }
+            }
         }
 
         private void BuildHabitat(Transform outpost)
