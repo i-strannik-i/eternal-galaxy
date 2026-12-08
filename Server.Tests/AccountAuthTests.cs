@@ -95,7 +95,7 @@ public sealed class AccountAuthTests
     [Theory]
     [InlineData("ab", "short")]
     [InlineData("ab", "NoDigitsInThisPassword")]
-    [InlineData("ab", "NoLetters123456")]
+    [InlineData("ab", "123456789012")]
     public async Task RegistrationRejectsInvalidLoginOrPassword(string login, string password)
     {
         string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-auth-invalid-{Guid.NewGuid():N}.json");
