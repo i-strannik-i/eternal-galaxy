@@ -322,7 +322,7 @@ public sealed class NewEdenLogisticsTests
             var character = store.Create(account, new CharacterDraft("AutoDispatchPilot", false, 0, 0, 0)).Result!;
             store.AdvanceWorld(Morning);
             var json = File.ReadAllText(path);
-            var lines = json.Replace("\\"quarryBufferOre\\":0", "\\"quarryBufferOre\\":4");
+            var lines = json.Replace("\"quarryBufferOre\":0", "\"quarryBufferOre\":4");
             File.WriteAllText(path, lines);
 
             var reserved = store.ReserveEdenCargo(account, character.Id,
