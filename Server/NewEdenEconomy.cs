@@ -108,7 +108,7 @@ internal static class NewEdenEconomy
         return changed;
     }
 
-    internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen)
+    internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
         int saleOre = OreBid(district);
         int saleAlloy = AlloyBid(district);
@@ -118,9 +118,9 @@ internal static class NewEdenEconomy
             PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
             Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopLeadNpcId == "NPC-NE-002"
                 && district.WorkshopWorkersAssigned > 0
-                && IsWorkshopOnShift(DateTimeOffset.UtcNow)
+                && IsWorkshopOnShift(now)
                 && district.OreStock >= 2 && district.AlloyStock < AlloyCapacity,
-            district.WorkshopLeadNpcId, district.WorkshopLeadName, WorkshopStatus(district));
+            district.WorkshopLeadNpcId, district.WorkshopLeadName, WorkshopStatus(district, now));
     }
 
     // Lev's fixed UTC shift: 08:00-12:00 and 13:00-17:00.
@@ -133,7 +133,7 @@ internal static class NewEdenEconomy
         long fullDays = count / 48;
         int remainder = (int)(count % 48);
         long total = fullDays * 16;
-        long first = previousTick + 1;
+        long first = previousTick + fullDays * 48 + 1;
         for (int i = 0; i < remainder; i++)
         {
             int slotInDay = (int)((first + i) % 48);
@@ -151,9 +151,8 @@ internal static class NewEdenEconomy
                (minuteOfDay >= 13 * 60 && minuteOfDay < 17 * 60);
     }
 
-    private static string WorkshopStatus(EdenDistrict district)
+    private static string WorkshopStatus(EdenDistrict district, DateTimeOffset now)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
         int minuteOfDay = now.Hour * 60 + now.Minute;
         bool onShift = (minuteOfDay >= 8 * 60 && minuteOfDay < 12 * 60) ||
                        (minuteOfDay >= 13 * 60 && minuteOfDay < 17 * 60);
