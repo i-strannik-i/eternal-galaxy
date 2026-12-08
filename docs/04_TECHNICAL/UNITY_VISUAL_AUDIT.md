@@ -438,7 +438,7 @@ No .NET build, automated tests, live API integration, save migration test, Unity
 
 The New Eden alpha economy now has a closed, bounded money loop for the existing player and district systems:
 
-- New district saves start with a 250-credit colony treasury. Existing JSON saves that do not contain the new property retain the additive initializer.
+- New district saves start with a 250-credit colony treasury. A persisted one-time initialization flag seeds older JSON saves whose existing treasury field is still zero, while preserving any positive treasury balance.
 - Player purchases debit the player and credit the district treasury. Player sales credit the player and debit the treasury. A sale is rejected with `treasury-insufficient` before any inventory or balance mutation if the district cannot pay.
 - The displayed sale price already includes the one-credit levy; the previous extra treasury credit on each sale was removed.
 - The Unity client DTO now reads the treasury and the existing workshop/employee snapshot fields. The market panel displays colony funds; the refinery panel displays Lev's completed workshop batches and district stock.
