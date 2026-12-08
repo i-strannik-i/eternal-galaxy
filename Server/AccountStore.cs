@@ -137,12 +137,16 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.PasswordAccounts.TryGetValue(key, out PasswordAccount? account))
                 return new(null, "invalid-credentials");
+            if (account.Iterations is < 100_000 or > 1_000_000)
+                throw new InvalidDataException("Stored password verifier parameters are invalid.");
             byte[] salt;
             byte[] expected;
             try
             {
                 salt = Convert.FromBase64String(account.Salt);
                 expected = Convert.FromBase64String(account.PasswordHash);
+                if (salt.Length is < 16 or > 64 || expected.Length != 32)
+                    throw new InvalidDataException("Stored password verifier dimensions are invalid.");
             }
             catch (FormatException)
             {
