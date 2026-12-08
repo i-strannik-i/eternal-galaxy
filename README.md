@@ -47,13 +47,16 @@
 
 ## Документация проекта
 
-- [Проектный документ](docs/ETERNAL_GALAXY_PROJECT_RU.md) описывает концепцию, мир, игровые системы и архитектуру.
-- [Дорожная карта и текущий статус](docs/ROADMAP.md) показывает, что сделано, какие проверки остаются и что идёт дальше.
-- [Наземный старт](docs/PLANET_START.md) описывает персонажа, управление, первые задания и Эскина.
-- [Правила и экономика Новой Эдем](docs/NEW_EDEN.md) описывает районы, добычу, разрешения и рынок.
-- [План визуального развития Новой Эдем](https://github.com/i-strannik-i/eternal-galaxy/blob/docs/world-development-1.0/docs/world/NEW_EDEN_VISUAL_DEVELOPMENT_1.0_RU.md) задаёт приоритеты стартовой долины.
-- [Технический аудит окружения](https://github.com/i-strannik-i/eternal-galaxy/blob/codex/new-eden-economy/docs/NEW_EDEN_UNITY_VISUAL_AUDIT_0.1_RU.md) описывает реализацию и проверки.
-- [Проверка альфы на телефоне](docs/ALPHA_TEST.md) описывает установку и запуск связки Android и Windows.
+Полная карта документов и правила для Codex: [docs/INDEX.md](docs/INDEX.md). Текущий статус реализации: [docs/STATUS.md](docs/STATUS.md).
+
+
+- [Проектный документ](docs/01_PRODUCT/PROJECT_OVERVIEW.md) описывает концепцию, мир, игровые системы и архитектуру.
+- [Дорожная карта и текущий статус](docs/01_PRODUCT/ROADMAP.md) показывает, что сделано, какие проверки остаются и что идёт дальше.
+- [Наземный старт](docs/02_GAMEPLAY/PLANET_START.md) описывает персонажа, управление, первые задания и Эскина.
+- [Правила и экономика Новой Эдем](docs/03_WORLD/NEW_EDEN/ALPHA_RULES.md) описывает районы, добычу, разрешения и рынок.
+- [План визуального развития Новой Эдем](docs/03_WORLD/NEW_EDEN/VISUAL/VISUAL_DEVELOPMENT.md) задаёт приоритеты стартовой долины.
+- [Технический аудит окружения](docs/04_TECHNICAL/UNITY_VISUAL_AUDIT.md) описывает реализацию и проверки.
+- [Проверка альфы на телефоне](docs/05_TESTING/ALPHA_TEST.md) описывает установку и запуск связки Android и Windows.
 
 ## Совместная работа
 
