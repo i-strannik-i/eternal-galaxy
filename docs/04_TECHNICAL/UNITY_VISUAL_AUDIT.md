@@ -239,3 +239,25 @@ Added a second tree silhouette to the existing New Eden vegetation system:
 
 ### Not verified
 No Unity compilation, Play Mode screenshot review, canopy lighting/face-culling inspection, Android build, physical-device test or frame-time/GPU/memory/thermal profiling was run. Tree species proportions, silhouettes, shadow cost and visual blending need runtime validation.
+
+
+## 10. P0 visual development — river water shading pass
+
+**Commit:** `cc502026f7dd93b05c174046e5481551be3bdc16`
+
+Updated `Assets/Resources/Colony/NewEdenRiver.shader` while retaining the existing Built-in render path and shader lookup:
+
+- Rebalanced the water colour toward deeper blue-green water with a gradual shallow-water transition across the existing river UV.
+- Added a second, smaller procedural wave layer to vary the water normal and break up the previous uniform ripple pattern.
+- Added a restrained, procedurally broken foam accent near the two river edges. It uses shader math only; no texture, material slot or additional scene object is required.
+- Split the sun glint into broad and sharper components to give the moving surface more readable highlights.
+- Preserved the existing ambient/sun/fog uniforms, opaque render queue, vertex interface and `Colony/NewEdenRiver` resource name.
+
+### Source-level checks
+- Confirmed the shader still declares the same shader name and the vertex stage still forwards world position and the across-river UV.
+- Confirmed the fragment stage uses the existing colony lighting and fog uniforms; no new script-side property bindings are required.
+- Confirmed the implementation remains a single pass with shader target 3.0 and adds no texture samples or package dependencies.
+- The change is limited to the river material shader; river geometry, terrain, collision and navigation are unchanged.
+
+### Not verified
+No Unity shader compilation, Play Mode inspection, rendered screenshot comparison, Android build, physical-device test or GPU/frame-time/memory/thermal profiling has been run for this pass. The foam edge placement, highlight intensity, visual stability under rain/night lighting and target-device shader support still require Unity runtime validation.
