@@ -268,4 +268,46 @@ public sealed class NewEdenLogisticsTests
         Assert.Equal("cargo-already-assigned", conflict.Error);
         Assert.Equal("cargo-not-found", missing.Error);
     }
+
+    [Fact]
+    public void DispatcherAssignmentPersistsAcrossAccountStoreRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-dispatch-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("DispatchPilot", false, 0, 0, 0)).Result!;
+            store.AdvanceWorld(Morning);
+            store.AdvanceWorld(Morning);
+
+            var json = File.ReadAllText(path);
+            json = json.Replace("\\"quarryBufferOre\\":0", "\\"quarryBufferOre\\":4");
+            File.WriteAllText(path, json);
+
+            Guid cargoRequestId = Guid.NewGuid();
+            var reserved = store.ReserveEdenCargo(account, character.Id,
+                new EdenCargoLoadRequest(cargoRequestId, 3), Morning.AddMinutes(1));
+            Assert.Null(reserved.Error);
+
+            Guid dispatchRequestId = Guid.NewGuid();
+            var dispatched = store.DispatchEdenCargo(account, character.Id,
+                new EdenCargoDispatchRequest(dispatchRequestId, reserved.Batch!.Id), Morning.AddMinutes(2));
+            Assert.Null(dispatched.Error);
+
+            var restarted = new AccountStore(path, null);
+            var snapshot = restarted.EdenLogistics(account, character.Id, Morning.AddMinutes(3));
+            var retry = restarted.DispatchEdenCargo(account, character.Id,
+                new EdenCargoDispatchRequest(dispatchRequestId, reserved.Batch.Id), Morning.AddMinutes(3));
+
+            Assert.Equal("ASSIGNED_TO_CARRIER", snapshot.State!.CargoBatches.Single().Status);
+            Assert.Equal(NewEdenNpcRegistry.MiraId, snapshot.State.CargoBatches.Single().DispatcherNpcId);
+            Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, snapshot.State.CargoBatches.Single().CarrierNpcId);
+            Assert.Equal(dispatched.Batch!.Id, retry.Batch!.Id);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }
