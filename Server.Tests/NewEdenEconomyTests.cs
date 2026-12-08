@@ -1,0 +1,137 @@
+using System.Text.Json;
+using EternalGalaxy.Server;
+using Xunit;
+
+namespace EternalGalaxy.Server.Tests;
+
+public sealed class NewEdenEconomyTests
+{
+    private static readonly DateTimeOffset Morning = new(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void LegacyZeroTreasury_IsSeededOnce_AndPositiveBalanceIsPreserved()
+    {
+        var legacy = new EdenDistrict { Treasury = 0 };
+        Assert.True(NewEdenEconomy.Advance(legacy, new EdenCitizen(), Morning));
+        Assert.Equal(250, legacy.Treasury);
+        Assert.True(legacy.TreasuryInitialized);
+        legacy.Treasury = 73;
+        NewEdenEconomy.Advance(legacy, new EdenCitizen(), Morning.AddMinutes(1));
+        Assert.Equal(73, legacy.Treasury);
+    }
+
+    [Fact]
+    public void OldJsonWithoutTreasuryFields_UsesSafeDefaults()
+    {
+        var district = JsonSerializer.Deserialize<EdenDistrict>(
+            "{\\"quarry\\":3}", new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.NotNull(district);
+        Assert.Equal(250, district.Treasury);
+        Assert.False(district.TreasuryInitialized);
+        Assert.Equal(1, district.WorkshopWorkersAssigned);
+    }
+
+    [Fact]
+    public void PermitMiningAndRefining_MoveCreditsAndMaterialsCorrectly()
+    {
+        var district = new EdenDistrict { Treasury = 250, TreasuryInitialized = true };
+        var citizen = new EdenCitizen { Credits = 20 };
+        Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("office", "permit")));
+        Assert.Equal(12, citizen.Credits);
+        Assert.Equal(258, district.Treasury);
+        Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("quarry", "extract")));
+        Assert.Equal(1, citizen.Ore);
+        Assert.Equal(NewEdenEconomy.QuarryCapacity - 1, district.Quarry);
+        Assert.Equal("insufficient-material", NewEdenEconomy.Apply(district, citizen,
+            new EdenOrder("refinery", "refine")));
+        citizen.Ore = 2;
+        Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("refinery", "refine")));
+        Assert.Equal(1, citizen.Alloy);
+        Assert.Equal(0, citizen.Ore);
+        Assert.Equal(256, citizen.Credits);
+        Assert.Equal(260, district.Treasury);
+    }
+
+    [Fact]
+    public void MarketBuyAndSell_SettleAgainstSameColonyTreasury()
+    {
+        var district = new EdenDistrict { Treasury = 250, TreasuryInitialized = true };
+        var citizen = new EdenCitizen { Credits = 20 };
+        Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("market", "buy-ore", Price: 11)));
+        Assert.Equal(9, citizen.Credits);
+        Assert.Equal(261, district.Treasury);
+        Assert.Equal(1, citizen.Ore);
+        Assert.Equal(11, district.OreStock);
+        Assert.Null(NewEdenEconomy.Apply(district, citizen, new EdenOrder("market", "sell-ore", Price: 7)));
+        Assert.Equal(16, citizen.Credits);
+        Assert.Equal(254, district.Treasury);
+        Assert.Equal(0, citizen.Ore);
+        Assert.Equal(12, district.OreStock);
+    }
+
+    [Fact]
+    public void SaleWithoutTreasuryFunds_IsRejectedWithoutMutation()
+    {
+        var district = new EdenDistrict { Treasury = 0, TreasuryInitialized = true };
+        var citizen = new EdenCitizen { Credits = 20, Ore = 1 };
+        var result = NewEdenEconomy.Apply(district, citizen, new EdenOrder("market", "sell-ore", Price: 7));
+        Assert.Equal("treasury-insufficient", result);
+        Assert.Equal(20, citizen.Credits);
+        Assert.Equal(1, citizen.Ore);
+        Assert.Equal(0, district.OreStock);
+        Assert.Equal(0, district.Treasury);
+    }
+
+    [Fact]
+    public void StaleQuote_IsRejectedWithoutMutation()
+    {
+        var district = new EdenDistrict { Treasury = 250, TreasuryInitialized = true };
+        var citizen = new EdenCitizen { Credits = 20 };
+        Assert.Equal("quote-changed", NewEdenEconomy.Apply(district, citizen,
+            new EdenOrder("market", "buy-ore", Price: 999)));
+        Assert.Equal(20, citizen.Credits);
+        Assert.Equal(12, district.OreStock);
+        Assert.Equal(250, district.Treasury);
+    }
+
+    [Fact]
+    public void Workshop_ProducesOneBatchAtShiftStart_WhenStaffedAndSupplied()
+    {
+        var district = new EdenDistrict { OreStock = 4, AlloyStock = 6 };
+        long currentTick = Morning.ToUnixTimeSeconds() / 60 / 30;
+        district.WorkshopTick = currentTick - 1;
+        NewEdenEconomy.Advance(district, new EdenCitizen(), Morning);
+        Assert.Equal(2, district.OreStock);
+        Assert.Equal(7, district.AlloyStock);
+        Assert.Equal(1, district.WorkshopJobsCompleted);
+        Assert.Equal(2, district.WorkshopOreConsumed);
+    }
+
+    [Fact]
+    public void Workshop_DoesNotProduceOutsideShiftOrWithoutActiveOperator()
+    {
+        var outsideShift = new EdenDistrict { OreStock = 8, AlloyStock = 0 };
+        long atSixteen = new DateTimeOffset(2026, 1, 1, 16, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds() / 60 / 30;
+        outsideShift.WorkshopTick = atSixteen - 1;
+        NewEdenEconomy.Advance(outsideShift, new EdenCitizen(), new DateTimeOffset(2026, 1, 1, 16, 0, 0, TimeSpan.Zero));
+        Assert.Equal(0, outsideShift.WorkshopJobsCompleted);
+        var absent = new EdenDistrict { OreStock = 8, AlloyStock = 0, WorkshopEmployeeActive = false };
+        long atEight = Morning.ToUnixTimeSeconds() / 60 / 30;
+        absent.WorkshopTick = atEight - 1;
+        NewEdenEconomy.Advance(absent, new EdenCitizen(), Morning);
+        Assert.Equal(0, absent.WorkshopJobsCompleted);
+        Assert.Equal(8, absent.OreStock);
+    }
+
+    [Fact]
+    public void Workshop_CatchUpIsBoundedByResourcesAndOutputCapacity()
+    {
+        var district = new EdenDistrict { OreStock = 24, AlloyStock = 0 };
+        long startTick = Morning.ToUnixTimeSeconds() / 60 / 30;
+        district.WorkshopTick = startTick;
+        NewEdenEconomy.Advance(district, new EdenCitizen(), Morning.AddDays(10));
+        Assert.Equal(12, district.WorkshopJobsCompleted);
+        Assert.Equal(0, district.OreStock);
+        Assert.Equal(12, district.AlloyStock);
+    }
+}
