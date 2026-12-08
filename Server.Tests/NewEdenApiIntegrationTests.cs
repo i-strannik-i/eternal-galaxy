@@ -1,0 +1,201 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using EternalGalaxy.Server;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace EternalGalaxy.Server.Tests;
+
+public sealed class NewEdenApiIntegrationTests
+{
+    [Fact]
+    public async Task HttpApi_CompletesPermitMiningRefiningAndMarketCycle()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-api-{Guid.NewGuid():N}.json");
+        try
+        {
+            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.UseSetting("Storage:Path", path);
+                builder.UseSetting("Auth:Mode", "nickname");
+            });
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
+
+            using var registration = await client.PostAsJsonAsync("/auth/alpha/register", new
+            {
+                nickname = "ApiPilot",
+                deviceKey = new string('A', 43)
+            });
+            Assert.Equal(HttpStatusCode.OK, registration.StatusCode);
+            var session = await registration.Content.ReadFromJsonAsync<AlphaSession>();
+            Assert.NotNull(session);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+
+            using var create = await client.PostAsJsonAsync("/characters",
+                new CharacterDraft("ApiPilot", false, 0, 0, 0));
+            Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+            var character = await create.Content.ReadFromJsonAsync<Character>();
+            Assert.NotNull(character);
+
+            var state = await client.GetFromJsonAsync<EdenEnvelope>($"/characters/{character.Id}/new-eden");
+            Assert.NotNull(state);
+            Assert.Equal(20, state.State.Credits);
+            Assert.Equal("NPC-NE-002", state.State.WorkshopEmployeeNpcId);
+            Assert.Equal(state.State.WorkshopEmployeeNpcId, state.State.WorkshopLeadNpcId);
+            Assert.Contains(state.State.WorkshopTaskStatus, new[]
+            {
+                "PRODUCING", "WAITING_FOR_ORE", "OUTPUT_STORAGE_FULL", "OFF_SHIFT", "BREAK"
+            });
+
+            state = await PostOrder(client, character.Id, state.State.Revision, "office", "permit");
+            Assert.True(state.State.Permit);
+            Assert.Equal(12, state.State.Credits);
+
+            state = await PostOrder(client, character.Id, state.State.Revision, "quarry", "extract");
+            state = await PostOrder(client, character.Id, state.State.Revision, "quarry", "extract");
+            Assert.Equal(2, state.State.Ore);
+
+            state = await PostOrder(client, character.Id, state.State.Revision, "refinery", "refine");
+            Assert.Equal(0, state.State.Ore);
+            Assert.Equal(1, state.State.Alloy);
+            Assert.Equal(10, state.State.Credits);
+
+            int salePrice = state.State.SellAlloy;
+            state = await PostOrder(client, character.Id, state.State.Revision,
+                "market", "sell-alloy", salePrice);
+            Assert.Equal(0, state.State.Alloy);
+            Assert.Equal(10 + salePrice, state.State.Credits);
+            Assert.Equal(260 - salePrice, state.State.Treasury);
+
+            var restored = await client.GetFromJsonAsync<EdenEnvelope>($"/characters/{character.Id}/new-eden");
+            Assert.NotNull(restored);
+            Assert.Equal(state.State.Revision, restored.State.Revision);
+            Assert.Equal(state.State.Credits, restored.State.Credits);
+            Assert.Equal(state.State.Treasury, restored.State.Treasury);
+            Assert.Equal(state.State.AlloyStock, restored.State.AlloyStock);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task HostedTicker_PersistsProductionBeforeAnyHttpRequestAndDoesNotRepeatOnRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-hosted-tick-{Guid.NewGuid():N}.json");
+        var now = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
+        long seconds = now.ToUnixTimeSeconds();
+        var clock = new TestClock(now.AddMinutes(-1));
+        var original = new JsonObject
+        {
+            ["edenDistrict"] = new JsonObject
+            {
+                ["oreStock"] = 5,
+                ["alloyStock"] = 0,
+                ["marketTick"] = seconds / 600 - 1,
+                ["workshopTick"] = seconds / 1800 - 1,
+                ["workshopLeadNpcId"] = "NPC-NE-002",
+                ["workshopLeadName"] = "Лев"
+            }
+        };
+        File.WriteAllText(path, original.ToJsonString());
+
+        try
+        {
+            using (var factory = StartTicker(path, clock))
+            using (var client = factory.CreateClient())
+            {
+                await WaitForWorkshopTick(path, seconds / 1800 - 1, (seconds - 60) / 300);
+                clock.SetUtcNow(now);
+                // The next real 15-second interval runs without any HTTP request.
+                var saved = await WaitForWorkshopTick(path, seconds / 1800);
+                Assert.Equal(1, saved["workshopJobsCompleted"]!.GetValue<long>());
+                Assert.Equal(2, saved["workshopOreConsumed"]!.GetValue<long>());
+                Assert.Equal(2, saved["oreStock"]!.GetValue<int>());
+                Assert.Equal(1, saved["alloyStock"]!.GetValue<int>());
+                Assert.Equal("NPC-NE-002", saved["workshopEmployeeNpcId"]!.GetValue<string>());
+            }
+
+            // Start the rebuilt world at the same tick without touching any player endpoint.
+            // A quarry cursor one interval behind gives us an observable signal of the second startup tick.
+            var reloaded = JsonNode.Parse(File.ReadAllText(path))!;
+            reloaded["edenDistrict"]!["quarryTick"] = seconds / 300 - 1;
+            File.WriteAllText(path, reloaded.ToJsonString());
+            using (var factory = StartTicker(path, clock))
+            using (var client = factory.CreateClient())
+            {
+                var saved = await WaitForWorkshopTick(path, seconds / 1800, seconds / 300);
+                Assert.Equal(1, saved["workshopJobsCompleted"]!.GetValue<long>());
+                Assert.Equal(2, saved["oreStock"]!.GetValue<int>());
+                Assert.Equal(1, saved["alloyStock"]!.GetValue<int>());
+            }
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    private static WebApplicationFactory<Program> StartTicker(string path, TestClock clock) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("Storage:Path", path);
+            builder.UseSetting("Auth:Mode", "nickname");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(clock);
+            });
+        });
+
+    private static async Task<JsonNode> WaitForWorkshopTick(string path, long workshopTick, long? quarryTick = null)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(24));
+        while (true)
+        {
+            // AccountStore replaces the file atomically. Allow replacement while opening the current snapshot.
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var district = JsonNode.Parse(stream)!["edenDistrict"]!;
+                if (district["workshopTick"]!.GetValue<long>() == workshopTick &&
+                    (quarryTick is null || district["quarryTick"]!.GetValue<long>() == quarryTick))
+                    return district;
+            }
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
+    private sealed class TestClock(DateTimeOffset initial) : TimeProvider
+    {
+        private long ticks = initial.UtcTicks;
+
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref ticks), TimeSpan.Zero);
+
+        public void SetUtcNow(DateTimeOffset now) => Interlocked.Exchange(ref ticks, now.UtcTicks);
+    }
+
+    private static async Task<EdenEnvelope> PostOrder(HttpClient client, Guid characterId, long revision,
+        string site, string action, int price = -1)
+    {
+        using var response = await client.PostAsJsonAsync($"/characters/{characterId}/new-eden",
+            new EdenOrder(site, action, revision, price));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<EdenEnvelope>();
+        Assert.NotNull(result);
+        return result;
+    }
+
+    private sealed record EdenEnvelope(EdenSnapshot State);
+}

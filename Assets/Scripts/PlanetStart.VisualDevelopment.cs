@@ -192,7 +192,7 @@ namespace EternalGalaxy
 
             for (int i = 0; i < stones; i++)
             {
-                float z = -72f + random.NextDouble() * 144f;
+                float z = -72f + (float)random.NextDouble() * 144f;
                 int side = random.Next(2) == 0 ? -1 : 1;
                 float bankDistance = RiverHalfWidth(z) + 2.7f + (float)random.NextDouble() * 3.2f;
                 float x = RiverCenter(z) + side * bankDistance;

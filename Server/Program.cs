@@ -20,6 +20,8 @@ string storePath = lan?.StorePath ?? builder.Configuration["Storage:Path"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "players.json");
 builder.Services.AddSingleton(new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
     builder.Configuration["Alpha:OwnerKeyHash"]));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<NewEdenWorldTicker>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -170,3 +172,34 @@ static string? Bearer(HttpContext context)
 }
 
 internal sealed record FinishLogin(string? State, string? PollSecret);
+
+public partial class Program { }
+
+internal sealed class NewEdenWorldTicker(AccountStore store, TimeProvider clock, ILogger<NewEdenWorldTicker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                store.AdvanceWorld(clock.GetUtcNow());
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                logger.LogError(error, "Could not persist the New Eden world simulation tick.");
+            }
+
+            try
+            {
+                if (!await timer.WaitForNextTickAsync(stoppingToken))
+                    break;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+    }
+}

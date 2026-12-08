@@ -52,6 +52,7 @@
 - [Альфа-правила и экономика](03_WORLD/NEW_EDEN/ALPHA_RULES.md) — текущие правила игровой альфы; не путать с будущей полной симуляцией.
 - [География](03_WORLD/NEW_EDEN/GEOGRAPHY.md).
 - [Атлас](03_WORLD/NEW_EDEN/ATLAS.md).
+- [Аудит готовности планеты 0.1](03_WORLD/NEW_EDEN/PLANET_READINESS_AUDIT.md) — фактический разрыв между текущей альфой и полноценной планетой, критерии завершения.
 - [Биомы, флора и фауна](03_WORLD/NEW_EDEN/BIOMES.md).
 - [Каталог видов](03_WORLD/NEW_EDEN/SPECIES_CATALOG.md).
 - [Поселения и инфраструктура](03_WORLD/NEW_EDEN/SETTLEMENTS_INFRASTRUCTURE.md).

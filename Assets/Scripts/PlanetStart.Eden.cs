@@ -234,7 +234,7 @@ namespace EternalGalaxy
             float body = Mathf.Min(63f, MeasureHudText(site.Rules, content, dialogueText) + 6f);
             float status = reserve || string.IsNullOrEmpty(notice) ? 0 : MeasureHudText(notice, content, hudCaption) + 10;
             float operations = reserve ? 0 : state == null ? (retry || offline ? 38 : 0)
-                : market ? 121 : 88;
+                : market ? 145 : site.Id == "refinery" ? 112 : 88;
             float height = 50 + body + operations + status;
             float y = 455f - height;
             bool hasPortrait = residents.ContainsKey(site.Anchor);
@@ -288,7 +288,9 @@ namespace EternalGalaxy
                         SendEdenOrder("extract");
                     break;
                 case "refinery":
-                    if (DrawHudButton(action, $"Руда → сплав · {state.refineryFee} кр.", primary: true))
+                    GUI.Label(new Rect(left, row + 32, content, 22),
+                        $"Лев · {state.workshopJobsCompleted} партий · склад {state.oreStock} руды / {state.alloyStock} сплава", hudSmall);
+                    if (DrawHudButton(new Rect(left, row + 58, content, 30), $"Руда → сплав · {state.refineryFee} кр.", primary: true))
                         SendEdenOrder("refine");
                     break;
                 case "market":
@@ -296,6 +298,8 @@ namespace EternalGalaxy
                         $"Сбор при продаже {state.salesLevy} кр. уже учтён в цене.", hudSmall);
                     DrawMarketRow(left, row + 53, "Руда", state.oreStock, state.buyOre, state.sellOre, "ore");
                     DrawMarketRow(left, row + 86, "Сплав", state.alloyStock, state.buyAlloy, state.sellAlloy, "alloy");
+                    GUI.Label(new Rect(left, row + 119, content, 22),
+                        $"Фонд колонии: {state.treasury} кр. · сбор уже включён в цену продажи", hudSmall);
                     break;
             }
             GUI.enabled = wasEnabled;
@@ -324,6 +328,7 @@ namespace EternalGalaxy
             "cargo-full" => "Инвентарь заполнен.",
             "market-empty" => "Товар закончился.",
             "market-full" => "Торговый двор пока не принимает этот товар.",
+            "treasury-insufficient" => "В фонде колонии пока недостаточно кредитов для этой закупки.",
             "quote-changed" => "Цена изменилась. Проверьте сумму и подтвердите сделку снова.",
             "state-changed" => "Данные обновились. Проверьте баланс перед повтором.",
             _ => error

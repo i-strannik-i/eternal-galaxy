@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EternalGalaxy.Server;
 
 internal sealed record EdenOrder(string? Site, string? Action, long Revision = -1, int Price = -1);
@@ -13,34 +15,70 @@ internal sealed class EdenCitizen
     public int MinedToday { get; set; }
 }
 
-internal sealed class EdenDistrict
+internal sealed class EdenDistrict : IJsonOnDeserialized
 {
     public int Quarry { get; set; } = NewEdenEconomy.QuarryCapacity;
     public int OreStock { get; set; } = 12;
     public int AlloyStock { get; set; } = 6;
     public long QuarryTick { get; set; }
     public long MarketTick { get; set; }
-    public long Treasury { get; set; }
+    public long Treasury { get; set; } = 250;
+    public bool TreasuryInitialized { get; set; }
     public long WorkshopTick { get; set; }
-    // Backward-compatible default for existing district JSON saves.
-    public int WorkshopWorkersAssigned { get; set; } = 1;
-    // Canonical key-NPC assignment from STARTING_ROSTER.md (NPC-NE-002).
-    public string WorkshopLeadNpcId { get; set; } = "NPC-NE-002";
-    public string WorkshopLeadName { get; set; } = "Лев";
     public long WorkshopJobsCompleted { get; set; }
     public long WorkshopOreConsumed { get; set; }
+    public int WorkshopWorkersAssigned { get; set; } = 1;
+    public bool WorkshopWorkstationOperational { get; set; } = true;
+    public string WorkshopTask { get; set; } = "alloy-smelting";
+    private string? employeeNpcId, employeeName, legacyLeadNpcId, legacyLeadName;
+
+    public string WorkshopEmployeeNpcId
+    {
+        get => employeeNpcId ?? legacyLeadNpcId ?? NewEdenEconomy.LevNpcId;
+        set => employeeNpcId = value ?? "";
+    }
+    public string WorkshopEmployeeName
+    {
+        get => employeeName ?? legacyLeadName ?? "Лев";
+        set => employeeName = value ?? "";
+    }
+    public string WorkshopLeadNpcId
+    {
+        get => WorkshopEmployeeNpcId;
+        set => legacyLeadNpcId = value ?? "";
+    }
+    public string WorkshopLeadName
+    {
+        get => WorkshopEmployeeName;
+        set => legacyLeadName = value ?? "";
+    }
+
+    // Existing saves used either pair of keys. Preserve both on write, with the employee record
+    // authoritative if a save contains conflicting values in both formats.
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        employeeNpcId = WorkshopEmployeeNpcId;
+        employeeName = WorkshopEmployeeName;
+        legacyLeadNpcId = legacyLeadName = null;
+    }
+    public string WorkshopEmployeeProfession { get; set; } = "Мастер";
+    public int WorkshopEmployeeSkillLevel { get; set; } = 1;
+    public bool WorkshopEmployeeActive { get; set; } = true;
 }
 
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
-    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
-    long WorkshopJobsCompleted, long WorkshopOreConsumed,
-    int WorkshopWorkersAssigned, bool WorkshopOperational,
-    string WorkshopLeadNpcId, string WorkshopLeadName, string WorkshopTaskStatus);
+    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy, long Treasury,
+    long WorkshopJobsCompleted, long WorkshopOreConsumed, int WorkshopWorkersAssigned,
+    bool WorkshopWorkstationOperational, string WorkshopTask, bool WorkshopShiftActive,
+    string WorkshopEmployeeNpcId, string WorkshopEmployeeName, string WorkshopEmployeeProfession,
+    int WorkshopEmployeeSkillLevel, bool WorkshopEmployeeActive,
+    bool WorkshopOperational, string WorkshopLeadNpcId, string WorkshopLeadName, string WorkshopTaskStatus);
 
 internal static class NewEdenEconomy
 {
     internal const int QuarryCapacity = 18;
+    internal const string LevNpcId = "NPC-NE-002";
     private const int DailyQuota = 4;
     private const int OreCapacity = 24;
     private const int AlloyCapacity = 16;
@@ -48,18 +86,39 @@ internal static class NewEdenEconomy
     private const int RefineryFee = 2;
     private const int SalesLevy = 1;
     private const int CargoLimit = 99;
+    private const int MarketIntervalMinutes = 10;
+    private const int WorkshopIntervalMinutes = 30;
+    private const int WorkshopIntervalsPerDay = 24 * 60 / WorkshopIntervalMinutes;
+    private const int MorningStart = 8 * 60 / WorkshopIntervalMinutes;
+    private const int BreakStart = 12 * 60 / WorkshopIntervalMinutes;
+    private const int AfternoonStart = 13 * 60 / WorkshopIntervalMinutes;
+    private const int ShiftEnd = 17 * 60 / WorkshopIntervalMinutes;
 
     internal static bool Advance(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
-        bool changed = false;
+        return AdvanceDistrict(district, now) | AdvanceCitizen(citizen, now);
+    }
+
+    internal static bool AdvanceCitizen(EdenCitizen citizen, DateTimeOffset now)
+    {
         int day = DateOnly.FromDateTime(now.UtcDateTime).DayNumber;
-        if (day > citizen.MiningDay)
+        if (day <= citizen.MiningDay)
+            return false;
+        citizen.MiningDay = day;
+        citizen.MinedToday = 0;
+        return true;
+    }
+
+    internal static bool AdvanceDistrict(EdenDistrict district, DateTimeOffset now)
+    {
+        bool changed = false;
+        if (!district.TreasuryInitialized)
         {
-            citizen.MiningDay = day;
-            citizen.MinedToday = 0;
+            if (district.Treasury <= 0)
+                district.Treasury = 250;
+            district.TreasuryInitialized = true;
             changed = true;
         }
-
         long minute = now.ToUnixTimeSeconds() / 60;
         long quarryTick = minute / 5;
         if (district.QuarryTick > 0 && quarryTick > district.QuarryTick)
@@ -67,104 +126,115 @@ internal static class NewEdenEconomy
         if (district.QuarryTick != Math.Max(district.QuarryTick, quarryTick)) changed = true;
         district.QuarryTick = Math.Max(district.QuarryTick, quarryTick);
 
-        long marketTick = minute / 10;
-        if (district.MarketTick > 0 && marketTick > district.MarketTick)
+        long marketTick = minute / MarketIntervalMinutes;
+        // A legacy save without a market cursor begins accounting from the current interval.
+        if (district.MarketTick == 0)
+            changed |= AdvanceMarket(district, marketTick);
+
+        long workshopTick = minute / WorkshopIntervalMinutes;
+        if (workshopTick > district.WorkshopTick)
+        {
+            if (district.WorkshopTick > 0 && CanStaffWorkshop(district) && CanRunWorkshop(district))
+                RunWorkshopSlots(district, workshopTick, marketTick);
+            district.WorkshopTick = workshopTick;
+            changed = true;
+        }
+
+        return changed | AdvanceMarket(district, marketTick);
+    }
+
+    private static void RunWorkshopSlots(EdenDistrict district, long workshopTick, long marketTick)
+    {
+        for (long slot = NextWorkingSlot(district.WorkshopTick + 1);
+            slot <= workshopTick && district.OreStock >= 2; slot = NextWorkingSlot(slot + 1))
+        {
+            // At a shared boundary market consumption occurs before the scheduled batch,
+            // regardless of whether the worker ticks regularly or catches up after a restart.
+            AdvanceMarket(district, Math.Min(marketTick, slot * (WorkshopIntervalMinutes / MarketIntervalMinutes)));
+            if (district.OreStock < 2)
+                break;
+            if (district.AlloyStock >= AlloyCapacity)
+            {
+                if (district.MarketTick >= marketTick)
+                    break;
+                continue;
+            }
+
+            district.OreStock -= 2;
+            district.AlloyStock++;
+            district.WorkshopJobsCompleted++;
+            district.WorkshopOreConsumed += 2;
+        }
+    }
+
+    private static long NextWorkingSlot(long tick)
+    {
+        int slot = (int)(tick % WorkshopIntervalsPerDay);
+        if (slot < MorningStart)
+            return tick + MorningStart - slot;
+        if (slot >= BreakStart && slot < AfternoonStart)
+            return tick + AfternoonStart - slot;
+        if (slot >= ShiftEnd)
+            return tick + WorkshopIntervalsPerDay - slot + MorningStart;
+        return tick;
+    }
+
+    private static bool AdvanceMarket(EdenDistrict district, long marketTick)
+    {
+        if (marketTick <= district.MarketTick)
+            return false;
+        if (district.MarketTick > 0)
         {
             long elapsed = marketTick - district.MarketTick;
             district.OreStock = (int)Math.Max(0, district.OreStock - elapsed);
             district.AlloyStock = (int)Math.Max(0, district.AlloyStock - elapsed);
         }
-        if (district.MarketTick != Math.Max(district.MarketTick, marketTick)) changed = true;
-        district.MarketTick = Math.Max(district.MarketTick, marketTick);
+        district.MarketTick = marketTick;
+        return true;
+    }
 
-        // The NPC workshop runs one scheduled batch per 30-minute world interval.
-        // Catch-up is bounded by real input stock and available output capacity.
-        long workshopTick = minute / 30;
-        if (district.WorkshopTick == 0)
-        {
-            district.WorkshopTick = workshopTick;
-            changed = true;
-        }
-        else if (workshopTick > district.WorkshopTick)
-        {
-            long eligibleSlots = CountWorkingWorkshopSlots(district.WorkshopTick, workshopTick);
-            long availableOutputSpace = Math.Max(0, AlloyCapacity - district.AlloyStock);
-            bool levAssigned = district.WorkshopLeadNpcId == "NPC-NE-002";
-            long possible = levAssigned && district.WorkshopWorkersAssigned > 0
-                ? Math.Min(eligibleSlots, Math.Min(district.OreStock / 2, availableOutputSpace))
-                : 0;
-            if (possible > 0)
-            {
-                int batches = (int)possible;
-                district.OreStock -= batches * 2;
-                district.AlloyStock += batches;
-                district.WorkshopJobsCompleted += batches;
-                district.WorkshopOreConsumed += batches * 2L;
-                changed = true;
-            }
-            district.WorkshopTick = workshopTick;
-            changed = true;
-        }
-        return changed;
+    private static bool IsWorkingSlot(int slot) =>
+        (slot >= MorningStart && slot < BreakStart) ||
+        (slot >= AfternoonStart && slot < ShiftEnd);
+
+    private static bool CanStaffWorkshop(EdenDistrict district) =>
+        district.WorkshopWorkersAssigned > 0 && district.WorkshopEmployeeActive &&
+        district.WorkshopEmployeeSkillLevel > 0 && district.WorkshopEmployeeNpcId == LevNpcId;
+
+    private static bool CanRunWorkshop(EdenDistrict district) =>
+        district.WorkshopWorkstationOperational && district.WorkshopTask == "alloy-smelting";
+
+    private static string WorkshopStatus(EdenDistrict district, int slot)
+    {
+        if (!CanStaffWorkshop(district))
+            return "UNSTAFFED";
+        if (!IsWorkingSlot(slot))
+            return slot >= BreakStart && slot < AfternoonStart ? "BREAK" : "OFF_SHIFT";
+        if (!CanRunWorkshop(district))
+            return "WORKSTATION_UNAVAILABLE";
+        if (district.OreStock < 2)
+            return "WAITING_FOR_ORE";
+        if (district.AlloyStock >= AlloyCapacity)
+            return "OUTPUT_STORAGE_FULL";
+        return "PRODUCING";
     }
 
     internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
+        int slot = (now.UtcDateTime.Hour * 60 + now.UtcDateTime.Minute) / WorkshopIntervalMinutes;
+        string workshopStatus = WorkshopStatus(district, slot);
         int saleOre = OreBid(district);
         int saleAlloy = AlloyBid(district);
         return new(citizen.Revision, citizen.Credits, citizen.Permit, citizen.Ore, citizen.Alloy,
             Math.Max(0, DailyQuota - citizen.MinedToday), district.Quarry, district.OreStock, district.AlloyStock,
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
-            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
-            Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopLeadNpcId == "NPC-NE-002"
-                && district.WorkshopWorkersAssigned > 0
-                && IsWorkshopOnShift(now)
-                && district.OreStock >= 2 && district.AlloyStock < AlloyCapacity,
-            district.WorkshopLeadNpcId, district.WorkshopLeadName, WorkshopStatus(district, now));
-    }
-
-    // Lev's fixed UTC shift: 08:00-12:00 and 13:00-17:00.
-    // Production is eligible on each 30-minute boundary inside those windows.
-    private static long CountWorkingWorkshopSlots(long previousTick, long currentTick)
-    {
-        long count = currentTick - previousTick;
-        if (count <= 0) return 0;
-
-        long fullDays = count / 48;
-        int remainder = (int)(count % 48);
-        long total = fullDays * 16;
-        long first = previousTick + fullDays * 48 + 1;
-        for (int i = 0; i < remainder; i++)
-        {
-            int slotInDay = (int)((first + i) % 48);
-            if ((slotInDay >= 16 && slotInDay < 24) ||
-                (slotInDay >= 26 && slotInDay < 34))
-                total++;
-        }
-        return total;
-    }
-
-    private static bool IsWorkshopOnShift(DateTimeOffset now)
-    {
-        int minuteOfDay = now.Hour * 60 + now.Minute;
-        return (minuteOfDay >= 8 * 60 && minuteOfDay < 12 * 60) ||
-               (minuteOfDay >= 13 * 60 && minuteOfDay < 17 * 60);
-    }
-
-    private static string WorkshopStatus(EdenDistrict district, DateTimeOffset now)
-    {
-        int minuteOfDay = now.Hour * 60 + now.Minute;
-        bool onShift = (minuteOfDay >= 8 * 60 && minuteOfDay < 12 * 60) ||
-                       (minuteOfDay >= 13 * 60 && minuteOfDay < 17 * 60);
-        bool onBreak = minuteOfDay >= 12 * 60 && minuteOfDay < 13 * 60;
-
-        if (district.WorkshopLeadNpcId != "NPC-NE-002" || district.WorkshopWorkersAssigned <= 0)
-            return "UNSTAFFED";
-        if (onBreak) return "BREAK";
-        if (!onShift) return "OFF_SHIFT";
-        if (district.OreStock < 2) return "WAITING_FOR_ORE";
-        if (district.AlloyStock >= AlloyCapacity) return "OUTPUT_STORAGE_FULL";
-        return "PRODUCING";
+            PermitFee, RefineryFee, SalesLevy, Math.Max(0, district.Treasury), district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
+            Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkstationOperational,
+            district.WorkshopTask ?? "unassigned", IsWorkingSlot(slot),
+            district.WorkshopEmployeeNpcId ?? "unassigned", district.WorkshopEmployeeName ?? "Не назначен",
+            district.WorkshopEmployeeProfession ?? "Не указана", Math.Max(0, district.WorkshopEmployeeSkillLevel),
+            district.WorkshopEmployeeActive, workshopStatus == "PRODUCING",
+            district.WorkshopLeadNpcId, district.WorkshopLeadName, workshopStatus);
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)
@@ -253,11 +323,13 @@ internal static class NewEdenEconomy
                 return "insufficient-material";
             if (stock >= (alloy ? AlloyCapacity : OreCapacity))
                 return "market-full";
-            district.Treasury += SalesLevy;
+            if (district.Treasury < price)
+                return "treasury-insufficient";
         }
 
         int direction = buying ? 1 : -1;
         citizen.Credits -= price * direction;
+        district.Treasury += buying ? price : -price;
         if (alloy)
         {
             citizen.Alloy += direction;

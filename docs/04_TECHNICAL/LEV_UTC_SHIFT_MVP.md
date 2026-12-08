@@ -1,6 +1,6 @@
 # Lev — UTC workshop shift MVP
 
-**Status:** IMPLEMENTED IN SERVER SOURCE / NOT RUNTIME-VERIFIED  
+**Status:** IMPLEMENTED · серверные сценарии проверены в интеграционной ветке
 **NPC:** NPC-NE-002 — Лев, мастер  
 **Clock:** real UTC (server clock), selected for this MVP.
 
@@ -17,9 +17,9 @@ This is a technical MVP schedule, not a final global schedule for every New Eden
 
 - The workshop has one eligible production slot on each 30-minute UTC boundary inside the two work periods.
 - A batch consumes 2 units of district ore and adds 1 alloy to district stock.
-- A batch is possible only while the canonical workshop lead is NPC-NE-002, staffing is positive, ore is available, and alloy storage has room.
+- Партия требует активного назначения Льва (NPC-NE-002), хотя бы одного работника, положительного навыка, исправного рабочего места, задачи alloy-smelting, сырья и места на складе.
 - Break and off-shift slots do not produce.
-- When the server economy is next queried, elapsed eligible slots are caught up, bounded by available ore and free alloy capacity. This is lazy server simulation, not a continuously running background process.
+- Сервер автоматически продвигает экономику каждые 15 секунд и при запросах. После паузы события рынка и производства обрабатываются в том же порядке, что при регулярных тиках. На общей границе рынка и мастерской сначала учитывается расход запасов рынком.
 - The existing persisted workshop tick remains the catch-up cursor. No client device clock controls production.
 
 ## Snapshot task states
@@ -33,6 +33,8 @@ This is a technical MVP schedule, not a final global schedule for every New Eden
 
 `WorkshopOperational` is true only during a work period when the lead/staffing, input, and output conditions are satisfied.
 
+- `WORKSTATION_UNAVAILABLE` — рабочее место отключено или назначена другая задача. Лев остаётся у мастерской без рабочей анимации.
+
 ## Explicit limitations
 
 - No wages, fatigue, skills, hiring, attendance records, work-order queue, or machine wear yet.
@@ -42,4 +44,4 @@ This is a technical MVP schedule, not a final global schedule for every New Eden
 - If the server is unavailable or the player is offline, the client does not invent an authoritative shift state; Lev retains the pre-existing local ambient routine until a valid server status arrives.
 - Client movement is a presentation layer only. It does not complete jobs, consume materials, or determine production.
 - UTC schedule is intentionally an MVP choice. A future unified game clock would require an explicit migration of schedule semantics and saved tick handling.
-- .NET build, automated tests, API integration, persistence migration tests, Unity Play Mode, Android build, and device validation are not claimed by this change.
+- Старые сохранения могут содержать workshopLeadNpcId / workshopLeadName либо workshopEmployeeNpcId / workshopEmployeeName. Сервер читает обе формы, сохраняет согласованные алиасы и при конфликте использует запись сотрудника.

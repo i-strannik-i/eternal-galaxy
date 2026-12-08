@@ -117,9 +117,18 @@ namespace EternalGalaxy
             public int permitFee;
             public int refineryFee;
             public int salesLevy;
+            public long treasury;
             public long workshopJobsCompleted;
             public long workshopOreConsumed;
             public int workshopWorkersAssigned;
+            public bool workshopWorkstationOperational;
+            public string workshopTask;
+            public bool workshopShiftActive;
+            public string workshopEmployeeNpcId;
+            public string workshopEmployeeName;
+            public string workshopEmployeeProfession;
+            public int workshopEmployeeSkillLevel;
+            public bool workshopEmployeeActive;
             public bool workshopOperational;
             public string workshopLeadNpcId;
             public string workshopLeadName;

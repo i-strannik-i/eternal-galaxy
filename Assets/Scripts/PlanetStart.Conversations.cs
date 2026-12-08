@@ -54,7 +54,7 @@ namespace EternalGalaxy
             public void SetWorkshopStatus(string status)
             {
                 if (status is "UNSTAFFED" or "OFF_SHIFT" or "BREAK" or "WAITING_FOR_ORE"
-                    or "OUTPUT_STORAGE_FULL" or "PRODUCING")
+                    or "OUTPUT_STORAGE_FULL" or "WORKSTATION_UNAVAILABLE" or "PRODUCING")
                     workshopStatus = status;
             }
 
@@ -74,7 +74,7 @@ namespace EternalGalaxy
                     {
                         Vector3 target = workshopStatus switch
                         {
-                            "PRODUCING" or "WAITING_FOR_ORE" or "OUTPUT_STORAGE_FULL" => workshopPosition,
+                            "PRODUCING" or "WAITING_FOR_ORE" or "OUTPUT_STORAGE_FULL" or "WORKSTATION_UNAVAILABLE" => workshopPosition,
                             "BREAK" => breakPosition,
                             _ => home
                         };
@@ -123,7 +123,8 @@ namespace EternalGalaxy
                 yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref turnVelocity, 0.27f, 255f, dt);
                 Model.Root.rotation = Quaternion.Euler(0, yaw, 0);
                 float glance = attentive ? Mathf.DeltaAngle(yaw, targetYaw) * 0.72f : 0f;
-                bool working = serverDirected && workshopStatus == "PRODUCING";
+                bool working = serverDirected && workshopStatus == "PRODUCING" &&
+                    !speaking && (anchor.position - workshopPosition).sqrMagnitude < 0.012f;
                 Model.Animate(anchor.position.y, distance > 0f && dt > 0f ? distance / (dt * 2.1f) : 0f,
                     distance, dt, glance, turnVelocity, speaking, cycleLength: 1.6f, working: working);
             }
@@ -136,19 +137,21 @@ namespace EternalGalaxy
         {
             while (walker != null && !string.IsNullOrEmpty(worldCharacterId) && ArrivalServer.SignedIn)
             {
-                yield return ArrivalServer.Eden(worldCharacterId, null, (state, error) =>
-                {
-                    if (state == null)
-                        return;
-                    string status = state.workshopLeadNpcId == "NPC-NE-002"
-                        ? state.workshopTaskStatus : "UNSTAFFED";
-                    foreach (var resident in residents)
-                    {
-                        if (resident.Key != null && resident.Key.name == "Лев")
-                            resident.Value.SetWorkshopStatus(status);
-                    }
-                });
+                yield return ArrivalServer.Eden(worldCharacterId, null, (state, _) => ApplyWorkshopSchedule(state));
                 yield return new WaitForSecondsRealtime(30f);
+            }
+        }
+
+        private void ApplyWorkshopSchedule(ArrivalServer.EdenState state)
+        {
+            if (state == null || string.IsNullOrEmpty(state.workshopTaskStatus))
+                return;
+            string status = state.workshopLeadNpcId == "NPC-NE-002"
+                ? state.workshopTaskStatus : "UNSTAFFED";
+            foreach (var resident in residents)
+            {
+                if (resident.Key != null && resident.Key.name == "Лев")
+                    resident.Value.SetWorkshopStatus(status);
             }
         }
 

@@ -406,3 +406,88 @@ The existing batch remains the authoritative production action; this change bind
 **Scope boundary:** this does not yet simulate Lev's attendance, daily shift, wages, skill progression, personal inventory, animation-to-task synchronization or dialogue state. The status is a server-derived readiness state, not a claim that a continuously running worker animation or real-time job is active. The existing district worker count remains an aggregate capacity gate.
 
 **Source-level checks:** canonical NPC ID/name, persisted assignment defaults, snapshot exposure, and all four status branches. No .NET build or runtime test has been run.
+
+## 18. P1 server economy — staffed workshop shift and job assignment
+
+**Branch:** `codex/new-eden-p1-workshop-shifts`
+
+Extended the shared-district workshop from an unconditional 30-minute production opportunity into a minimal enterprise/workstation model:
+
+- Persisted district state now includes assigned workshop worker count, workstation operational state and the assigned task identifier (`alloy-smelting`). Defaults preserve the existing one-operator/one-workstation prototype when older JSON saves omit the new properties.
+- Alloy smelting is scheduled only during the daily 08:00–16:00 UTC shift.
+- A staffed and operational workstation with the expected task can complete at most one batch per eligible 30-minute slot.
+- Shift catch-up counts eligible slots arithmetically rather than iterating every elapsed slot, then clamps production by available ore and non-negative remaining alloy capacity.
+- The economy snapshot additively exposes assigned workers, workstation state, task identifier and whether the current UTC time is inside the shift.
+- Initializing the workshop tick is now marked as a state change, ensuring the first cursor value is persisted even when no other economy field changes.
+
+### Source-level checks
+
+- Confirmed shift slots are counted in [08:00, 16:00) UTC, with 16 eligible half-hour slots per day.
+- Confirmed production is disabled when worker count is zero, the workstation is offline, or the task identifier does not match.
+- Confirmed the maximum output is bounded by eligible shift slots, ore stock divided by two and non-negative alloy capacity.
+- Confirmed legacy JSON compatibility relies only on additive properties with defaults; snapshot additions are appended.
+- Confirmed no per-interval loop is used for long offline periods.
+- Confirmed workshop cursor initialization reports a state change.
+
+### Scope boundary / not verified
+
+This remains a single shared district workshop prototype. It does not yet bind a named resident to a persisted employee record, calculate attendance or wages, model skills/quality, consume maintenance parts, or use procurement/contracts/logistics. It is not a continuous background worker.
+
+No .NET build, automated tests, API integration, concurrency load test or save migration test has been run. Runtime status and client UI presentation remain unverified.
+
+
+## 19. P1 server economy — bind workshop operator to canonical resident NPC
+
+**Branch:** `codex/new-eden-p1-workshop-employee`
+
+Bound the prototype workshop operator to the existing New Eden resident registry entry:
+
+- The workshop employee uses canonical NPC ID `NPC-NE-002` (Lev), matching the existing starting roster and the resident already placed beside the workshop in the Unity settlement.
+- Persisted district state now records employee NPC ID, display name, profession, skill level and active status. Additive defaults allow older JSON district records to deserialize without a manual migration.
+- Production now requires the canonical employee assignment, active employee status and a positive skill level in addition to the existing worker-count, workstation, task, shift, ore and alloy-capacity gates.
+- The economy snapshot additively exposes employee identity and employment metadata so a later client UI can display the actual operator rather than an anonymous worker count.
+
+### Scope boundary
+
+The server employee record is now linked to the canonical NPC identity, but the client resident's visual routine is not yet synchronized to server attendance. No payroll, fatigue, illness, leave, absences, skill-based throughput or product quality is simulated. Skill level is currently a validated eligibility attribute, not a production multiplier. The workshop still writes to shared district stock rather than an employee-owned inventory.
+
+### Source-level checks
+
+- Confirmed `NPC-NE-002` is the canonical Lev entry in the starting NPC roster.
+- Confirmed the Unity settlement already instantiates Lev beside the workshop; no duplicate resident was added.
+- Confirmed the production gate requires the canonical employee ID, active status, positive skill, assigned worker, operational workstation and expected task.
+- Confirmed the new district properties and snapshot fields are additive and retain defaults for older JSON saves.
+- Confirmed the employee identity fields are exposed through the economy snapshot.
+
+No .NET build, automated tests, live API integration, save migration test, Unity compilation or runtime synchronization test has been run.
+
+
+## 20. P1 economy MVP — balanced colony treasury and visible workshop output
+
+**Branch:** `codex/new-eden-economy-mvp-finish`
+
+The New Eden alpha economy now has a closed, bounded money loop for the existing player and district systems:
+
+- New district saves start with a 250-credit colony treasury. A persisted one-time initialization flag seeds older JSON saves whose existing treasury field is still zero, while preserving any positive treasury balance.
+- Player purchases debit the player and credit the district treasury. Player sales credit the player and debit the treasury. A sale is rejected with `treasury-insufficient` before any inventory or balance mutation if the district cannot pay.
+- The displayed sale price already includes the one-credit levy; the previous extra treasury credit on each sale was removed.
+- The Unity client DTO now reads the treasury and the existing workshop/employee snapshot fields. The market panel displays colony funds; the refinery panel displays Lev's completed workshop batches and district stock.
+- Economy time advancement is persisted even when a stale client revision causes the requested transaction to be rejected.
+
+### Scope
+
+This completes the starter-district economy loop, not the full planetary economy. There is no NPC payroll, procurement, freight, contracts, complex demand simulation or autonomous off-screen world service. Economy ticks are advanced on authenticated API access.
+
+### Source-level checks
+
+- Checked that both directions of market settlement update the same persisted district treasury.
+- Checked that treasury insufficiency is validated before any trade mutation.
+- Checked that the sale levy is not double-counted.
+- Checked that the client DTO names match the server's camel-case JSON snapshot fields.
+- Checked that the market and refinery UI expose the new values and that the workshop counters remain server-authoritative.
+
+GitHub Actions verified the .NET 10 Release build and all 12 economy/API tests on both Ubuntu and Windows, then successfully published a `win-x64` test package on commit `e20718098e7ffa557effb6fb697ae611d9bb8a04` (run `48070488739`). The suite includes JSON persistence/reload through `AccountStore`, an in-process HTTP API flow from registration through a market sale, and a concurrent two-account market test proving only one buyer can execute against a shared quote. A Windows x64 artifact `EternalGalaxy-Server-win-x64-test` was uploaded by the workflow. This is not a real LAN test. Physical two-device testing, production-save migration, Unity compilation, Play Mode and Android device testing remain pending.
+
+## 21. Интеграционная Play Mode-проверка Льва
+
+На Unity 6000.6.12f1 исправлена ошибка компиляции генератора прибрежных камней. Сцену PlanetStart запустили в Play Mode. Клиент получил тестовые JSON-снимки через тот же обработчик, что и при опросе API. Проверены рабочая позиция, ожидание ресурсов, заполненный склад, недоступное рабочее место, перерыв, возврат домой и смена назначения. Точка перерыва перенесена на сторону входа в мастерскую, так что путь больше не пересекает стену. Проверены пересечения по пути и осмотрены кадры рабочего и перерывного состояния. Сквозное соединение Unity с сервером и Android-устройство остаются отдельными проверками.

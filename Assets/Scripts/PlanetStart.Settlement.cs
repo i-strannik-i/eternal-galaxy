@@ -166,7 +166,7 @@ namespace EternalGalaxy
             if (place == Place.Lev)
                 residents[resident].SetWorkshopStations(
                     outpost.TransformPoint(new Vector3(8.0f, 0, 3.35f)),
-                    outpost.TransformPoint(new Vector3(4.6f, 0, 10.2f)));
+                    outpost.TransformPoint(new Vector3(4.0f, 0, 1.8f)));
             sites.Add(new Site(place, name, "Поговорить", resident, 2.05f));
         }
 

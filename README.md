@@ -60,7 +60,7 @@
 
 ## Совместная работа
 
-Исходный код клиента и сервера доступен в [ветке разработки](https://github.com/i-strannik-i/eternal-galaxy/tree/codex/new-eden-economy).
+Объединённый исходный код Новой Эдем доступен в [интеграционной ветке](https://github.com/i-strannik-i/eternal-galaxy/tree/integration/new-eden-consolidation). Смены Льва, API и серверный цикл мастерской описаны в [техническом документе](docs/04_TECHNICAL/LEV_UTC_SHIFT_MVP.md).
 
 Задачи и решения обсуждаем в GitHub Issues. Изменения вносим в отдельных ветках и предлагаем через pull requests в `main`.
 
