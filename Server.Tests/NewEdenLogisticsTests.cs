@@ -205,4 +205,67 @@ public sealed class NewEdenLogisticsTests
         Assert.Equal(0, data.EdenLogistics.QuarryBufferOre);
         Assert.Equal(0, data.EdenLogistics.RomanUnitsMined);
     }
+
+    [Fact]
+    public void MiraDispatchesCargoToBackgroundCarrier_AndRetryIsIdempotent()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 4 };
+        Guid character = Guid.NewGuid();
+        var reserved = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), 3), Morning);
+        Assert.Null(reserved.Error);
+
+        Guid dispatchRequestId = Guid.NewGuid();
+        var request = new EdenCargoDispatchRequest(dispatchRequestId, reserved.Batch!.Id);
+        var first = NewEdenLogistics.DispatchCargo(logistics, request, Morning.AddMinutes(1));
+        var retry = NewEdenLogistics.DispatchCargo(logistics, request, Morning.AddMinutes(2));
+
+        Assert.Null(first.Error);
+        Assert.Null(retry.Error);
+        Assert.Equal(first.Batch!.Id, retry.Batch!.Id);
+        Assert.Equal("ASSIGNED_TO_CARRIER", first.Batch.Status);
+        Assert.Equal(NewEdenNpcRegistry.MiraId, first.Batch.DispatcherNpcId);
+        Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, first.Batch.CarrierNpcId);
+        Assert.Equal(1, logistics.QuarryBufferOre);
+    }
+
+    [Fact]
+    public void BackgroundCarrierCannotReceiveTwoActiveAssignments()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 8 };
+        Guid character = Guid.NewGuid();
+        var firstCargo = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), 2), Morning).Batch!;
+        var secondCargo = NewEdenLogistics.ReserveCargo(logistics, character,
+            new EdenCargoLoadRequest(Guid.NewGuid(), 2), Morning).Batch!;
+
+        var first = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), firstCargo.Id), Morning);
+        var second = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), secondCargo.Id), Morning);
+
+        Assert.Null(first.Error);
+        Assert.Equal("carrier-busy", second.Error);
+        Assert.Equal("READY_FOR_PICKUP", secondCargo.Status);
+        Assert.Null(secondCargo.CarrierNpcId);
+    }
+
+    [Fact]
+    public void DispatchRejectsUnknownCargoAndConflictingRequestId()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 4 };
+        var cargo = NewEdenLogistics.ReserveCargo(logistics, Guid.NewGuid(),
+            new EdenCargoLoadRequest(Guid.NewGuid(), 2), Morning).Batch!;
+
+        var assigned = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), cargo.Id), Morning);
+        var conflict = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), cargo.Id), Morning);
+        var missing = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), Guid.NewGuid()), Morning);
+
+        Assert.Null(assigned.Error);
+        Assert.Equal("cargo-already-assigned", conflict.Error);
+        Assert.Equal("cargo-not-found", missing.Error);
+    }
 }
