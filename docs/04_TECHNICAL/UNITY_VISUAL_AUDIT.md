@@ -324,3 +324,28 @@ Extended `BuildArrivalRoad` in `Assets/Scripts/PlanetStart.Architecture.cs`:
 
 ### Not verified
 No Unity compilation, Play Mode inspection, night-scene screenshot, Android build, physical-device test or performance profiling was run. Actual emissive visibility, terrain clearance, camera readability, material response and draw-call impact remain to be checked in Unity. The bollards are visual wayfinding markers, not physically illuminating light sources.
+
+
+## 14. P1 living-colony — resident duty-route slice
+
+**Branch:** `codex/new-eden-p1-resident-routines`
+
+Added a first client-side activity pass for the three named arrival-colony residents:
+
+- Mira (arrival dispatcher) follows a short route from her arrival-side home anchor to a nearby dispatch point and returns.
+- Lev (workshop technician) follows a compact route beside the workshop/plaza edge.
+- Ada (medical resident) follows a short route toward the clinic approach and returns.
+- Residents pause at each endpoint, turn toward their travel direction, use the existing walk animation, and stop their route while the player is close or a conversation is active.
+- Routes are fixed, deterministic, local to the existing settlement layout, and reuse the existing `ResidentMotion` / `ColonistAppearance` path. No NavMesh package, new scene system, or extra resident GameObjects were introduced.
+
+### Scope boundary
+
+This is **client-side visible routine movement only**. It does not claim that residents are completing authoritative jobs, consuming inventory, producing goods, earning wages, or changing the server economy. Those remain separate server-side simulation work.
+
+### Source-level checks
+
+- Confirmed the three existing `AddResident` calls now pass role-specific local duty offsets.
+- Confirmed the resident interaction site remains attached to the same resident transform.
+- Confirmed route movement is disabled while a resident is speaking or the player is within the existing attention radius.
+- Confirmed endpoint pauses and existing animation / facing calls are retained.
+- No Unity compilation, Play Mode, collision/path-obstacle inspection, screenshots, Android build, or device performance test has been run. Route clearance and appearance must be validated in Unity before treating this slice as runtime-verified.
