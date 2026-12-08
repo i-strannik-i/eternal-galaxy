@@ -43,7 +43,7 @@ internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);
 
 internal static class NewEdenLogistics
 {
-    internal const string RomanNpcId = "NPC-NE-005";
+    internal const string RomanNpcId = NewEdenNpcRegistry.RomanId;
     private const int IntervalMinutes = 30;
     private const int MorningStart = 8 * 60;
     private const int BreakStart = 12 * 60;
