@@ -3,7 +3,7 @@ name: New Eden economy validation
 on:
   push:
     branches:
-      - codex/new-eden-economy-mvp-finish
+      - codex/new-eden-*
   workflow_dispatch:
 
 permissions:
