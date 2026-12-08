@@ -38,7 +38,7 @@ This is a technical MVP schedule, not a final global schedule for every New Eden
 - No wages, fatigue, skills, hiring, attendance records, work-order queue, or machine wear yet.
 - Unity's `ArrivalServer.EdenState` DTO reads the additive workshop fields from the authenticated New Eden snapshot.
 - After character spawn, the client polls the New Eden snapshot every 30 seconds and passes the server's `workshopTaskStatus` to Lev's resident controller.
-- During `PRODUCING`, `WAITING_FOR_ORE`, or `OUTPUT_STORAGE_FULL`, Lev walks to the workshop entrance and idles there. During `BREAK`, he walks to the nearby rest point. During `OFF_SHIFT` or `UNSTAFFED`, he returns to his home position.
+- During `PRODUCING`, Lev walks to the workshop entrance and plays a lightweight procedural work pose with subtle alternating arm/tool motion. During `WAITING_FOR_ORE` or `OUTPUT_STORAGE_FULL`, he remains at the workshop but idles. During `BREAK`, he walks to the nearby rest point. During `OFF_SHIFT` or `UNSTAFFED`, he returns to his home position.
 - If the server is unavailable or the player is offline, the client does not invent an authoritative shift state; Lev retains the pre-existing local ambient routine until a valid server status arrives.
 - Client movement is a presentation layer only. It does not complete jobs, consume materials, or determine production.
 - UTC schedule is intentionally an MVP choice. A future unified game clock would require an explicit migration of schedule semantics and saved tick handling.
