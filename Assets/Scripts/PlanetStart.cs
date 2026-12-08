@@ -105,6 +105,7 @@ namespace EternalGalaxy
         {
             var outpost = new GameObject("New Eden · Arrival Outpost").transform;
             BuildLandscape(outpost);
+            BuildVisualDevelopmentPass(outpost);
             BuildArrivalRoad(outpost);
             BuildHabitat(outpost);
             BuildWorkshop(outpost);
