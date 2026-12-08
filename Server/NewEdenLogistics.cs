@@ -1,13 +1,32 @@
 namespace EternalGalaxy.Server;
 
-// Server-owned quarry buffer. It is intentionally separate from the district market stock.
+// Server-owned quarry buffer and persistent cargo batches. All transitions happen under AccountStore's lock.
 internal sealed class EdenLogisticsState
 {
     public const int QuarryBufferCapacity = 12;
+    public const int MaxCargoBatchUnits = 4;
     public int QuarryBufferOre { get; set; }
     public long RomanMiningTick { get; set; }
     public long RomanUnitsMined { get; set; }
+    public List<EdenCargoBatch> CargoBatches { get; set; } = [];
 }
+
+internal sealed class EdenCargoBatch
+{
+    public Guid Id { get; set; }
+    public Guid RequestId { get; set; }
+    public Guid CreatedByCharacterId { get; set; }
+    public string Resource { get; set; } = "ORE";
+    public int Quantity { get; set; }
+    public string Source { get; set; } = "NEW_EDEN_QUARRY_BUFFER";
+    public string Destination { get; set; } = "WORKSHOP_WAREHOUSE";
+    public string Status { get; set; } = "READY_FOR_PICKUP";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+internal sealed record EdenCargoBatchSnapshot(
+    Guid Id, Guid RequestId, string Resource, int Quantity, string Source,
+    string Destination, string Status, DateTimeOffset CreatedAt);
 
 internal sealed record EdenLogisticsSnapshot(
     string QuarryOperatorNpcId,
@@ -17,7 +36,10 @@ internal sealed record EdenLogisticsSnapshot(
     int QuarryBufferCapacity,
     long QuarryUnitsMined,
     string QuarryTaskStatus,
-    string NextLogisticsStep);
+    string NextLogisticsStep,
+    IReadOnlyList<EdenCargoBatchSnapshot> CargoBatches);
+
+internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);
 
 internal static class NewEdenLogistics
 {
@@ -28,8 +50,6 @@ internal static class NewEdenLogistics
     private const int AfternoonStart = 13 * 60;
     private const int ShiftEnd = 17 * 60;
 
-    // Roman's autonomous extraction fills only the quarry buffer. It never feeds the
-    // workshop or market directly; transport and receiving are separate later stages.
     internal static bool Advance(EdenDistrict district, EdenLogisticsState logistics, DateTimeOffset now)
     {
         long currentTick = now.ToUnixTimeSeconds() / 60 / IntervalMinutes;
@@ -60,6 +80,36 @@ internal static class NewEdenLogistics
         return true;
     }
 
+    internal static (EdenCargoBatchSnapshot? Batch, string? Error) ReserveCargo(
+        EdenLogisticsState logistics, Guid characterId, EdenCargoLoadRequest request, DateTimeOffset now)
+    {
+        if (request.RequestId == Guid.Empty || request.Quantity is < 1 or > EdenLogisticsState.MaxCargoBatchUnits)
+            return (null, "invalid-cargo-request");
+
+        EdenCargoBatch? existing = logistics.CargoBatches.FirstOrDefault(batch => batch.RequestId == request.RequestId);
+        if (existing is not null)
+        {
+            if (existing.CreatedByCharacterId != characterId || existing.Quantity != request.Quantity)
+                return (null, "idempotency-conflict");
+            return (ToSnapshot(existing), null);
+        }
+
+        if (logistics.QuarryBufferOre < request.Quantity)
+            return (null, "insufficient-quarry-buffer");
+
+        logistics.QuarryBufferOre -= request.Quantity;
+        var batch = new EdenCargoBatch
+        {
+            Id = Guid.NewGuid(),
+            RequestId = request.RequestId,
+            CreatedByCharacterId = characterId,
+            Quantity = request.Quantity,
+            CreatedAt = now
+        };
+        logistics.CargoBatches.Add(batch);
+        return (ToSnapshot(batch), null);
+    }
+
     internal static EdenLogisticsSnapshot Snapshot(EdenDistrict district, EdenLogisticsState logistics,
         DateTimeOffset now)
     {
@@ -75,6 +125,11 @@ internal static class NewEdenLogistics
             RomanNpcId, "Роман", Math.Max(0, district.Quarry),
             Math.Clamp(logistics.QuarryBufferOre, 0, EdenLogisticsState.QuarryBufferCapacity),
             EdenLogisticsState.QuarryBufferCapacity, Math.Max(0, logistics.RomanUnitsMined),
-            status, "QUARRY_BUFFER_READY_FOR_LOADING");
+            status, logistics.QuarryBufferOre > 0 ? "CARGO_CAN_BE_RESERVED" : "WAITING_FOR_ORE",
+            logistics.CargoBatches.Select(ToSnapshot).ToArray());
     }
+
+    private static EdenCargoBatchSnapshot ToSnapshot(EdenCargoBatch batch) => new(
+        batch.Id, batch.RequestId, batch.Resource, batch.Quantity, batch.Source,
+        batch.Destination, batch.Status, batch.CreatedAt);
 }
