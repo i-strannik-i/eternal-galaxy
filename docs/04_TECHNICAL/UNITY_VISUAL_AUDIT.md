@@ -177,3 +177,24 @@ Added a deterministic, batched low-poly cobble mesh along both sides of the exis
 ### Not verified
 No C# compiler, Unity Editor, Play Mode, screenshot review, Android build or device profiling was available in this GitHub-only pass. The mesh appearance, terrain contact, culling and material response remain runtime checks.
 
+
+
+## 7. P0 visual development — geological terrain colour pass
+
+**Commit:** `9199804594843fd836bf3e8979df3354525ccf6a`
+
+Updated the existing terrain vertex-colour generation in `PlanetStart.Landscape.cs`:
+
+- Combined broad and fine procedural variation so soil, moss and mineral patches read at more than one spatial scale.
+- Added slope sampling from the existing `GroundHeight` function and blended exposed mineral tones into steeper slopes.
+- Added a restrained elevation contribution so higher ridgelines transition toward rock instead of remaining uniformly grassy.
+- Preserved the river-valley alluvium/moisture blend and did not change terrain vertices, collider geometry, navigation or the rendering pipeline.
+
+### Source-level checks
+- The change is confined to the existing terrain vertex-colour loop.
+- Slope samples use the same height function as the terrain mesh.
+- Existing terrain mesh topology, vertex count, collider assignment and material path are unchanged.
+- The river-side alluvium blend remains applied after the geological blend.
+
+### Not verified
+This is a source-level material/colour improvement only. No Unity compilation, Play Mode screenshot review, Android build, physical-device test or GPU/frame-time/memory/thermal profiling has been performed for this commit. Actual colour balance under the project's day/night lighting must be reviewed in Unity.
