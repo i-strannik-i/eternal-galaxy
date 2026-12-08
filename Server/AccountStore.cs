@@ -177,6 +177,17 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (EdenLogisticsSnapshot? State, string? Error) EdenLogistics(Guid account, Guid character, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+            return (NewEdenLogistics.Snapshot(data.EdenDistrict, data.EdenLogistics, now), null);
+        }
+    }
+
     // Advances the shared colony simulation independently of player API requests.
     internal void AdvanceWorld(DateTimeOffset now)
     {
@@ -184,6 +195,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         {
             var data = Read();
             bool changed = NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
+            changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
@@ -244,5 +256,6 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public List<CharacterRecord> Characters { get; set; } = [];
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
+        public EdenLogisticsState EdenLogistics { get; set; } = new();
     }
 }
