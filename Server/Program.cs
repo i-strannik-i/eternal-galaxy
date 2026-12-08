@@ -170,3 +170,5 @@ static string? Bearer(HttpContext context)
 }
 
 internal sealed record FinishLogin(string? State, string? PollSecret);
+
+public partial class Program { }
