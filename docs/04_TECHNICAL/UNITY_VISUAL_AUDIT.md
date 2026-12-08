@@ -1,7 +1,7 @@
 # NEW EDEN — Unity visual audit and implementation log 0.1
 
 **Repository:** `i-strannik-i/eternal-galaxy`  
-**Code branch:** `codex/new-eden-economy`  
+**Code branch:** `codex/new-eden-p0-visual-pass`  
 **Unity version:** `6000.0.77f1`  
 **Status:** source audit completed; first visual-development code pass committed; Unity build/device validation pending.
 
@@ -198,3 +198,22 @@ Updated the existing terrain vertex-colour generation in `PlanetStart.Landscape.
 
 ### Not verified
 This is a source-level material/colour improvement only. No Unity compilation, Play Mode screenshot review, Android build, physical-device test or GPU/frame-time/memory/thermal profiling has been performed for this commit. Actual colour balance under the project's day/night lighting must be reviewed in Unity.
+
+
+## 8. P0 visual development — shrub terrain-conformity correction
+
+**Commit:** `0da8c716a1e5f5c63da5019a50acc8b0ea09ea49`
+
+Corrected the native shrub cluster placement in `PlanetStart.Landscape.cs`:
+- Each individual crown lobe now samples `GroundHeight` at its own displaced X/Z position.
+- Previously, all lobes in a cluster reused the cluster origin height; on uneven ground this could make outer lobes visibly float or intersect the terrain.
+- Added a small consistent embed offset so the crown bases visually meet the ground.
+- Placement remains deterministic; no additional GameObjects, materials, packages or render-pipeline changes were introduced.
+
+### Source-level checks
+- Confirmed the per-lobe X/Z coordinates are computed before the height sample.
+- Confirmed each lobe uses `GroundHeight(lobeX, lobeZ)`, not the cluster-origin height.
+- Confirmed the existing deterministic random seed, cluster filters, mesh batching and renderer settings remain unchanged.
+
+### Not verified
+No Unity compilation, Play Mode inspection, screenshots, Android build or physical-device performance/thermal profiling was run. Terrain contact and visual quality still require runtime inspection.
