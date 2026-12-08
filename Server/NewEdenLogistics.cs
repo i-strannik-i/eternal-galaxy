@@ -22,11 +22,15 @@ internal sealed class EdenCargoBatch
     public string Destination { get; set; } = "WORKSHOP_WAREHOUSE";
     public string Status { get; set; } = "READY_FOR_PICKUP";
     public DateTimeOffset CreatedAt { get; set; }
+    public Guid? DispatchRequestId { get; set; }
+    public string? DispatcherNpcId { get; set; }
+    public string? CarrierNpcId { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
 }
 
 internal sealed record EdenCargoBatchSnapshot(
     Guid Id, Guid RequestId, string Resource, int Quantity, string Source,
-    string Destination, string Status, DateTimeOffset CreatedAt);
+    string Destination, string Status, DateTimeOffset CreatedAt,\n    string? DispatcherNpcId, string? CarrierNpcId, DateTimeOffset? AssignedAt);
 
 internal sealed record EdenLogisticsSnapshot(
     string QuarryOperatorNpcId,
@@ -39,11 +43,11 @@ internal sealed record EdenLogisticsSnapshot(
     string NextLogisticsStep,
     IReadOnlyList<EdenCargoBatchSnapshot> CargoBatches);
 
-internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);
+internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);\ninternal sealed record EdenCargoDispatchRequest(Guid RequestId, Guid CargoBatchId);
 
 internal static class NewEdenLogistics
 {
-    internal const string RomanNpcId = NewEdenNpcRegistry.RomanId;
+    internal const string RomanNpcId = NewEdenNpcRegistry.RomanId;\n    internal const string DispatcherNpcId = NewEdenNpcRegistry.MiraId;\n    internal const string CarrierNpcId = NewEdenNpcRegistry.BackgroundCarrierId;
     private const int IntervalMinutes = 30;
     private const int MorningStart = 8 * 60;
     private const int BreakStart = 12 * 60;
@@ -110,6 +114,40 @@ internal static class NewEdenLogistics
         return (ToSnapshot(batch), null);
     }
 
+    internal static (EdenCargoBatchSnapshot? Batch, string? Error) DispatchCargo(
+        EdenLogisticsState logistics, EdenCargoDispatchRequest request, DateTimeOffset now)
+    {
+        if (request.RequestId == Guid.Empty || request.CargoBatchId == Guid.Empty)
+            return (null, "invalid-dispatch-request");
+
+        EdenCargoBatch? batch = logistics.CargoBatches.FirstOrDefault(x => x.Id == request.CargoBatchId);
+        if (batch is null)
+            return (null, "cargo-not-found");
+
+        if (batch.DispatchRequestId == request.RequestId)
+            return (batch.DispatcherNpcId == DispatcherNpcId && batch.CarrierNpcId == CarrierNpcId
+                ? (ToSnapshot(batch), null) : (null, "idempotency-conflict"));
+
+        if (batch.DispatchRequestId is not null)
+            return (null, "cargo-already-assigned");
+
+        if (batch.Status != "READY_FOR_PICKUP")
+            return (null, "cargo-not-ready");
+
+        bool carrierBusy = logistics.CargoBatches.Any(x =>
+            x.Id != batch.Id && x.CarrierNpcId == CarrierNpcId
+            && x.Status is "ASSIGNED_TO_CARRIER" or "LOADED" or "IN_TRANSIT");
+        if (carrierBusy)
+            return (null, "carrier-busy");
+
+        batch.DispatchRequestId = request.RequestId;
+        batch.DispatcherNpcId = DispatcherNpcId;
+        batch.CarrierNpcId = CarrierNpcId;
+        batch.AssignedAt = now;
+        batch.Status = "ASSIGNED_TO_CARRIER";
+        return (ToSnapshot(batch), null);
+    }
+
     internal static EdenLogisticsSnapshot Snapshot(EdenDistrict district, EdenLogisticsState logistics,
         DateTimeOffset now)
     {
@@ -131,5 +169,5 @@ internal static class NewEdenLogistics
 
     private static EdenCargoBatchSnapshot ToSnapshot(EdenCargoBatch batch) => new(
         batch.Id, batch.RequestId, batch.Resource, batch.Quantity, batch.Source,
-        batch.Destination, batch.Status, batch.CreatedAt);
+        batch.Destination, batch.Status, batch.CreatedAt, batch.DispatcherNpcId, batch.CarrierNpcId, batch.AssignedAt);
 }
