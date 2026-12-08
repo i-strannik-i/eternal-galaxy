@@ -167,6 +167,23 @@ app.MapPost("/characters/{id:guid}/new-eden/logistics/cargo", (Guid id,
         _ => Results.Conflict(new { error })
     };
 });
+app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
+    EdenCargoDispatchRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+
+    var (batch, error) = store.DispatchEdenCargo(owner, id, request, now);
+    if (batch is not null)
+        return Results.Ok(new { batch });
+    return error switch
+    {
+        "character-not-found" or "cargo-not-found" => Results.NotFound(new { error }),
+        "invalid-dispatch-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
 ColonyChat.Map(app, Bearer);
 
 app.Run();
