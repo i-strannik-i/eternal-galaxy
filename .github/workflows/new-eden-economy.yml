@@ -1,0 +1,23 @@
+name: New Eden economy validation
+
+on:
+  push:
+    branches:
+      - codex/new-eden-economy-mvp-finish
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server-and-economy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build server
+        run: dotnet build Server/EternalGalaxy.Server.csproj --configuration Release
+      - name: Run economy tests
+        run: dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj --configuration Release --logger "console;verbosity=normal"
