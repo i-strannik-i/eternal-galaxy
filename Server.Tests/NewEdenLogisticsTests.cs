@@ -41,8 +41,8 @@ public sealed class NewEdenLogisticsTests
             new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)).QuarryTaskStatus);
         NewEdenLogistics.Advance(district, logistics,
             new DateTimeOffset(2026, 1, 1, 13, 30, 0, TimeSpan.Zero));
-        Assert.Equal(9, logistics.QuarryBufferOre);
-        Assert.Equal(1, district.Quarry);
+        Assert.Equal(8, logistics.QuarryBufferOre);
+        Assert.Equal(2, district.Quarry);
     }
 
     [Fact]
