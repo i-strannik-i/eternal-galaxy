@@ -23,6 +23,7 @@ internal sealed class EdenCargoBatch
     public Guid CreatedByCharacterId { get; set; }
     public string Resource { get; set; } = "ORE";
     public int Quantity { get; set; }
+    public int TransferredToWorkshop { get; set; }
     public string Source { get; set; } = "NEW_EDEN_QUARRY_BUFFER";
     public string Destination { get; set; } = "WORKSHOP_WAREHOUSE";
     public string Status { get; set; } = "READY_FOR_PICKUP";
@@ -228,12 +229,22 @@ internal static class NewEdenLogistics
 
         // Move accepted ore from the addressable warehouse into Lev's dedicated input buffer.
         int availableInput = Math.Max(0, EdenLogisticsState.WorkshopInputCapacity - district.WorkshopInputOre);
-        int eligibleWarehouseOre = logistics.CargoBatches
-            .Where(x => x.Status == "ACCEPTED" && x.AcceptedAt is { } accepted && now >= accepted.AddMinutes(1))
-            .Sum(x => x.Quantity);
+        EdenCargoBatch[] eligibleBatches = logistics.CargoBatches
+            .Where(x => x.Status == "ACCEPTED" && x.AcceptedAt is { } accepted
+                && now >= accepted.AddMinutes(1) && x.TransferredToWorkshop < x.Quantity)
+            .OrderBy(x => x.AcceptedAt).ThenBy(x => x.CreatedAt).ThenBy(x => x.Id).ToArray();
+        int eligibleWarehouseOre = eligibleBatches.Sum(x => x.Quantity - x.TransferredToWorkshop);
         int transfer = Math.Min(Math.Min(availableInput, logistics.WorkshopWarehouseOre), eligibleWarehouseOre);
         if (transfer > 0)
         {
+            int remaining = transfer;
+            foreach (EdenCargoBatch batch in eligibleBatches)
+            {
+                int moved = Math.Min(remaining, batch.Quantity - batch.TransferredToWorkshop);
+                batch.TransferredToWorkshop += moved;
+                remaining -= moved;
+                if (remaining == 0) break;
+            }
             logistics.WorkshopWarehouseOre -= transfer;
             district.WorkshopInputOre += transfer;
             district.WorkshopInputInitialized = true;
