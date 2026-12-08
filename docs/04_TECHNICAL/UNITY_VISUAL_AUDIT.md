@@ -136,3 +136,22 @@ These checks require the Unity Editor/build environment and target devices. A su
 - Собрали Android APK 5,018. В BlueStacks App Player 4 проверили запуск новой версии, переход в игру без сервера и высадку в ночной колонии.
 
 Следующий визуальный проход — материалы грунта и зданий, силуэты деревьев и детализация берегов. Частоту кадров, память и нагрев ещё нужно измерить на физическом Android.
+
+## 5. P0 visual development — follow-up pass
+
+**Commit:** `3d40040cf93dba8defbc1b5c9df745195b3e3abf` (plus the preceding riverbank commit in the same PR).
+
+Added to the existing runtime landscape path:
+
+- Two terrain-conforming riverbank transition meshes, with damp-soil and wet-grass vertex colours.
+- A batched native-shrub mesh with deterministic placement, varied low-poly crowns and colour variation. Placement filters avoid the immediate arrival route, settlement approach and the river's wet margin.
+- Both features reuse the existing landscape mesh/material path and do not add packages or alter the rendering pipeline.
+
+### Source-level checks
+- Both build methods are called from the existing landscape construction sequence.
+- Shrub placement stays within the current terrain mesh's horizontal bounds.
+- The combined shrub mesh remains below the default 16-bit mesh vertex-index limit at the configured maximum cluster count.
+- Riverbank vertex heights use the same triangle interpolation as the visible terrain mesh.
+
+### Still pending
+No Unity Editor or command-line Unity compilation has been run. No Play Mode inspection, screenshots, Android build, physical-device test, frame-time/GPU/memory/thermal profiling or visual sign-off has been performed. These additions are source changes, not yet verified in a running build.
