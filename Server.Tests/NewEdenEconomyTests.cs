@@ -139,6 +139,44 @@ public sealed class NewEdenEconomyTests
     }
 
     [Fact]
+    public async Task AccountStore_ConcurrentBuyersCannotBothSpendTheSameMarketQuote()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-market-race-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid accountA = Guid.NewGuid();
+            Guid accountB = Guid.NewGuid();
+            var characterA = store.Create(accountA, new CharacterDraft("PilotA", false, 0, 0, 0)).Result!;
+            var characterB = store.Create(accountB, new CharacterDraft("PilotB", false, 0, 0, 0)).Result!;
+            var stateA = store.Eden(accountA, characterA.Id, Morning).State!;
+            var stateB = store.Eden(accountB, characterB.Id, Morning).State!;
+            Assert.Equal(stateA.BuyOre, stateB.BuyOre);
+
+            var results = await Task.WhenAll(
+                Task.Run(() => store.Eden(accountA, characterA.Id, Morning,
+                    new EdenOrder("market", "buy-ore", stateA.Revision, stateA.BuyOre))),
+                Task.Run(() => store.Eden(accountB, characterB.Id, Morning,
+                    new EdenOrder("market", "buy-ore", stateB.Revision, stateB.BuyOre))));
+
+            Assert.Single(results.Where(x => x.Error is null));
+            Assert.Single(results.Where(x => x.Error == "quote-changed"));
+            var afterA = store.Eden(accountA, characterA.Id, Morning).State!;
+            var afterB = store.Eden(accountB, characterB.Id, Morning).State!;
+            Assert.Equal(11, afterA.OreStock);
+            Assert.Equal(261, afterA.Treasury);
+            Assert.Equal(afterA.OreStock, afterB.OreStock);
+            Assert.Equal(afterA.Treasury, afterB.Treasury);
+            Assert.Equal(1, afterA.Ore + afterB.Ore);
+            Assert.Equal(29, afterA.Credits + afterB.Credits);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Workshop_ProducesOneBatchAtShiftStart_WhenStaffedAndSupplied()
     {
         var district = new EdenDistrict { OreStock = 4, AlloyStock = 6 };
