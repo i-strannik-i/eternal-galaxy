@@ -22,7 +22,10 @@ public sealed class NewEdenApiIntegrationTests
                 builder.UseSetting("Storage:Path", path);
                 builder.UseSetting("Auth:Mode", "nickname");
             });
-            using var client = factory.CreateClient();
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
 
             using var registration = await client.PostAsJsonAsync("/auth/alpha/register", new
             {
