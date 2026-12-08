@@ -357,6 +357,54 @@ namespace EternalGalaxy
             AddLandscapeMesh(tree, mesh, Color.white);
         }
 
+        private void AddBroadleafCrown(Transform tree, float height, float turn)
+        {
+            // One combined low-poly canopy mesh: several overlapping lobes create a broad,
+            // irregular deciduous silhouette without spawning per-leaf GameObjects.
+            var vertices = new List<Vector3>(5 * 6);
+            var colors = new List<Color>(5 * 6);
+            var triangles = new List<int>(5 * 24);
+            Color deep = new Color32(42, 75, 58, 255);
+            Color mid = new Color32(78, 112, 73, 255);
+            Color light = new Color32(126, 145, 86, 255);
+            int lobes = 4 + Mathf.Abs(Mathf.RoundToInt(turn)) % 2;
+            for (int lobe = 0; lobe < lobes; lobe++)
+            {
+                float angle = turn * Mathf.Deg2Rad + lobe * Mathf.PI * 2f / lobes;
+                float spread = height * (0.12f + 0.035f * Mathf.Sin(lobe * 2.1f + turn));
+                Vector3 center = new Vector3(Mathf.Cos(angle) * spread, height * (0.67f + 0.055f * (lobe % 2)),
+                    Mathf.Sin(angle) * spread);
+                float radius = height * (0.19f + 0.025f * Mathf.Sin(turn * 0.07f + lobe));
+                float vertical = radius * (0.82f + 0.12f * Mathf.Cos(lobe * 1.7f));
+                int first = vertices.Count;
+                vertices.Add(center + Vector3.up * vertical);
+                vertices.Add(center - Vector3.up * vertical * 0.82f);
+                vertices.Add(center + Vector3.right * radius);
+                vertices.Add(center - Vector3.right * radius);
+                vertices.Add(center + Vector3.forward * radius * 0.92f);
+                vertices.Add(center - Vector3.forward * radius * 0.92f);
+                Color crown = Color.Lerp(mid, light, 0.25f + 0.25f * Mathf.Sin(lobe * 1.9f + turn));
+                colors.Add(crown);
+                colors.Add(deep);
+                colors.Add(mid);
+                colors.Add(deep);
+                colors.Add(Color.Lerp(mid, light, 0.55f));
+                colors.Add(deep);
+                int[] faces = {
+                    0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2,
+                    1, 4, 2, 1, 3, 4, 1, 5, 3, 1, 2, 5
+                };
+                for (int i = 0; i < faces.Length; i++)
+                    triangles.Add(first + faces[i]);
+            }
+            var mesh = new Mesh { name = "New Eden broadleaf canopy" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            MeshRenderer renderer = AddLandscapeMesh(tree, mesh, Color.white);
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+        }
+
         private void BuildPool(Transform parent, Vector3 center)
         {
             const int segments = 40;
