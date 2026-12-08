@@ -101,6 +101,7 @@ namespace EternalGalaxy
 
             BuildGroundCover(outpost);
             BuildGranite(outpost);
+            BuildShrubLayer(outpost);
             var rng = new System.Random(43);
             for (int i = 0; i < 36; i++)
             {
@@ -179,6 +180,71 @@ namespace EternalGalaxy
             mesh.SetTriangles(indices, 0);
             MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
             grass.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private void BuildShrubLayer(Transform parent)
+        {
+            const int clusters = 240;
+            var vertices = new List<Vector3>(clusters * 3 * 6);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(clusters * 3 * 8 * 3);
+            var rng = new System.Random(9147);
+            Color deep = new Color32(48, 75, 57, 255);
+            Color leaf = new Color32(91, 119, 72, 255);
+            Color sunlit = new Color32(139, 145, 83, 255);
+
+            for (int i = 0; i < clusters; i++)
+            {
+                float x = rng.Next(-510, 510) * 0.1f;
+                float z = rng.Next(-760, 760) * 0.1f;
+                if (Mathf.Abs(x) < 5.2f && z > -17f && z < 28f)
+                    continue;
+                if (Mathf.Abs(x) < 19f && z > 8f && z < 30f)
+                    continue;
+                if (x > 28f && DistanceFromRiverBank(x, z) < 5.8f)
+                    continue;
+                if (Mathf.PerlinNoise(x * 0.052f + 32f, z * 0.052f + 71f) < 0.34f)
+                    continue;
+
+                float ground = GroundHeight(x, z);
+                float size = rng.Next(45, 105) * 0.01f;
+                int lobes = 2 + rng.Next(3);
+                for (int lobe = 0; lobe < lobes; lobe++)
+                {
+                    float angle = rng.Next(360) * Mathf.Deg2Rad;
+                    float radius = size * rng.Next(18, 46) * 0.01f;
+                    Vector3 center = new Vector3(x + Mathf.Cos(angle) * radius, ground,
+                        z + Mathf.Sin(angle) * radius);
+                    float width = size * rng.Next(48, 78) * 0.01f;
+                    float height = size * rng.Next(55, 105) * 0.01f;
+                    int first = vertices.Count;
+                    vertices.Add(center + Vector3.up * height);
+                    vertices.Add(center + Vector3.right * width);
+                    vertices.Add(center - Vector3.right * width * 0.72f + Vector3.up * height * 0.28f);
+                    vertices.Add(center + Vector3.forward * width);
+                    vertices.Add(center - Vector3.forward * width * 0.78f + Vector3.up * height * 0.25f);
+                    vertices.Add(center);
+                    Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
+                    Color crown = Color.Lerp(leaf, sunlit, rng.Next(100) * 0.01f);
+                    colors.Add(crown);
+                    colors.Add(shade);
+                    colors.Add(shade);
+                    colors.Add(Color.Lerp(shade, crown, 0.65f));
+                    colors.Add(shade);
+                    colors.Add(deep);
+                    int[] faces = { 0, 1, 3, 0, 3, 2, 0, 2, 4, 0, 4, 1, 1, 5, 3, 3, 5, 2, 2, 5, 4, 4, 5, 1 };
+                    for (int face = 0; face < faces.Length; face++)
+                        triangles.Add(first + faces[face]);
+                }
+            }
+
+            var mesh = new Mesh { name = "New Eden native shrub clusters" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void BuildGranite(Transform parent)
