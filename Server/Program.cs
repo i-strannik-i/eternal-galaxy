@@ -139,12 +139,12 @@ app.MapPost("/auth/yandex/finish", (FinishLogin intent, YandexLogin login, Accou
     var result = login.Finish(intent.State, intent.PollSecret, store, DateTimeOffset.UtcNow);
     return result.Session is { } session ? Results.Ok(session) : Results.StatusCode(result.Status);
 });
-app.MapPost("/auth/logout", (HttpContext context, AccountStore store) =>
+app.MapPost("/auth/logout", (LogoutRequest request, HttpContext context, AccountStore store) =>
 {
     string? token = Bearer(context);
     if (store.Authenticate(token, DateTimeOffset.UtcNow) is null)
         return Results.Unauthorized();
-    store.Revoke(token!);
+    store.Revoke(token!, request.RefreshToken);
     return Results.NoContent();
 });
 app.MapGet("/characters", (HttpContext context, AccountStore store) =>
@@ -201,6 +201,7 @@ static string? Bearer(HttpContext context)
 }
 
 internal sealed record FinishLogin(string? State, string? PollSecret);
+internal sealed record LogoutRequest(string? RefreshToken);
 
 public partial class Program { }
 
