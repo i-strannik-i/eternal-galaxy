@@ -17,6 +17,7 @@ namespace EternalGalaxy
         private float phase;
         private float strideBlend;
         private float speechBlend;
+        private float workBlend;
         private float headYaw;
         private float turnBank;
 
@@ -81,13 +82,15 @@ namespace EternalGalaxy
         }
 
         public void Animate(float footHeight, float speed, float distance, float dt,
-            float look = 0f, float turn = 0f, bool speaking = false, float cycleLength = 3.45f)
+            float look = 0f, float turn = 0f, bool speaking = false, float cycleLength = 3.45f,
+            bool working = false)
         {
             clock += dt;
             phase = Mathf.Repeat(phase + distance * (2f * Mathf.PI / cycleLength), Mathf.PI * 2f);
             float blend = 1f - Mathf.Exp(-10f * dt);
             strideBlend = Mathf.Lerp(strideBlend, Mathf.Clamp01(speed), blend);
             speechBlend = Mathf.Lerp(speechBlend, speaking ? 1f : 0f, blend);
+            workBlend = Mathf.Lerp(workBlend, working ? 1f : 0f, blend);
             headYaw = Mathf.Lerp(headYaw, Mathf.Clamp(look, -42f, 42f), blend);
             turnBank = Mathf.Lerp(turnBank, Mathf.Clamp(turn * -0.022f, -5f, 5f), blend);
 
@@ -106,10 +109,13 @@ namespace EternalGalaxy
                 float swing = Mathf.Sin(step) * strideBlend;
                 float knee = Mathf.Max(0f, Mathf.Cos(step)) * strideBlend;
                 float gesture = i == 1 ? speechBlend * (0.5f + 0.5f * Mathf.Sin(clock * 4.1f)) : 0f;
+                float toolMotion = Mathf.Sin(clock * 5.2f + i * 0.8f) * workBlend;
                 thighs[i].Pose(Root, swing * 27f);
                 calves[i].Pose(Root, -knee * 38f);
-                arms[i].Pose(Root, -swing * 17f + gesture * 13f + breath);
-                forearms[i].Pose(Root, knee * 10f + gesture * 24f);
+                arms[i].Pose(Root, -swing * 17f + gesture * 13f + breath
+                    + workBlend * (i == 0 ? -31f : -20f), workBlend * (i == 0 ? -9f : 9f));
+                forearms[i].Pose(Root, knee * 10f + gesture * 24f
+                    + workBlend * (i == 0 ? -54f : -43f) + toolMotion * (i == 0 ? 8f : -6f));
             }
         }
 
