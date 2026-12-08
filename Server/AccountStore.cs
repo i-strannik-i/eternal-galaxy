@@ -188,6 +188,22 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (EdenCargoBatchSnapshot? Batch, string? Error) ReserveEdenCargo(
+        Guid account, Guid character, EdenCargoLoadRequest request, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+
+            var result = NewEdenLogistics.ReserveCargo(data.EdenLogistics, character, request, now);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
     // Advances the shared colony simulation independently of player API requests.
     internal void AdvanceWorld(DateTimeOffset now)
     {
