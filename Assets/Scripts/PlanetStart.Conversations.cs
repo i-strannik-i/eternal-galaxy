@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 namespace EternalGalaxy
@@ -27,6 +28,10 @@ namespace EternalGalaxy
             private float pace;
             private float wait = 3.5f;
             private bool toEnd = true;
+            private bool workshopRole;
+            private Vector3 workshopPosition;
+            private Vector3 breakPosition;
+            private string workshopStatus;
 
             public ResidentMotion(Transform anchor, ColonistAppearance model, float heading, Vector3 patrolOffset)
             {
@@ -39,6 +44,20 @@ namespace EternalGalaxy
                 model.Animate(anchor.position.y, 0f, 0f, 0f);
             }
 
+            public void SetWorkshopStations(Vector3 work, Vector3 rest)
+            {
+                workshopRole = true;
+                workshopPosition = work;
+                breakPosition = rest;
+            }
+
+            public void SetWorkshopStatus(string status)
+            {
+                if (status is "UNSTAFFED" or "OFF_SHIFT" or "BREAK" or "WAITING_FOR_ORE"
+                    or "OUTPUT_STORAGE_FULL" or "PRODUCING")
+                    workshopStatus = status;
+            }
+
             public void Tick(Transform player, bool speaking, float dt)
             {
                 Vector3 toPlayer = player != null ? player.position - anchor.position : Vector3.zero;
@@ -46,10 +65,35 @@ namespace EternalGalaxy
                 bool attentive = player != null && toPlayer.sqrMagnitude is > 0.01f and < 18f;
                 float targetYaw = attentive ? Facing(toPlayer) : homeYaw;
                 float distance = 0f;
-                // Client-side duty loop: visible movement only; authoritative work and inventory remain server concerns.
-                if (!attentive && !speaking && patrolOffset.sqrMagnitude > 0f && player != null)
+                // Lev follows the server's UTC workshop state. Other residents retain their local ambient duty loops.
+                bool serverDirected = workshopRole && !string.IsNullOrEmpty(workshopStatus);
+                if (!attentive && !speaking && player != null &&
+                    (serverDirected || patrolOffset.sqrMagnitude > 0f))
                 {
-                    if (wait > 0f)
+                    if (serverDirected)
+                    {
+                        Vector3 target = workshopStatus switch
+                        {
+                            "PRODUCING" or "WAITING_FOR_ORE" or "OUTPUT_STORAGE_FULL" => workshopPosition,
+                            "BREAK" => breakPosition,
+                            _ => home
+                        };
+                        Vector3 remaining = target - anchor.position;
+                        if (remaining.sqrMagnitude < 0.012f)
+                        {
+                            pace = 0f;
+                        }
+                        else
+                        {
+                            targetYaw = Facing(remaining);
+                            float speed = Mathf.Min(0.85f, remaining.magnitude * 2.4f);
+                            pace = Mathf.MoveTowards(pace, speed, 2.2f * dt);
+                            Vector3 last = anchor.position;
+                            anchor.position = Vector3.MoveTowards(last, target, pace * dt);
+                            distance = Vector3.Distance(last, anchor.position);
+                        }
+                    }
+                    else if (wait > 0f)
                         wait -= dt;
                     else
                     {
@@ -85,6 +129,24 @@ namespace EternalGalaxy
 
             private static float Facing(Vector3 direction) =>
                 Mathf.Atan2(-direction.x, -direction.z) * Mathf.Rad2Deg;
+        }
+
+        private IEnumerator WatchWorkshopSchedule()
+        {
+            while (walker != null && !string.IsNullOrEmpty(worldCharacterId) && ArrivalServer.SignedIn)
+            {
+                yield return ArrivalServer.Eden(worldCharacterId, null, (state, error) =>
+                {
+                    if (state == null || state.workshopLeadNpcId != "NPC-NE-002")
+                        return;
+                    foreach (var resident in residents)
+                    {
+                        if (resident.Key != null && resident.Key.name == "Лев")
+                            resident.Value.SetWorkshopStatus(state.workshopTaskStatus);
+                    }
+                });
+                yield return new WaitForSecondsRealtime(30f);
+            }
         }
 
         private void TickResidentsAndPortrait()
