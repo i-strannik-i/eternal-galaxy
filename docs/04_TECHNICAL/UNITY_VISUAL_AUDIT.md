@@ -456,4 +456,4 @@ This completes the starter-district economy loop, not the full planetary economy
 - Checked that the client DTO names match the server's camel-case JSON snapshot fields.
 - Checked that the market and refinery UI expose the new values and that the workshop counters remain server-authoritative.
 
-No .NET build, automated tests, API integration, production-save migration, Unity compilation, Play Mode or Android device test has been run for this change.
+GitHub Actions verified the server Release build on .NET 10 with 0 warnings and 0 errors, and all 10 focused economy tests passed (run `48069467174`, tested commit `f9eb36769f1df7dfe1de8b0d5649b4754c85fafd`). The suite includes an `AccountStore` JSON persistence/reload test. Live HTTP/API testing with two clients, production-save migration, Windows deployment, Unity compilation, Play Mode and Android device testing remain pending.
