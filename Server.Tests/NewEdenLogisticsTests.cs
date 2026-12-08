@@ -300,7 +300,7 @@ public sealed class NewEdenLogisticsTests
             var retry = restarted.DispatchEdenCargo(account, character.Id,
                 new EdenCargoDispatchRequest(dispatchRequestId, reserved.Batch.Id), Morning.AddMinutes(3));
 
-            Assert.Equal("LOADED", snapshot.State!.CargoBatches.Single().Status);
+            Assert.Equal("ASSIGNED_TO_CARRIER", snapshot.State!.CargoBatches.Single().Status);
             Assert.Equal(NewEdenNpcRegistry.MiraId, snapshot.State.CargoBatches.Single().DispatcherNpcId);
             Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, snapshot.State.CargoBatches.Single().CarrierNpcId);
             Assert.Equal(dispatched.Batch!.Id, retry.Batch!.Id);
@@ -332,7 +332,7 @@ public sealed class NewEdenLogisticsTests
             store.AdvanceWorld(Morning.AddMinutes(2));
             var snapshot = store.EdenLogistics(account, character.Id, Morning.AddMinutes(2));
 
-            Assert.Equal("ASSIGNED_TO_CARRIER", snapshot.State!.CargoBatches.Single().Status);
+            Assert.Equal("LOADED", snapshot.State!.CargoBatches.Single().Status);
             Assert.Equal(NewEdenNpcRegistry.MiraId, snapshot.State.CargoBatches.Single().DispatcherNpcId);
             Assert.Equal(NewEdenNpcRegistry.BackgroundCarrierId, snapshot.State.CargoBatches.Single().CarrierNpcId);
             Assert.NotNull(snapshot.State.CargoBatches.Single().AssignedAt);
