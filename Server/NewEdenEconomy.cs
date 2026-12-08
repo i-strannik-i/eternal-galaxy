@@ -77,7 +77,10 @@ internal static class NewEdenEconomy
         // Catch-up is bounded by real input stock and available output capacity.
         long workshopTick = minute / 30;
         if (district.WorkshopTick == 0)
+        {
             district.WorkshopTick = workshopTick;
+            changed = true;
+        }
         else if (workshopTick > district.WorkshopTick)
         {
             long elapsed = workshopTick - district.WorkshopTick;
