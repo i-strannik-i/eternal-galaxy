@@ -27,13 +27,20 @@ internal sealed class EdenDistrict
     public int WorkshopWorkersAssigned { get; set; } = 1;
     public bool WorkshopWorkstationOperational { get; set; } = true;
     public string WorkshopTask { get; set; } = "alloy-smelting";
+    public string WorkshopEmployeeNpcId { get; set; } = "NPC-NE-002";
+    public string WorkshopEmployeeName { get; set; } = "Лев";
+    public string WorkshopEmployeeProfession { get; set; } = "Мастер";
+    public int WorkshopEmployeeSkillLevel { get; set; } = 1;
+    public bool WorkshopEmployeeActive { get; set; } = true;
 }
 
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
     int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
     long WorkshopJobsCompleted, long WorkshopOreConsumed, int WorkshopWorkersAssigned,
-    bool WorkshopWorkstationOperational, string WorkshopTask, bool WorkshopShiftActive);
+    bool WorkshopWorkstationOperational, string WorkshopTask, bool WorkshopShiftActive,
+    string WorkshopEmployeeNpcId, string WorkshopEmployeeName, string WorkshopEmployeeProfession,
+    int WorkshopEmployeeSkillLevel, bool WorkshopEmployeeActive);
 
 internal static class NewEdenEconomy
 {
@@ -91,6 +98,9 @@ internal static class NewEdenEconomy
             long elapsedShiftSlots = CountShiftSlotsThrough(workshopTick) -
                 CountShiftSlotsThrough(district.WorkshopTick);
             bool canRun = district.WorkshopWorkersAssigned > 0 &&
+                district.WorkshopEmployeeActive &&
+                string.Equals(district.WorkshopEmployeeNpcId, "NPC-NE-002", StringComparison.Ordinal) &&
+                district.WorkshopEmployeeSkillLevel > 0 &&
                 district.WorkshopWorkstationOperational &&
                 string.Equals(district.WorkshopTask, "alloy-smelting", StringComparison.Ordinal);
             long scheduledJobs = canRun ? elapsedShiftSlots : 0;
@@ -139,7 +149,10 @@ internal static class NewEdenEconomy
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
             PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed,
             Math.Max(0, district.WorkshopWorkersAssigned), district.WorkshopWorkstationOperational,
-            district.WorkshopTask ?? "unassigned", IsWorkshopShiftActive(now));
+            district.WorkshopTask ?? "unassigned", IsWorkshopShiftActive(now),
+            district.WorkshopEmployeeNpcId ?? "unassigned", district.WorkshopEmployeeName ?? "Не назначен",
+            district.WorkshopEmployeeProfession ?? "Не указана", Math.Max(0, district.WorkshopEmployeeSkillLevel),
+            district.WorkshopEmployeeActive);
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)

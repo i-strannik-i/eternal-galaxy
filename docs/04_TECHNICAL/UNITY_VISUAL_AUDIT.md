@@ -404,3 +404,29 @@ Extended the shared-district workshop from an unconditional 30-minute production
 This remains a single shared district workshop prototype. It does not yet bind a named resident to a persisted employee record, calculate attendance or wages, model skills/quality, consume maintenance parts, or use procurement/contracts/logistics. It is not a continuous background worker.
 
 No .NET build, automated tests, API integration, concurrency load test or save migration test has been run. Runtime status and client UI presentation remain unverified.
+
+
+## 17. P1 server economy — bind workshop operator to canonical resident NPC
+
+**Branch:** `codex/new-eden-p1-workshop-employee`
+
+Bound the prototype workshop operator to the existing New Eden resident registry entry:
+
+- The workshop employee uses canonical NPC ID `NPC-NE-002` (Lev), matching the existing starting roster and the resident already placed beside the workshop in the Unity settlement.
+- Persisted district state now records employee NPC ID, display name, profession, skill level and active status. Additive defaults allow older JSON district records to deserialize without a manual migration.
+- Production now requires the canonical employee assignment, active employee status and a positive skill level in addition to the existing worker-count, workstation, task, shift, ore and alloy-capacity gates.
+- The economy snapshot additively exposes employee identity and employment metadata so a later client UI can display the actual operator rather than an anonymous worker count.
+
+### Scope boundary
+
+The server employee record is now linked to the canonical NPC identity, but the client resident's visual routine is not yet synchronized to server attendance. No payroll, fatigue, illness, leave, absences, skill-based throughput or product quality is simulated. Skill level is currently a validated eligibility attribute, not a production multiplier. The workshop still writes to shared district stock rather than an employee-owned inventory.
+
+### Source-level checks
+
+- Confirmed `NPC-NE-002` is the canonical Lev entry in the starting NPC roster.
+- Confirmed the Unity settlement already instantiates Lev beside the workshop; no duplicate resident was added.
+- Confirmed the production gate requires the canonical employee ID, active status, positive skill, assigned worker, operational workstation and expected task.
+- Confirmed the new district properties and snapshot fields are additive and retain defaults for older JSON saves.
+- Confirmed the employee identity fields are exposed through the economy snapshot.
+
+No .NET build, automated tests, live API integration, save migration test, Unity compilation or runtime synchronization test has been run.
