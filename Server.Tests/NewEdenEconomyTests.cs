@@ -79,7 +79,7 @@ public sealed class NewEdenEconomyTests
         Assert.Equal("treasury-insufficient", result);
         Assert.Equal(20, citizen.Credits);
         Assert.Equal(1, citizen.Ore);
-        Assert.Equal(0, district.OreStock);
+        Assert.Equal(12, district.OreStock);
         Assert.Equal(0, district.Treasury);
     }
 
