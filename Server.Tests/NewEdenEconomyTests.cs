@@ -74,7 +74,8 @@ public sealed class NewEdenEconomyTests
     {
         var district = new EdenDistrict { Treasury = 0, TreasuryInitialized = true };
         var citizen = new EdenCitizen { Credits = 20, Ore = 1 };
-        var result = NewEdenEconomy.Apply(district, citizen, new EdenOrder("market", "sell-ore", Price: 6));
+        int quotedPrice = NewEdenEconomy.Snapshot(district, citizen, Morning).SellOre;
+        var result = NewEdenEconomy.Apply(district, citizen, new EdenOrder("market", "sell-ore", Price: quotedPrice));
         Assert.Equal("treasury-insufficient", result);
         Assert.Equal(20, citizen.Credits);
         Assert.Equal(1, citizen.Ore);
