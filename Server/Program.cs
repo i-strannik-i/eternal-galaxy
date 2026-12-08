@@ -74,6 +74,35 @@ app.MapGet("/health", (YandexLogin login) => Results.Ok(new
 {
     status = "ok", authMode, yandexConfigured = !nicknameMode && login.Configured
 }));
+app.MapPost("/auth/register", (AccountRegistration entry, AccountStore store) =>
+{
+    var result = store.RegisterAccount(entry, DateTimeOffset.UtcNow);
+    if (result.Session is { } session)
+        return Results.Ok(session);
+    return Results.Json(new { error = result.Error },
+        statusCode: result.Error == "login-in-use" ? 409 : 400);
+}).RequireRateLimiting("start-login");
+app.MapPost("/auth/login", (AccountLogin entry, AccountStore store) =>
+{
+    var result = store.LoginAccount(entry, DateTimeOffset.UtcNow);
+    return result.Session is { } session
+        ? Results.Ok(session)
+        : Results.Json(new { error = "invalid-credentials" }, statusCode: 401);
+}).RequireRateLimiting("start-login");
+app.MapPost("/auth/refresh", (RefreshSessionRequest entry, AccountStore store) =>
+{
+    var result = store.RefreshAccountSession(entry.RefreshToken, DateTimeOffset.UtcNow);
+    return result.Session is { } session
+        ? Results.Ok(session)
+        : Results.Unauthorized();
+}).RequireRateLimiting("start-login");
+app.MapPost("/auth/logout-all", (HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    store.RevokeAllSessions(owner);
+    return Results.NoContent();
+});
 app.MapPost("/auth/alpha/register", (AlphaRegistration entry, AccountStore store) =>
 {
     if (!nicknameMode)
