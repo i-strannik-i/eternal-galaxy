@@ -21,11 +21,15 @@ internal sealed class EdenDistrict
     public long QuarryTick { get; set; }
     public long MarketTick { get; set; }
     public long Treasury { get; set; }
+    public long WorkshopTick { get; set; }
+    public long WorkshopJobsCompleted { get; set; }
+    public long WorkshopOreConsumed { get; set; }
 }
 
 internal sealed record EdenSnapshot(long Revision, long Credits, bool Permit, int Ore, int Alloy,
     int RemainingQuota, int Quarry, int OreStock, int AlloyStock, int BuyOre, int SellOre,
-    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy);
+    int BuyAlloy, int SellAlloy, int PermitFee, int RefineryFee, int SalesLevy,
+    long WorkshopJobsCompleted, long WorkshopOreConsumed);
 
 internal static class NewEdenEconomy
 {
@@ -38,19 +42,22 @@ internal static class NewEdenEconomy
     private const int SalesLevy = 1;
     private const int CargoLimit = 99;
 
-    internal static void Advance(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
+    internal static bool Advance(EdenDistrict district, EdenCitizen citizen, DateTimeOffset now)
     {
+        bool changed = false;
         int day = DateOnly.FromDateTime(now.UtcDateTime).DayNumber;
         if (day > citizen.MiningDay)
         {
             citizen.MiningDay = day;
             citizen.MinedToday = 0;
+            changed = true;
         }
 
         long minute = now.ToUnixTimeSeconds() / 60;
         long quarryTick = minute / 5;
         if (district.QuarryTick > 0 && quarryTick > district.QuarryTick)
             district.Quarry = (int)Math.Min(QuarryCapacity, district.Quarry + quarryTick - district.QuarryTick);
+        if (district.QuarryTick != Math.Max(district.QuarryTick, quarryTick)) changed = true;
         district.QuarryTick = Math.Max(district.QuarryTick, quarryTick);
 
         long marketTick = minute / 10;
@@ -60,7 +67,32 @@ internal static class NewEdenEconomy
             district.OreStock = (int)Math.Max(0, district.OreStock - elapsed);
             district.AlloyStock = (int)Math.Max(0, district.AlloyStock - elapsed);
         }
+        if (district.MarketTick != Math.Max(district.MarketTick, marketTick)) changed = true;
         district.MarketTick = Math.Max(district.MarketTick, marketTick);
+
+        // The NPC workshop runs one scheduled batch per 30-minute world interval.
+        // Catch-up is bounded by real input stock and available output capacity.
+        long workshopTick = minute / 30;
+        if (district.WorkshopTick == 0)
+            district.WorkshopTick = workshopTick;
+        else if (workshopTick > district.WorkshopTick)
+        {
+            long elapsed = workshopTick - district.WorkshopTick;
+            long possible = Math.Min(elapsed, Math.Min(district.OreStock / 2,
+                AlloyCapacity - district.AlloyStock));
+            if (possible > 0)
+            {
+                int batches = (int)possible;
+                district.OreStock -= batches * 2;
+                district.AlloyStock += batches;
+                district.WorkshopJobsCompleted += batches;
+                district.WorkshopOreConsumed += batches * 2L;
+                changed = true;
+            }
+            district.WorkshopTick = workshopTick;
+            changed = true;
+        }
+        return changed;
     }
 
     internal static EdenSnapshot Snapshot(EdenDistrict district, EdenCitizen citizen)
@@ -70,7 +102,7 @@ internal static class NewEdenEconomy
         return new(citizen.Revision, citizen.Credits, citizen.Permit, citizen.Ore, citizen.Alloy,
             Math.Max(0, DailyQuota - citizen.MinedToday), district.Quarry, district.OreStock, district.AlloyStock,
             saleOre + 4, saleOre - SalesLevy, saleAlloy + 5, saleAlloy - SalesLevy,
-            PermitFee, RefineryFee, SalesLevy);
+            PermitFee, RefineryFee, SalesLevy, district.WorkshopJobsCompleted, district.WorkshopOreConsumed);
     }
 
     internal static string? Apply(EdenDistrict district, EdenCitizen citizen, EdenOrder order)
