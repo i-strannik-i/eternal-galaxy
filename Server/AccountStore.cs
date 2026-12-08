@@ -35,7 +35,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string ReservedName = "СТРАННИК";
     private const int PasswordIterations = 310_000;
-    private static readonly Regex LoginPattern = new(@"\\A[A-Za-z0-9_]{3,24}\\z",
+    private static readonly Regex LoginPattern = new(@"\A[A-Za-z0-9_]{3,24}\z",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly TimeSpan AccessLifetime = TimeSpan.FromMinutes(20);
     private static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
