@@ -167,7 +167,7 @@ public sealed class NewEdenLogisticsTests
             Guid account = Guid.NewGuid();
             var character = store.Create(account, new CharacterDraft("CargoPilot", false, 0, 0, 0)).Result!;
             store.AdvanceWorld(Morning);
-            store.AdvanceWorld(Morning.AddHours(1));
+            store.AdvanceWorld(Morning);
 
             // Set up a known buffer through the persisted JSON using the same store schema.
             var json = File.ReadAllText(path);
