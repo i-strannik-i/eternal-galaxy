@@ -68,7 +68,7 @@ internal static class NewEdenLogistics
             || minute >= AfternoonStart && minute < ShiftEnd
             ? logistics.QuarryBufferOre >= EdenLogisticsState.QuarryBufferCapacity
                 ? "BUFFER_FULL"
-                : district.Quarry > 0 ? "MINING" : "DEPOSIT_DEPLETED"
+                : district.Quarry > 0 ? "MINING" : "QUARRY_EMPTY"
             : minute >= BreakStart && minute < AfternoonStart ? "BREAK" : "OFF_SHIFT";
 
         return new EdenLogisticsSnapshot(
