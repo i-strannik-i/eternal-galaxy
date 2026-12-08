@@ -76,8 +76,23 @@ namespace EternalGalaxy
                 float z = row * stride + TerrainStartZ;
                 float y = GroundHeight(x, z);
                 points[index] = new Vector3(x, y, z);
-                float patch = Mathf.SmoothStep(0f, 1f, Mathf.PerlinNoise(x * 0.065f + 89, z * 0.065f + 46));
-                colors[index] = Color.Lerp(Color.Lerp(soil, moss, patch), shale, Mathf.InverseLerp(2f, 17f, y));
+                float broadPatch = Mathf.PerlinNoise(x * 0.031f + 89f, z * 0.031f + 46f);
+                float finePatch = Mathf.PerlinNoise(x * 0.112f + 17f, z * 0.112f + 63f);
+                float patch = Mathf.SmoothStep(0f, 1f, broadPatch * 0.68f + finePatch * 0.32f);
+                Color groundTone = Color.Lerp(Color.Lerp(soil, moss, patch), shale,
+                    Mathf.InverseLerp(7f, 29f, y) * 0.72f);
+
+                // Expose mineral bedrock on steep slopes and higher ridgelines without changing terrain geometry.
+                float slopeX = (GroundHeight(x + stride, z) - GroundHeight(x - stride, z)) / (2f * stride);
+                float slopeZ = (GroundHeight(x, z + stride) - GroundHeight(x, z - stride)) / (2f * stride);
+                float slope = Mathf.Sqrt(slopeX * slopeX + slopeZ * slopeZ);
+                float rockExposure = Mathf.Clamp01(Mathf.InverseLerp(0.24f, 0.82f, slope) * 0.78f
+                    + Mathf.InverseLerp(23f, 43f, y) * 0.38f);
+                Color mineral = Color.Lerp(shale, new Color32(151, 145, 128, 255),
+                    Mathf.SmoothStep(0f, 1f, finePatch));
+                groundTone = Color.Lerp(groundTone, mineral, rockExposure * 0.82f);
+                colors[index] = groundTone;
+
                 if (x > 28f)
                 {
                     float moisture = 1f - Mathf.SmoothStep(0f, 1f, (DistanceFromRiverBank(x, z) + 0.6f) / 3.1f);
