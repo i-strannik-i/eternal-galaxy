@@ -269,13 +269,15 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
-    internal void Revoke(string token)
+    internal void Revoke(string token, string? refreshToken = null)
     {
         lock (gate)
         {
             var data = Read();
-            if (data.Sessions.Remove(Tokens.Hash(token)))
-                Write(data);
+            bool changed = data.Sessions.Remove(Tokens.Hash(token));
+            if (refreshToken is { Length: 43 })
+                changed |= data.RefreshSessions.Remove(Tokens.Hash(refreshToken));
+            if (changed) Write(data);
         }
     }
 
