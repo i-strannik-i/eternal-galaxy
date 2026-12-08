@@ -261,3 +261,24 @@ Updated `Assets/Resources/Colony/NewEdenRiver.shader` while retaining the existi
 
 ### Not verified
 No Unity shader compilation, Play Mode inspection, rendered screenshot comparison, Android build, physical-device test or GPU/frame-time/memory/thermal profiling has been run for this pass. The foam edge placement, highlight intensity, visual stability under rain/night lighting and target-device shader support still require Unity runtime validation.
+
+
+## 11. P0 visual development — habitat and workshop architectural detailing
+
+**Commit:** `d4b07c9aaebb1d3e9bb9cb5c963b4a48eca76749`
+
+Updated `Assets/Scripts/PlanetStart.Architecture.cs` with a focused detail pass on two existing facilities:
+
+- Habitat: added a layered frame around the panoramic facade glazing, three vertical ceramic facade fins and restrained illuminated inset accents. Existing window mullions, entrance, roof and solar array remain intact.
+- Workshop: added three roof ventilation housings with grille slats and a visible side service marker to make the building read more clearly as an operational industrial facility.
+- All details reuse the existing `Panel` / `Part` surface path and established Alloy, Ceramic, Frame and Safety palette. No new shader, texture, package or material binding was introduced.
+- Existing building roots, interaction anchors, collision setup and facility naming were not changed.
+
+### Source-level checks
+- Confirmed both detail groups are inside their intended `BuildHabitat` and `BuildWorkshop` methods.
+- Confirmed the additions use existing helper methods and existing palette colours.
+- Confirmed insertion anchors retained the existing solar array, cargo props and facility signs.
+- Confirmed opening and closing brace counts match in the edited C# source.
+
+### Not verified
+Unity C# compilation, Play Mode visual inspection, lighting/shadow review, Android build, device testing and performance profiling have not been run. In particular, roof vent clearance, facade overlap from oblique camera angles, and additional primitive draw-call cost require runtime review.
