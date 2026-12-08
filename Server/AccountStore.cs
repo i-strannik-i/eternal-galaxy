@@ -152,9 +152,12 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "character-not-found");
 
             EdenCitizen citizen = data.EdenCitizens.TryGetValue(character, out var saved) ? saved : new();
-            NewEdenEconomy.Advance(data.EdenDistrict, citizen, now);
+            bool advanced = NewEdenEconomy.Advance(data.EdenDistrict, citizen, now);
             if (order is null)
+            {
+                if (advanced) Write(data);
                 return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), null);
+            }
             if (order.Revision != citizen.Revision)
                 return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), "state-changed");
 
@@ -165,6 +168,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 data.EdenCitizens[character] = citizen;
                 Write(data);
             }
+            else if (advanced)
+                Write(data);
             return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen), error);
         }
     }
