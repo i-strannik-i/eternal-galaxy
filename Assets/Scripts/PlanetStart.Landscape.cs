@@ -116,7 +116,7 @@ namespace EternalGalaxy
         }
 
         private MeshRenderer AddLandscapeMesh(Transform parent, Mesh mesh, Color tint,
-            Texture2D texture = null, float tiling = 0, float gloss = 0.04f)
+            Texture2D texture = null, float tiling = 0, float gloss = 0.04f, bool foliage = false)
         {
             if (!mesh.HasVertexAttribute(VertexAttribute.Normal))
                 mesh.RecalculateNormals();
@@ -125,7 +125,8 @@ namespace EternalGalaxy
             item.transform.SetParent(parent, false);
             item.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = item.AddComponent<MeshRenderer>();
-            ApplySurface(renderer, tint, texture, tiling, gloss, vertexTint: mesh.HasVertexAttribute(VertexAttribute.Color));
+            ApplySurface(renderer, tint, texture, tiling, gloss,
+                vertexTint: mesh.HasVertexAttribute(VertexAttribute.Color), foliage: foliage);
             return renderer;
         }
 
@@ -162,8 +163,9 @@ namespace EternalGalaxy
                     points.Add(root - side * 0.028f);
                     points.Add(root + side * 0.028f);
                     points.Add(root + new Vector3(side.z * height * 0.43f, height, -side.x * height * 0.43f));
-                    colors.Add(shadow);
-                    colors.Add(shadow);
+                    var bladeRoot = new Color(shadow.r, shadow.g, shadow.b, 0f);
+                    colors.Add(bladeRoot);
+                    colors.Add(bladeRoot);
                     colors.Add(tip);
                     indices.AddRange(new[] { first, first + 1, first + 2, first + 2, first + 1, first });
                 }
@@ -177,7 +179,7 @@ namespace EternalGalaxy
                 normals.Add(Vector3.up);
             mesh.SetNormals(normals);
             mesh.SetTriangles(indices, 0);
-            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white, foliage: true);
             grass.shadowCastingMode = ShadowCastingMode.Off;
         }
 
@@ -269,9 +271,15 @@ namespace EternalGalaxy
 
             var mesh = new Mesh { name = "Conifer crown" };
             mesh.SetVertices(points);
-            mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
-            AddLandscapeMesh(tree, mesh, Color.white);
+            for (int i = 0; i < colors.Count; i++)
+            {
+                Color tip = colors[i];
+                tip.a = Mathf.InverseLerp(0.4f, 1f, points[i].y / height) * 0.8f;
+                colors[i] = tip;
+            }
+            mesh.SetColors(colors);
+            AddLandscapeMesh(tree, mesh, Color.white, foliage: true);
         }
 
         private void BuildPool(Transform parent, Vector3 center)

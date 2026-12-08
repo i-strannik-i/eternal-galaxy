@@ -10,8 +10,9 @@ Shader "EternalGalaxy/NewEdenRiver"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "ValleyAtmosphere.cginc"
 
-            half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
+            half4 _ColonyAmbient, _ColonySunlight, _ColonySkyZenith;
             half3 _ColonySunDirection;
 
             struct Varyings
@@ -44,12 +45,13 @@ Shader "EternalGalaxy/NewEdenRiver"
                 half3 albedo = lerp(half3(0.12, 0.27, 0.30), half3(0.24, 0.39, 0.32), shoreline);
                 albedo *= 1 + longitudinal * 0.07 + crossWave * 0.035;
                 half3 daylight = _ColonyAmbient.rgb + _ColonySunlight.rgb * 0.32;
-                half3 reflectedSky = lerp(_ColonyAmbient.rgb * half3(0.37, 0.56, 0.62), _ColonyFog.rgb, 0.30);
+                half3 skyRay = reflect(-view, normal);
+                half skyAngle = smoothstep(0.02h, 0.65h, skyRay.y);
+                half3 reflectedSky = lerp(_ColonyFog.rgb, _ColonySkyZenith.rgb, skyAngle) * 0.69h;
                 half3 sun = _ColonySunDirection;
                 half glare = pow(saturate(dot(normal, normalize(sun + view))), 32) * saturate(sun.y);
                 half3 lit = lerp(albedo * daylight, reflectedSky, fresnel * 0.68) + _ColonySunlight.rgb * glare * 0.33;
-                half fog = 1 - exp(-max(0, length(toCamera) - 12) * _ColonyFog.a);
-                return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
+                return half4(ApplyColonyAtmosphere(lit, input.world), 1);
             }
             ENDCG
         }

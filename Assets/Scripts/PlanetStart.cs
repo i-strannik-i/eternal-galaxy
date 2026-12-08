@@ -107,6 +107,7 @@ namespace EternalGalaxy
             BuildLandscape(outpost);
             BuildVisualDevelopmentPass(outpost);
             BuildArrivalRoad(outpost);
+            BuildExplorationRoutes(outpost);
             BuildHabitat(outpost);
             BuildWorkshop(outpost);
             BuildRelay(outpost);
@@ -601,7 +602,7 @@ namespace EternalGalaxy
         }
 
         private void ApplySurface(Renderer renderer, Color color, Texture2D texture = null, float tiling = 0f,
-            float gloss = 0.06f, float glow = 0f, bool vertexTint = false)
+            float gloss = 0.06f, float glow = 0f, bool vertexTint = false, bool foliage = false)
         {
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_Color", color);
@@ -613,6 +614,8 @@ namespace EternalGalaxy
             properties.SetFloat("_Gloss", gloss);
             properties.SetFloat("_Glow", glow);
             properties.SetFloat("_VertexTint", vertexTint ? 1f : 0f);
+            if (foliage)
+                properties.SetFloat("_FoliageWind", 1f);
             renderer.sharedMaterial = surface;
             renderer.SetPropertyBlock(properties);
         }
@@ -647,6 +650,7 @@ namespace EternalGalaxy
             Destroy(sky);
             Destroy(orbitSky);
             Destroy(riverMaterial);
+            Destroy(edenOrbitalAtlas);
             Destroy(surface);
         }
     }

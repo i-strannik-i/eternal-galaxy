@@ -58,8 +58,8 @@ namespace EternalGalaxy
             trainingShip = BuildCadet(orbit, Vector3.zero, 1f);
             BuildOrbitalBody(0, HeliosRadius, null, 3f);
             BuildOrbitalBody(1, 31f, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: 0.21f);
-            BuildOrbitalBody(2, 126f, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
-                new Color(0.15f, 0.45f, 1f, 0.91f), 0.57f);
+            BuildOrbitalBody(2, 126f, BuildEdenOrbitalAtlas(), 1f,
+                new Color(0.15f, 0.45f, 1f, 0.91f), 0.70f);
             BuildOrbitalBody(3, 22f, selenaMap, 0f, longitude: 0.22f);
             BuildOrbitalBody(4, 88f, granMap, 2f, new Color(0.57f, 0.66f, 0.79f, 0.36f), 0.52f);
             BuildStation();

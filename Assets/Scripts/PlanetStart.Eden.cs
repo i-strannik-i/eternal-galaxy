@@ -24,9 +24,11 @@ namespace EternalGalaxy
         }
 
         private readonly List<EdenSite> edenSites = new List<EdenSite>();
+        private readonly List<EdenSite> explorationSites = new List<EdenSite>();
         private EdenSite edenDestination;
         private EdenSite edenOpen;
         private bool edenMapOpen;
+        private bool showExplorationSites;
         private bool edenWaiting;
         private string worldCharacterId;
         private ArrivalServer.EdenState edenState;
@@ -186,12 +188,17 @@ namespace EternalGalaxy
             mapPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 55, 39));
             panel = mapPlacement.Area;
             DrawHudCard(panel, Aqua);
-            GUI.Label(new Rect(panel.x + 14, panel.y + 10, 197, 26), "Районы колонии", dialogueTitle);
+            GUI.Label(new Rect(panel.x + 14, panel.y + 10, 155, 26),
+                showExplorationSites ? "Районы долины" : "Районы колонии", dialogueTitle);
+            if (DrawHudButton(new Rect(panel.x + 172, panel.y + 8, 77, 28),
+                showExplorationSites ? "Колония" : "Долина"))
+                showExplorationSites = !showExplorationSites;
             if (DrawHudButton(new Rect(panel.x + 256, panel.y + 8, 30, 28), "×"))
                 edenMapOpen = false;
-            for (int i = 0; i < edenSites.Count; i++)
+            List<EdenSite> places = showExplorationSites ? explorationSites : edenSites;
+            for (int i = 0; i < places.Count; i++)
             {
-                EdenSite site = edenSites[i];
+                EdenSite site = places[i];
                 Vector3 offset = site.Anchor.position - walker.transform.position;
                 float distance = new Vector2(offset.x, offset.z).magnitude;
                 if (DrawHudButton(new Rect(panel.x + 14, panel.y + 46 + i * 33, 272, 29),
@@ -201,7 +208,7 @@ namespace EternalGalaxy
                     edenMapOpen = false;
                 }
             }
-            if (DrawHudButton(new Rect(panel.x + 14, panel.y + 56 + edenSites.Count * 33, 272, 32), "Вернуть цель задания"))
+            if (DrawHudButton(new Rect(panel.x + 14, panel.y + 56 + places.Count * 33, 272, 32), "Вернуть цель задания"))
             {
                 edenDestination = null;
                 edenMapOpen = false;

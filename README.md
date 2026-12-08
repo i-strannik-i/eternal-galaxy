@@ -55,6 +55,7 @@
 - [Наземный старт](docs/02_GAMEPLAY/PLANET_START.md) описывает персонажа, управление, первые задания и Эскина.
 - [Правила и экономика Новой Эдем](docs/03_WORLD/NEW_EDEN/ALPHA_RULES.md) описывает районы, добычу, разрешения и рынок.
 - [План визуального развития Новой Эдем](docs/03_WORLD/NEW_EDEN/VISUAL/VISUAL_DEVELOPMENT.md) задаёт приоритеты стартовой долины.
+- [География Новой Эдем](docs/03_WORLD/NEW_EDEN/GEOGRAPHY.md) и [атлас](docs/03_WORLD/NEW_EDEN/ATLAS.md) описывают четыре материка и связи между районами.
 - [Технический аудит окружения](docs/04_TECHNICAL/UNITY_VISUAL_AUDIT.md) описывает реализацию и проверки.
 - [Проверка альфы на телефоне](docs/05_TESTING/ALPHA_TEST.md) описывает установку и запуск связки Android и Windows.
 

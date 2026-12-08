@@ -8,10 +8,10 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private const float WalkMinX = -29f;
-        private const float WalkMaxX = 29f;
-        private const float WalkMinZ = -28f;
-        private const float WalkMaxZ = 34f;
+        private const float WalkMinX = -91f;
+        private const float WalkMaxX = 91f;
+        private const float WalkMinZ = -66f;
+        private const float WalkMaxZ = 123f;
         private const string RoutePreference = "new-eden.show-route";
         private const float MarkerSpacing = 1.12f;
         private static readonly Rect EskinPanel = new Rect(99, 141, 245, 158);
@@ -61,8 +61,8 @@ namespace EternalGalaxy
             settings.voxelSize = 0.14f;
 
             var bounds = new Bounds(
-                new Vector3((WalkMinX + WalkMaxX) * 0.5f, 4f, (WalkMinZ + WalkMaxZ) * 0.5f),
-                new Vector3(WalkMaxX - WalkMinX, 18f, WalkMaxZ - WalkMinZ));
+                new Vector3((WalkMinX + WalkMaxX) * 0.5f, 12f, (WalkMinZ + WalkMaxZ) * 0.5f),
+                new Vector3(WalkMaxX - WalkMinX + 4f, 48f, WalkMaxZ - WalkMinZ + 4f));
             groundFilter = new NavMeshQueryFilter { agentTypeID = settings.agentTypeID, areaMask = NavMesh.AllAreas };
             groundNavMesh = new NavMeshData(settings.agentTypeID) { name = "New Eden pedestrian routes" };
             groundBake = NavMeshBuilder.UpdateNavMeshDataAsync(groundNavMesh, settings, sources, bounds);

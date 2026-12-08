@@ -115,6 +115,52 @@ namespace EternalGalaxy
             }
         }
 
+        private void BuildExplorationRoutes(Transform parent)
+        {
+            const float crossingZ = -8f;
+            float river = RiverCenter(crossingZ);
+            float west = river - 7.5f;
+            float east = river + 7.5f;
+            float deck = Mathf.Max(SampleLandscapeSurface(west, crossingZ),
+                SampleLandscapeSurface(east, crossingZ), RiverLevel(crossingZ) + 1.15f) + 0.16f;
+            var bridge = Building(parent, "Переправа Восточного тракта", new Vector3(river, deck, crossingZ));
+            Part(bridge, PrimitiveType.Cube, new Vector3(0, -0.13f, 0),
+                new Vector3(15f, 0.26f, 3.2f), Frame, true, concreteTexture, 0.65f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Part(bridge, PrimitiveType.Cube, new Vector3(0, 0.86f, side * 1.55f),
+                    new Vector3(15f, 0.14f, 0.14f), Alloy, true);
+                for (int i = -3; i <= 3; i++)
+                    Panel(bridge, new Vector3(i * 2.4f, 0.42f, side * 1.55f), new Vector3(0.13f, 0.9f, 0.15f), Frame);
+            }
+            BuildBridgeRamp(bridge, west, deck, crossingZ, -1);
+            BuildBridgeRamp(bridge, east, deck, crossingZ, 1);
+            AddFacilitySign(bridge, new Vector3(-5.4f, 1.43f, -1.53f), "ВОСТОЧНЫЙ ТРАКТ", Aqua);
+            AddExplorationWaypoint(parent, -13f, 53f, "north-hills", "Северные холмы");
+            AddExplorationWaypoint(parent, -8f, -47f, "south-fields", "Южные поля");
+            AddExplorationWaypoint(parent, east + 7f, crossingZ, "east-road", "Восточный тракт");
+        }
+
+        private void AddExplorationWaypoint(Transform parent, float x, float z, string id, string name)
+        {
+            Transform point = Building(parent, name, new Vector3(x, SampleLandscapeSurface(x, z), z));
+            explorationSites.Add(new EdenSite(id, name, null, null, point));
+        }
+
+        private void BuildBridgeRamp(Transform bridge, float edge, float deck, float z, int direction)
+        {
+            const float run = 5f;
+            float groundX = edge + direction * run;
+            float groundY = SampleLandscapeSurface(groundX, z);
+            float slope = Mathf.Atan2((groundY - deck) * direction, run) * Mathf.Rad2Deg;
+            var position = new Vector3((groundX + edge) * 0.5f - bridge.position.x,
+                (groundY - deck) * 0.5f - 0.10f, 0f);
+            var ramp = Part(bridge, PrimitiveType.Cube, position,
+                new Vector3(Vector2.Distance(new Vector2(groundX, groundY), new Vector2(edge, deck)) + 0.16f, 0.20f, 3.06f),
+                Alloy, true, concreteTexture, 0.65f);
+            ramp.transform.localRotation = Quaternion.Euler(0, 0, slope);
+        }
+
         private void BuildRiverReeds(Transform parent)
         {
             const int clumps = 144;
@@ -124,7 +170,7 @@ namespace EternalGalaxy
             var normals = new List<Vector3>(vertices.Capacity);
             var triangles = new List<int>(clumps * blades * 6);
             var random = new System.Random(6801);
-            Color stem = new Color32(56, 76, 43, 255);
+            Color stem = new Color32(56, 76, 43, 0);
             Color green = new Color32(124, 145, 73, 255);
             Color straw = new Color32(163, 145, 91, 255);
 
@@ -168,7 +214,8 @@ namespace EternalGalaxy
             mesh.SetColors(colors);
             mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
-            AddTerrainDetail(parent, mesh);
+            MeshRenderer reeds = AddLandscapeMesh(parent, mesh, Color.white, foliage: true);
+            reeds.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static float SampleLandscapeSurface(float x, float z)

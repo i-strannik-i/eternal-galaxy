@@ -65,6 +65,12 @@ namespace EternalGalaxy
             colonySun.intensity = sun;
             SetColonyLighting(ambient, sunlight * sun, horizon, fog);
             Shader.SetGlobalVector("_ColonySunDirection", direction);
+            float dawn = Mathf.SmoothStep(0f, 1f, (day - 0.197f) * 28f)
+                * (1f - Mathf.SmoothStep(0f, 1f, (day - 0.265f) * 22f));
+            Color mist = Color.Lerp(horizon, new Color(0.82f, 0.62f, 0.44f), dawn * (1f - cloud) * 0.4f);
+            Shader.SetGlobalVector("_ValleyMist", new Vector4(mist.r, mist.g, mist.b, dawn * 0.031f + fog * 0.23f));
+            Shader.SetGlobalColor("_ColonySkyZenith", zenith);
+            Shader.SetGlobalFloat("_ColonyWind", Mathf.Lerp(0.093f, 0.23f, rainIntensity));
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);
             sky.SetVector("_SunDirection", direction);
@@ -79,6 +85,7 @@ namespace EternalGalaxy
             Shader.SetGlobalColor("_ColonyAmbient", ambient);
             Shader.SetGlobalColor("_ColonySunlight", sunlight);
             Shader.SetGlobalVector("_ColonyFog", new Vector4(horizon.r, horizon.g, horizon.b, fog));
+            Shader.SetGlobalVector("_ValleyMist", Vector4.zero);
         }
 
         private static float CloudCover(ColonyWeather state) => state switch

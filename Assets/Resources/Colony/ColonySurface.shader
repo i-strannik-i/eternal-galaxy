@@ -13,6 +13,7 @@ Shader "EternalGalaxy/ColonySurface"
         _Glow ("Emission", Range(0, 1)) = 0
         _VertexTint ("Vertex tint", Float) = 0
         _HullDetail ("Hull surface detail", Float) = 0
+        _FoliageWind ("Wind bend from vertex alpha", Float) = 0
     }
     SubShader
     {
@@ -27,12 +28,14 @@ Shader "EternalGalaxy/ColonySurface"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
+            #include "ValleyAtmosphere.cginc"
             sampler2D _MainTex, _SkinTex;
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
             half _Gloss, _Glow;
             half _VertexTint, _HullDetail;
-            half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
+            float _FoliageWind, _ColonyWind;
+            half4 _ColonyAmbient, _ColonySunlight;
 
             struct Varyings
             {
@@ -47,8 +50,14 @@ Shader "EternalGalaxy/ColonySurface"
             Varyings Vert(appdata_full v)
             {
                 Varyings o;
-                o.pos = UnityObjectToClipPos(v.vertex);
                 o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
+                if (_FoliageWind > 0.5)
+                {
+                    float movement = sin(dot(o.world.xz, float2(0.36, 0.22)) + _Time.y * 1.65);
+                    float gust = sin(dot(o.world.xz, float2(0.074, -0.095)) + _Time.y * 0.89);
+                    o.world.xz += float2(0.82, 0.57) * v.color.a * _ColonyWind * (0.62 * movement + 0.38 * gust);
+                }
+                o.pos = UnityWorldToClipPos(o.world);
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.uv = v.texcoord.xy;
                 o.tint = v.color;
@@ -107,8 +116,7 @@ Shader "EternalGalaxy/ColonySurface"
                 half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
                 lit += (_Gloss * glint * shadow * _ColonySunlight.rgb + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;
-                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a);
-                return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
+                return half4(ApplyColonyAtmosphere(lit, i.world), 1);
             }
             ENDCG
         }
