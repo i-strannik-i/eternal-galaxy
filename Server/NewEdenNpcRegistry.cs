@@ -1,0 +1,36 @@
+namespace EternalGalaxy.Server;
+
+internal sealed record EdenNpcDefinition(string Id, string Name, string Role);
+
+internal static class NewEdenNpcRegistry
+{
+    internal const string MiraId = "NPC-NE-001";
+    internal const string LevId = "NPC-NE-002";
+    internal const string AdaId = "NPC-NE-003";
+    internal const string NayaId = "NPC-NE-004";
+    internal const string RomanId = "NPC-NE-005";
+
+    private static readonly IReadOnlyDictionary<string, EdenNpcDefinition> ById =
+        new Dictionary<string, EdenNpcDefinition>(StringComparer.Ordinal)
+        {
+            [MiraId] = new(MiraId, "Мира", "DISPATCHER"),
+            [LevId] = new(LevId, "Лев", "WORKSHOP_MASTER"),
+            [AdaId] = new(AdaId, "Ада", "MEDIC"),
+            [NayaId] = new(NayaId, "Ная", "LAND_BUREAU_INSPECTOR"),
+            [RomanId] = new(RomanId, "Роман", "QUARRY_OPERATOR")
+        };
+
+    internal static IReadOnlyCollection<EdenNpcDefinition> All => ById.Values.ToArray();
+
+    internal static bool TryGet(string? id, out EdenNpcDefinition definition)
+    {
+        if (id is not null && ById.TryGetValue(id, out EdenNpcDefinition? found))
+        {
+            definition = found;
+            return true;
+        }
+
+        definition = null!;
+        return false;
+    }
+}
