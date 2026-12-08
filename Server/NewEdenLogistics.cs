@@ -5,7 +5,12 @@ internal sealed class EdenLogisticsState
 {
     public const int QuarryBufferCapacity = 12;
     public const int MaxCargoBatchUnits = 4;
+    public const int WorkshopWarehouseCapacity = 24;
+    public const int WorkshopInputCapacity = 12;
     public int QuarryBufferOre { get; set; }
+    public int WorkshopWarehouseOre { get; set; }
+    public int WorkshopWarehouseCapacityValue { get; set; } = WorkshopWarehouseCapacity;
+    public int WorkshopInputTransferred { get; set; }
     public long RomanMiningTick { get; set; }
     public long RomanUnitsMined { get; set; }
     public List<EdenCargoBatch> CargoBatches { get; set; } = [];
@@ -26,12 +31,17 @@ internal sealed class EdenCargoBatch
     public string? DispatcherNpcId { get; set; }
     public string? CarrierNpcId { get; set; }
     public DateTimeOffset? AssignedAt { get; set; }
+    public DateTimeOffset? LoadedAt { get; set; }
+    public DateTimeOffset? InTransitAt { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
+    public DateTimeOffset? AcceptedAt { get; set; }
 }
 
 internal sealed record EdenCargoBatchSnapshot(
     Guid Id, Guid RequestId, string Resource, int Quantity, string Source,
     string Destination, string Status, DateTimeOffset CreatedAt,
-    string? DispatcherNpcId, string? CarrierNpcId, DateTimeOffset? AssignedAt);
+    string? DispatcherNpcId, string? CarrierNpcId, DateTimeOffset? AssignedAt,
+    DateTimeOffset? LoadedAt, DateTimeOffset? InTransitAt, DateTimeOffset? DeliveredAt, DateTimeOffset? AcceptedAt);
 
 internal sealed record EdenLogisticsSnapshot(
     string QuarryOperatorNpcId,
@@ -42,6 +52,7 @@ internal sealed record EdenLogisticsSnapshot(
     long QuarryUnitsMined,
     string QuarryTaskStatus,
     string NextLogisticsStep,
+    int WorkshopWarehouseOre, int WorkshopWarehouseCapacity, int WorkshopInputOre,
     IReadOnlyList<EdenCargoBatchSnapshot> CargoBatches);
 
 internal sealed record EdenCargoLoadRequest(Guid RequestId, int Quantity);
@@ -176,6 +187,59 @@ internal static class NewEdenLogistics
         return true;
     }
 
+    // The carrier follows a deterministic MVP route. Each state change is persisted by AccountStore
+    // under its single-writer lock; a batch can never be loaded or accepted twice.
+    internal static bool AdvanceTransport(EdenLogisticsState logistics, EdenDistrict district, DateTimeOffset now)
+    {
+        bool changed = false;
+        foreach (EdenCargoBatch batch in logistics.CargoBatches.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id))
+        {
+            if (batch.Status == "ASSIGNED_TO_CARRIER")
+            {
+                batch.Status = "LOADED";
+                batch.LoadedAt = now;
+                changed = true;
+            }
+            else if (batch.Status == "LOADED" && batch.LoadedAt is { } loaded && now >= loaded.AddMinutes(1))
+            {
+                batch.Status = "IN_TRANSIT";
+                batch.InTransitAt = now;
+                changed = true;
+            }
+            else if (batch.Status == "IN_TRANSIT" && batch.InTransitAt is { } departed && now >= departed.AddMinutes(10))
+            {
+                batch.Status = "DELIVERED";
+                batch.DeliveredAt = now;
+                changed = true;
+            }
+
+            if (batch.Status == "DELIVERED")
+            {
+                if (batch.Resource != "ORE" || batch.Quantity <= 0)
+                    continue;
+                if (logistics.WorkshopWarehouseOre + batch.Quantity > logistics.WorkshopWarehouseCapacityValue)
+                    continue;
+                logistics.WorkshopWarehouseOre += batch.Quantity;
+                batch.Status = "ACCEPTED";
+                batch.AcceptedAt = now;
+                changed = true;
+            }
+        }
+
+        // Move accepted ore from the addressable warehouse into Lev's dedicated input buffer.
+        int availableInput = Math.Max(0, WorkshopInputCapacity - district.WorkshopInputOre);
+        int transfer = Math.Min(availableInput, logistics.WorkshopWarehouseOre);
+        if (transfer > 0)
+        {
+            logistics.WorkshopWarehouseOre -= transfer;
+            district.WorkshopInputOre += transfer;
+            district.WorkshopInputInitialized = true;
+            logistics.WorkshopInputTransferred += transfer;
+            changed = true;
+        }
+        return changed;
+    }
+
     internal static EdenLogisticsSnapshot Snapshot(EdenDistrict district, EdenLogisticsState logistics,
         DateTimeOffset now)
     {
@@ -192,10 +256,11 @@ internal static class NewEdenLogistics
             Math.Clamp(logistics.QuarryBufferOre, 0, EdenLogisticsState.QuarryBufferCapacity),
             EdenLogisticsState.QuarryBufferCapacity, Math.Max(0, logistics.RomanUnitsMined),
             status, logistics.QuarryBufferOre > 0 ? "CARGO_CAN_BE_RESERVED" : "WAITING_FOR_ORE",
-            logistics.CargoBatches.Select(ToSnapshot).ToArray());
+            Math.Max(0, logistics.WorkshopWarehouseOre), Math.Max(0, logistics.WorkshopWarehouseCapacityValue),
+            Math.Max(0, district.WorkshopInputOre), logistics.CargoBatches.Select(ToSnapshot).ToArray());
     }
 
     private static EdenCargoBatchSnapshot ToSnapshot(EdenCargoBatch batch) => new(
         batch.Id, batch.RequestId, batch.Resource, batch.Quantity, batch.Source,
-        batch.Destination, batch.Status, batch.CreatedAt, batch.DispatcherNpcId, batch.CarrierNpcId, batch.AssignedAt);
+        batch.Destination, batch.Status, batch.CreatedAt, batch.DispatcherNpcId, batch.CarrierNpcId, batch.AssignedAt, batch.LoadedAt, batch.InTransitAt, batch.DeliveredAt, batch.AcceptedAt);
 }

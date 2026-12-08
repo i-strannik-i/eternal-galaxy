@@ -342,4 +342,97 @@ public sealed class NewEdenLogisticsTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void WorldTicker_LoadsTransportsAndAcceptsCargoExactlyOnce()
+    {
+        var logistics = new EdenLogisticsState { QuarryBufferOre = 4 };
+        var district = new EdenDistrict { WorkshopInputInitialized = true, WorkshopInputOre = 0 };
+        var reserved = NewEdenLogistics.ReserveCargo(logistics, Guid.NewGuid(),
+            new EdenCargoLoadRequest(Guid.NewGuid(), 3), Morning);
+        Assert.Null(reserved.Error);
+        var assigned = NewEdenLogistics.DispatchCargo(logistics,
+            new EdenCargoDispatchRequest(Guid.NewGuid(), reserved.Batch!.Id), Morning);
+        Assert.Null(assigned.Error);
+
+        Assert.True(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(1)));
+        Assert.Equal("LOADED", logistics.CargoBatches.Single().Status);
+        Assert.True(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(2)));
+        Assert.Equal("IN_TRANSIT", logistics.CargoBatches.Single().Status);
+        Assert.True(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(12)));
+        Assert.Equal("ACCEPTED", logistics.CargoBatches.Single().Status);
+        Assert.Equal(3, logistics.WorkshopWarehouseOre);
+        Assert.True(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(13)));
+        Assert.Equal(3, district.WorkshopInputOre);
+        Assert.Equal(0, logistics.WorkshopWarehouseOre);
+        Assert.Equal(3, logistics.WorkshopInputTransferred);
+        Assert.False(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(14)));
+        Assert.Equal(3, district.WorkshopInputOre);
+    }
+
+    [Fact]
+    public void WarehouseCapacityPreventsPartialOrDuplicateAcceptance()
+    {
+        var logistics = new EdenLogisticsState { WorkshopWarehouseOre = 22 };
+        var district = new EdenDistrict();
+        var batch = new EdenCargoBatch
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CreatedByCharacterId = Guid.NewGuid(),
+            Quantity = 3, Status = "DELIVERED", CreatedAt = Morning, Resource = "ORE"
+        };
+        logistics.CargoBatches.Add(batch);
+
+        Assert.False(NewEdenLogistics.AdvanceTransport(logistics, district, Morning.AddMinutes(1)));
+        Assert.Equal("DELIVERED", batch.Status);
+        Assert.Equal(22, logistics.WorkshopWarehouseOre);
+        Assert.Equal(0, district.WorkshopInputOre);
+    }
+
+    [Fact]
+    public void WorkshopConsumesDedicatedInputInsteadOfMarketStockAfterLogisticsActivation()
+    {
+        var district = new EdenDistrict
+        {
+            OreStock = 12, WorkshopInputOre = 2, WorkshopInputInitialized = true,
+            WorkshopTick = Morning.ToUnixTimeSeconds() / 60 / 30
+        };
+        NewEdenEconomy.AdvanceDistrict(district, Morning.AddMinutes(30));
+
+        Assert.Equal(12, district.OreStock);
+        Assert.Equal(0, district.WorkshopInputOre);
+        Assert.Equal(1, district.AlloyStock);
+        Assert.Equal(1, district.WorkshopJobsCompleted);
+    }
+
+    [Fact]
+    public void TransportStatePersistsAcrossAccountStoreRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-transport-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("TransportPilot", false, 0, 0, 0)).Result!;
+            store.AdvanceWorld(Morning);
+            var json = File.ReadAllText(path).Replace("\"quarryBufferOre\":0", "\"quarryBufferOre\":4");
+            File.WriteAllText(path, json);
+            var reserved = store.ReserveEdenCargo(account, character.Id,
+                new EdenCargoLoadRequest(Guid.NewGuid(), 3), Morning.AddMinutes(1));
+            Assert.Null(reserved.Error);
+            store.DispatchEdenCargo(account, character.Id,
+                new EdenCargoDispatchRequest(Guid.NewGuid(), reserved.Batch!.Id), Morning.AddMinutes(2));
+            store.AdvanceWorld(Morning.AddMinutes(3));
+            var restarted = new AccountStore(path, null);
+            var loaded = restarted.EdenLogistics(account, character.Id, Morning.AddMinutes(3)).State!.CargoBatches.Single();
+            Assert.Equal("LOADED", loaded.Status);
+            restarted.AdvanceWorld(Morning.AddMinutes(4));
+            var transit = restarted.EdenLogistics(account, character.Id, Morning.AddMinutes(4)).State!.CargoBatches.Single();
+            Assert.Equal("IN_TRANSIT", transit.Status);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
 }

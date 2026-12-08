@@ -229,6 +229,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             bool changed = NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
             changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
+            changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
