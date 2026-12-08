@@ -177,6 +177,27 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    // Advances the shared colony simulation independently of player API requests.
+    internal void AdvanceWorld(DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            bool changed = false;
+            if (data.EdenCitizens.Count == 0)
+            {
+                changed = NewEdenEconomy.Advance(data.EdenDistrict, new EdenCitizen(), now);
+            }
+            else
+            {
+                foreach (EdenCitizen citizen in data.EdenCitizens.Values)
+                    changed |= NewEdenEconomy.Advance(data.EdenDistrict, citizen, now);
+            }
+            if (changed)
+                Write(data);
+        }
+    }
+
     internal (Character? Result, string? Error) Create(Guid account, CharacterDraft draft)
     {
         if (draft.Complexion is < 0 or > 2 || draft.Uniform is < 0 or > 2 || draft.Background is < 0 or > 2)
