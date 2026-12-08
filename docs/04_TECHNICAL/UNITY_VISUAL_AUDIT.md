@@ -430,3 +430,30 @@ The server employee record is now linked to the canonical NPC identity, but the 
 - Confirmed the employee identity fields are exposed through the economy snapshot.
 
 No .NET build, automated tests, live API integration, save migration test, Unity compilation or runtime synchronization test has been run.
+
+
+## 18. P1 economy MVP — balanced colony treasury and visible workshop output
+
+**Branch:** `codex/new-eden-economy-mvp-finish`
+
+The New Eden alpha economy now has a closed, bounded money loop for the existing player and district systems:
+
+- New district saves start with a 250-credit colony treasury. Existing JSON saves that do not contain the new property retain the additive initializer.
+- Player purchases debit the player and credit the district treasury. Player sales credit the player and debit the treasury. A sale is rejected with `treasury-insufficient` before any inventory or balance mutation if the district cannot pay.
+- The displayed sale price already includes the one-credit levy; the previous extra treasury credit on each sale was removed.
+- The Unity client DTO now reads the treasury and the existing workshop/employee snapshot fields. The market panel displays colony funds; the refinery panel displays Lev's completed workshop batches and district stock.
+- Economy time advancement is persisted even when a stale client revision causes the requested transaction to be rejected.
+
+### Scope
+
+This completes the starter-district economy loop, not the full planetary economy. There is no NPC payroll, procurement, freight, contracts, complex demand simulation or autonomous off-screen world service. Economy ticks are advanced on authenticated API access.
+
+### Source-level checks
+
+- Checked that both directions of market settlement update the same persisted district treasury.
+- Checked that treasury insufficiency is validated before any trade mutation.
+- Checked that the sale levy is not double-counted.
+- Checked that the client DTO names match the server's camel-case JSON snapshot fields.
+- Checked that the market and refinery UI expose the new values and that the workshop counters remain server-authoritative.
+
+No .NET build, automated tests, API integration, production-save migration, Unity compilation, Play Mode or Android device test has been run for this change.
