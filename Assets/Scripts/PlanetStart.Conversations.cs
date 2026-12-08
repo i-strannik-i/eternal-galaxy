@@ -25,7 +25,7 @@ namespace EternalGalaxy
             private float yaw;
             private float turnVelocity;
             private float pace;
-            private float wait = 2f;
+            private float wait = 3.5f;
             private bool toEnd = true;
 
             public ResidentMotion(Transform anchor, ColonistAppearance model, float heading, Vector3 patrolOffset)
@@ -46,6 +46,7 @@ namespace EternalGalaxy
                 bool attentive = player != null && toPlayer.sqrMagnitude is > 0.01f and < 18f;
                 float targetYaw = attentive ? Facing(toPlayer) : homeYaw;
                 float distance = 0f;
+                // Client-side duty loop: visible movement only; authoritative work and inventory remain server concerns.
                 if (!attentive && !speaking && patrolOffset.sqrMagnitude > 0f && player != null)
                 {
                     if (wait > 0f)
@@ -58,7 +59,8 @@ namespace EternalGalaxy
                         {
                             pace = 0f;
                             toEnd = !toEnd;
-                            wait = 2.8f;
+                            // Pause at the duty point before returning to the resident's home position.
+                            wait = 5.5f;
                         }
                         else
                         {
