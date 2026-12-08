@@ -62,7 +62,7 @@ public sealed class NewEdenLogisticsTests
         NewEdenLogistics.Advance(emptyDistrict, empty, Morning);
         NewEdenLogistics.Advance(emptyDistrict, empty, Morning.AddMinutes(30));
         Assert.Equal(0, empty.QuarryBufferOre);
-        Assert.Equal("DEPOSIT_DEPLETED", NewEdenLogistics.Snapshot(emptyDistrict, empty,
+        Assert.Equal("QUARRY_EMPTY", NewEdenLogistics.Snapshot(emptyDistrict, empty,
             Morning.AddMinutes(30)).QuarryTaskStatus);
     }
 
