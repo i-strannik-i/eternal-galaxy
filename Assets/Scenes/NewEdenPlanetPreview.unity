@@ -44,6 +44,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6c2d9e4f1a7b4c8d9e0f123456789abc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  gridAsset: {fileID: 0}
+  topologyMaskJson: {fileID: 0}
   planetRadius: 100
   buildOnStart: 1
