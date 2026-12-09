@@ -763,6 +763,199 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Внутреннее море Эдема",
+        "feature_type": "inland_sea",
+        "status": "draft_hydrography_0.2",
+        "water_level_m": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              8,
+              17
+            ],
+            [
+              10,
+              22
+            ],
+            [
+              16,
+              23
+            ],
+            [
+              21,
+              20
+            ],
+            [
+              20,
+              16
+            ],
+            [
+              15,
+              14
+            ],
+            [
+              10,
+              14
+            ],
+            [
+              8,
+              17
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Озеро Верхней котловины Эдема",
+        "feature_type": "lake",
+        "status": "draft_hydrography_0.2",
+        "water_level_m": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              7,
+              45
+            ],
+            [
+              9,
+              47
+            ],
+            [
+              12,
+              47
+            ],
+            [
+              14,
+              45
+            ],
+            [
+              12,
+              43
+            ],
+            [
+              9,
+              43
+            ],
+            [
+              7,
+              45
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Южное море Ауриса",
+        "feature_type": "southern_sea",
+        "status": "draft_hydrography_0.2",
+        "water_level_m": 0
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              15,
+              -68
+            ],
+            [
+              36,
+              -69
+            ],
+            [
+              57,
+              -67
+            ],
+            [
+              73,
+              -62
+            ],
+            [
+              79,
+              -55
+            ],
+            [
+              76,
+              -49
+            ],
+            [
+              67,
+              -47
+            ],
+            [
+              58,
+              -49
+            ],
+            [
+              46,
+              -48
+            ],
+            [
+              34,
+              -50
+            ],
+            [
+              22,
+              -53
+            ],
+            [
+              12,
+              -59
+            ],
+            [
+              15,
+              -68
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пролив Внутреннего моря — восточный выход",
+        "feature_type": "strait_schematic",
+        "status": "draft_hydrography_0.2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            20,
+            19
+          ],
+          [
+            23,
+            20
+          ],
+          [
+            26,
+            22
+          ],
+          [
+            29,
+            24
+          ],
+          [
+            32,
+            25
+          ]
+        ]
+      }
     }
   ]
 }
