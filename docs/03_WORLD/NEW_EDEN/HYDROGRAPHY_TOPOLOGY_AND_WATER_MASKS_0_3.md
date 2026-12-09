@@ -3,41 +3,44 @@
 **Status:** DESIGN DATA / VALIDATION REPORT. Not approved final geography; not a Unity implementation.
 
 ## Work completed
-- Normalized the six river axes in the GeoJSON as `river_centerline` features and linked each to its longitudinal profile dataset.
-- Added all 29 profile stations as GeoJSON Point features with coordinates, chainage, channel-bed elevation, flow regime and outlet.
-- Marked the Inner Sea of Eden, Upper Basin Lake and Southern Sea of Auris as explicit water-mask features. Water surface and bed/bathymetry are separate concepts; water must not be assigned terrain elevation as if it were land.
-- Added a compact water-body registry in `NEW_EDEN_WATER_MASK_0_1.csv`.
+- Six river axes are stored as `river_centerline` features and linked to the longitudinal profile dataset.
+- All 29 profile stations are stored as GeoJSON points with coordinates, chainage, channel-bed elevation, flow regime and outlet.
+- Inner Sea of Eden, Upper Basin Lake and Southern Sea of Auris are explicit water-mask features; water surfaces are separate from bed/bathymetry.
+- Four river outlets were corrected to coastal water: Veres west `(-93, -4)`, Veres south `(-62, -26)`, Targon east `(101, -12)`, Targon west `(53, 7)`. Eden enters the Inner Sea at `(17, 18)`; the Auris seasonal stream reaches the Southern Sea overlay at `(43, -51)`.
+- The six river paths were rasterized into connected 8-neighbour channel cells. The 2° grid contains 124 channel cells, with river IDs and downstream D8 directions.
+- The 29 profile station cells match their authored bed elevations exactly in the raster. The six channel paths terminate in the intended water masks/ocean cells.
 
 ## Geometry checks performed
-A lightweight coordinate-space check was run on all polygon rings in the current GeoJSON:
+A lightweight coordinate-space check was run on the polygon rings:
 - 14 polygon rings checked (four continents, seven island groups, three water bodies).
-- No self-crossings were detected in those rings by the segment-intersection check.
-- Water/land vertex tests report overlaps between the three water polygons and their containing/coastal continent outlines. This is expected for the current *overlay* representation of inland/coastal water, but it means the GeoJSON is not yet a topologically partitioned land/water coverage.
+- No self-crossings were detected by the segment-intersection check.
+- Water polygons still overlap the continent outlines as a draft overlay representation. The GeoJSON is not yet a topologically partitioned land/water coverage.
 - No formal GIS validity, polygon clipping, shared-boundary, sliver, antimeridian or geodesic validation has been run.
+- The eastern strait remains schematic and still needs an exact intersection test against the sea boundary.
 
-## River-profile consistency
-- Six river centerlines and 29 profile stations are present in the GeoJSON.
-- The CSV profile chainages increase downstream and the channel-bed elevations are non-increasing toward the outlets.
-- This is an authored macro-scale design dataset, not a hydrodynamic solution. The profiles have not yet been checked against the raster/DEM surface, local slopes, tributaries, or catchment boundaries.
+## Raster drainage validation
+- Global grid: 2° × 2°, 16,200 cells; 2,947 land cells.
+- Priority-Flood reached all land cells.
+- D8 routing has no unresolved sinks; all 2,947 land cells were included in the acyclic flow-accumulation traversal.
+- Maximum upstream accumulation: 293 land cells.
+- First-pass drainage assignments cover all land cells in 14 raster catchment classes: six major-river basins plus local/coastal residual groups and the upper-lake local catchment.
+- These are raster assignments, not authoritative vector watershed boundaries. At 2° resolution, basin edges are generalized.
 
 ## Water-mask and elevation rules
-1. The land surface grid must carry an explicit `surface_type` / water-mask classification.
-2. Ocean and sea surface reference is 0 m mean sea level; bathymetry is stored separately as positive depth below the water surface (or a clearly documented negative elevation convention), never confused with land height.
-3. Inland lakes need their own water-surface elevation. It must be set from the lake outlet and drainage model; do not assume 0 m.
-4. Cells intersecting the Inner Sea, lake or Southern Sea must not remain classified as ordinary land. Shoreline cells need an explicit mixed/shoreline rule at the chosen grid resolution.
-5. The current 2° macro grid is too coarse for final coastlines, rivers, floodplains or gameplay terrain.
+1. The land surface grid carries explicit `surface_type` and water-body classification.
+2. Ocean/sea surface reference is 0 m mean sea level; bathymetry is stored separately as positive depth.
+3. The Upper Basin Lake has a provisional 900 m surface level. This is a working assumption pending lake-outlet review; lake-bed depth remains unset.
+4. Water masks override continent polygons at grid cell centres. This is not a substitute for shared vector coastlines or shoreline-cell handling at finer resolution.
+5. The 2° grid is for macro drainage inspection only, not final coastlines, river gameplay, floodplains or terrain import.
 
-## Catchments and floodplains — next design layer
-The intended primary drainage regions are:
-- Eden: north-eastern divide → upper lake basin → main valley → southern lowland → Inner Sea.
-- Veres: western drainage basin and southern drainage basin, each terminating at its own coastal delta.
-- Targon: central north–south divide; short western catchments and longer eastern catchments.
-- Auris: seasonal interior catchment(s) draining toward the Southern Sea, plus independent humid-coast catchments.
+## Catchments and floodplains
+The first-pass catchment raster follows the six river channels and assigns residual local drainage to broad coastal groups by continent/receiving water. See `NEW_EDEN_DRAINAGE_BASIN_RASTER_0_1.csv` and `DRAINAGE_BASINS_AND_FLOODPLAIN_PRIORITIES_0_2.md`.
 
-Catchment boundaries, tributaries, wetlands and floodplain polygons are deliberately not fabricated in this pass. They require a DEM with explicit water masks and a drainage-direction pass. The next dataset should derive basin polygons from the elevation surface, then add floodplains around low-gradient river reaches.
+Floodplain, wetland and tributary polygons have not been fabricated. They require a finer DEM, explicit shoreline topology, seasonal discharge assumptions and regional review.
 
-## Known limitations
-- The three water polygons are currently overlays, not holes/clipped partitions in continent polygons. In particular, the Southern Sea coastline is not yet a shared, exactly matched land/water boundary.
-- The eastern strait line is schematic and still needs an exact intersection test against the sea boundary.
+## Remaining limitations
+- The three water polygons are overlays, not holes/clipped partitions in continent polygons. In particular, the Southern Sea coastline is not a shared, exactly matched land/water boundary.
+- The eastern strait line still requires formal topology validation.
+- The procedural DEM and bathymetry are not measured planetary data; the 900 m lake level and relief amplitudes remain provisional.
 - No cities, roads, ports or other infrastructure have been added to the physical map.
 - No images were generated or attached.
