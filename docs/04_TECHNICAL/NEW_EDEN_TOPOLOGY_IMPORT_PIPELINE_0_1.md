@@ -100,6 +100,7 @@ Asset хранит числовые поля, enum-коды типов пове�
 Сверка с `COASTAL_TOPOLOGY_PROPOSAL_0_2.md` показала, что группа 5 уже имеет документированный вариант переноса на восток/юго-восток: (98°E, 30°S), (102°E, 27°S), (105°E, 32°S), (101°E, 35°S). В базовой маске все 23 старые 1° raster-cell footprints группы 5 входят в одну land-компоненту с Таргоном. Поэтому создан отдельный, неканонический вариант маски:
 
 - ресурс: `Assets/Resources/World/NEW_EDEN_TOPOLOGY_MASK_GROUP5_RELOCATION_CANDIDATE_0_1.json`;
+- отдельная Unity-сцена для визуальной проверки: `Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity`; она напрямую ссылается на новый TextAsset и не меняет базовую сцену preview;
 - генератор: `scripts/world/build_new_eden_group5_relocation_candidate.py`;
 - источник переноса: `NEW_EDEN_COASTAL_TOPOLOGY_PROPOSAL_0_2.geojson`;
 - базовые ресурсы 0.1 и partition 0.7 не изменяются.
