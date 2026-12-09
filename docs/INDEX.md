@@ -55,7 +55,7 @@
 - [Аудит готовности планеты 0.1](03_WORLD/NEW_EDEN/PLANET_READINESS_AUDIT.md) — фактический разрыв между текущей альфой и полноценной планетой, критерии завершения.
 - [Биомы, флора и фауна](03_WORLD/NEW_EDEN/BIOMES.md).
 - [Каталог видов](03_WORLD/NEW_EDEN/SPECIES_CATALOG.md).
-- [Поселения и инфраструктура](03_WORLD/NEW_EDEN/SETTLEMENTS_INFRASTRUCTURE.md).
+- [Поселения и инфраструктура](03_WORLD/NEW_EDEN/SETTLEMENTS_INFRASTRUCTURE.md).\n- [Государство, города и логистика Гелиоса 1.0](03_WORLD/NEW_EDEN/GOVERNMENT_CITIES_HELIOS_LOGISTICS_1_0.md) — социалистическая республика, городская система и поэтапная логистика от планеты до всей системы.
 
 ### NPC, экономика и социальные системы
 - [Стартовый состав NPC](03_WORLD/NEW_EDEN/NPC/STARTING_ROSTER.md).
