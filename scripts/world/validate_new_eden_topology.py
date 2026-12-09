@@ -7,6 +7,7 @@ Uses only the Python standard library. Run from any directory:
 
 import csv
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -62,6 +63,54 @@ def iter_rings(feature):
                 yield ring
 
 
+def iter_polygons(feature):
+    geometry = feature.get("geometry") or {}
+    coordinates = geometry.get("coordinates") or []
+    if geometry.get("type") == "Polygon":
+        yield coordinates
+    elif geometry.get("type") == "MultiPolygon":
+        for polygon in coordinates:
+            yield polygon
+
+
+def build_land_spatial_index(features):
+    """Index candidate polygons by the 1-degree grid cells inside their bounds."""
+    buckets = [[] for _ in range(EXPECTED_CELLS)]
+
+    for feature in features:
+        for polygon in iter_polygons(feature):
+            if not polygon or not polygon[0]:
+                continue
+            outer = polygon[0]
+            min_lon = min(point[0] for point in outer)
+            max_lon = max(point[0] for point in outer)
+            min_lat = min(point[1] for point in outer)
+            max_lat = max(point[1] for point in outer)
+
+            min_x = max(0, int(math.ceil(min_lon + 179.5 - 1e-9)))
+            max_x = min(359, int(math.floor(max_lon + 179.5 + 1e-9)))
+            min_y = max(0, int(math.ceil(min_lat + 89.5 - 1e-9)))
+            max_y = min(179, int(math.floor(max_lat + 89.5 + 1e-9)))
+
+            bounds = (min_lon, min_lat, max_lon, max_lat)
+            for latitude_index in range(min_y, max_y + 1):
+                row_offset = latitude_index * 360
+                for longitude_index in range(min_x, max_x + 1):
+                    buckets[row_offset + longitude_index].append((bounds, polygon))
+
+    return buckets
+
+
+def point_in_indexed_polygons(point, candidates):
+    x, y = point
+    for bounds, polygon in candidates:
+        min_lon, min_lat, max_lon, max_lat = bounds
+        if min_lon <= x <= max_lon and min_lat <= y <= max_lat:
+            if point_in_polygon(point, polygon):
+                return True
+    return False
+
+
 def validate_ring(ring, feature_name, errors):
     if len(ring) < 4:
         errors.append(f"{feature_name}: ring has fewer than four coordinates")
@@ -99,6 +148,7 @@ def main():
             validate_ring(ring, name, errors)
 
     surfaces = Counter(row.get("surface_type", "") for row in rows)
+    land_spatial_index = build_land_spatial_index(land_features)
     coordinates = set()
     mismatches = []
     river_channel_cells = 0
@@ -129,9 +179,12 @@ def main():
         if row.get("river_channel_id"):
             river_channel_cells += 1
 
+        longitude_index = round(longitude + 179.5)
+        latitude_index = round(latitude + 89.5)
+        cell_index = latitude_index * 360 + longitude_index
         point = (longitude, latitude)
-        in_candidate_land = any(
-            point_in_feature(point, feature) for feature in land_features
+        in_candidate_land = point_in_indexed_polygons(
+            point, land_spatial_index[cell_index]
         )
         in_grid_land = row.get("surface_type") == "land"
         if in_candidate_land != in_grid_land and len(mismatches) < 20:
