@@ -1,0 +1,114 @@
+feature,type,point,longitude_deg,latitude_deg
+ЭДЕМ,coastline_control_point,1,-18,68
+ЭДЕМ,coastline_control_point,2,-5,73
+ЭДЕМ,coastline_control_point,3,10,70
+ЭДЕМ,coastline_control_point,4,20,62
+ЭДЕМ,coastline_control_point,5,27,50
+ЭДЕМ,coastline_control_point,6,23,39
+ЭДЕМ,coastline_control_point,7,31,28
+ЭДЕМ,coastline_control_point,8,25,17
+ЭДЕМ,coastline_control_point,9,14,12
+ЭДЕМ,coastline_control_point,10,4,16
+ЭДЕМ,coastline_control_point,11,-4,10
+ЭДЕМ,coastline_control_point,12,-13,18
+ЭДЕМ,coastline_control_point,13,-20,31
+ЭДЕМ,coastline_control_point,14,-25,45
+ЭДЕМ,coastline_control_point,15,-23,57
+ВЕРЕС,coastline_control_point,1,-88,35
+ВЕРЕС,coastline_control_point,2,-78,49
+ВЕРЕС,coastline_control_point,3,-62,54
+ВЕРЕС,coastline_control_point,4,-48,48
+ВЕРЕС,coastline_control_point,5,-38,38
+ВЕРЕС,coastline_control_point,6,-34,25
+ВЕРЕС,coastline_control_point,7,-40,12
+ВЕРЕС,coastline_control_point,8,-35,-2
+ВЕРЕС,coastline_control_point,9,-46,-17
+ВЕРЕС,coastline_control_point,10,-62,-24
+ВЕРЕС,coastline_control_point,11,-78,-18
+ВЕРЕС,coastline_control_point,12,-91,-5
+ВЕРЕС,coastline_control_point,13,-96,12
+ТАРГОН,coastline_control_point,1,53,69
+ТАРГОН,coastline_control_point,2,68,75
+ТАРГОН,coastline_control_point,3,82,68
+ТАРГОН,coastline_control_point,4,91,55
+ТАРГОН,coastline_control_point,5,88,39
+ТАРГОН,coastline_control_point,6,96,22
+ТАРГОН,coastline_control_point,7,91,5
+ТАРГОН,coastline_control_point,8,99,-12
+ТАРГОН,coastline_control_point,9,91,-29
+ТАРГОН,coastline_control_point,10,76,-38
+ТАРГОН,coastline_control_point,11,64,-28
+ТАРГОН,coastline_control_point,12,60,-11
+ТАРГОН,coastline_control_point,13,55,7
+ТАРГОН,coastline_control_point,14,49,24
+ТАРГОН,coastline_control_point,15,48,43
+АУРИС,coastline_control_point,1,-5,-28
+АУРИС,coastline_control_point,2,10,-24
+АУРИС,coastline_control_point,3,25,-27
+АУРИС,coastline_control_point,4,40,-31
+АУРИС,coastline_control_point,5,55,-29
+АУРИС,coastline_control_point,6,69,-35
+АУРИС,coastline_control_point,7,78,-46
+АУРИС,coastline_control_point,8,70,-58
+АУРИС,coastline_control_point,9,52,-64
+АУРИС,coastline_control_point,10,30,-61
+АУРИС,coastline_control_point,11,12,-56
+АУРИС,coastline_control_point,12,-4,-48
+АУРИС,coastline_control_point,13,-12,-37
+Островная группа 1,island_control_point,1,-31,35
+Островная группа 1,island_control_point,2,-27,39
+Островная группа 1,island_control_point,3,-23,36
+Островная группа 1,island_control_point,4,-25,31
+Островная группа 2,island_control_point,1,-35,25
+Островная группа 2,island_control_point,2,-31,28
+Островная группа 2,island_control_point,3,-28,24
+Островная группа 2,island_control_point,4,-31,20
+Островная группа 3,island_control_point,1,-38,13
+Островная группа 3,island_control_point,2,-34,16
+Островная группа 3,island_control_point,3,-32,12
+Островная группа 3,island_control_point,4,-35,9
+Островная группа 4,island_control_point,1,80,-18
+Островная группа 4,island_control_point,2,84,-16
+Островная группа 4,island_control_point,3,87,-20
+Островная группа 4,island_control_point,4,84,-23
+Островная группа 5,island_control_point,1,87,-30
+Островная группа 5,island_control_point,2,91,-27
+Островная группа 5,island_control_point,3,94,-32
+Островная группа 5,island_control_point,4,90,-35
+Островная группа 6,island_control_point,1,96,-40
+Островная группа 6,island_control_point,2,100,-37
+Островная группа 6,island_control_point,3,102,-42
+Островная группа 6,island_control_point,4,98,-45
+Островная группа 7,island_control_point,1,91,-52
+Островная группа 7,island_control_point,2,95,-50
+Островная группа 7,island_control_point,3,97,-54
+Островная группа 7,island_control_point,4,93,-57
+Эдем — главная река,river_centerline_control_point,1,13,57
+Эдем — главная река,river_centerline_control_point,2,11,48
+Эдем — главная река,river_centerline_control_point,3,12,39
+Эдем — главная река,river_centerline_control_point,4,15,31
+Эдем — главная река,river_centerline_control_point,5,15,24
+Эдем — главная река,river_centerline_control_point,6,17,18
+Верес — западная речная система,river_centerline_control_point,1,-66,39
+Верес — западная речная система,river_centerline_control_point,2,-70,27
+Верес — западная речная система,river_centerline_control_point,3,-72,15
+Верес — западная речная система,river_centerline_control_point,4,-75,4
+Верес — западная речная система,river_centerline_control_point,5,-80,-8
+Верес — южная речная система,river_centerline_control_point,1,-53,38
+Верес — южная речная система,river_centerline_control_point,2,-51,25
+Верес — южная речная система,river_centerline_control_point,3,-49,12
+Верес — южная речная система,river_centerline_control_point,4,-48,1
+Верес — южная речная система,river_centerline_control_point,5,-51,-12
+Таргон — восточная река,river_centerline_control_point,1,80,54
+Таргон — восточная река,river_centerline_control_point,2,84,40
+Таргон — восточная река,river_centerline_control_point,3,87,26
+Таргон — восточная река,river_centerline_control_point,4,88,12
+Таргон — восточная река,river_centerline_control_point,5,92,-3
+Таргон — западная река,river_centerline_control_point,1,61,38
+Таргон — западная река,river_centerline_control_point,2,58,27
+Таргон — западная река,river_centerline_control_point,3,57,16
+Таргон — западная река,river_centerline_control_point,4,55,7
+Аурис — сезонный водоток,river_centerline_control_point,1,18,-35
+Аурис — сезонный водоток,river_centerline_control_point,2,27,-40
+Аурис — сезонный водоток,river_centerline_control_point,3,36,-45
+Аурис — сезонный водоток,river_centerline_control_point,4,43,-51
