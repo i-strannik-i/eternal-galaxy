@@ -11,21 +11,22 @@
 - Water masks override continent polygons at cell centres. This is a raster classification rule, not a vector coastline partition.
 
 ## Terrain and drainage
-The macro-relief is deterministic and hand-authored by continent. Six river longitudinal profiles constrain the elevation of broad river-valley corridors. The corrected Veres and Targon river outlets now terminate beyond the continent outlines in coastal water. A Priority-Flood conditioning pass fills local depressions for drainage analysis. D8 routing selects the steepest downhill neighbour, with east-west distances adjusted by latitude. Accumulation counts upstream land cells, including the cell itself.
+The macro-relief is deterministic and hand-authored by continent. Six river longitudinal profiles constrain broad valley corridors. Each profile is also rasterized to a connected 8-neighbour channel path; channel cells carry a river ID and their D8 direction is forced downstream along that path. The four Veres/Targon endpoints were moved to coastal water. A Priority-Flood conditioning pass fills local depressions for the remaining terrain. D8 routing selects the steepest downhill neighbour elsewhere, with east-west distances adjusted by latitude. Accumulation counts upstream land cells, including the cell itself.
 
 ## CSV fields
-`longitude_deg, latitude_deg, surface_type, region, surface_elevation_m, bathymetry_depth_m, conditioned_elevation_m, flow_direction_d8, flow_accumulation_cells`
+`longitude_deg, latitude_deg, surface_type, region, surface_elevation_m, bathymetry_depth_m, conditioned_elevation_m, flow_direction_d8, flow_accumulation_cells, river_channel_id`
 - `surface_type`: land, ocean, water (sea), lake.
 - `surface_elevation_m`: land height, 0 m sea surface, or provisional lake surface.
 - `bathymetry_depth_m`: approximate depth below sea surface; blank for lake pending a separate lake-bed model; 0 for land.
 - `conditioned_elevation_m`: Priority-Flood conditioned land surface used for flow routing; blank on water.
-- `flow_direction_d8`: compass direction to the downstream neighbour; `SINK` if no downhill target was found.
+- `flow_direction_d8`: compass direction to the downstream neighbour; `SINK` if no downstream target was found.
 - `flow_accumulation_cells`: upstream land-cell count including the cell itself.
+- `river_channel_id`: rasterized major river channel, blank outside a major channel.
 
 ## Validation
 - Grid cells: 16,200; land cells: 2947.
-- Unconditioned land elevation range: 33…2877 m.
-- Maximum upstream accumulation: 241 cells.
+- Unconditioned land elevation range: 18…2877 m.
+- Maximum upstream accumulation: 293 cells.
 - Land cells without a drainage target: 0.
 - Land cells not reached by Priority-Flood: 0.
 - Land cells processed in the flow-accumulation DAG: 2947; unprocessed: 0.
