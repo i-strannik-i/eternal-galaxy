@@ -1,0 +1,194 @@
+{
+  "type": "FeatureCollection",
+  "name": "NEW_EDEN_CITIES_AND_SETTLEMENTS_0_1",
+  "properties": {
+    "version": "0.1",
+    "status": "DESIGN_PROPOSAL_NOT_APPROVED_CANON",
+    "coordinate_reference": "WGS84-like longitude/latitude degrees; project coordinate grid",
+    "source_layers": [
+      "NEW_EDEN_PHYSICAL_MAP_0_3.geojson",
+      "NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_7.geojson",
+      "NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv"
+    ],
+    "coordinate_precision": "Indicative anchors at 1-degree grid cell centres; not surveyed or buildable-site coordinates.",
+    "validation": "All eight anchors were checked against the 1-degree terrain/hydrology grid and fall in land cells assigned to the intended continent. This does not establish local site suitability."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-001",
+        "name": "Новая Эдем",
+        "continent": "EDEN",
+        "specialization": "regional_capital_starting_colony",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 530,
+        "drainage_basin_id": "BASIN_RIVER_01",
+        "placement_note": "Средняя часть главного речного бассейна; anchor only."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.5,
+          38.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-002",
+        "name": "Астерион",
+        "continent": "EDEN",
+        "specialization": "planetary_capital",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 164,
+        "drainage_basin_id": "BASIN_EDEN_INNER_SEA_COASTAL",
+        "placement_note": "Южный/юго-восточный макрорегион Внутреннего моря; проверить паводки и берег."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          23.5,
+          20.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-003",
+        "name": "Лиорен",
+        "continent": "VERES",
+        "specialization": "science_biotechnology_medicine",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 680,
+        "drainage_basin_id": "BASIN_VERES_COASTAL_OTHER",
+        "placement_note": "Внутренний возвышенный район рядом с западной речной системой."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.5,
+          26.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-004",
+        "name": "Селвар",
+        "continent": "VERES",
+        "specialization": "port_trade_biological_processing",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 273,
+        "drainage_basin_id": "BASIN_RIVER_03",
+        "placement_note": "Южный речной бассейн; точная портовая площадка не выбрана."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -61.5,
+          -20.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-005",
+        "name": "Кардон",
+        "continent": "TARGON",
+        "specialization": "mining_geology_metallurgy",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 1011,
+        "drainage_basin_id": "BASIN_RIVER_05",
+        "placement_note": "Предгорный макрорегион; месторождения не подтверждены."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          59.5,
+          26.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-006",
+        "name": "Вейр",
+        "continent": "TARGON",
+        "specialization": "engineering_energy_machinery",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 219,
+        "drainage_basin_id": "BASIN_TARGON_COASTAL_OTHER",
+        "placement_note": "Восточное плато/предгорья; ресурсная и водная база требуют проверки."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          90.5,
+          7.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-007",
+        "name": "Меридия",
+        "continent": "AURIS",
+        "specialization": "agriculture_livestock_food_processing",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 219,
+        "drainage_basin_id": "BASIN_RIVER_06",
+        "placement_note": "Внутренняя равнина рядом с сезонным водотоком; проверить сезонность воды."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.5,
+          -44.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-008",
+        "name": "Соларис",
+        "continent": "AURIS",
+        "specialization": "maritime_trade_ship_repair_fishing",
+        "status": "proposed",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 604,
+        "drainage_basin_id": "BASIN_AURIS_SOUTHERN_SEA_COASTAL",
+        "placement_note": "Прибрежный макрорегион Южного моря; глубоководный подход не подтверждён."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          64.5,
+          -46.5
+        ]
+      }
+    }
+  ]
+}
