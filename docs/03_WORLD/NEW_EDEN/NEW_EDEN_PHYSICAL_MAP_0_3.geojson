@@ -616,8 +616,8 @@
             4
           ],
           [
-            -80,
-            -8
+            -93,
+            -4
           ]
         ]
       }
@@ -652,8 +652,8 @@
             1
           ],
           [
-            -51,
-            -12
+            -62,
+            -26
           ]
         ]
       }
@@ -688,8 +688,8 @@
             12
           ],
           [
-            92,
-            -3
+            101,
+            -12
           ]
         ]
       }
@@ -720,7 +720,7 @@
             16
           ],
           [
-            55,
+            53,
             7
           ]
         ]
@@ -1015,7 +1015,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_01",
         "point_order": 2,
-        "distance_from_source_km": 1011,
+        "distance_from_source_km": 1009.8,
         "bed_elevation_m": 1250,
         "flow_regime": "perennial",
         "outlet": "Внутреннее море Эдема",
@@ -1036,7 +1036,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_01",
         "point_order": 3,
-        "distance_from_source_km": 2016.1,
+        "distance_from_source_km": 2013.7,
         "bed_elevation_m": 720,
         "flow_regime": "perennial",
         "outlet": "Внутреннее море Эдема",
@@ -1057,7 +1057,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_01",
         "point_order": 4,
-        "distance_from_source_km": 2947.8,
+        "distance_from_source_km": 2944.1,
         "bed_elevation_m": 360,
         "flow_regime": "perennial",
         "outlet": "Внутреннее море Эдема",
@@ -1078,7 +1078,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_01",
         "point_order": 5,
-        "distance_from_source_km": 3727,
+        "distance_from_source_km": 3722.5,
         "bed_elevation_m": 120,
         "flow_regime": "perennial",
         "outlet": "Внутреннее море Эдема",
@@ -1099,7 +1099,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_01",
         "point_order": 6,
-        "distance_from_source_km": 4426.5,
+        "distance_from_source_km": 4421.2,
         "bed_elevation_m": 0,
         "flow_regime": "perennial",
         "outlet": "Внутреннее море Эдема",
@@ -1141,7 +1141,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_02",
         "point_order": 2,
-        "distance_from_source_km": 1387.1,
+        "distance_from_source_km": 1385.1,
         "bed_elevation_m": 850,
         "flow_regime": "perennial",
         "outlet": "Западный океан",
@@ -1162,7 +1162,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_02",
         "point_order": 3,
-        "distance_from_source_km": 2739,
+        "distance_from_source_km": 2735.4,
         "bed_elevation_m": 430,
         "flow_regime": "perennial",
         "outlet": "Западный океан",
@@ -1183,7 +1183,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_02",
         "point_order": 4,
-        "distance_from_source_km": 4007,
+        "distance_from_source_km": 4001.9,
         "bed_elevation_m": 160,
         "flow_regime": "perennial",
         "outlet": "Западный океан",
@@ -1204,7 +1204,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_02",
         "point_order": 5,
-        "distance_from_source_km": 5454,
+        "distance_from_source_km": 6190.7,
         "bed_elevation_m": 0,
         "flow_regime": "perennial",
         "outlet": "Западный океан",
@@ -1213,8 +1213,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -80,
-          -8
+          -93,
+          -4
         ]
       }
     },
@@ -1246,7 +1246,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_03",
         "point_order": 2,
-        "distance_from_source_km": 1459.6,
+        "distance_from_source_km": 1457.8,
         "bed_elevation_m": 620,
         "flow_regime": "perennial",
         "outlet": "Южное побережье Вереса",
@@ -1267,7 +1267,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_03",
         "point_order": 3,
-        "distance_from_source_km": 2922,
+        "distance_from_source_km": 2918.6,
         "bed_elevation_m": 340,
         "flow_regime": "perennial",
         "outlet": "Южное побережье Вереса",
@@ -1288,7 +1288,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_03",
         "point_order": 4,
-        "distance_from_source_km": 4151.5,
+        "distance_from_source_km": 4146.7,
         "bed_elevation_m": 120,
         "flow_regime": "perennial",
         "outlet": "Южное побережье Вереса",
@@ -1309,7 +1309,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_03",
         "point_order": 5,
-        "distance_from_source_km": 5636.4,
+        "distance_from_source_km": 7504.3,
         "bed_elevation_m": 0,
         "flow_regime": "perennial",
         "outlet": "Южное побережье Вереса",
@@ -1318,8 +1318,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -51,
-          -12
+          -62,
+          -26
         ]
       }
     },
@@ -1351,7 +1351,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_04",
         "point_order": 2,
-        "distance_from_source_km": 1587.8,
+        "distance_from_source_km": 1585.4,
         "bed_elevation_m": 1120,
         "flow_regime": "perennial",
         "outlet": "Восточный океан",
@@ -1372,7 +1372,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_04",
         "point_order": 3,
-        "distance_from_source_km": 3171.2,
+        "distance_from_source_km": 3166.7,
         "bed_elevation_m": 680,
         "flow_regime": "perennial",
         "outlet": "Восточный океан",
@@ -1393,7 +1393,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_04",
         "point_order": 4,
-        "distance_from_source_km": 4733.3,
+        "distance_from_source_km": 4727,
         "bed_elevation_m": 260,
         "flow_regime": "perennial",
         "outlet": "Восточный океан",
@@ -1414,7 +1414,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_04",
         "point_order": 5,
-        "distance_from_source_km": 6461.1,
+        "distance_from_source_km": 7757,
         "bed_elevation_m": 0,
         "flow_regime": "perennial",
         "outlet": "Восточный океан",
@@ -1423,8 +1423,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          92,
-          -3
+          101,
+          -12
         ]
       }
     },
@@ -1456,7 +1456,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_05",
         "point_order": 2,
-        "distance_from_source_km": 1256.5,
+        "distance_from_source_km": 1254.9,
         "bed_elevation_m": 820,
         "flow_regime": "perennial",
         "outlet": "Западное побережье Таргона",
@@ -1477,7 +1477,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_05",
         "point_order": 3,
-        "distance_from_source_km": 2485.4,
+        "distance_from_source_km": 2482.4,
         "bed_elevation_m": 360,
         "flow_regime": "perennial",
         "outlet": "Западное побережье Таргона",
@@ -1498,7 +1498,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_05",
         "point_order": 4,
-        "distance_from_source_km": 3510.7,
+        "distance_from_source_km": 3573.7,
         "bed_elevation_m": 0,
         "flow_regime": "perennial",
         "outlet": "Западное побережье Таргона",
@@ -1507,7 +1507,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          55,
+          53,
           7
         ]
       }
@@ -1540,7 +1540,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_06",
         "point_order": 2,
-        "distance_from_source_km": 970.4,
+        "distance_from_source_km": 968.4,
         "bed_elevation_m": 360,
         "flow_regime": "seasonal",
         "outlet": "Южное море Ауриса",
@@ -1561,7 +1561,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_06",
         "point_order": 3,
-        "distance_from_source_km": 1895.2,
+        "distance_from_source_km": 1891.4,
         "bed_elevation_m": 180,
         "flow_regime": "seasonal",
         "outlet": "Южное море Ауриса",
@@ -1582,7 +1582,7 @@
         "feature_type": "river_profile_station",
         "profile_id": "RIVER_PROFILE_06",
         "point_order": 4,
-        "distance_from_source_km": 2742.6,
+        "distance_from_source_km": 2737,
         "bed_elevation_m": 0,
         "flow_regime": "seasonal",
         "outlet": "Южное море Ауриса",
