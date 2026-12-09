@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using EternalGalaxy.World.Topology;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace EternalGalaxy.World.Topology
 {
     public sealed class NewEdenPlanetTopologyPreview : MonoBehaviour
     {
+        private const int MaxCellsPerMesh = 16000;
+
         public NewEdenTerrainGridAsset gridAsset;
         [Min(1f)] public float planetRadius = 100f;
         public bool buildOnStart = true;
@@ -61,38 +62,39 @@ namespace EternalGalaxy.World.Topology
             string objectName,
             Color color)
         {
+            List<int> cellIndices = new List<int>();
             NewEdenTerrainCell[] cells = gridAsset.cells;
-            int cellCount = 0;
 
             for (int i = 0; i < cells.Length; i++)
                 if (cells[i].surfaceType == surfaceType)
-                    cellCount++;
+                    cellIndices.Add(i);
 
-            if (cellCount == 0)
+            if (cellIndices.Count == 0)
                 return;
 
-            Vector3[] vertices = new Vector3[cellCount * 4];
-            Vector3[] normals = new Vector3[cellCount * 4];
-            Vector2[] uv = new Vector2[cellCount * 4];
-            int[] triangles = new int[cellCount * 6];
+            Material material = CreateMaterial(objectName, color);
+            int chunkCount = Mathf.CeilToInt(cellIndices.Count / (float)MaxCellsPerMesh);
 
-            int vertex = 0;
-            int triangle = 0;
-
-            for (int latitudeIndex = 0;
-                latitudeIndex < NewEdenTerrainGridAsset.LatitudeCount;
-                latitudeIndex++)
+            for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
             {
-                float latitude = NewEdenTerrainGridAsset.GetLatitudeCenter(latitudeIndex);
+                int firstCell = chunkIndex * MaxCellsPerMesh;
+                int cellsInChunk = Mathf.Min(MaxCellsPerMesh, cellIndices.Count - firstCell);
 
-                for (int longitudeIndex = 0;
-                    longitudeIndex < NewEdenTerrainGridAsset.LongitudeCount;
-                    longitudeIndex++)
+                Vector3[] vertices = new Vector3[cellsInChunk * 4];
+                Vector3[] normals = new Vector3[cellsInChunk * 4];
+                Vector2[] uv = new Vector2[cellsInChunk * 4];
+                int[] triangles = new int[cellsInChunk * 6];
+
+                int vertex = 0;
+                int triangle = 0;
+
+                for (int localCell = 0; localCell < cellsInChunk; localCell++)
                 {
-                    NewEdenTerrainCell cell = gridAsset.GetCell(longitudeIndex, latitudeIndex);
-                    if (cell.surfaceType != surfaceType)
-                        continue;
+                    int gridIndex = cellIndices[firstCell + localCell];
+                    int latitudeIndex = gridIndex / NewEdenTerrainGridAsset.LongitudeCount;
+                    int longitudeIndex = gridIndex % NewEdenTerrainGridAsset.LongitudeCount;
 
+                    float latitude = NewEdenTerrainGridAsset.GetLatitudeCenter(latitudeIndex);
                     float longitude = NewEdenTerrainGridAsset.GetLongitudeCenter(longitudeIndex);
                     float west = longitude - 0.5f;
                     float east = longitude + 0.5f;
@@ -112,26 +114,25 @@ namespace EternalGalaxy.World.Topology
                     triangles[triangle++] = vertex - 2;
                     triangles[triangle++] = vertex - 1;
                 }
+
+                Mesh mesh = new Mesh();
+                mesh.name = "New Eden " + objectName + " topology chunk " + (chunkIndex + 1);
+                // Each chunk stays below 65,535 vertices and uses the mobile-compatible 16-bit index format.
+                mesh.vertices = vertices;
+                mesh.normals = normals;
+                mesh.uv = uv;
+                mesh.triangles = triangles;
+                mesh.RecalculateBounds();
+                generatedMeshes.Add(mesh);
+
+                GameObject surfaceObject = new GameObject(
+                    objectName + " " + (chunkIndex + 1).ToString("00"));
+                surfaceObject.transform.SetParent(parent, false);
+                MeshFilter filter = surfaceObject.AddComponent<MeshFilter>();
+                MeshRenderer renderer = surfaceObject.AddComponent<MeshRenderer>();
+                filter.sharedMesh = mesh;
+                renderer.sharedMaterial = material;
             }
-
-            Mesh mesh = new Mesh();
-            mesh.name = "New Eden " + objectName + " 1deg topology";
-            mesh.indexFormat = IndexFormat.UInt32;
-            mesh.vertices = vertices;
-            mesh.normals = normals;
-            mesh.uv = uv;
-            mesh.triangles = triangles;
-            mesh.RecalculateBounds();
-            generatedMeshes.Add(mesh);
-
-            GameObject surfaceObject = new GameObject(objectName);
-            surfaceObject.transform.SetParent(parent, false);
-            MeshFilter filter = surfaceObject.AddComponent<MeshFilter>();
-            MeshRenderer renderer = surfaceObject.AddComponent<MeshRenderer>();
-            filter.sharedMesh = mesh;
-
-            Material material = CreateMaterial(objectName, color);
-            renderer.sharedMaterial = material;
         }
 
         private void AddVertex(
