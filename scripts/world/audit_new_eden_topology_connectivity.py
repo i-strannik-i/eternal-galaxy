@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Audit connected land/water regions in the candidate 0.5-degree New Eden mask.
 
-This is a diagnostic only: it never edits or approves the source geometry.
+This is diagnostic only: it never edits or approves source geometry. It cross-checks
+small isolated water components against the authoritative 1-degree macro grid.
 Longitude wraps at the date line; latitude does not wrap across the poles.
 """
 
+import csv
 import json
 from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MASK_PATH = ROOT / "Assets/Resources/World/NEW_EDEN_TOPOLOGY_MASK_0_5DEG_0_1.json"
+GRID_PATH = ROOT / "docs/03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv"
 WATER_CODES = frozenset("OWS")
 LAND_CODES = frozenset("L")
 OCEAN_CODE = frozenset("O")
+CARDINAL_DIRECTIONS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 def connected_components(rows, accepted_codes, diagonals=False):
@@ -30,7 +34,7 @@ def connected_components(rows, accepted_codes, diagonals=False):
             if dx or dy
         ]
     else:
-        directions = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        directions = CARDINAL_DIRECTIONS
 
     seen = bytearray(width * height)
     components = []
@@ -65,23 +69,67 @@ def connected_components(rows, accepted_codes, diagonals=False):
     return components
 
 
-def describe_components(components, width, longitude_start, latitude_start, resolution):
+def source_grid_cell_for_point(longitude, latitude):
+    """Return the containing 1-degree cell centre for a lon/lat point."""
+    lon_index = int((longitude + 180.0) // 1.0)
+    lat_index = int((latitude + 90.0) // 1.0)
+    lon_index = min(359, max(0, lon_index))
+    lat_index = min(179, max(0, lat_index))
+    return (-179.5 + lon_index, -89.5 + lat_index)
+
+
+def load_source_grid():
+    with GRID_PATH.open("r", encoding="utf-8-sig", newline="") as handle:
+        return {
+            (float(row["longitude_deg"]), float(row["latitude_deg"])): {
+                "surface_type": row.get("surface_type", ""),
+                "region": row.get("region", ""),
+                "river_channel_id": row.get("river_channel_id", ""),
+                "basin_id": row.get("basin_id", ""),
+            }
+            for row in csv.DictReader(handle)
+        }
+
+
+def describe_small_water_components(
+    components, rows, width, longitude_start, latitude_start, resolution, source_grid
+):
+    height = len(rows)
     result = []
     for component in components:
-        entry = {"cell_count": len(component)}
-        if len(component) <= 5:
-            entry["cells"] = [
-                {
-                    "longitude": round(longitude_start + (index % width) * resolution, 5),
-                    "latitude": round(latitude_start + (index // width) * resolution, 5),
-                }
-                for index in component
-            ]
-        result.append(entry)
+        if len(component) > 5:
+            continue
+        cells = []
+        for index in component:
+            y, x = divmod(index, width)
+            longitude = round(longitude_start + x * resolution, 5)
+            latitude = round(latitude_start + y * resolution, 5)
+            neighbours = {}
+            for dx, dy in CARDINAL_DIRECTIONS:
+                ny = y + dy
+                if ny < 0 or ny >= height:
+                    continue
+                nx = (x + dx) % width
+                neighbours[f"{dx:+d},{dy:+d}"] = rows[ny][nx]
+
+            grid_center = source_grid_cell_for_point(longitude, latitude)
+            source = source_grid.get(grid_center)
+            cells.append({
+                "mask_code": rows[y][x],
+                "longitude": longitude,
+                "latitude": latitude,
+                "cardinal_neighbours": neighbours,
+                "source_1deg_cell_center": {
+                    "longitude": grid_center[0],
+                    "latitude": grid_center[1],
+                },
+                "source_1deg_cell": source,
+            })
+        result.append({"cell_count": len(component), "cells": cells})
     return result
 
 
-def audit_mask(mask):
+def audit_mask(mask, source_grid=None):
     rows = mask["rows"]
     width = mask["width"]
     height = mask["height"]
@@ -94,18 +142,28 @@ def audit_mask(mask):
     if unknown:
         raise ValueError("Unknown topology mask codes: " + ", ".join(unknown))
 
+    source_grid = source_grid or {}
     water = connected_components(rows, WATER_CODES)
     ocean = connected_components(rows, OCEAN_CODE)
     land = connected_components(rows, LAND_CODES, diagonals=True)
 
+    small_water = describe_small_water_components(
+        water, rows, width, mask["longitude_center_start"],
+        mask["latitude_center_start"], resolution, source_grid
+    )
+    small_ocean = describe_small_water_components(
+        ocean, rows, width, mask["longitude_center_start"],
+        mask["latitude_center_start"], resolution, source_grid
+    )
+
     warnings = []
     if len(water) > 1:
         warnings.append(
-            "Open-water classes O/S/W contain detached components; inspect candidate geometry."
+            "O/S/W water classes have multiple 4-neighbour components; inspect small components against source data."
         )
     if len(ocean) > 1:
         warnings.append(
-            "Ocean class O contains detached components; check whether these are intended or raster artefacts."
+            "Ocean class O has multiple 4-neighbour components; a small component may be a sub-grid coastline sampling artefact."
         )
 
     return {
@@ -114,24 +172,25 @@ def audit_mask(mask):
         "grid": {"width": width, "height": height, "resolution_degrees": resolution},
         "cell_counts": counts,
         "connectivity": {
-            "open_water_4_neighbour_components": describe_components(
-                water, width, mask["longitude_center_start"],
-                mask["latitude_center_start"], resolution
-            ),
-            "ocean_only_4_neighbour_components": describe_components(
-                ocean, width, mask["longitude_center_start"],
-                mask["latitude_center_start"], resolution
-            ),
+            "open_water_4_neighbour_components": [
+                {"cell_count": len(component)} for component in water
+            ],
+            "ocean_only_4_neighbour_components": [
+                {"cell_count": len(component)} for component in ocean
+            ],
             "land_8_neighbour_components": [
                 {"cell_count": len(component)} for component in land
             ],
         },
+        "small_open_water_components_with_source_grid": small_water,
+        "small_ocean_components_with_source_grid": small_ocean,
         "warnings": warnings,
         "approval": "NOT_APPROVED_BY_THIS_AUDIT",
         "note": (
-            "Connectivity is measured on cell centres with 4-neighbour water and "
-            "8-neighbour land adjacency. This is a raster diagnostic, not geodesic "
-            "coastline validation or approval of candidate geography."
+            "Connectivity is measured on 0.5-degree cell centres with 4-neighbour "
+            "water and 8-neighbour land adjacency. Small components are cross-checked "
+            "against the containing 1-degree source-grid cell. This is a raster "
+            "diagnostic, not geodesic coastline validation or approval of geography."
         ),
     }
 
@@ -139,7 +198,8 @@ def audit_mask(mask):
 def main():
     with MASK_PATH.open("r", encoding="utf-8") as handle:
         mask = json.load(handle)
-    print(json.dumps(audit_mask(mask), ensure_ascii=False, indent=2))
+    source_grid = load_source_grid()
+    print(json.dumps(audit_mask(mask, source_grid), ensure_ascii=False, indent=2))
     return 0
 
 
