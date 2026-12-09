@@ -63,7 +63,7 @@ namespace EternalGalaxy.World.Topology
                 new Color(0.035f, 0.22f, 0.30f));
             CreateSurface(surfaceRoot, 'K', "Lakes",
                 new Color(0.08f, 0.34f, 0.39f));
-            CreateSurface(surfaceRoot, 'L', "Land',
+            CreateSurface(surfaceRoot, 'L', "Land",
                 new Color(0.20f, 0.34f, 0.20f));
 
             Debug.Log(
