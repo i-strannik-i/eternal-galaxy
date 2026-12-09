@@ -131,3 +131,7 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 
 - [Водосборы и поймы 0.2](03_WORLD/NEW_EDEN/DRAINAGE_BASINS_AND_FLOODPLAIN_PRIORITIES_0_2.md) — первые 14 растровых классов водосборов; не финальные векторные границы.
 - [Сводка растровых водосборов](03_WORLD/NEW_EDEN/NEW_EDEN_DRAINAGE_BASIN_RASTER_0_1.csv).
+
+- [Сетка рельефа и гидрологии 1°](03_WORLD/NEW_EDEN/TERRAIN_HYDROLOGY_GRID_1DEG_0_1.md) — уточнённая сетка 64 800 ячеек с речными руслами, D8 и растровыми водосборами.
+- [CSV сетка рельефа и гидрологии 1°](03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv).
+- [Сводка водосборов 1°](03_WORLD/NEW_EDEN/NEW_EDEN_DRAINAGE_BASIN_RASTER_1DEG_0_1.csv).
