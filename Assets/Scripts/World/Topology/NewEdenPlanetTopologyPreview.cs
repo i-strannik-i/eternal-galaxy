@@ -187,7 +187,7 @@ namespace EternalGalaxy.World.Topology
             GameObject cameraObject = new GameObject("Topology Preview Camera");
             cameraObject.tag = "MainCamera";
             Camera camera = cameraObject.AddComponent<Camera>();
-            cameraObject.transform.position = new Vector3(0f, 0f, -planetRadius * 2.65f);
+            cameraObject.transform.position = new Vector3(0f, 0f, -planetRadius * 3.2f);
             cameraObject.transform.rotation = Quaternion.identity;
             camera.fieldOfView = 38f;
             camera.nearClipPlane = 0.1f;
