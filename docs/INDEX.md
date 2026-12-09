@@ -128,3 +128,6 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 - [Единая сетка рельефа и стока 0.2](03_WORLD/NEW_EDEN/TERRAIN_HYDROLOGY_GRID_0_2.md) — DEM 2°, водные маски, батиметрия, Priority-Flood, D8 и накопление стока.
 - [CSV сетка рельефа и гидрологии 0.2](03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_0_2.csv) — 16 200 ячеек.
 - [Проверка сетки рельефа и стока 0.2](03_WORLD/NEW_EDEN/TERRAIN_HYDROLOGY_VALIDATION_0_2.md).
+
+- [Водосборы и поймы 0.2](03_WORLD/NEW_EDEN/DRAINAGE_BASINS_AND_FLOODPLAIN_PRIORITIES_0_2.md) — первые 14 растровых классов водосборов; не финальные векторные границы.
+- [Сводка растровых водосборов](03_WORLD/NEW_EDEN/NEW_EDEN_DRAINAGE_BASIN_RASTER_0_1.csv).
