@@ -1,0 +1,26 @@
+name: New Eden topology validation
+
+on:
+  push:
+    branches:
+      - rebuild/new-eden-topology-foundation
+  pull_request:
+    branches:
+      - integration/new-eden-consolidation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  topology-data-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Validate land-water partition against terrain grid
+        run: python scripts/world/validate_new_eden_topology.py
+      - name: Run topology geometry unit tests
+        run: python -m unittest discover -s scripts/world -p "test_*.py" -v
