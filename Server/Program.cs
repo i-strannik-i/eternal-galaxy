@@ -4,9 +4,17 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 using var lan = LanTestServer.Configure(builder);
-string authMode = lan is null ? builder.Configuration["Auth:Mode"] ?? "nickname" : "nickname";
+string authStage = lan is null ? builder.Configuration["Auth:Stage"] ?? "alpha" : "alpha";
+if (authStage is not ("alpha" or "beta"))
+    throw new InvalidOperationException("Set Auth:Stage to alpha or beta.");
+string authMode = lan is null
+    ? builder.Configuration["Auth:Mode"] ?? (authStage == "beta" ? "yandex" : "nickname")
+    : "nickname";
 if (authMode is not ("nickname" or "yandex"))
     throw new InvalidOperationException("Set Auth:Mode to nickname or yandex.");
+if ((authStage == "alpha" && authMode != "nickname") ||
+    (authStage == "beta" && authMode != "yandex"))
+    throw new InvalidOperationException("Alpha requires nickname auth; Beta requires Yandex ID auth.");
 bool nicknameMode = authMode == "nickname";
 // The callback query contains a one-time OAuth code.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
@@ -72,7 +80,7 @@ app.UseRateLimiter();
 
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new
 {
-    status = "ok", authMode, yandexConfigured = !nicknameMode && login.Configured
+    status = "ok", authStage, authMode, yandexConfigured = authStage == "beta" && !nicknameMode && login.Configured
 }));
 app.MapPost("/auth/alpha/register", (AlphaRegistration entry, AccountStore store) =>
 {
