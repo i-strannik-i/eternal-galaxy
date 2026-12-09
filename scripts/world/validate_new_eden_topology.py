@@ -130,7 +130,7 @@ def main():
     errors = []
     with PARTITION_PATH.open("r", encoding="utf-8") as handle:
         partition = json.load(handle)
-    with GRID_PATH.open("r", encoding="utf-8", newline="") as handle:
+    with GRID_PATH.open("r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
 
     if partition.get("type") != "FeatureCollection":
@@ -158,7 +158,9 @@ def main():
             longitude = float(row["longitude_deg"])
             latitude = float(row["latitude_deg"])
             float(row["surface_elevation_m"])
-            float(row["bathymetry_depth_m"])
+            bathymetry = row.get("bathymetry_depth_m", "").strip()
+            if bathymetry:
+                float(bathymetry)
         except (KeyError, TypeError, ValueError):
             errors.append(f"CSV line {row_number}: invalid coordinate/elevation data")
             continue
