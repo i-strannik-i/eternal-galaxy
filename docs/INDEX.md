@@ -164,3 +164,5 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 
 - [Coastal boundary reconciliation 0.7](03_WORLD/NEW_EDEN/COASTAL_BOUNDARY_RECONCILIATION_0_7.md) — локальная корректировка побережья Ауриса; 64 800/64 800 центров land/water согласованы.
 - [GeoJSON land/water candidate 0.7](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_7.geojson) — технический кандидат с нулём несовпадений центров растровых ячеек.
+
+- [Связность городов и малых поселений 0.1](03_WORLD/NEW_EDEN/CITY_SETTLEMENT_SPATIAL_CONNECTIVITY_0_1.md) — расстояния до ближайших городов, региональная обособленность поселений и ограничения для будущей транспортной сети.
