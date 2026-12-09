@@ -38,6 +38,9 @@ The first-pass catchment raster follows the six river channels and assigns resid
 
 Floodplain, wetland and tributary polygons have not been fabricated. They require a finer DEM, explicit shoreline topology, seasonal discharge assumptions and regional review.
 
+## 1° refinement
+A second grid was generated at 1° × 1° resolution (64,800 cells; 11,801 land cells). It contains 248 connected raster channel cells, all 29 profile station cells match their authored bed elevations, all six outlets fall in water cells, and all land cells receive a basin assignment. The D8 network has no unresolved sinks; maximum accumulation is 1,110 cells. This is still a macro-scale raster, not final playable terrain or authoritative vector basin geometry. See `TERRAIN_HYDROLOGY_GRID_1DEG_0_1.md`, `NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv` and `NEW_EDEN_DRAINAGE_BASIN_RASTER_1DEG_0_1.csv`.
+
 ## Remaining limitations
 - The three water polygons are overlays, not holes/clipped partitions in continent polygons. In particular, the Southern Sea coastline is not a shared, exactly matched land/water boundary.
 - The eastern strait line still requires formal topology validation.
