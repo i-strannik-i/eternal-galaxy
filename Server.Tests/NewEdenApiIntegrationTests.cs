@@ -36,7 +36,7 @@ public sealed class NewEdenApiIntegrationTests
             var status = await health.Content.ReadFromJsonAsync<JsonObject>();
             Assert.Equal("alpha", status?["authStage"]?.GetValue<string>());
             Assert.Equal("nickname", status?["authMode"]?.GetValue<string>());
-            Assert.False(status?["yandexConfigured"]?.GetValue<bool>());
+            Assert.False(status?["yandexConfigured"]?.GetValue<bool>() ?? true);
 
             using var yandexStart = await client.PostAsJsonAsync("/auth/yandex/start", new { });
             Assert.Equal(HttpStatusCode.NotFound, yandexStart.StatusCode);
