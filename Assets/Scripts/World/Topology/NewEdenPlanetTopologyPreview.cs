@@ -43,7 +43,8 @@ namespace EternalGalaxy.World.Topology
                 return;
             }
 
-            if (topologyMask.status != "candidate_not_approved")
+            if (topologyMask.status != "candidate_not_approved"
+                && topologyMask.status != "candidate_relocation_not_approved")
                 Debug.LogWarning(
                     "[New Eden topology] Unexpected mask status: " + topologyMask.status
                     + ". Verify source status before using this preview.");
@@ -68,7 +69,8 @@ namespace EternalGalaxy.World.Topology
 
             Debug.Log(
                 "[New Eden topology] Global 0.5-degree topology preview built from "
-                + topologyMask.source + ". Candidate geometry only; no relief or local coast detail is inferred.");
+                + topologyMask.source + " (status: " + topologyMask.status
+                + "). Candidate geometry only; no relief or local coast detail is inferred.");
         }
 
         private void CreateSurface(
