@@ -1,6 +1,9 @@
 import unittest
 
-from audit_new_eden_topology_connectivity import connected_components
+from audit_new_eden_topology_connectivity import (
+    connected_components,
+    source_grid_cell_for_point,
+)
 
 
 class TopologyConnectivityTests(unittest.TestCase):
@@ -23,6 +26,18 @@ class TopologyConnectivityTests(unittest.TestCase):
         rows = [".....", ".L...", "..L.."]
         components = connected_components(rows, frozenset("L"), diagonals=True)
         self.assertEqual([len(component) for component in components], [2])
+
+    def test_subdegree_point_maps_to_containing_one_degree_cell(self):
+        self.assertEqual(
+            source_grid_cell_for_point(89.75, -29.75),
+            (89.5, -29.5),
+        )
+
+    def test_negative_boundary_maps_to_correct_cell(self):
+        self.assertEqual(
+            source_grid_cell_for_point(-0.25, 0.25),
+            (-0.5, 0.5),
+        )
 
 
 if __name__ == "__main__":
