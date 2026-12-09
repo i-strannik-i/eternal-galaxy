@@ -11,7 +11,7 @@
 - Water masks override continent polygons at cell centres. This is a raster classification rule, not a vector coastline partition.
 
 ## Terrain and drainage
-The macro-relief is deterministic and hand-authored by continent. Six river longitudinal profiles constrain the elevation of broad river-valley corridors. A Priority-Flood conditioning pass fills local depressions for drainage analysis. D8 routing selects the steepest downhill neighbour, with east-west distances adjusted by latitude. Accumulation counts upstream land cells, including the cell itself.
+The macro-relief is deterministic and hand-authored by continent. Six river longitudinal profiles constrain the elevation of broad river-valley corridors. The corrected Veres and Targon river outlets now terminate beyond the continent outlines in coastal water. A Priority-Flood conditioning pass fills local depressions for drainage analysis. D8 routing selects the steepest downhill neighbour, with east-west distances adjusted by latitude. Accumulation counts upstream land cells, including the cell itself.
 
 ## CSV fields
 `longitude_deg, latitude_deg, surface_type, region, surface_elevation_m, bathymetry_depth_m, conditioned_elevation_m, flow_direction_d8, flow_accumulation_cells`
@@ -24,8 +24,8 @@ The macro-relief is deterministic and hand-authored by continent. Six river long
 
 ## Validation
 - Grid cells: 16,200; land cells: 2947.
-- Unconditioned land elevation range: 0…2877 m.
-- Maximum upstream accumulation: 225 cells.
+- Unconditioned land elevation range: 33…2877 m.
+- Maximum upstream accumulation: 241 cells.
 - Land cells without a drainage target: 0.
 - Land cells not reached by Priority-Flood: 0.
 - Land cells processed in the flow-accumulation DAG: 2947; unprocessed: 0.
