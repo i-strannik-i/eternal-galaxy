@@ -16,8 +16,8 @@ class TargonIslandOverlapTests(unittest.TestCase):
 
     def test_detects_boundary_crossing_without_corner_inside(self):
         polygon = [[
-            [0.0, 0.2], [1.0, 0.2], [1.0, 0.3],
-            [0.0, 0.3], [0.0, 0.2],
+            [0.0, 0.3], [1.0, 0.3], [1.0, 0.4],
+            [0.0, 0.4], [0.0, 0.3],
         ]]
         result = cell_footprint_intersection(0.5, 0.75, polygon)
         self.assertIsNotNone(result)
