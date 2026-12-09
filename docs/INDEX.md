@@ -149,3 +149,6 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 - [GeoJSON единого кандидата суши и воды 0.3](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_3.geojson).
 
 - [Геодезическая оценка и сверка DEM/гидрологии 0.1](03_WORLD/NEW_EDEN/GEODESIC_AREA_AND_DEM_RECONCILIATION_AUDIT_0_1.md) — сферические оценки площадей/периметров и аудит расхождений с 1° сеткой.
+
+- [Полный набор островных групп и топологическая проверка 0.4](03_WORLD/NEW_EDEN/ISLAND_GROUPS_TOPOLOGY_AND_DEM_RECONCILIATION_0_4.md) — инвентарь всех семи групп и проверка пересечений.
+- [GeoJSON land/water candidate 0.4](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_4.geojson) — четыре материка, водные полигоны и все семь островных групп.
