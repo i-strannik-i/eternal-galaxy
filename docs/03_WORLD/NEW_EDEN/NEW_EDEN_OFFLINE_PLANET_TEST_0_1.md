@@ -34,7 +34,7 @@ GitHub Actions workflow: `.github/workflows/new-eden-offline-android.yml`.
 
 It uses Unity `6000.0.77f1`, builds an ARM64 Android APK through the dedicated Editor entry point, and publishes `NewEden-Offline-Android-APK` as a 14-day workflow artifact.
 
-The workflow requires the repository Actions secret `UNITY_LICENSE`. The APK is not considered delivered until the workflow completes successfully and the artifact is available. Unity compilation, device installation, and runtime behavior must still be checked.
+The workflow requires repository Actions secrets `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` for Unity activation. The APK is not considered delivered until the workflow completes successfully and the artifact is available. Unity compilation, device installation, and runtime behavior must still be checked.
 
 ## Controls
 
