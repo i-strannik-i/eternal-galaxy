@@ -8,6 +8,7 @@ Longitude wraps at the date line; latitude does not wrap across the poles.
 
 import csv
 import json
+import sys
 from collections import deque
 from pathlib import Path
 
@@ -208,7 +209,10 @@ def audit_mask(mask, source_grid=None):
 
 
 def main():
-    with MASK_PATH.open("r", encoding="utf-8") as handle:
+    mask_path = Path(sys.argv[1]) if len(sys.argv) > 1 else MASK_PATH
+    if not mask_path.is_absolute():
+        mask_path = ROOT / mask_path
+    with mask_path.open("r", encoding="utf-8") as handle:
         mask = json.load(handle)
     source_grid = load_source_grid()
     print(json.dumps(audit_mask(mask, source_grid), ensure_ascii=False, indent=2))
