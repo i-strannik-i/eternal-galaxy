@@ -13,7 +13,7 @@ namespace EternalGalaxy.Editor.World
         private const string SourceRelativePath =
             "docs/03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv";
         private const string AssetPath =
-            "Assets/Data/World/NewEdenTerrainGrid_1deg_0_1.asset";
+            "Assets/Resources/World/NewEdenTerrainGrid_1deg_0_1.asset";
 
         [MenuItem("Eternal Galaxy/World/Import New Eden 1° terrain grid")]
         public static void Import()
