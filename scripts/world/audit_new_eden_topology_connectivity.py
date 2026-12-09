@@ -85,7 +85,7 @@ def load_source_grid():
                 "surface_type": row.get("surface_type", ""),
                 "region": row.get("region", ""),
                 "river_channel_id": row.get("river_channel_id", ""),
-                "basin_id": row.get("basin_id", ""),
+                "drainage_basin_id": row.get("drainage_basin_id", ""),
             }
             for row in csv.DictReader(handle)
         }
@@ -114,11 +114,17 @@ def describe_small_water_components(
 
             grid_center = source_grid_cell_for_point(longitude, latitude)
             source = source_grid.get(grid_center)
+            adjacent_water = sorted(set(neighbours.values()) & WATER_CODES)
             cells.append({
                 "mask_code": rows[y][x],
                 "longitude": longitude,
                 "latitude": latitude,
                 "cardinal_neighbours": neighbours,
+                "adjacent_open_water_codes": adjacent_water,
+                "touches_other_open_water": bool(adjacent_water),
+                "cardinally_enclosed_by_land": bool(neighbours) and all(
+                    code in LAND_CODES for code in neighbours.values()
+                ),
                 "source_1deg_cell_center": {
                     "longitude": grid_center[0],
                     "latitude": grid_center[1],
