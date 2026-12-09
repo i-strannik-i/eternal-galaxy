@@ -341,7 +341,9 @@
       "properties": {
         "name": "Островная группа 2",
         "feature_type": "island_group",
-        "status": "draft_geometry_0.3"
+        "status": "draft_geometry_0.3",
+        "topology_status": "intersects_and_overlaps_veres_continent_unresolved",
+        "geometry_status": "draft_geometry_requires_land_water_partition"
       },
       "geometry": {
         "type": "Polygon",
@@ -411,7 +413,9 @@
       "properties": {
         "name": "Островная группа 4",
         "feature_type": "island_group",
-        "status": "draft_geometry_0.3"
+        "status": "draft_geometry_0.3",
+        "topology_status": "contained_within_targon_continent_unresolved",
+        "geometry_status": "draft_geometry_requires_land_water_partition"
       },
       "geometry": {
         "type": "Polygon",
@@ -446,7 +450,9 @@
       "properties": {
         "name": "Островная группа 5",
         "feature_type": "island_group",
-        "status": "draft_geometry_0.3"
+        "status": "draft_geometry_0.3",
+        "topology_status": "intersects_and_overlaps_targon_continent_unresolved",
+        "geometry_status": "draft_geometry_requires_land_water_partition"
       },
       "geometry": {
         "type": "Polygon",
