@@ -97,7 +97,7 @@ namespace EternalGalaxy.Editor.World
                 cell.surfaceType = ParseSurfaceType(fields[columns["surface_type"]], lineIndex);
                 cell.region = ParseRegion(fields[columns["region"]], lineIndex);
                 cell.surfaceElevationMeters = ParseFloat(fields[columns["surface_elevation_m"]], lineIndex);
-                cell.bathymetryDepthMeters = ParseFloat(fields[columns["bathymetry_depth_m"]], lineIndex);
+                cell.bathymetryDepthMeters = ParseOptionalFloat(fields[columns["bathymetry_depth_m"]], lineIndex);
                 cell.flowDirection = ParseFlowDirection(fields[columns["flow_direction_d8"]], lineIndex);
                 cell.flowAccumulationCells = ParseOptionalInt(
                     fields[columns["flow_accumulation_cells"]], lineIndex);
@@ -200,6 +200,13 @@ namespace EternalGalaxy.Editor.World
                 throw new InvalidDataException(
                     "Invalid numeric value at CSV line " + (lineIndex + 1) + ": " + value);
             return parsed;
+        }
+
+        private static float ParseOptionalFloat(string value, int lineIndex)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return 0f;
+            return ParseFloat(value, lineIndex);
         }
 
         private static int ParseOptionalInt(string value, int lineIndex)
