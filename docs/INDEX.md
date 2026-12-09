@@ -137,3 +137,5 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 - [Сводка водосборов 1°](03_WORLD/NEW_EDEN/NEW_EDEN_DRAINAGE_BASIN_RASTER_1DEG_0_1.csv).
 
 - [GIS и гидрологическая проверка 1.0](03_WORLD/NEW_EDEN/NEW_EDEN_GIS_HYDROLOGY_VALIDATION_1_0.md) — проверка колец GeoJSON, графа D8 1°, непрерывности шести русел и известных ограничений топологии.
+
+- [Аудит береговой топологии 0.4](03_WORLD/NEW_EDEN/COASTAL_TOPOLOGY_AUDIT_0_4.md) — межполигональные конфликты материков, островных групп и водных объектов; геометрия не исправлялась автоматически.
