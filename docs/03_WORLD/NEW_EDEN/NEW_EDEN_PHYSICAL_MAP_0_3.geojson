@@ -840,11 +840,12 @@
         "name": "Озеро Верхней котловины Эдема",
         "feature_type": "lake",
         "status": "draft_hydrography_0.2",
-        "water_level_m": 0,
+        "water_level_m": 900,
         "mask_role": "inland_or_coastal_water",
         "surface_reference": "0m_mean_sea_level",
         "bed_depth": "separate_bathymetry_layer_required",
-        "geometry_status": "draft_water_polygon_unvalidated"
+        "geometry_status": "draft_water_polygon_unvalidated",
+        "water_level_status": "provisional_model_value_not_approved_canon"
       },
       "geometry": {
         "type": "Polygon",
