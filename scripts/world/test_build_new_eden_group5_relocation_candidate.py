@@ -17,6 +17,10 @@ class Group5RelocationCandidateTests(unittest.TestCase):
         self.assertEqual(code, "L")
         self.assertFalse(changed)
 
+    def test_old_group_removal_rejects_non_land_sample(self):
+        with self.assertRaises(ValueError):
+            remove_old_group_sample("S", True, False)
+
     def test_new_group_is_added_only_over_ocean(self):
         code, changed = add_relocated_group_sample("O", True)
         self.assertEqual(code, "L")
