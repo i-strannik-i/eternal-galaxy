@@ -1,6 +1,6 @@
 import unittest
 
-from build_new_eden_topology_mask import classify_point, point_in_polygon, point_in_ring
+from build_new_eden_topology_mask import classify_candidates, point_in_polygon, point_in_ring
 
 
 class TopologyMaskGeometryTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class TopologyMaskGeometryTests(unittest.TestCase):
             "S": bucket([self.square]),
             "L": bucket([self.square]),
         }
-        self.assertEqual(classify_point((2, 2), indexes), "K")
+        self.assertEqual(classify_candidates((2, 2), indexes), "K")
         indexes["K"] = []
         self.assertEqual(classify_point((2, 2), indexes), "W")
         indexes["W"] = []
