@@ -20,8 +20,8 @@ namespace EternalGalaxy.World.Cities
         public SettlementKind kind;
 
         // Regional map anchor only. Not a surveyed construction coordinate.
-        public double longitude;
-        public double latitude;
+        public float longitude;
+        public float latitude;
         public bool isProvisionalAnchor = true;
 
         // Long-term planning envelope, not live population.
@@ -34,16 +34,18 @@ namespace EternalGalaxy.World.Cities
                 && !string.IsNullOrWhiteSpace(displayName)
                 && !string.IsNullOrWhiteSpace(continent)
                 && !string.IsNullOrWhiteSpace(specialization)
-                && latitude >= -90.0 && latitude <= 90.0
-                && longitude >= -180.0 && longitude <= 180.0
+                && latitude >= -90f && latitude <= 90f
+                && longitude >= -180f && longitude <= 180f
                 && plannedPopulationMin >= 0
                 && plannedPopulationMax >= plannedPopulationMin;
         }
     }
 
     [Serializable]
-    public sealed class CityDefinitionCollection
+    public sealed class CityRegistryAsset
     {
+        public string version;
+        public string status;
         public CityDefinition[] cities = Array.Empty<CityDefinition>();
     }
 }
