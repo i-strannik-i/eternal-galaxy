@@ -89,6 +89,6 @@ Asset хранит числовые массивы и компактные ин�
 
 ## 8. Фактический статус
 
-Код модели ресурса, Editor-импортёра и глобального preview добавлен в репозиторий. Создана отдельная сцена NewEdenPlanetPreview. Структура исходного CSV и совпадение 64 800 центров ячеек с кандидатным land/water partition проверены чтением данных GitHub: 11 801 land-ячейка совпадает, расхождений нет. Код Python-валидатора и его unit tests добавлены, но сами файлы ещё не запускались в локальной среде. Unity Editor import, создание .asset, C# compilation, Play Mode и Android profiling не выполнялись.
+Код модели ресурса, Editor-импортёра и глобального preview добавлен в репозиторий. Создана отдельная сцена NewEdenPlanetPreview. Структура исходного CSV и совпадение 64 800 центров ячеек с кандидатным land/water partition проверены чтением данных GitHub: 11 801 land-ячейка совпадает, расхождений нет. Код Python-валидатора, unit tests и GitHub Actions workflow добавлены; результат workflow ожидается. Unity Editor import, создание .asset, C# compilation, Play Mode и Android profiling не выполнялись.
 
 Сцены и существующие художественные ресурсы сохранены. Новая сцена NewEdenPlanetPreview подключена к bootstrap-компоненту. Существующие сцены PlanetStart, ArrivalTitle и FlightPrototype сохраняют старые ссылки на удалённые MonoBehaviour GUID; их нужно отдельно восстановить или заменить. Глобальный preview не заменяет локальную топографию стартовой долины.
