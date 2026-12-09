@@ -95,7 +95,9 @@ def indexed_hit(point, candidates):
 
 def remove_old_group_sample(code, in_old_group, covered_by_other_land):
     if in_old_group and not covered_by_other_land:
-        return "O", code == "L"
+        if code != "L":
+            raise ValueError("Old Island Group 5 footprint is not land in the base mask")
+        return "O", True
     return code, False
 
 
@@ -255,7 +257,7 @@ def build_candidate(base_mask, partition, proposal):
         row_strings, width, height, grid_index(base_mask, RELOCATED_GROUP_SEED),
         LAND_CODES, diagonals=True
     )
-    if targon_component == relocated_component:
+    if targon_component.intersection(relocated_component):
         raise ValueError("Relocated Island Group 5 remains connected to Targon")
     if row_strings[grid_index(base_mask, OLD_GROUP_SEED) // width][
         grid_index(base_mask, OLD_GROUP_SEED) % width
