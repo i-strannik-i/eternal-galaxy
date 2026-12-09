@@ -1,0 +1,35 @@
+name: New Eden Offline Android APK
+
+on:
+  push:
+    branches:
+      - rebuild/new-eden-topology-foundation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Build offline Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          targetPlatform: Android
+          unityVersion: 6000.0.77f1
+          buildMethod: EternalGalaxy.Editor.NewEdenAndroidBuild.Build
+          allowDirtyBuild: true
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NewEden-Offline-Android-APK
+          path: Build/NewEden-Offline-Android.apk
+          if-no-files-found: error
+          retention-days: 14
