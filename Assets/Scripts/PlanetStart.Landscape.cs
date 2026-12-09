@@ -42,11 +42,11 @@ namespace EternalGalaxy
 
         // Shared by the Editor terrain exporter. Samples the exact runtime terrain function;
         // values are local Unity units and are not georeferenced planetary elevations.
-        internal static float ExportTerrainHeight(float x, float z) => GroundHeight(x, z);
-        internal static int ExportTerrainColumns => 105;
-        internal static int ExportTerrainRows => TerrainRows;
-        internal static float ExportTerrainStride => TerrainStride;
-        internal static float ExportTerrainStartZ => TerrainStartZ;
+        public static float ExportTerrainHeight(float x, float z) => GroundHeight(x, z);
+        public static int ExportTerrainColumns => 105;
+        public static int ExportTerrainRows => TerrainRows;
+        public static float ExportTerrainStride => TerrainStride;
+        public static float ExportTerrainStartZ => TerrainStartZ;
 
         private static float GroundHeight(float x, float z)
         {
