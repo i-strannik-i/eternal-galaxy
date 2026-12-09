@@ -332,6 +332,20 @@ def main():
             raise SystemExit(f"Missing candidate mask: {OUTPUT_PATH}")
         existing = OUTPUT_PATH.read_text(encoding="utf-8")
         if existing != generated:
+            existing_lines = existing.splitlines()
+            generated_lines = generated.splitlines()
+            first_difference = next(
+                (
+                    index + 1
+                    for index, pair in enumerate(zip(existing_lines, generated_lines))
+                    if pair[0] != pair[1]
+                ),
+                min(len(existing_lines), len(generated_lines)) + 1,
+            )
+            report["first_differing_line"] = first_difference
+            report["existing_line_count"] = len(existing_lines)
+            report["generated_line_count"] = len(generated_lines)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
             raise SystemExit("Relocation candidate mask is stale; regenerate it.")
         report["output"] = str(OUTPUT_PATH.relative_to(ROOT))
         report["result"] = "MATCH"
