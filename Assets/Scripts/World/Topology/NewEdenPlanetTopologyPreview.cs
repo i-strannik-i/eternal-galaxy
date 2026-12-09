@@ -65,7 +65,7 @@ namespace EternalGalaxy.World.Topology
             int cellCount = 0;
 
             for (int i = 0; i < cells.Length; i++)
-                if (cells[i].surfaceType == (byte)surfaceType)
+                if (cells[i].surfaceType == surfaceType)
                     cellCount++;
 
             if (cellCount == 0)
@@ -90,7 +90,7 @@ namespace EternalGalaxy.World.Topology
                     longitudeIndex++)
                 {
                     NewEdenTerrainCell cell = gridAsset.GetCell(longitudeIndex, latitudeIndex);
-                    if (cell.surfaceType != (byte)surfaceType)
+                    if (cell.surfaceType != surfaceType)
                         continue;
 
                     float longitude = NewEdenTerrainGridAsset.GetLongitudeCenter(longitudeIndex);
