@@ -147,3 +147,5 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 
 - [Единый кандидат разделения суши и воды 0.3](03_WORLD/NEW_EDEN/LAND_WATER_PARTITION_CANDIDATE_0_3.md) — производные полигоны четырёх материков, связное Внутреннее море с коридором пролива, озеро, Южное море и предложенные острова.
 - [GeoJSON единого кандидата суши и воды 0.3](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_3.geojson).
+
+- [Геодезическая оценка и сверка DEM/гидрологии 0.1](03_WORLD/NEW_EDEN/GEODESIC_AREA_AND_DEM_RECONCILIATION_AUDIT_0_1.md) — сферические оценки площадей/периметров и аудит расхождений с 1° сеткой.
