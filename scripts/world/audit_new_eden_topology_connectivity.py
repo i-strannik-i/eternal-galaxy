@@ -91,6 +91,17 @@ def load_source_grid():
         }
 
 
+def water_neighbour_context(neighbours):
+    adjacent_water = sorted(set(neighbours.values()) & WATER_CODES)
+    return {
+        "adjacent_open_water_codes": adjacent_water,
+        "touches_other_open_water": bool(adjacent_water),
+        "cardinally_enclosed_by_land": bool(neighbours) and all(
+            code in LAND_CODES for code in neighbours.values()
+        ),
+    }
+
+
 def describe_small_water_components(
     components, rows, width, longitude_start, latitude_start, resolution, source_grid
 ):
@@ -114,17 +125,12 @@ def describe_small_water_components(
 
             grid_center = source_grid_cell_for_point(longitude, latitude)
             source = source_grid.get(grid_center)
-            adjacent_water = sorted(set(neighbours.values()) & WATER_CODES)
             cells.append({
                 "mask_code": rows[y][x],
                 "longitude": longitude,
                 "latitude": latitude,
                 "cardinal_neighbours": neighbours,
-                "adjacent_open_water_codes": adjacent_water,
-                "touches_other_open_water": bool(adjacent_water),
-                "cardinally_enclosed_by_land": bool(neighbours) and all(
-                    code in LAND_CODES for code in neighbours.values()
-                ),
+                **water_neighbour_context(neighbours),
                 "source_1deg_cell_center": {
                     "longitude": grid_center[0],
                     "latitude": grid_center[1],
