@@ -1118,7 +1118,7 @@
       "properties": {
         "name": "Верес: западная — станция 1",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_02",
         "point_order": 1,
         "distance_from_source_km": 0,
         "bed_elevation_m": 1350,
@@ -1139,7 +1139,7 @@
       "properties": {
         "name": "Верес: западная — станция 2",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_02",
         "point_order": 2,
         "distance_from_source_km": 1387.1,
         "bed_elevation_m": 850,
@@ -1160,7 +1160,7 @@
       "properties": {
         "name": "Верес: западная — станция 3",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_02",
         "point_order": 3,
         "distance_from_source_km": 2739,
         "bed_elevation_m": 430,
@@ -1181,7 +1181,7 @@
       "properties": {
         "name": "Верес: западная — станция 4",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_02",
         "point_order": 4,
         "distance_from_source_km": 4007,
         "bed_elevation_m": 160,
@@ -1202,7 +1202,7 @@
       "properties": {
         "name": "Верес: западная — станция 5",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_02",
         "point_order": 5,
         "distance_from_source_km": 5454,
         "bed_elevation_m": 0,
@@ -1223,7 +1223,7 @@
       "properties": {
         "name": "Верес: южная — станция 1",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_03",
         "point_order": 1,
         "distance_from_source_km": 0,
         "bed_elevation_m": 980,
@@ -1244,7 +1244,7 @@
       "properties": {
         "name": "Верес: южная — станция 2",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_03",
         "point_order": 2,
         "distance_from_source_km": 1459.6,
         "bed_elevation_m": 620,
@@ -1265,7 +1265,7 @@
       "properties": {
         "name": "Верес: южная — станция 3",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_03",
         "point_order": 3,
         "distance_from_source_km": 2922,
         "bed_elevation_m": 340,
@@ -1286,7 +1286,7 @@
       "properties": {
         "name": "Верес: южная — станция 4",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_03",
         "point_order": 4,
         "distance_from_source_km": 4151.5,
         "bed_elevation_m": 120,
@@ -1307,7 +1307,7 @@
       "properties": {
         "name": "Верес: южная — станция 5",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_03",
         "point_order": 5,
         "distance_from_source_km": 5636.4,
         "bed_elevation_m": 0,
@@ -1328,7 +1328,7 @@
       "properties": {
         "name": "Таргон: восточная — станция 1",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_04",
         "point_order": 1,
         "distance_from_source_km": 0,
         "bed_elevation_m": 1850,
@@ -1349,7 +1349,7 @@
       "properties": {
         "name": "Таргон: восточная — станция 2",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_04",
         "point_order": 2,
         "distance_from_source_km": 1587.8,
         "bed_elevation_m": 1120,
@@ -1370,7 +1370,7 @@
       "properties": {
         "name": "Таргон: восточная — станция 3",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_04",
         "point_order": 3,
         "distance_from_source_km": 3171.2,
         "bed_elevation_m": 680,
@@ -1391,7 +1391,7 @@
       "properties": {
         "name": "Таргон: восточная — станция 4",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_04",
         "point_order": 4,
         "distance_from_source_km": 4733.3,
         "bed_elevation_m": 260,
@@ -1412,7 +1412,7 @@
       "properties": {
         "name": "Таргон: восточная — станция 5",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_04",
         "point_order": 5,
         "distance_from_source_km": 6461.1,
         "bed_elevation_m": 0,
@@ -1433,7 +1433,7 @@
       "properties": {
         "name": "Таргон: западная — станция 1",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_05",
         "point_order": 1,
         "distance_from_source_km": 0,
         "bed_elevation_m": 1450,
@@ -1454,7 +1454,7 @@
       "properties": {
         "name": "Таргон: западная — станция 2",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_05",
         "point_order": 2,
         "distance_from_source_km": 1256.5,
         "bed_elevation_m": 820,
@@ -1475,7 +1475,7 @@
       "properties": {
         "name": "Таргон: западная — станция 3",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_05",
         "point_order": 3,
         "distance_from_source_km": 2485.4,
         "bed_elevation_m": 360,
@@ -1496,7 +1496,7 @@
       "properties": {
         "name": "Таргон: западная — станция 4",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_05",
         "point_order": 4,
         "distance_from_source_km": 3510.7,
         "bed_elevation_m": 0,
@@ -1517,7 +1517,7 @@
       "properties": {
         "name": "Аурис: сезонная — станция 1",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_06",
         "point_order": 1,
         "distance_from_source_km": 0,
         "bed_elevation_m": 520,
@@ -1538,7 +1538,7 @@
       "properties": {
         "name": "Аурис: сезонная — станция 2",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_06",
         "point_order": 2,
         "distance_from_source_km": 970.4,
         "bed_elevation_m": 360,
@@ -1559,7 +1559,7 @@
       "properties": {
         "name": "Аурис: сезонная — станция 3",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_06",
         "point_order": 3,
         "distance_from_source_km": 1895.2,
         "bed_elevation_m": 180,
@@ -1580,7 +1580,7 @@
       "properties": {
         "name": "Аурис: сезонная — станция 4",
         "feature_type": "river_profile_station",
-        "profile_id": "RIVER_PROFILE_01",
+        "profile_id": "RIVER_PROFILE_06",
         "point_order": 4,
         "distance_from_source_km": 2742.6,
         "bed_elevation_m": 0,
