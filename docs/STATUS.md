@@ -39,7 +39,7 @@
 - открытая вода O/S/W — одна 4-связная компонента (211 906 ячеек);
 - Таргон и новая группа 5 — отдельные 8-связные компоненты (15 780 и 116 ячеек).
 
-GitHub Actions run #77 (48371157824) завершился SUCCESS: проверка DEM/partition, воспроизводимость базовой маски, оба аудита пересечений/связности, генерация и проверка отдельной кандидатной маски, аудит её топологии и все 24 unit tests прошли. Workflow не компилирует Unity C# и не проверяет Play Mode. Текущая Unity preview-сцена продолжает читать базовую маску 0.1; переключение на relocation candidate не выполнялось.
+GitHub Actions run #77 (48371157824) завершился SUCCESS: проверка DEM/partition, воспроизводимость базовой маски, оба аудита пересечений/связности, генерация и проверка отдельной кандидатной маски, аудит её топологии и все 24 unit tests прошли. Workflow не компилирует Unity C# и не проверяет Play Mode. Базовая Unity preview-сцена продолжает читать маску 0.1. Создана отдельная сцена `Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity`, напрямую подключённая к новому TextAsset; C# preview допускает статус relocation candidate. Unity Editor, компиляция и Play Mode для этой сцены ещё не запускались.
 
 Подробности: `docs/03_WORLD/NEW_EDEN/TARGON_ISLAND_GROUP_5_TOPOLOGY_AUDIT_0_1.md`. Базовый partition 0.7 и новый relocation candidate остаются НЕ УТВЕРЖДЁННЫМИ.
 
