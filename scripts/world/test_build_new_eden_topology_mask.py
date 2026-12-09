@@ -28,13 +28,13 @@ class TopologyMaskGeometryTests(unittest.TestCase):
         }
         self.assertEqual(classify_candidates((2, 2), indexes), "K")
         indexes["K"] = []
-        self.assertEqual(classify_point((2, 2), indexes), "W")
+        self.assertEqual(classify_candidates((2, 2), indexes), "W")
         indexes["W"] = []
-        self.assertEqual(classify_point((2, 2), indexes), "S")
+        self.assertEqual(classify_candidates((2, 2), indexes), "S")
         indexes["S"] = []
-        self.assertEqual(classify_point((2, 2), indexes), "L")
+        self.assertEqual(classify_candidates((2, 2), indexes), "L")
         indexes["L"] = []
-        self.assertEqual(classify_point((2, 2), indexes), "O")
+        self.assertEqual(classify_candidates((2, 2), indexes), "O")
 
 
 if __name__ == "__main__":
