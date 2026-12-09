@@ -39,7 +39,7 @@ namespace EternalGalaxy.Editor
             });
 
             if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("Android build failed: " + report.summary.result
+                throw new System.Exception("Android build failed: " + report.summary.result
                     + " | errors: " + report.summary.totalErrors);
             Debug.Log("[New Eden offline] APK created: " + output
                 + " | size: " + report.summary.totalSize + " bytes");
