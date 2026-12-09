@@ -34,7 +34,7 @@ A point-in-polygon check was rerun for all 64,800 cell centres against the four 
 | Water centres outside candidate land | 52,998 |
 | Water mismatches | **1** |
 
-The sole remaining mismatch is the Southern Sea cell centred at **19.5°E, 54.5°S**. Its centre falls inside the derived Aурis land polygon, but the four corners of its full 1-degree cell are not all inside that polygon. A full-cell hole would therefore cut across the coast and is not justified. This boundary conflict is recorded, not silently patched.
+The sole remaining mismatch is the Southern Sea cell centred at **19.5°E, 54.5°S**. Its centre falls inside the derived Аурис land polygon, but the four corners of its full 1-degree cell are not all inside that polygon. A full-cell hole would therefore cut across the coast and is not justified. This boundary conflict is recorded, not silently patched.
 
 ## Treatment of the previous island conflicts
 
