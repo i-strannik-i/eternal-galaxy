@@ -15,6 +15,44 @@ namespace EternalGalaxy.Server.Tests;
 public sealed class NewEdenApiIntegrationTests
 {
     [Fact]
+    public async Task AlphaStage_ExposesNicknameOnlyAndRejectsYandexOAuthEndpoints()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-alpha-auth-{Guid.NewGuid():N}.json");
+        try
+        {
+            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.UseSetting("Storage:Path", path);
+                builder.UseSetting("Auth:Stage", "alpha");
+            });
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
+
+            using var health = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+            var status = await health.Content.ReadFromJsonAsync<JsonObject>();
+            Assert.Equal("alpha", status?["authStage"]?.GetValue<string>());
+            Assert.Equal("nickname", status?["authMode"]?.GetValue<string>());
+            Assert.False(status?["yandexConfigured"]?.GetValue<bool>());
+
+            using var yandexStart = await client.PostAsJsonAsync("/auth/yandex/start", new { });
+            Assert.Equal(HttpStatusCode.NotFound, yandexStart.StatusCode);
+            using var yandexCallback = await client.GetAsync("/auth/yandex/callback?state=invalid&code=invalid");
+            Assert.Equal(HttpStatusCode.NotFound, yandexCallback.StatusCode);
+            using var yandexFinish = await client.PostAsJsonAsync("/auth/yandex/finish",
+                new { state = "invalid", pollSecret = "invalid" });
+            Assert.Equal(HttpStatusCode.NotFound, yandexFinish.StatusCode);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task HttpApi_CompletesPermitMiningRefiningAndMarketCycle()
     {
         string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-api-{Guid.NewGuid():N}.json");
