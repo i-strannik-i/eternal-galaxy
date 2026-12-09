@@ -1,0 +1,768 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ЭДЕМ",
+        "feature_type": "continent",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -18,
+              68
+            ],
+            [
+              -5,
+              73
+            ],
+            [
+              10,
+              70
+            ],
+            [
+              20,
+              62
+            ],
+            [
+              27,
+              50
+            ],
+            [
+              23,
+              39
+            ],
+            [
+              31,
+              28
+            ],
+            [
+              25,
+              17
+            ],
+            [
+              14,
+              12
+            ],
+            [
+              4,
+              16
+            ],
+            [
+              -4,
+              10
+            ],
+            [
+              -13,
+              18
+            ],
+            [
+              -20,
+              31
+            ],
+            [
+              -25,
+              45
+            ],
+            [
+              -23,
+              57
+            ],
+            [
+              -18,
+              68
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ВЕРЕС",
+        "feature_type": "continent",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -88,
+              35
+            ],
+            [
+              -78,
+              49
+            ],
+            [
+              -62,
+              54
+            ],
+            [
+              -48,
+              48
+            ],
+            [
+              -38,
+              38
+            ],
+            [
+              -34,
+              25
+            ],
+            [
+              -40,
+              12
+            ],
+            [
+              -35,
+              -2
+            ],
+            [
+              -46,
+              -17
+            ],
+            [
+              -62,
+              -24
+            ],
+            [
+              -78,
+              -18
+            ],
+            [
+              -91,
+              -5
+            ],
+            [
+              -96,
+              12
+            ],
+            [
+              -88,
+              35
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ТАРГОН",
+        "feature_type": "continent",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              53,
+              69
+            ],
+            [
+              68,
+              75
+            ],
+            [
+              82,
+              68
+            ],
+            [
+              91,
+              55
+            ],
+            [
+              88,
+              39
+            ],
+            [
+              96,
+              22
+            ],
+            [
+              91,
+              5
+            ],
+            [
+              99,
+              -12
+            ],
+            [
+              91,
+              -29
+            ],
+            [
+              76,
+              -38
+            ],
+            [
+              64,
+              -28
+            ],
+            [
+              60,
+              -11
+            ],
+            [
+              55,
+              7
+            ],
+            [
+              49,
+              24
+            ],
+            [
+              48,
+              43
+            ],
+            [
+              53,
+              69
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "АУРИС",
+        "feature_type": "continent",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -5,
+              -28
+            ],
+            [
+              10,
+              -24
+            ],
+            [
+              25,
+              -27
+            ],
+            [
+              40,
+              -31
+            ],
+            [
+              55,
+              -29
+            ],
+            [
+              69,
+              -35
+            ],
+            [
+              78,
+              -46
+            ],
+            [
+              70,
+              -58
+            ],
+            [
+              52,
+              -64
+            ],
+            [
+              30,
+              -61
+            ],
+            [
+              12,
+              -56
+            ],
+            [
+              -4,
+              -48
+            ],
+            [
+              -12,
+              -37
+            ],
+            [
+              -5,
+              -28
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 1",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -31,
+              35
+            ],
+            [
+              -27,
+              39
+            ],
+            [
+              -23,
+              36
+            ],
+            [
+              -25,
+              31
+            ],
+            [
+              -31,
+              35
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 2",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -35,
+              25
+            ],
+            [
+              -31,
+              28
+            ],
+            [
+              -28,
+              24
+            ],
+            [
+              -31,
+              20
+            ],
+            [
+              -35,
+              25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 3",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -38,
+              13
+            ],
+            [
+              -34,
+              16
+            ],
+            [
+              -32,
+              12
+            ],
+            [
+              -35,
+              9
+            ],
+            [
+              -38,
+              13
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 4",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              80,
+              -18
+            ],
+            [
+              84,
+              -16
+            ],
+            [
+              87,
+              -20
+            ],
+            [
+              84,
+              -23
+            ],
+            [
+              80,
+              -18
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 5",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              87,
+              -30
+            ],
+            [
+              91,
+              -27
+            ],
+            [
+              94,
+              -32
+            ],
+            [
+              90,
+              -35
+            ],
+            [
+              87,
+              -30
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 6",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              96,
+              -40
+            ],
+            [
+              100,
+              -37
+            ],
+            [
+              102,
+              -42
+            ],
+            [
+              98,
+              -45
+            ],
+            [
+              96,
+              -40
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 7",
+        "feature_type": "island_group",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              91,
+              -52
+            ],
+            [
+              95,
+              -50
+            ],
+            [
+              97,
+              -54
+            ],
+            [
+              93,
+              -57
+            ],
+            [
+              91,
+              -52
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем — главная река",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            13,
+            57
+          ],
+          [
+            11,
+            48
+          ],
+          [
+            12,
+            39
+          ],
+          [
+            15,
+            31
+          ],
+          [
+            15,
+            24
+          ],
+          [
+            17,
+            18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес — западная речная система",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -66,
+            39
+          ],
+          [
+            -70,
+            27
+          ],
+          [
+            -72,
+            15
+          ],
+          [
+            -75,
+            4
+          ],
+          [
+            -80,
+            -8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес — южная речная система",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -53,
+            38
+          ],
+          [
+            -51,
+            25
+          ],
+          [
+            -49,
+            12
+          ],
+          [
+            -48,
+            1
+          ],
+          [
+            -51,
+            -12
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон — восточная река",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            80,
+            54
+          ],
+          [
+            84,
+            40
+          ],
+          [
+            87,
+            26
+          ],
+          [
+            88,
+            12
+          ],
+          [
+            92,
+            -3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон — западная река",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            61,
+            38
+          ],
+          [
+            58,
+            27
+          ],
+          [
+            57,
+            16
+          ],
+          [
+            55,
+            7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аурис — сезонный водоток",
+        "feature_type": "river_centerline_schematic",
+        "status": "draft_geometry_0.3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            18,
+            -35
+          ],
+          [
+            27,
+            -40
+          ],
+          [
+            36,
+            -45
+          ],
+          [
+            43,
+            -51
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пролив Внутреннего моря Эдема",
+        "feature_type": "strait_schematic"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            21.5,
+            16
+          ],
+          [
+            24.5,
+            18
+          ],
+          [
+            28.5,
+            21
+          ]
+        ]
+      }
+    }
+  ]
+}
