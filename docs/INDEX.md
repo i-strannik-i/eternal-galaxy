@@ -53,7 +53,6 @@
 - [География](03_WORLD/NEW_EDEN/GEOGRAPHY.md).
 - [Атлас](03_WORLD/NEW_EDEN/ATLAS.md).
 - [Города и региональная транспортная сеть 0.1](03_WORLD/NEW_EDEN/CITIES_AND_REGIONAL_NETWORK_0_1.md) — проектная схема восьми крупных городов, их специализаций и транспортных коридоров; названия и размещение пока не утверждены.
-- [Атлас](03_WORLD/NEW_EDEN/ATLAS.md).
 - [Аудит готовности планеты 0.1](03_WORLD/NEW_EDEN/PLANET_READINESS_AUDIT.md) — фактический разрыв между текущей альфой и полноценной планетой, критерии завершения.
 - [Биомы, флора и фауна](03_WORLD/NEW_EDEN/BIOMES.md).
 - [Каталог видов](03_WORLD/NEW_EDEN/SPECIES_CATALOG.md).
