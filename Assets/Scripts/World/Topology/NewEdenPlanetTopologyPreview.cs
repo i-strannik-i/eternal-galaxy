@@ -7,13 +7,15 @@ namespace EternalGalaxy.World.Topology
     public sealed class NewEdenPlanetTopologyPreview : MonoBehaviour
     {
         private const int MaxCellsPerMesh = 16000;
+        private const string MaskResourcePath = "World/NEW_EDEN_TOPOLOGY_MASK_0_5DEG_0_1";
 
-        public NewEdenTerrainGridAsset gridAsset;
+        public TextAsset topologyMaskJson;
         [Min(1f)] public float planetRadius = 100f;
         public bool buildOnStart = true;
 
         private readonly List<Mesh> generatedMeshes = new List<Mesh>();
         private readonly List<Material> generatedMaterials = new List<Material>();
+        private NewEdenTopologyMaskData topologyMask;
 
         private void Start()
         {
@@ -23,17 +25,28 @@ namespace EternalGalaxy.World.Topology
 
         public void BuildPreview()
         {
-            if (gridAsset == null)
-                gridAsset = Resources.Load<NewEdenTerrainGridAsset>(
-                    "World/NewEdenTerrainGrid_1deg_0_1");
+            if (topologyMaskJson == null)
+                topologyMaskJson = Resources.Load<TextAsset>(MaskResourcePath);
 
-            if (gridAsset == null || !gridAsset.IsValid)
+            if (topologyMaskJson == null)
             {
                 Debug.LogError(
-                    "[New Eden topology] Terrain grid asset is missing or invalid. "
-                    + "Run the Unity menu: Eternal Galaxy/World/Import New Eden 1° terrain grid.");
+                    "[New Eden topology] Candidate topology mask is missing from Resources: "
+                    + MaskResourcePath);
                 return;
             }
+
+            topologyMask = JsonUtility.FromJson<NewEdenTopologyMaskData>(topologyMaskJson.text);
+            if (topologyMask == null || !topologyMask.IsValid)
+            {
+                Debug.LogError("[New Eden topology] Candidate topology mask has an invalid schema or grid.");
+                return;
+            }
+
+            if (topologyMask.status != "candidate_not_approved")
+                Debug.LogWarning(
+                    "[New Eden topology] Unexpected mask status: " + topologyMask.status
+                    + ". Verify source status before using this preview.");
 
             EnsurePreviewCamera();
             EnsurePreviewLight();
@@ -42,32 +55,39 @@ namespace EternalGalaxy.World.Topology
             Transform surfaceRoot = new GameObject("Generated Planet Surface").transform;
             surfaceRoot.SetParent(transform, false);
 
-            CreateSurface(surfaceRoot, NewEdenSurfaceType.Ocean, "Ocean",
+            CreateSurface(surfaceRoot, 'O', "Ocean",
                 new Color(0.018f, 0.075f, 0.16f));
-            CreateSurface(surfaceRoot, NewEdenSurfaceType.Water, "Inland Water",
+            CreateSurface(surfaceRoot, 'S', "Southern Sea",
+                new Color(0.025f, 0.13f, 0.23f));
+            CreateSurface(surfaceRoot, 'W', "Inland Water",
                 new Color(0.035f, 0.22f, 0.30f));
-            CreateSurface(surfaceRoot, NewEdenSurfaceType.Lake, "Lakes",
+            CreateSurface(surfaceRoot, 'K', "Lakes",
                 new Color(0.08f, 0.34f, 0.39f));
-            CreateSurface(surfaceRoot, NewEdenSurfaceType.Land, "Land",
+            CreateSurface(surfaceRoot, 'L', "Land',
                 new Color(0.20f, 0.34f, 0.20f));
 
             Debug.Log(
-                "[New Eden topology] Global 1-degree topology preview built. "
-                + "This is a coarse land/water blockout; no local relief or coastline detail is inferred.");
+                "[New Eden topology] Global 0.5-degree topology preview built from "
+                + topologyMask.source + ". Candidate geometry only; no relief or local coast detail is inferred.");
         }
 
         private void CreateSurface(
             Transform parent,
-            NewEdenSurfaceType surfaceType,
+            char surfaceCode,
             string objectName,
             Color color)
         {
             List<int> cellIndices = new List<int>();
-            NewEdenTerrainCell[] cells = gridAsset.cells;
 
-            for (int i = 0; i < cells.Length; i++)
-                if (cells[i].surfaceType == surfaceType)
-                    cellIndices.Add(i);
+            for (int rowIndex = 0; rowIndex < topologyMask.height; rowIndex++)
+            {
+                string row = topologyMask.rows[rowIndex];
+                for (int columnIndex = 0; columnIndex < topologyMask.width; columnIndex++)
+                {
+                    if (row[columnIndex] == surfaceCode)
+                        cellIndices.Add(rowIndex * topologyMask.width + columnIndex);
+                }
+            }
 
             if (cellIndices.Count == 0)
                 return;
@@ -91,15 +111,18 @@ namespace EternalGalaxy.World.Topology
                 for (int localCell = 0; localCell < cellsInChunk; localCell++)
                 {
                     int gridIndex = cellIndices[firstCell + localCell];
-                    int latitudeIndex = gridIndex / NewEdenTerrainGridAsset.LongitudeCount;
-                    int longitudeIndex = gridIndex % NewEdenTerrainGridAsset.LongitudeCount;
+                    int latitudeIndex = gridIndex / topologyMask.width;
+                    int longitudeIndex = gridIndex % topologyMask.width;
 
-                    float latitude = NewEdenTerrainGridAsset.GetLatitudeCenter(latitudeIndex);
-                    float longitude = NewEdenTerrainGridAsset.GetLongitudeCenter(longitudeIndex);
-                    float west = longitude - 0.5f;
-                    float east = longitude + 0.5f;
-                    float south = Mathf.Max(-90f, latitude - 0.5f);
-                    float north = Mathf.Min(90f, latitude + 0.5f);
+                    float latitude = topologyMask.latitude_center_start
+                        + latitudeIndex * topologyMask.resolution_degrees;
+                    float longitude = topologyMask.longitude_center_start
+                        + longitudeIndex * topologyMask.resolution_degrees;
+                    float halfCell = topologyMask.resolution_degrees * 0.5f;
+                    float west = longitude - halfCell;
+                    float east = longitude + halfCell;
+                    float south = Mathf.Max(-90f, latitude - halfCell);
+                    float north = Mathf.Min(90f, latitude + halfCell);
 
                     AddVertex(vertices, normals, uv, vertex++, west, south);
                     AddVertex(vertices, normals, uv, vertex++, west, north);
@@ -152,8 +175,8 @@ namespace EternalGalaxy.World.Topology
                 Mathf.Sin(latRadians),
                 cosLatitude * Mathf.Sin(lonRadians)).normalized;
 
-            // Constant radius is intentional: this first pass validates topology only.
-            // The 1-degree DEM is retained as data and is not interpolated into false local detail.
+            // Constant radius is intentional: this pass validates only global topology.
+            // The 1-degree DEM is not interpolated into false local detail.
             vertices[index] = direction * planetRadius;
             normals[index] = direction;
             uv[index] = new Vector2(
