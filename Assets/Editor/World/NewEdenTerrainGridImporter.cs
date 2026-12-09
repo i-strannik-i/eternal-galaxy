@@ -59,8 +59,8 @@ namespace EternalGalaxy.Editor.World
             NewEdenTerrainCell[] cells =
                 new NewEdenTerrainCell[NewEdenTerrainGridAsset.ExpectedCellCount];
             bool[] occupied = new bool[cells.Length];
-            Dictionary<string, byte> riverIds = new Dictionary<string, byte>();
-            Dictionary<string, byte> basinIds = new Dictionary<string, byte>();
+            Dictionary<string, int> riverIds = new Dictionary<string, int>();
+            Dictionary<string, int> basinIds = new Dictionary<string, int>();
 
             int landCount = 0, waterCount = 0, lakeCount = 0, oceanCount = 0;
             int riverCellCount = 0, parsedRows = 0;
@@ -97,7 +97,8 @@ namespace EternalGalaxy.Editor.World
                 cell.surfaceType = ParseSurfaceType(fields[columns["surface_type"]], lineIndex);
                 cell.region = ParseRegion(fields[columns["region"]], lineIndex);
                 cell.surfaceElevationMeters = ParseFloat(fields[columns["surface_elevation_m"]], lineIndex);
-                cell.bathymetryDepthMeters = ParseOptionalFloat(fields[columns["bathymetry_depth_m"]], lineIndex);
+                cell.bathymetryDepthMeters = ParseOptionalFloat(
+                    fields[columns["bathymetry_depth_m"]], lineIndex);
                 cell.flowDirection = ParseFlowDirection(fields[columns["flow_direction_d8"]], lineIndex);
                 cell.flowAccumulationCells = ParseOptionalInt(
                     fields[columns["flow_accumulation_cells"]], lineIndex);
@@ -106,19 +107,19 @@ namespace EternalGalaxy.Editor.World
                 cell.drainageBasinIndex = GetOptionalIndex(
                     fields[columns["drainage_basin_id"]], basinIds, lineIndex);
 
-                if (cell.surfaceType == (byte)NewEdenSurfaceType.Land)
+                if (cell.surfaceType == NewEdenSurfaceType.Land)
                 {
                     landCount++;
-                    if (cell.flowDirection == (byte)NewEdenFlowDirection.None
-                        || cell.drainageBasinIndex == byte.MaxValue)
+                    if (cell.flowDirection == NewEdenFlowDirection.None
+                        || cell.drainageBasinIndex < 0)
                         throw new InvalidDataException(
                             "Land cell has no D8 direction or drainage basin at CSV line " + (lineIndex + 1));
                 }
-                else if (cell.surfaceType == (byte)NewEdenSurfaceType.Water) waterCount++;
-                else if (cell.surfaceType == (byte)NewEdenSurfaceType.Lake) lakeCount++;
+                else if (cell.surfaceType == NewEdenSurfaceType.Water) waterCount++;
+                else if (cell.surfaceType == NewEdenSurfaceType.Lake) lakeCount++;
                 else oceanCount++;
 
-                if (cell.riverChannelIndex != byte.MaxValue)
+                if (cell.riverChannelIndex >= 0)
                     riverCellCount++;
 
                 cells[cellIndex] = cell;
@@ -221,74 +222,74 @@ namespace EternalGalaxy.Editor.World
             return parsed;
         }
 
-        private static byte ParseSurfaceType(string value, int lineIndex)
+        private static NewEdenSurfaceType ParseSurfaceType(string value, int lineIndex)
         {
             switch (value)
             {
-                case "ocean": return (byte)NewEdenSurfaceType.Ocean;
-                case "water": return (byte)NewEdenSurfaceType.Water;
-                case "land": return (byte)NewEdenSurfaceType.Land;
-                case "lake": return (byte)NewEdenSurfaceType.Lake;
+                case "ocean": return NewEdenSurfaceType.Ocean;
+                case "water": return NewEdenSurfaceType.Water;
+                case "land": return NewEdenSurfaceType.Land;
+                case "lake": return NewEdenSurfaceType.Lake;
                 default: throw new InvalidDataException("Unknown surface type at line " + (lineIndex + 1));
             }
         }
 
-        private static byte ParseRegion(string value, int lineIndex)
+        private static NewEdenRegion ParseRegion(string value, int lineIndex)
         {
             switch (value)
             {
-                case "OCEAN": return (byte)NewEdenRegion.Ocean;
-                case "SOUTHERN_SEA": return (byte)NewEdenRegion.SouthernSea;
-                case "AURIS": return (byte)NewEdenRegion.Auris;
-                case "TARGON": return (byte)NewEdenRegion.Targon;
-                case "VERES": return (byte)NewEdenRegion.Veres;
-                case "EDEN": return (byte)NewEdenRegion.Eden;
-                case "INNER_SEA": return (byte)NewEdenRegion.InnerSea;
-                case "LAKE": return (byte)NewEdenRegion.Lake;
-                case "ISLAND": return (byte)NewEdenRegion.Island;
+                case "OCEAN": return NewEdenRegion.Ocean;
+                case "SOUTHERN_SEA": return NewEdenRegion.SouthernSea;
+                case "AURIS": return NewEdenRegion.Auris;
+                case "TARGON": return NewEdenRegion.Targon;
+                case "VERES": return NewEdenRegion.Veres;
+                case "EDEN": return NewEdenRegion.Eden;
+                case "INNER_SEA": return NewEdenRegion.InnerSea;
+                case "LAKE": return NewEdenRegion.Lake;
+                case "ISLAND": return NewEdenRegion.Island;
                 default: throw new InvalidDataException("Unknown region at line " + (lineIndex + 1));
             }
         }
 
-        private static byte ParseFlowDirection(string value, int lineIndex)
+        private static NewEdenFlowDirection ParseFlowDirection(string value, int lineIndex)
         {
             if (string.IsNullOrWhiteSpace(value))
-                return (byte)NewEdenFlowDirection.None;
+                return NewEdenFlowDirection.None;
             switch (value)
             {
-                case "N": return (byte)NewEdenFlowDirection.North;
-                case "NE": return (byte)NewEdenFlowDirection.NorthEast;
-                case "E": return (byte)NewEdenFlowDirection.East;
-                case "SE": return (byte)NewEdenFlowDirection.SouthEast;
-                case "S": return (byte)NewEdenFlowDirection.South;
-                case "SW": return (byte)NewEdenFlowDirection.SouthWest;
-                case "W": return (byte)NewEdenFlowDirection.West;
-                case "NW": return (byte)NewEdenFlowDirection.NorthWest;
+                case "N": return NewEdenFlowDirection.North;
+                case "NE": return NewEdenFlowDirection.NorthEast;
+                case "E": return NewEdenFlowDirection.East;
+                case "SE": return NewEdenFlowDirection.SouthEast;
+                case "S": return NewEdenFlowDirection.South;
+                case "SW": return NewEdenFlowDirection.SouthWest;
+                case "W": return NewEdenFlowDirection.West;
+                case "NW": return NewEdenFlowDirection.NorthWest;
                 default: throw new InvalidDataException("Unknown D8 direction at line " + (lineIndex + 1));
             }
         }
 
-        private static byte GetOptionalIndex(
+        private static int GetOptionalIndex(
             string value,
-            Dictionary<string, byte> lookup,
+            Dictionary<string, int> lookup,
             int lineIndex)
         {
             if (string.IsNullOrWhiteSpace(value))
-                return byte.MaxValue;
-            byte existing;
+                return -1;
+            int existing;
             if (lookup.TryGetValue(value, out existing))
                 return existing;
-            if (lookup.Count >= byte.MaxValue)
+            if (lookup.Count >= 255)
                 throw new InvalidDataException("Too many lookup values at line " + (lineIndex + 1));
-            byte next = (byte)lookup.Count;
+            int next = lookup.Count;
             lookup.Add(value, next);
             return next;
         }
 
-        private static string[] ToArray(Dictionary<string, byte> lookup)
+        private static string[] ToArray(Dictionary<string, int> lookup)
         {
             string[] result = new string[lookup.Count];
-            foreach (KeyValuePair<string, byte> pair in lookup)
+            foreach (KeyValuePair<string, int> pair in lookup)
                 result[pair.Value] = pair.Key;
             return result;
         }
