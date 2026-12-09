@@ -550,8 +550,11 @@
       "type": "Feature",
       "properties": {
         "name": "Эдем — главная река",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_01",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -587,8 +590,11 @@
       "type": "Feature",
       "properties": {
         "name": "Верес — западная речная система",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_02",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -620,8 +626,11 @@
       "type": "Feature",
       "properties": {
         "name": "Верес — южная речная система",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_03",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -653,8 +662,11 @@
       "type": "Feature",
       "properties": {
         "name": "Таргон — восточная река",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_04",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -686,8 +698,11 @@
       "type": "Feature",
       "properties": {
         "name": "Таргон — западная река",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_05",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -715,8 +730,11 @@
       "type": "Feature",
       "properties": {
         "name": "Аурис — сезонный водоток",
-        "feature_type": "river_centerline_schematic",
-        "status": "draft_geometry_0.3"
+        "feature_type": "river_centerline",
+        "status": "draft_geometry_0.3",
+        "profile_id": "RIVER_PROFILE_06",
+        "profile_dataset": "NEW_EDEN_RIVER_LONGITUDINAL_PROFILES_0_1.csv",
+        "geometry_status": "schematic_centerline_unvalidated"
       },
       "geometry": {
         "type": "LineString",
@@ -770,7 +788,11 @@
         "name": "Внутреннее море Эдема",
         "feature_type": "inland_sea",
         "status": "draft_hydrography_0.2",
-        "water_level_m": 0
+        "water_level_m": 0,
+        "mask_role": "inland_or_coastal_water",
+        "surface_reference": "0m_mean_sea_level",
+        "bed_depth": "separate_bathymetry_layer_required",
+        "geometry_status": "draft_water_polygon_unvalidated"
       },
       "geometry": {
         "type": "Polygon",
@@ -818,7 +840,11 @@
         "name": "Озеро Верхней котловины Эдема",
         "feature_type": "lake",
         "status": "draft_hydrography_0.2",
-        "water_level_m": 0
+        "water_level_m": 0,
+        "mask_role": "inland_or_coastal_water",
+        "surface_reference": "0m_mean_sea_level",
+        "bed_depth": "separate_bathymetry_layer_required",
+        "geometry_status": "draft_water_polygon_unvalidated"
       },
       "geometry": {
         "type": "Polygon",
@@ -862,7 +888,11 @@
         "name": "Южное море Ауриса",
         "feature_type": "southern_sea",
         "status": "draft_hydrography_0.2",
-        "water_level_m": 0
+        "water_level_m": 0,
+        "mask_role": "inland_or_coastal_water",
+        "surface_reference": "0m_mean_sea_level",
+        "bed_depth": "separate_bathymetry_layer_required",
+        "geometry_status": "draft_water_polygon_unvalidated"
       },
       "geometry": {
         "type": "Polygon",
@@ -954,6 +984,615 @@
             32,
             25
           ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 2100,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          13,
+          57
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 1011,
+        "bed_elevation_m": 1250,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          11,
+          48
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 2016.1,
+        "bed_elevation_m": 720,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          12,
+          39
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 2947.8,
+        "bed_elevation_m": 360,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          15,
+          31
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 5",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 5,
+        "distance_from_source_km": 3727,
+        "bed_elevation_m": 120,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          15,
+          24
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Эдем: главная река — станция 6",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 6,
+        "distance_from_source_km": 4426.5,
+        "bed_elevation_m": 0,
+        "flow_regime": "perennial",
+        "outlet": "Внутреннее море Эдема",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          17,
+          18
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: западная — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 1350,
+        "flow_regime": "perennial",
+        "outlet": "Западный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -66,
+          39
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: западная — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 1387.1,
+        "bed_elevation_m": 850,
+        "flow_regime": "perennial",
+        "outlet": "Западный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70,
+          27
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: западная — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 2739,
+        "bed_elevation_m": 430,
+        "flow_regime": "perennial",
+        "outlet": "Западный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72,
+          15
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: западная — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 4007,
+        "bed_elevation_m": 160,
+        "flow_regime": "perennial",
+        "outlet": "Западный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -75,
+          4
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: западная — станция 5",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 5,
+        "distance_from_source_km": 5454,
+        "bed_elevation_m": 0,
+        "flow_regime": "perennial",
+        "outlet": "Западный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -80,
+          -8
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: южная — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 980,
+        "flow_regime": "perennial",
+        "outlet": "Южное побережье Вереса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -53,
+          38
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: южная — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 1459.6,
+        "bed_elevation_m": 620,
+        "flow_regime": "perennial",
+        "outlet": "Южное побережье Вереса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -51,
+          25
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: южная — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 2922,
+        "bed_elevation_m": 340,
+        "flow_regime": "perennial",
+        "outlet": "Южное побережье Вереса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -49,
+          12
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: южная — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 4151.5,
+        "bed_elevation_m": 120,
+        "flow_regime": "perennial",
+        "outlet": "Южное побережье Вереса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -48,
+          1
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Верес: южная — станция 5",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 5,
+        "distance_from_source_km": 5636.4,
+        "bed_elevation_m": 0,
+        "flow_regime": "perennial",
+        "outlet": "Южное побережье Вереса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -51,
+          -12
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: восточная — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 1850,
+        "flow_regime": "perennial",
+        "outlet": "Восточный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          80,
+          54
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: восточная — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 1587.8,
+        "bed_elevation_m": 1120,
+        "flow_regime": "perennial",
+        "outlet": "Восточный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          84,
+          40
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: восточная — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 3171.2,
+        "bed_elevation_m": 680,
+        "flow_regime": "perennial",
+        "outlet": "Восточный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          87,
+          26
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: восточная — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 4733.3,
+        "bed_elevation_m": 260,
+        "flow_regime": "perennial",
+        "outlet": "Восточный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          88,
+          12
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: восточная — станция 5",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 5,
+        "distance_from_source_km": 6461.1,
+        "bed_elevation_m": 0,
+        "flow_regime": "perennial",
+        "outlet": "Восточный океан",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          92,
+          -3
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: западная — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 1450,
+        "flow_regime": "perennial",
+        "outlet": "Западное побережье Таргона",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          61,
+          38
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: западная — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 1256.5,
+        "bed_elevation_m": 820,
+        "flow_regime": "perennial",
+        "outlet": "Западное побережье Таргона",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          58,
+          27
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: западная — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 2485.4,
+        "bed_elevation_m": 360,
+        "flow_regime": "perennial",
+        "outlet": "Западное побережье Таргона",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          57,
+          16
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Таргон: западная — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 3510.7,
+        "bed_elevation_m": 0,
+        "flow_regime": "perennial",
+        "outlet": "Западное побережье Таргона",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          55,
+          7
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аурис: сезонная — станция 1",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 1,
+        "distance_from_source_km": 0,
+        "bed_elevation_m": 520,
+        "flow_regime": "seasonal",
+        "outlet": "Южное море Ауриса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          18,
+          -35
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аурис: сезонная — станция 2",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 2,
+        "distance_from_source_km": 970.4,
+        "bed_elevation_m": 360,
+        "flow_regime": "seasonal",
+        "outlet": "Южное море Ауриса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27,
+          -40
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аурис: сезонная — станция 3",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 3,
+        "distance_from_source_km": 1895.2,
+        "bed_elevation_m": 180,
+        "flow_regime": "seasonal",
+        "outlet": "Южное море Ауриса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          36,
+          -45
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Аурис: сезонная — станция 4",
+        "feature_type": "river_profile_station",
+        "profile_id": "RIVER_PROFILE_01",
+        "point_order": 4,
+        "distance_from_source_km": 2742.6,
+        "bed_elevation_m": 0,
+        "flow_regime": "seasonal",
+        "outlet": "Южное море Ауриса",
+        "status": "design_control_point_not_surveyed"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          43,
+          -51
         ]
       }
     }
