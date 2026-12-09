@@ -80,16 +80,30 @@ def indexed_hit(point, candidates):
     return False
 
 
-def classify_point(point, indexes):
-    if indexed_hit(point, indexes["K"]):
+def classify_candidates(point, candidates):
+    if indexed_hit(point, candidates.get("K", [])):
         return "K"
-    if indexed_hit(point, indexes["W"]):
+    if indexed_hit(point, candidates.get("W", [])):
         return "W"
-    if indexed_hit(point, indexes["S"]):
+    if indexed_hit(point, candidates.get("S", [])):
         return "S"
-    if indexed_hit(point, indexes["L"]):
+    if indexed_hit(point, candidates.get("L", [])):
         return "L"
     return "O"
+
+
+def classify_point(point, indexes):
+    longitude, latitude = point
+    column_index = int(round((longitude - LON_START) / RESOLUTION))
+    row_index = int(round((latitude - LAT_START) / RESOLUTION))
+    if not (0 <= column_index < WIDTH and 0 <= row_index < HEIGHT):
+        raise ValueError("Point is outside the topology mask grid")
+    cell_index = row_index * WIDTH + column_index
+    candidates = {
+        code: indexes[code][cell_index]
+        for code in ("K", "W", "S", "L")
+    }
+    return classify_candidates(point, candidates)
 
 
 def generate_payload(partition):
