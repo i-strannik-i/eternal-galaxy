@@ -20,7 +20,7 @@
 
 Ветка также содержит предварительный реестр 8 городов и 5 поселений и базовые примитивы учёта населения. Это подготовительный дизайн/код, не канон и не активный этап реализации: точные городские площадки и демография отложены до приёмки физической основы.
 
-Сцена NewEdenPlanetPreview подключена к новому bootstrap, но требует импорта ScriptableObject и проверки в Unity. Сохранённые старые сцены PlanetStart, ArrivalTitle и FlightPrototype всё ещё содержат ссылки на удалённые MonoBehaviour GUID; их восстановление или замена запланированы отдельно.
+Сцена NewEdenPlanetPreview подключена к новому bootstrap и читает 0.5° topology mask напрямую из Resources; требуется проверка в Unity Play Mode. Импорт 1° DEM в ScriptableObject — отдельный этап для последующего рельефа/гидрологии. Сохранённые старые сцены PlanetStart, ArrivalTitle и FlightPrototype всё ещё содержат ссылки на удалённые MonoBehaviour GUID; их восстановление или замена запланированы отдельно.
 
 ## Предыдущая альфа на integration/new-eden-consolidation · HISTORICAL BASELINE
 
