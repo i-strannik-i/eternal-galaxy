@@ -144,3 +144,6 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 
 - [Береговая топология — предложение 0.2](03_WORLD/NEW_EDEN/COASTAL_TOPOLOGY_PROPOSAL_0_2.md) — отдельный кандидат-слой с предложенными переносами островных групп 2, 4 и 5 и водным коридором восточного выхода Внутреннего моря; не утверждённый канон.
 - [GeoJSON кандидатов береговой топологии 0.2](03_WORLD/NEW_EDEN/NEW_EDEN_COASTAL_TOPOLOGY_PROPOSAL_0_2.geojson).
+
+- [Единый кандидат разделения суши и воды 0.3](03_WORLD/NEW_EDEN/LAND_WATER_PARTITION_CANDIDATE_0_3.md) — производные полигоны четырёх материков, связное Внутреннее море с коридором пролива, озеро, Южное море и предложенные острова.
+- [GeoJSON единого кандидата суши и воды 0.3](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_3.geojson).
