@@ -7,6 +7,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private readonly List<Mesh> landscapeMeshes = new List<Mesh>();
+        private const int TerrainColumns = 105;
         private Light colonySun;
         private ShadowQuality previousShadows;
         private float previousShadowDistance;
@@ -43,7 +44,7 @@ namespace EternalGalaxy
         // Shared by the Editor terrain exporter. Samples the exact runtime terrain function;
         // values are local Unity units and are not georeferenced planetary elevations.
         public static float ExportTerrainHeight(float x, float z) => GroundHeight(x, z);
-        public static int ExportTerrainColumns => 105;
+        public static int ExportTerrainColumns => TerrainColumns;
         public static int ExportTerrainRows => TerrainRows;
         public static float ExportTerrainStride => TerrainStride;
         public static float ExportTerrainStartZ => TerrainStartZ;
@@ -64,7 +65,7 @@ namespace EternalGalaxy
 
         private void BuildLandscape(Transform outpost)
         {
-            const int columns = 105;
+            const int columns = TerrainColumns;
             const int rows = TerrainRows;
             const float stride = TerrainStride;
             var points = new Vector3[columns * rows];
