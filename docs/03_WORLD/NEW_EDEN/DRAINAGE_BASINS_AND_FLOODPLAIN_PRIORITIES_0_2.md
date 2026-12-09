@@ -3,13 +3,13 @@
 **Status:** DESIGN DATASET 0.2 — first-pass raster catchment assignment. Not final vector watershed geography.
 
 ## Raster catchment result
-The 2° terrain/hydrology grid now routes all 2,947 land cells through a complete D8 network. Six major river paths are connected to their water outlets. The first-pass catchment classification assigns all land cells to 14 classes:
+The 2° terrain/hydrology grid routes all 2,947 land cells through a complete D8 network. A separate 1° refinement now routes 11,801 land cells and rasterizes 248 major-channel cells; all 29 profile stations match their bed elevations. Six major river paths are connected to their water outlets. The first-pass catchment classification assigns all land cells to 14 classes:
 - Six named river catchments: Eden main river; Veres west and south; Targon east and west; Auris seasonal.
 - Eden Inner Sea coastal residual and Upper Basin Lake local catchment.
 - Auris Southern Sea coastal residual.
 - Other coastal drainage groups for Eden, Veres, Targon, Auris and the island groups.
 
-Cell counts by class are recorded in `NEW_EDEN_DRAINAGE_BASIN_RASTER_0_1.csv`; the per-cell basin ID is stored in `NEW_EDEN_TERRAIN_HYDROLOGY_GRID_0_2.csv`.
+Cell counts by class are recorded in `NEW_EDEN_DRAINAGE_BASIN_RASTER_0_1.csv` and `NEW_EDEN_DRAINAGE_BASIN_RASTER_1DEG_0_1.csv`; per-cell basin IDs are stored in the 2° and 1° terrain/hydrology grids.
 
 ## Floodplain priorities
 - Eden: Upper Basin Lake outlet, central river valley, and southern low-gradient reach approaching the Inner Sea.
