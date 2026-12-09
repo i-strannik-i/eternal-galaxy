@@ -166,3 +166,5 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 - [GeoJSON land/water candidate 0.7](03_WORLD/NEW_EDEN/NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_7.geojson) — технический кандидат с нулём несовпадений центров растровых ячеек.
 
 - [Связность городов и малых поселений 0.1](03_WORLD/NEW_EDEN/CITY_SETTLEMENT_SPATIAL_CONNECTIVITY_0_1.md) — расстояния до ближайших городов, региональная обособленность поселений и ограничения для будущей транспортной сети.
+
+- [Региональные требования малых поселений 0.1](03_WORLD/NEW_EDEN/SETTLEMENT_REGIONAL_REQUIREMENTS_0_1.md) — функциональные зоны, инфраструктурные требования и природоохранные ограничения пяти поселений.
