@@ -2,18 +2,18 @@ using UnityEngine;
 
 namespace EternalGalaxy.World.Topology
 {
-    public enum NewEdenSurfaceType : byte
+    public enum NewEdenSurfaceType
     {
         Ocean = 0, Water = 1, Land = 2, Lake = 3
     }
 
-    public enum NewEdenRegion : byte
+    public enum NewEdenRegion
     {
         Ocean = 0, SouthernSea = 1, Auris = 2, Targon = 3, Veres = 4,
         Eden = 5, InnerSea = 6, Lake = 7, Island = 8
     }
 
-    public enum NewEdenFlowDirection : byte
+    public enum NewEdenFlowDirection
     {
         None = 0, North = 1, NorthEast = 2, East = 3, SouthEast = 4,
         South = 5, SouthWest = 6, West = 7, NorthWest = 8
@@ -25,12 +25,12 @@ namespace EternalGalaxy.World.Topology
         public float surfaceElevationMeters;
         public float bathymetryDepthMeters;
         public int flowAccumulationCells;
-        public byte surfaceType;
-        public byte region;
-        public byte flowDirection;
-        // 255 means no channel/basin value is assigned.
-        public byte riverChannelIndex;
-        public byte drainageBasinIndex;
+        public NewEdenSurfaceType surfaceType;
+        public NewEdenRegion region;
+        public NewEdenFlowDirection flowDirection;
+        // -1 means no channel/basin value is assigned.
+        public int riverChannelIndex;
+        public int drainageBasinIndex;
     }
 
     [CreateAssetMenu(
