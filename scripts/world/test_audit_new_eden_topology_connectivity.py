@@ -15,12 +15,12 @@ class TopologyConnectivityTests(unittest.TestCase):
         self.assertEqual([len(component) for component in components], [1, 1])
 
     def test_water_uses_four_neighbour_connectivity(self):
-        rows = ["W.", ".W"]
+        rows = [".....", ".W...", "..W.."]
         components = connected_components(rows, frozenset("W"))
         self.assertEqual([len(component) for component in components], [1, 1])
 
     def test_land_can_use_diagonal_connectivity(self):
-        rows = ["L.", ".L"]
+        rows = [".....", ".L...", "..L.."]
         components = connected_components(rows, frozenset("L"), diagonals=True)
         self.assertEqual([len(component) for component in components], [2])
 
