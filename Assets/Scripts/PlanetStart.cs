@@ -97,6 +97,17 @@ namespace EternalGalaxy
             view.transform.position = previewAnchor.position + new Vector3(-1.48f, 1.24f, -2.95f);
             view.transform.LookAt(previewAnchor.position + new Vector3(-1.48f, 0.94f, 0));
             RefreshPreview();
+
+            // Offline entry is a direct "play now" route: create the default colonist
+            // immediately so the player is not left looking at an empty landscape.
+            // Spawn also switches the camera to the character and enables the world HUD
+            // with its on-screen mobile controls.
+            if (ArrivalServer.OfflineMode)
+            {
+                Spawn();
+                return;
+            }
+
             if (ArrivalServer.Configured)
             {
                 creator.SuggestName(ArrivalServer.Nickname);
