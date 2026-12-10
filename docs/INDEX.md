@@ -41,6 +41,7 @@
 ## 02 — Gameplay
 
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.
+- [Corporate Registry 0.1](04_TECHNICAL/CORPORATE_REGISTRY_IMPLEMENTATION_0_1.md) — серверная регистрация организаций, Organization ID, учредитель-владелец и доступ по членству; не включает кошелёк и корпоративное управление.
 - [Старт на планете](02_GAMEPLAY/PLANET_START.md) — стартовый маршрут, управление, NPC, задания и Эскин.
 - [Physical Logistics 1.0](03_WORLD/NEW_EDEN/PHYSICAL_LOGISTICS_1_0.md) — серверные партии груза, добыча, диспетчеризация и доставка в мастерскую.
 
