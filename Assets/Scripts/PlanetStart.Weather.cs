@@ -36,6 +36,7 @@ namespace EternalGalaxy
         private Material rainMaterial;
         private ParticleSystem rainSplashes;
         private Material rainSplashMaterial;
+        private GameObject rainAudioObject;
         private AudioSource rainAudio;
         private AudioClip rainAudioClip;
         private AudioLowPassFilter rainAudioFilter;
@@ -203,7 +204,13 @@ namespace EternalGalaxy
                 return;
             rain.SetActive(visible);
             if (!visible)
+            {
+                if (rainAudio != null)
+                    rainAudio.volume = 0f;
+                if (rainSplashes != null && rainSplashes.isPlaying)
+                    rainSplashes.Stop();
                 return;
+            }
             Vector3 position = view.transform.position;
             rain.transform.position = new Vector3(position.x, 0.08f, position.z);
             rainMaterial.SetFloat("_RainStrength", rainIntensity);
@@ -317,19 +324,22 @@ namespace EternalGalaxy
                 filtered += (noise - filtered) * 0.075f;
                 float distantRumble = Mathf.Sin(i * 0.00071f) * 0.12f
                     + Mathf.Sin(i * 0.00019f + 1.4f) * 0.08f;
-                samples[i] = Mathf.Clamp((filtered * 0.72f + distantRumble) * 0.34f, -1f, 1f);
+                float edgeFade = Mathf.Min(1f, Mathf.Min(i / 220f, (sampleCount - 1 - i) / 220f));
+                samples[i] = Mathf.Clamp((filtered * 0.72f + distantRumble) * 0.34f * edgeFade, -1f, 1f);
             }
 
             rainAudioClip = AudioClip.Create("New Eden · soft rainfall ambience",
                 sampleCount, 1, sampleRate, false);
             rainAudioClip.SetData(samples, 0);
-            rainAudio = gameObject.AddComponent<AudioSource>();
+            rainAudioObject = new GameObject("Rain · valley ambience");
+            rainAudioObject.transform.SetParent(transform, false);
+            rainAudio = rainAudioObject.AddComponent<AudioSource>();
             rainAudio.clip = rainAudioClip;
             rainAudio.loop = true;
             rainAudio.playOnAwake = false;
             rainAudio.spatialBlend = 0f;
             rainAudio.volume = 0f;
-            rainAudioFilter = gameObject.AddComponent<AudioLowPassFilter>();
+            rainAudioFilter = rainAudioObject.AddComponent<AudioLowPassFilter>();
             rainAudioFilter.cutoffFrequency = 2600f;
             rainAudioFilter.lowpassResonanceQ = 0.7f;
             rainAudio.Play();
@@ -339,6 +349,8 @@ namespace EternalGalaxy
         {
             if (rainAudio != null)
                 rainAudio.Stop();
+            if (rainAudioObject != null)
+                Destroy(rainAudioObject);
             Destroy(rainAudioClip);
             Destroy(rainSplashMaterial);
             Destroy(rainMaterial);
