@@ -98,6 +98,7 @@
 
 - [Unity visual audit](04_TECHNICAL/UNITY_VISUAL_AUDIT.md) — версия Unity, фактическая структура сцены, существующие шейдеры и статус визуальных изменений.
 - [Импорт топологии Новой Эдем 0.1](04_TECHNICAL/NEW_EDEN_TOPOLOGY_IMPORT_PIPELINE_0_1.md) — проверка и импорт макросетки 1° в Unity; статус candidate и ограничения данных.
+- [Unity Validation & Scene Repair 1.0, Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) — отдельная ветка восстановления `FlightPrototype` и проверки сборок.
 - Технические архитектурные спецификации добавлять сюда по подсистемам: клиент, сервер, сеть, данные, безопасность, производительность, сборка и обновления.
 
 ## 05 — Testing
@@ -109,7 +110,6 @@
 - [Ветки и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md)
 - [Фактическая интеграция и матрица проверок](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md)
 - [Итоговый отчёт ревизии](PROJECT_MANAGEMENT/REPOSITORY_CLEANUP_REPORT_1_0.md)
-- [Unity Validation & Scene Repair 1.0, Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) — отдельная ветка восстановления `FlightPrototype` и проверки сборок.
 
 ## 90 — Archive
 

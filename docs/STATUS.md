@@ -14,8 +14,6 @@
 
 [Матрица проверок и границы интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md). Дальнейшие шаги описаны в [канонической дорожной карте](01_PRODUCT/ROADMAP.md).
 
-В `72b21da` три исторические сцены открываются с Missing Script. [Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) отдельно восстанавливает `FlightPrototype` и добавляет Unity Windows CI. В `PlanetStart` и `ArrivalTitle` остаётся по одной ссылке на удалённый компонент.
-
 ## Перезапуск Unity-разработки · 9 декабря 2026
 
 Рабочая ветка: `rebuild/new-eden-topology-foundation`. Старые Unity runtime/editor scripts и старые шейдеры удалены только из этой ветки; документы, географические данные, сцены, визуальные ресурсы и настройки Unity сохранены. Старые исходники остаются в Git-истории и других ветках.
