@@ -5,6 +5,9 @@ on:
     branches:
       - rebuild/new-eden-topology-foundation
       - feature/unity-validation-scene-repair-1-0
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
