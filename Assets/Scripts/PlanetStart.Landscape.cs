@@ -119,7 +119,7 @@ namespace EternalGalaxy
             }
 
             Mesh ground = new Mesh { name = "New Eden terrain", vertices = points, colors = colors, triangles = indices };
-            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f);
+            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f, seasonalSurface: 1f);
             terrain.gameObject.AddComponent<MeshCollider>().sharedMesh = ground;
             terrain.shadowCastingMode = ShadowCastingMode.Off;
 
@@ -127,10 +127,10 @@ namespace EternalGalaxy
             BuildGranite(outpost);
             BuildShrubLayer(outpost);
             var rng = new System.Random(43);
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < 60; i++)
             {
-                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 59);
-                float z = rng.Next(-18, 81);
+                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 66);
+                float z = rng.Next(-34, 96);
                 if (x < -13 && z > 10 && z < 29)
                     continue;
                 float height = rng.Next(34, 69) * 0.1f;
@@ -141,7 +141,8 @@ namespace EternalGalaxy
         }
 
         private MeshRenderer AddLandscapeMesh(Transform parent, Mesh mesh, Color tint,
-            Texture2D texture = null, float tiling = 0, float gloss = 0.04f)
+            Texture2D texture = null, float tiling = 0, float gloss = 0.04f,
+            float windWeight = 0f, float seasonalSurface = 0f)
         {
             if (!mesh.HasVertexAttribute(VertexAttribute.Normal))
                 mesh.RecalculateNormals();
@@ -151,6 +152,11 @@ namespace EternalGalaxy
             item.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = item.AddComponent<MeshRenderer>();
             ApplySurface(renderer, tint, texture, tiling, gloss, vertexTint: mesh.HasVertexAttribute(VertexAttribute.Color));
+            var properties = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(properties);
+            properties.SetFloat("_WindWeight", windWeight);
+            properties.SetFloat("_SeasonWeight", seasonalSurface);
+            renderer.SetPropertyBlock(properties);
             return renderer;
         }
 
@@ -202,13 +208,13 @@ namespace EternalGalaxy
                 normals.Add(Vector3.up);
             mesh.SetNormals(normals);
             mesh.SetTriangles(indices, 0);
-            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white, windWeight: 0.92f);
             grass.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private void BuildShrubLayer(Transform parent)
         {
-            const int clusters = 240;
+            const int clusters = 360;
             var vertices = new List<Vector3>(clusters * 3 * 6);
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>(clusters * 3 * 8 * 3);
@@ -268,7 +274,7 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, windWeight: 0.48f);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
         }
@@ -363,7 +369,7 @@ namespace EternalGalaxy
             mesh.SetVertices(points);
             mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
-            AddLandscapeMesh(tree, mesh, Color.white);
+            AddLandscapeMesh(tree, mesh, Color.white, windWeight: 0.42f);
         }
 
         private void AddBroadleafCrown(Transform tree, float height, float turn)
