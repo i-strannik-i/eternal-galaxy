@@ -135,8 +135,7 @@ namespace EternalGalaxy
             {
                 CreatePart(animal.root, PrimitiveType.Sphere,
                     new Vector3(-bodyLength * 0.83f, bodyHeight + 0.18f, 0f),
-                    new Vector3(0.17f, 0.12f, 0.13f), Quaternion.identity,
-                    MakeMaterial(new Color32(164, 151, 105, 255)));
+                    new Vector3(0.17f, 0.12f, 0.13f), Quaternion.identity, leafTailMaterial);
                 CreatePart(animal.root, PrimitiveType.Sphere,
                     new Vector3(headX - 0.08f, headY + 0.19f, -0.09f),
                     new Vector3(0.075f, 0.18f, 0.055f), Quaternion.Euler(0f, 0f, -18f), coat);
