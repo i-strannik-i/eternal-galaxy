@@ -28,7 +28,8 @@ namespace EternalGalaxy.Editor
             PlayerSettings.productName = "ETERNAL GALAXY - New Eden Offline";
             PlayerSettings.companyName = "ETERNAL GALAXY";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.neweden.offline");
-            PlayerSettings.bundleVersion = "0.1-АЛЬФА-1.001";
+            PlayerSettings.bundleVersion = "0.1-АЛЬФА-1.002";
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
