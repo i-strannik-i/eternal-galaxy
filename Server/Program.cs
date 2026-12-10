@@ -151,6 +151,47 @@ app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, Acco
     EdenResponse(id, context, store, null));
 app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
     EdenResponse(id, context, store, order));
+app.MapGet("/characters/{id:guid}/new-eden/logistics", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.EdenLogistics(owner, id, DateTimeOffset.UtcNow);
+    return state is null ? Results.NotFound(new { error }) : Results.Ok(new { state });
+});
+app.MapPost("/characters/{id:guid}/new-eden/logistics/cargo", (Guid id,
+    EdenCargoLoadRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+
+    var (batch, error) = store.ReserveEdenCargo(owner, id, request, now);
+    if (batch is not null)
+        return Results.Ok(new { batch });
+    return error switch
+    {
+        "character-not-found" => Results.NotFound(new { error }),
+        "invalid-cargo-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
+    EdenCargoDispatchRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+
+    var (batch, error) = store.DispatchEdenCargo(owner, id, request, now);
+    if (batch is not null)
+        return Results.Ok(new { batch });
+    return error switch
+    {
+        "character-not-found" or "cargo-not-found" => Results.NotFound(new { error }),
+        "invalid-dispatch-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
 ColonyChat.Map(app, Bearer);
 
 app.Run();
