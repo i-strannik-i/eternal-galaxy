@@ -245,16 +245,18 @@ namespace EternalGalaxy.World.Topology
                 + "  |  " + longitude.ToString("F1") + "°E  " + latitude.ToString("F1") + "°N"
                 + "  |  поверхность: " + SurfaceCode(longitude, latitude), small);
 
-            float pad = Mathf.Clamp(Mathf.Min(Screen.width * 0.12f, Screen.height * 0.12f), 54f, 120f);
-            float buttonW = Mathf.Min(190f, Screen.width * 0.25f);
+            float pad = Mathf.Clamp(Mathf.Min(Screen.width * 0.12f, Screen.height * 0.12f), 40f, 120f);
+            float x0 = Screen.width - pad * 3.2f;
+            float buttonW = Mathf.Min(190f, Screen.width * 0.25f, (x0 - 36f) * 0.5f);
             float buttonH = Mathf.Max(48f, Screen.height * 0.065f);
             float y = Screen.height - buttonH - 18f;
-            if (GUI.Button(new Rect(12, y, buttonW, buttonH), "НАЗЕМНЫЙ"))
-                SwitchMode(VehicleMode.Ground);
-            if (GUI.Button(new Rect(24 + buttonW, y, buttonW, buttonH), "ВОЗДУШНЫЙ"))
-                SwitchMode(VehicleMode.Air);
-
-            float x0 = Screen.width - pad * 3.2f;
+            if (buttonW >= 32f)
+            {
+                if (GUI.Button(new Rect(12, y, buttonW, buttonH), "НАЗЕМНЫЙ"))
+                    SwitchMode(VehicleMode.Ground);
+                if (GUI.Button(new Rect(24 + buttonW, y, buttonW, buttonH), "ВОЗДУШНЫЙ"))
+                    SwitchMode(VehicleMode.Air);
+            }
             // Keep the two-row touch pad inside the screen on landscape phones and tablets.
             float y0 = Screen.height - pad * 2f - 18f;
             forward = GUI.RepeatButton(new Rect(x0 + pad, y0, pad, pad), "▲");
