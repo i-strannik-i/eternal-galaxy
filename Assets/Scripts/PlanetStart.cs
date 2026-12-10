@@ -104,6 +104,7 @@ namespace EternalGalaxy
             // with its on-screen mobile controls.
             if (ArrivalServer.OfflineMode)
             {
+                Debug.Log("[New Eden] Offline entry: spawning the default colonist and enabling world controls.");
                 Spawn();
                 return;
             }
