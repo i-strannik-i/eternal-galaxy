@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - integration/new-eden-consolidation
+      - integration/eternal-galaxy-unified-review
   workflow_dispatch:
 
 permissions:

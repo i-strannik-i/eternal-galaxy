@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace EternalGalaxy.World.Topology
 {
     [System.Serializable]
@@ -21,7 +19,8 @@ namespace EternalGalaxy.World.Topology
             {
                 if (width != 720 || height != 360
                     || rows == null || rows.Length != height
-                    || resolution_degrees <= 0f)
+                    || resolution_degrees != 0.5f
+                    || longitude_center_start != -179.75f || latitude_center_start != -89.75f)
                     return false;
 
                 for (int rowIndex = 0; rowIndex < rows.Length; rowIndex++)

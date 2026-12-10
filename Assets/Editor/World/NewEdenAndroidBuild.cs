@@ -1,5 +1,6 @@
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -14,20 +15,15 @@ namespace EternalGalaxy.Editor
             if (!File.Exists(scene))
                 throw new FileNotFoundException("New Eden offline preview scene is missing.", scene);
 
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(scene, true)
-            };
-
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.productName = "ETERNAL GALAXY - New Eden Offline";
             PlayerSettings.companyName = "ETERNAL GALAXY";
-            PlayerSettings.applicationIdentifier = "com.eternalgalaxy.neweden.offline";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eternalgalaxy.neweden.offline");
             PlayerSettings.bundleVersion = "0.1.0";
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             Directory.CreateDirectory("Build");
 
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

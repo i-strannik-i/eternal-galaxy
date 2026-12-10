@@ -21,7 +21,6 @@ namespace EternalGalaxy.World.Topology
         private VehicleMode mode = VehicleMode.Ground;
         private float longitude = 13.5f;
         private float latitude = 38.5f;
-        private float heading;
         private float cameraDistance = 320f;
         private bool forward, backward, left, right, up, down;
         private Vector2 lastTouch;
@@ -218,10 +217,8 @@ namespace EternalGalaxy.World.Topology
             Vector3 north = new Vector3(-Mathf.Sin(latitude * Mathf.Deg2Rad) * Mathf.Cos(longitude * Mathf.Deg2Rad),
                 Mathf.Cos(latitude * Mathf.Deg2Rad),
                 -Mathf.Sin(latitude * Mathf.Deg2Rad) * Mathf.Sin(longitude * Mathf.Deg2Rad)).normalized;
-            Vector3 east = Vector3.Cross(north, normal).normalized;
-            Vector3 forwardDirection = (north * Mathf.Cos(heading * Mathf.Deg2Rad) + east * Mathf.Sin(heading * Mathf.Deg2Rad)).normalized;
             vehicle.position = transform.TransformPoint(localPosition);
-            vehicle.rotation = transform.rotation * Quaternion.LookRotation(forwardDirection, normal);
+            vehicle.rotation = transform.rotation * Quaternion.LookRotation(north, normal);
         }
 
         private void SwitchMode(VehicleMode newMode)
