@@ -71,17 +71,17 @@
 
 ## Git / PR состояние
 
-- Ветка `feature/new-eden-planetary-world-1-0`: 20 commits ahead of `rebuild/new-eden-topology-foundation`, 0 behind.
-- Относительно `integration/eternal-galaxy-unified-review`: 18 ahead / 60 behind; общий предок `175df476`. Не открывать PR и не сливать в integration без отдельного согласованного шага по переносу на актуальную базу.
-- PR #43 и #44 закрыты как MERGED в integration; в том числе они содержат исправления старых Unity scenes. Эта feature-ветка их не включает.
+- Рабочая ветка: `feature/new-eden-planetary-world-1-1`, создана от актуального `integration/eternal-galaxy-unified-review` (`61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`).
+- Текущий compare: 5 commits ahead / 0 behind относительно integration; merge base — сам integration base SHA. Ветка не содержит 60-коммитного отставания старой feature-ветки.
+- Планетарные изменения перенесены выборочно; история старой feature-ветки целиком не вливалась. Scene repairs из PR #43/#44 сохранены из integration.
 - PR #36 остаётся OPEN / Draft с integration в качестве head и main в качестве base. Не менять и не сливать.
-- Во время аудита не изменялись integration, main, PR #36, PR #43 или PR #44.
+- `main`, integration, PR #36, PR #43 и PR #44 этим переносом не изменялись.
 
 ## ROADMAP и следующий шаг
 
 Каноническая ROADMAP требует довести Новую Эдем до планетарной альфы и соблюдать последовательность топологии: импорт/проверка DEM 1° → воспроизводимость/проверка 0.5° mask → глобальная визуальная проверка → сверка с физической картой 0.3 и partition 0.7 → региональные поверхности → локальная P1-детализация → города и демография. Пользовательское указание работать по всей планете определяет охват, но не разрешает пропускать зависимости или утверждать кандидаты.
 
-**Следующий технический шаг:** на новой ветке подготовить отдельную сцену macro-relief preview с камерой и светом (не совмещать с topology mask preview), подключить `NewEdenPlanetMacroTerrainPreview`, затем провести Unity compile, импорт DEM в ScriptableObject и Play Mode. Перед этим не менять географические источники и не начинать города. После Unity-проверки отдельно решить, как безопасно перенести текущие изменения на актуальную integration-базу, не затрагивая `main` и открытый Draft PR #36.
+**Следующий технический шаг:** на новой ветке подготовить отдельную сцену macro-relief preview с камерой и светом (не совмещать с topology mask preview), подключить `NewEdenPlanetMacroTerrainPreview`, затем провести Unity compile, импорт DEM в ScriptableObject и Play Mode. Перед этим не менять географические источники и не начинать города. После Unity-проверки продолжить планетарную реализацию на новой ветке; перенос на integration больше не требуется.
 
 ## Перенос изменений и разбор пересечений
 
