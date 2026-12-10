@@ -1,27 +1,36 @@
 # Статус проекта ETERNAL GALAXY
 
-## Planetary feature transplant · 10 декабря 2026
+## Актуальное состояние разработки · 10 декабря 2026
 
-Создана отдельная ветка `feature/new-eden-planetary-world-1-1` от актуального `integration/eternal-galaxy-unified-review` (`61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`). Из старой planetary feature-ветки перенесены только необходимые изменения: macro DEM preview и технические отчёты; исправления D-pad и освобождения runtime Material объединены с актуальной версией transport test. В этом статусе сохранена вся интеграционная история, включая scene repairs из PR #43/#44. Новые Unity compile/import/Play Mode проверки после переноса ещё не выполнялись.
+**Активная планетарная ветка:** `feature/new-eden-planetary-world-1-1`, создана непосредственно от `integration/eternal-galaxy-unified-review` на SHA `61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`; отставание от integration — 0 коммитов.
 
+**Интеграция и PR:** integration сейчас на `61037f8e`; `main` остаётся на `c688fcc`. PR #36 — OPEN / Draft (integration → main). PR #41, #42, #43 и #44 — MERGED в integration. PR #46 — OPEN / Draft на отдельной ветке `feature/new-eden-mobile-controls-1-0`; его изменения не входят в текущую planetary feature-ветку.
 
-**Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `72b21da`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
+**Проверки текущей ветки:** GitHub combined status пуст, workflow runs для этой ветки отсутствуют. Unity compile, импорт DEM в ScriptableObject, Play Mode macro-preview и повторная Android-сборка на её HEAD не подтверждены. Не запускать Actions без отдельного решения пользователя.
+
+**Планетарный срез:** macro DEM preview и отдельная `.meta` перенесены; отдельная macro-preview-сцена и импортированный `NewEdenTerrainGrid_1deg_0_1.asset` ещё не созданы. Сцены `PlanetStart`, `ArrivalTitle` и `FlightPrototype` восстановлены через PR #43/#44; статическая сверка всех сериализованных `m_Script` GUID пяти сцен текущей ветки показала соответствие существующим `.meta`.
+
+**Население и климат:** утверждённая цель — 1 000 NPC на всю Новую Эдем; распределение по городам/поселениям пока не утверждено. Прежние диапазоны в сотни тысяч отозваны. Климатическая модель остаётся упрощённой: несколько понятных зон и общие сезоны, без сложной метеорологии.
+
+### Исторический интеграционный снимок
+
+Следующая таблица и часть отчётов ниже описывают результаты на явно указанных прежних SHA (в частности, `72b21da`), а не проверку текущей planetary feature-ветки. Не переносить исторический статус VERIFIED на новый HEAD без повторной проверки.
 
 | Подсистема | Текущее состояние | Проверка и границы |
 | --- | --- | --- |
 | New Eden economy | IMPLEMENTED на сервере, включая фоновый тик и смены Льва | 31 тест экономики и 3 HTTP API integration-теста локально. Полный цикл в текущем клиенте остаётся открытым. |
 | Physical Logistics 1.0 | PARTIAL. PR #40 добавил серверную симуляцию карьера, партий, перевозчика, склада и буфера | 19 тестов логистики и 2 NPC-реестра прошли. Unity-представление груза и LAN-синхронизация запланированы. |
 | Authentication Alpha/Beta | IMPLEMENTED серверное ограничение по фазе, PR #38. Спецификация APPROVED через #39 | Тесты API прошли. Живой Yandex OAuth, миграция и текущий Unity-клиент остаются открытыми. |
-| Corporate System 1.0 | DESIGNED. Спецификация #39 содержит APPROVED и OPEN положения | Corporate Registry 0.1 остаётся кандидатом в открытом [PR #41](https://github.com/i-strannik-i/eternal-galaxy/pull/41). |
+| Corporate System 1.0 | DESIGNED; Corporate Registry 0.1 — IMPLEMENTED / MERGED в integration через PR #41 | Реестр включает регистрацию организации, Organization ID, владельца-учредителя и чтение участниками. Кошелёк, доли, governance, активы и Эскин отложены. |
 | DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | 24 Python-теста, импорт 64 800 ячеек и Play Mode обеих preview прошли на `72b21da`. Рельеф и геодезическая приёмка остаются открытыми. |
 | Windows | VERIFIED серверный Release build, publish win-x64 и Unity Windows x64 Player | Player запущен на Windows с Direct3D 11, базовая preview-сцена построила планету. |
 | Android Offline Planet Test | VERIFIED сборка CI на `9bbd1ee`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520417380/artifacts/16394025580) | Unity 6000.0.77f1 собрал ARM64-прототип. Проверка на физическом Android-устройстве остаётся открытой. |
 
 [Матрица проверок и границы интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md). Дальнейшие шаги описаны в [канонической дорожной карте](01_PRODUCT/ROADMAP.md).
 
-## Unity Validation & Scene Repair 1.0
+## Unity Validation & Scene Repair 1.0 — исторический срез до PR #44
 
-На ветке проверки подтверждены компиляция и запуск Windows Player в Unity `6000.0.77f1`, Play Mode обеих сцен Новой Эдем и повторный импорт 64 800 ячеек DEM. `FlightPrototype` открывается без Missing Script. `PlanetStart` и `ArrivalTitle` сохраняют по одному известному Missing Script. [Отчёт и матрица проверок](PROJECT_MANAGEMENT/UNITY_VALIDATION_FINAL_REPORT_1_0.md) доступны для ревью в [Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42).
+На ветке проверки PR #42 подтверждены компиляция и запуск Windows Player в Unity `6000.0.77f1`, Play Mode обеих preview-сцен и повторный импорт 64 800 ячеек DEM. В том историческом срезе `PlanetStart` и `ArrivalTitle` ещё сохраняли по одному Missing Script. Затем PR #43 восстановил `FlightPrototype`, а PR #44 восстановил зависимости `PlanetStart` и `ArrivalTitle`, сохранив YAML сцен и GUID. PR #44 прошёл Unity compile/Play Mode локально и CI; его интеграционный merge — SHA `61037f8e`. [Исторический отчёт PR #42](PROJECT_MANAGEMENT/UNITY_VALIDATION_FINAL_REPORT_1_0.md) не следует читать как описание текущих сцен.
 
 ## Перезапуск Unity-разработки · 9 декабря 2026
 
@@ -31,7 +40,7 @@
 
 Добавлены модель ресурса DEM, Unity Editor importer, генератор векторной topology mask 0.5° и отдельная сцена NewEdenPlanetPreview. Preview строит сферическую маску по candidate partition 0.7, разделяя океан, Южное море, внутренние воды, озёра и сушу. 1° DEM остаётся отдельной макросеткой для последующего рельефа/гидрологии. Добавлены Python-валидаторы, unit tests и GitHub Actions workflow. Высоты не интерполируются и не используются для локального рельефа.
 
-Ветка также содержит предварительный реестр 8 городов и 5 поселений и базовые примитивы учёта населения. Это подготовительный дизайн/код, не канон и не активный этап реализации: точные городские площадки и демография отложены до приёмки физической основы.
+Ветка также содержит предварительный реестр 8 городов и 5 поселений и базовые примитивы учёта населения. Это подготовительный дизайн/код, не канон и не активный этап реализации: точные городские площадки и демография отложены до приёмки физической основы. Целевой общий состав планеты — 1 000 NPC; распределение не назначено, прежние диапазоны в сотни тысяч отозваны.
 
 Сцена NewEdenPlanetPreview подключена к новому bootstrap и читает 0.5° topology mask напрямую из Resources. На момент перезапуска Play Mode и импорт 1° DEM оставались открытыми. Сохранённые старые сцены PlanetStart, ArrivalTitle и FlightPrototype ссылались на удалённые MonoBehaviour. Более поздние проверки и состав ветки ремонта указаны в сводке выше.
 
