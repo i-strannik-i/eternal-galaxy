@@ -165,3 +165,17 @@
 | #36 | Повторить проверки собранного кандидата и проверить Unity runtime до решения о merge. |
 | #41 | `CorporateSystem.cs`, API и тесты отсутствуют в интеграции. Тестовый merge на исходном снимке чистый. Оставить PR открытым. |
 | #42 | Оставить Draft до ревью. FlightPrototype, импортёр и Unity CI проверены в отдельной ветке. |
+
+## Дополнение к реестру — 10 декабря 2026, после PR #42
+
+Состояние GitHub перепроверено после слияния #42. Исторические таблицы выше отражают прежний снимок и не должны трактоваться как текущий merge-статус.
+
+| PR / ветка | Текущее состояние | Интеграционный commit | Комментарий |
+| --- | --- | --- | --- |
+| #41 Corporate Registry 0.1 | CLOSED / MERGED | `afd6bb7fc3c6f22037b43dcff9a3892b7e4779b8` | Вошёл в `integration/eternal-galaxy-unified-review`. |
+| #43 Unity Scene Repair 1.1 | CLOSED / MERGED | `5e8f8e6a31d22a9ec14189e9598a6a2a97d5dc6c` | Вошёл в integration; восстановление FlightPrototype и исходного GUID. |
+| #42 Unity Validation & Scene Repair 1.0 | CLOSED / MERGED | `f11305d44ce92bd4b7d6997d2a08ef5a668eec08` | Вошли уникальные изменения validation/importer/CI. |
+| #36 Unified Integration Candidate | OPEN / DRAFT | head `f11305d44ce92bd4b7d6997d2a08ef5a668eec08` | Остаётся кандидатом integration → main; не сливать без отдельного разрешения. |
+
+Текущая интеграционная ветка: `f11305d44ce92bd4b7d6997d2a08ef5a668eec08`. Сравнение с `main`: ahead 547, behind 0. Ветка #42 сохраняется как историческая исходная ветка; удаление веток не выполнялось.
+
