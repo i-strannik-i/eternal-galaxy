@@ -40,6 +40,7 @@ namespace EternalGalaxy
         private AudioSource rainAudio;
         private AudioClip rainAudioClip;
         private float rainIntensity;
+        private float rainSplashEmissionAccumulator;
         private float wetness;
         private float windIntensity;
         private float colonyTemperature;
@@ -208,6 +209,7 @@ namespace EternalGalaxy
                     rainAudio.volume = 0f;
                 if (rainSplashes != null && rainSplashes.isPlaying)
                     rainSplashes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                rainSplashEmissionAccumulator = 0f;
                 return;
             }
             Vector3 position = view.transform.position;
@@ -219,7 +221,10 @@ namespace EternalGalaxy
                 // floats above hills and sinks below depressions in this sculpted valley.
                 if (!rainSplashes.isPlaying)
                     rainSplashes.Play();
-                int splashCount = Mathf.CeilToInt(115f * rainIntensity * Time.deltaTime);
+                // Accumulate fractional emissions so splash density is stable across frame rates.
+                rainSplashEmissionAccumulator += 115f * rainIntensity * Time.deltaTime;
+                int splashCount = Mathf.FloorToInt(rainSplashEmissionAccumulator);
+                rainSplashEmissionAccumulator -= splashCount;
                 for (int i = 0; i < splashCount; i++)
                 {
                     Vector2 offset = UnityEngine.Random.insideUnitCircle * 14f;
