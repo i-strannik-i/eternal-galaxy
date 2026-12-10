@@ -24,7 +24,7 @@ namespace EternalGalaxy.World.Cities
         public float latitude;
         public bool isProvisionalAnchor = true;
 
-        // Long-term planning envelope, not live population.
+        // Legacy schema fields retained for compatibility; 0/0 means no approved per-settlement allocation.
         public int plannedPopulationMin;
         public int plannedPopulationMax;
 
