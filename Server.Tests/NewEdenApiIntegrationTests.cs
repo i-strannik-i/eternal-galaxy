@@ -185,6 +185,79 @@ public sealed class NewEdenApiIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task CorporateRegistry_CreatesUniqueOrganizationAndRestrictsReadsToMembers()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-corporate-{Guid.NewGuid():N}.json");
+        try
+        {
+            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Development");
+                builder.UseSetting("Storage:Path", path);
+                builder.UseSetting("Auth:Mode", "nickname");
+            });
+            using var owner = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
+
+            using var unauthenticated = await owner.GetAsync("/organizations");
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+
+            using var registration = await owner.PostAsJsonAsync("/auth/alpha/register", new
+            {
+                nickname = "CorporateFounder",
+                deviceKey = new string('B', 43)
+            });
+            Assert.Equal(HttpStatusCode.OK, registration.StatusCode);
+            var session = await registration.Content.ReadFromJsonAsync<AlphaSession>();
+            Assert.NotNull(session);
+            owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+
+            using var created = await owner.PostAsJsonAsync("/organizations",
+                new OrganizationDraft("Asterion Industries", "industrial", "New Eden / Asterion"));
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var payload = await created.Content.ReadFromJsonAsync<JsonObject>();
+            var organization = payload?["organization"] as JsonObject;
+            Assert.NotNull(organization);
+            Guid organizationId = organization["id"]!.GetValue<Guid>();
+            Assert.Equal("Asterion Industries", organization["name"]!.GetValue<string>());
+            Assert.Equal("industrial", organization["specialization"]!.GetValue<string>());
+            Assert.Equal(1, organization["revision"]!.GetValue<long>());
+            var members = organization["members"]!.AsArray();
+            Assert.Single(members);
+            Assert.Equal("owner", members[0]!["role"]!.GetValue<string>());
+
+            using var duplicate = await owner.PostAsJsonAsync("/organizations",
+                new OrganizationDraft("ASTERION INDUSTRIES", "industrial", "New Eden / Asterion"));
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+
+            var listed = await owner.GetFromJsonAsync<JsonObject>("/organizations");
+            Assert.Single(listed!["organizations"]!.AsArray());
+
+            using var other = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
+            using var otherRegistration = await other.PostAsJsonAsync("/auth/alpha/register", new
+            {
+                nickname = "OtherPilot",
+                deviceKey = new string('C', 43)
+            });
+            Assert.Equal(HttpStatusCode.OK, otherRegistration.StatusCode);
+            var otherSession = await otherRegistration.Content.ReadFromJsonAsync<AlphaSession>();
+            Assert.NotNull(otherSession);
+            other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", otherSession.Token);
+            using var hidden = await other.GetAsync($"/organizations/{organizationId}");
+            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     private static WebApplicationFactory<Program> StartTicker(string path, TestClock clock) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
