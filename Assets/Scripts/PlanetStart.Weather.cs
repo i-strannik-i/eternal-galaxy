@@ -39,7 +39,6 @@ namespace EternalGalaxy
         private GameObject rainAudioObject;
         private AudioSource rainAudio;
         private AudioClip rainAudioClip;
-        private AudioLowPassFilter rainAudioFilter;
         private float rainIntensity;
         private float wetness;
         private float windIntensity;
@@ -339,9 +338,9 @@ namespace EternalGalaxy
             rainAudio.playOnAwake = false;
             rainAudio.spatialBlend = 0f;
             rainAudio.volume = 0f;
-            rainAudioFilter = rainAudioObject.AddComponent<AudioLowPassFilter>();
-            rainAudioFilter.cutoffFrequency = 2600f;
-            rainAudioFilter.lowpassResonanceQ = 0.7f;
+            var rainFilter = rainAudioObject.AddComponent<AudioLowPassFilter>();
+            rainFilter.cutoffFrequency = 2600f;
+            rainFilter.lowpassResonanceQ = 0.7f;
             rainAudio.Play();
         }
 
