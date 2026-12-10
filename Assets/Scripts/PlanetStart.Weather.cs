@@ -9,6 +9,7 @@ namespace EternalGalaxy
         // regional and lightweight: New Eden's arrival valley uses the approved temperate profile.
         private const double ColonyDaySeconds = 24 * 60;
         private const double WeatherPeriodSeconds = 180;
+        // Prototype cadence only; final duration must follow the approved planetary calendar.
         private const double ColonySeasonDays = 24;
         private static readonly DateTimeOffset ColonyEpoch =
             new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
