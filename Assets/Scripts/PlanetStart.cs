@@ -156,7 +156,13 @@ namespace EternalGalaxy
                 new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.RiverOtter,
                     new Vector3(RiverCenter(-20f) - 6f, SampleLandscapeSurface(RiverCenter(-20f) - 6f, -20f), -20f), 4f),
                 new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.RiverOtter,
-                    new Vector3(RiverCenter(20f) + 6f, SampleLandscapeSurface(RiverCenter(20f) + 6f, 20f), 20f), 4f));
+                    new Vector3(RiverCenter(20f) + 6f, SampleLandscapeSurface(RiverCenter(20f) + 6f, 20f), 20f), 4f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.Glasswing,
+                    new Vector3(-17f, SampleLandscapeSurface(-17f, 41f) + 0.72f, 41f), 5f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.Glasswing,
+                    new Vector3(-7f, SampleLandscapeSurface(-7f, 54f) + 0.72f, 54f), 4f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.Glasswing,
+                    new Vector3(12f, SampleLandscapeSurface(12f, 47f) + 0.72f, 47f), 5f));
         }
 
         private void Spawn()
