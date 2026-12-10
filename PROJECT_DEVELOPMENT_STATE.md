@@ -2,9 +2,9 @@
 
 **Обновлено:** 2026-12-10  
 **Рабочая ветка:** `feature/new-eden-planetary-world-1-0`  
-**Текущий HEAD после аудита:** `d73cd20f7fd4c5693d57cde981a4bb9b80e0155b`  
+**Последний проверенный HEAD перед фиксацией этого отчёта:** `321a209b778aa986a84312cd82a1a72846f7c413`  
 **База ветки:** `rebuild/new-eden-topology-foundation` на `175df476cd293bd559e8c2a45e651b4f13624e5a`  
-**Относительно integration:** 18 commits ahead / 60 behind; merge base `175df476`.  
+**Относительно integration:** 20 commits ahead / 60 behind; merge base `175df476`.  
 **Источник истины:** код и документы GitHub; этот файл — краткий указатель состояния, не замена ROADMAP и профильным спецификациям.
 
 ## Обязательный порядок перед каждой задачей
@@ -71,7 +71,7 @@
 
 ## Git / PR состояние
 
-- Ветка `feature/new-eden-planetary-world-1-0`: 18 commits ahead of `rebuild/new-eden-topology-foundation`, 0 behind.
+- Ветка `feature/new-eden-planetary-world-1-0`: 20 commits ahead of `rebuild/new-eden-topology-foundation`, 0 behind.
 - Относительно `integration/eternal-galaxy-unified-review`: 18 ahead / 60 behind; общий предок `175df476`. Не открывать PR и не сливать в integration без отдельного согласованного шага по переносу на актуальную базу.
 - PR #43 и #44 закрыты как MERGED в integration; в том числе они содержат исправления старых Unity scenes. Эта feature-ветка их не включает.
 - PR #36 остаётся OPEN / Draft с integration в качестве head и main в качестве base. Не менять и не сливать.
@@ -93,3 +93,5 @@
 | `501c12b65d903c26f9464300a5aa74ec6201ee81` | Обновлён верхний статус проекта | Документация обновлена |
 | `96b94745d949e47d845b2b3134c3aee10ed951a4` | Зафиксирован успешный базовый offline Android CI и его ограничения | GitHub run + artifact проверены |
 | `d73cd20f7fd4c5693d57cde981a4bb9b80e0155b` | Разделены проверенные base CI и непроверенный macro preview | Техническая документация обновлена |
+| `486e13e5cd566aaef49302da57fd4e74cae0c9dc` | Журнал обновлён результатами полного аудита | Снимок состояния зафиксирован |
+| `321a209b778aa986a84312cd82a1a72846f7c413` | Убран устаревший счётчик коммитов из `docs/STATUS.md` | Документация обновлена |
