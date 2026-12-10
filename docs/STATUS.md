@@ -1,7 +1,7 @@
 # Статус проекта ETERNAL GALAXY
 
 **Обновлено:** 2026-12-10 · аудит глобальной топологии и интеграции macro preview
-**Активная рабочая ветка Unity:** `feature/new-eden-planetary-world-1-0` (13 коммитов поверх `rebuild/new-eden-topology-foundation`)
+**Активная рабочая ветка Unity:** `feature/new-eden-planetary-world-1-0` (отдельная feature-ветка на базе `rebuild/new-eden-topology-foundation`)
 **Базовая ветка топологии:** `rebuild/new-eden-topology-foundation` · текущая feature-ветка на 60 коммитов позади `integration/eternal-galaxy-unified-review`
 **Историческая ветка прежней альфы:** `integration/new-eden-consolidation`
 **Документационная ветка:** `codex/docs-reorganization` (историческая)
