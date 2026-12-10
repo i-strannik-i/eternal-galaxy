@@ -107,12 +107,12 @@ namespace EternalGalaxy.World.Topology
 
                     AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex,
                         west, south);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex,
-                        east, south);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex + 1,
-                        east, north);
                     AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex + 1,
                         west, north);
+                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex + 1,
+                        east, north);
+                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex,
+                        east, south);
 
                     // Counter-clockwise when viewed from outside the sphere.
                     triangles[triangle++] = vertex - 4;
