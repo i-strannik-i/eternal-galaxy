@@ -1,5 +1,10 @@
 # Статус проекта ETERNAL GALAXY
 
+## Planetary feature transplant · 10 декабря 2026
+
+Создана отдельная ветка `feature/new-eden-planetary-world-1-1` от актуального `integration/eternal-galaxy-unified-review` (`61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`). Из старой planetary feature-ветки перенесены только необходимые изменения: macro DEM preview и технические отчёты; исправления D-pad и освобождения runtime Material объединены с актуальной версией transport test. В этом статусе сохранена вся интеграционная история, включая scene repairs из PR #43/#44. Новые Unity compile/import/Play Mode проверки после переноса ещё не выполнялись.
+
+
 **Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `72b21da`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
 
 | Подсистема | Текущее состояние | Проверка и границы |
