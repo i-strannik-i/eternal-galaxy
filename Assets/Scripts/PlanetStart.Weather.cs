@@ -50,9 +50,9 @@ namespace EternalGalaxy
             double cycle = elapsed / ColonyDaySeconds;
             float day = (float)(cycle - Math.Floor(cycle));
             double gameDays = Math.Max(0.0, cycle);
-            int seasonDay = (int)Math.Floor(gameDays % (ColonySeasonDays * 4.0));
-            season = (ColonySeason)(seasonDay / (int)ColonySeasonDays);
-            float seasonProgress = (seasonDay % (int)ColonySeasonDays) / (float)ColonySeasonDays;
+            double yearDay = gameDays % (ColonySeasonDays * 4.0);
+            season = (ColonySeason)Math.Min(3, (int)(yearDay / ColonySeasonDays));
+            float seasonProgress = (float)((yearDay % ColonySeasonDays) / ColonySeasonDays);
             colonyMinutes = Mathf.FloorToInt(day * 1440f);
 
             int step = (int)Math.Floor(elapsed / WeatherPeriodSeconds);
