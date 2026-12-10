@@ -396,10 +396,11 @@ namespace EternalGalaxy
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
-        // Pinch zoom may start on either movement joystick or on the free look area.
-        // Interactive HUD panels remain excluded so a two-finger gesture cannot steal UI input.
+        // Pinch zoom is restricted to the free screen area; both virtual joystick zones are excluded.
+        // Interactive HUD panels also remain excluded so zoom cannot steal their input.
         private bool CanStartPinch(Vector2 point) =>
-            !eskinPlacement.Area.Contains(point)
+            !OnJoystick(point) && !OnVerticalJoystick(point)
+            && !eskinPlacement.Area.Contains(point)
             && (!eskinOpen || !EskinHitArea().Contains(point))
             && (!chatOpen || !ChatHitArea.Contains(point))
             && !compassPlacement.Area.Contains(point)
