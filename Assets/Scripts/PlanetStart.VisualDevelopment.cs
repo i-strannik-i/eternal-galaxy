@@ -322,10 +322,22 @@ namespace EternalGalaxy
             {
                 float x = random.Next(-440, 441) * 0.1f;
                 float z = random.Next(-650, 1051) * 0.1f;
+                float riverDistance = x > 28f ? DistanceFromRiverBank(x, z) : 100f;
                 if (Mathf.Abs(x) < 7f || (z > 7f && z < 30f && x > -25f && x < 12f)
-                    || (x > 28f && DistanceFromRiverBank(x, z) < 7f))
+                    || (x > 28f && riverDistance < 7f))
                     continue;
-                if (Mathf.PerlinNoise(x * 0.047f + 27f, z * 0.047f + 13f) < 0.43f)
+
+                // Honey-spike prefers open, gently rolling meadow ground; density varies by local patch.
+                float slopeX = Mathf.Abs(GroundHeight(x + 1f, z) - GroundHeight(x - 1f, z));
+                float slopeZ = Mathf.Abs(GroundHeight(x, z + 1f) - GroundHeight(x, z - 1f));
+                if (slopeX + slopeZ > 2.8f)
+                    continue;
+
+                float patchNoise = Mathf.PerlinNoise(x * 0.047f + 27f, z * 0.047f + 13f);
+                float meadowDensity = Mathf.PerlinNoise(x * 0.019f + 8.4f, z * 0.023f + 31.7f);
+                float riverMoisture = x > 28f ? Mathf.Clamp01(1f - Mathf.Max(0f, riverDistance) / 34f) : 0f;
+                float densityThreshold = Mathf.Lerp(0.48f, 0.38f, meadowDensity) - riverMoisture * 0.035f;
+                if (patchNoise < densityThreshold)
                     continue;
 
                 int stems = 2 + random.Next(3);
