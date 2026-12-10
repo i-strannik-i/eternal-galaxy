@@ -304,8 +304,7 @@ namespace EternalGalaxy
             {
                 Touch touch = Input.GetTouch(i);
                 Vector2 point = InterfacePoint(touch.position, area, scale);
-                bool available = IsActiveTouch(touch) && (orbitCamera ? CanStartOrbitLook(point)
-                    : CanStartLook(point) || OnJoystick(point) || OnVerticalJoystick(point));
+                bool available = IsActiveTouch(touch) && (orbitCamera ? CanStartOrbitLook(point) : CanStartLook(point));
                 if (!available)
                     continue;
                 if (!foundFirst)
