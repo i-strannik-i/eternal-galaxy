@@ -47,6 +47,9 @@ namespace EternalGalaxy.World.Topology
                 return;
             }
 
+            if (!ValidateGridData())
+                return;
+
             ClearGeneratedObjects();
             Transform root = new GameObject("Generated 1-degree Macro Terrain").transform;
             root.SetParent(transform, false);
@@ -82,6 +85,8 @@ namespace EternalGalaxy.World.Topology
                 return;
 
             Material material = CreateMaterial(objectName, color);
+            if (material == null)
+                return;
             int chunkCount = Mathf.CeilToInt(indices.Count / (float)MaxCellsPerMesh);
 
             for (int chunk = 0; chunk < chunkCount; chunk++)
@@ -192,6 +197,51 @@ namespace EternalGalaxy.World.Topology
             return cell.surfaceElevationMeters;
         }
 
+        private bool ValidateGridData()
+        {
+            int land = 0;
+            int water = 0;
+            int lakes = 0;
+            int ocean = 0;
+
+            for (int i = 0; i < grid.cells.Length; i++)
+            {
+                NewEdenTerrainCell cell = grid.cells[i];
+                if (float.IsNaN(cell.surfaceElevationMeters)
+                    || float.IsInfinity(cell.surfaceElevationMeters)
+                    || float.IsNaN(cell.bathymetryDepthMeters)
+                    || float.IsInfinity(cell.bathymetryDepthMeters)
+                    || cell.bathymetryDepthMeters < 0f)
+                {
+                    Debug.LogError("[New Eden macro terrain] Invalid elevation/depth value at cell " + i + ".");
+                    return false;
+                }
+
+                switch (cell.surfaceType)
+                {
+                    case NewEdenSurfaceType.Land: land++; break;
+                    case NewEdenSurfaceType.Water: water++; break;
+                    case NewEdenSurfaceType.Lake: lakes++; break;
+                    case NewEdenSurfaceType.Ocean: ocean++; break;
+                    default:
+                        Debug.LogError("[New Eden macro terrain] Unknown surface type at cell " + i + ".");
+                        return false;
+                }
+            }
+
+            if (land != grid.landCellCount || water != grid.waterCellCount
+                || lakes != grid.lakeCellCount || ocean != grid.oceanCellCount
+                || land + water + lakes + ocean != NewEdenTerrainGridAsset.ExpectedCellCount)
+            {
+                Debug.LogError(
+                    "[New Eden macro terrain] Cell classification counters do not match the grid data. "
+                    + "Preview was not built.");
+                return false;
+            }
+
+            return true;
+        }
+
         private Material CreateMaterial(string materialName, Color color)
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -199,6 +249,11 @@ namespace EternalGalaxy.World.Topology
                 shader = Shader.Find("Standard");
             if (shader == null)
                 shader = Shader.Find("Unlit/Color");
+            if (shader == null)
+            {
+                Debug.LogError("[New Eden macro terrain] No supported shader was found.");
+                return null;
+            }
 
             Material material = new Material(shader);
             material.name = "New Eden Macro " + materialName;
