@@ -224,7 +224,7 @@ public sealed class NewEdenApiIntegrationTests
             Guid organizationId = organization["id"]!.GetValue<Guid>();
             Assert.Equal("Asterion Industries", organization["name"]!.GetValue<string>());
             Assert.Equal("industrial", organization["specialization"]!.GetValue<string>());
-            Assert.Equal(1, organization["revision"]!.GetValue<long>());
+            Assert.Equal(1L, organization["revision"]!.GetValue<long>());
             var members = organization["members"]!.AsArray();
             Assert.Single(members);
             Assert.Equal("owner", members[0]!["role"]!.GetValue<string>());
