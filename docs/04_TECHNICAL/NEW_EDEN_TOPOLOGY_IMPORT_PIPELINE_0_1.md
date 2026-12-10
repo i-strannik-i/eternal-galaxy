@@ -135,7 +135,7 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS: source-grid v
 
 Unity Editor import 1° DEM, создание ScriptableObject, компиляция нового macro-preview и его Play Mode не выполнялись. Сцена `NewEdenPlanetPreview` не переключена на новую кандидатную маску. Сценовые зависимости восстановлены до создания этой ветки: PR #43 вернул `FlightPrototype`, PR #44 восстановил компоненты `PlanetStart` и `ArrivalTitle` без изменения YAML сцен и GUID. Статическая сверка пяти сцен текущей ветки показала, что все сериализованные `m_Script` GUID разрешаются в существующие `.meta` файлы. PR #44 отдельно подтверждает Unity compile/Play Mode и CI на своём проверенном SHA; это не подтверждает компиляцию нового macro-preview. Глобальный preview не заменяет локальную топографию стартовой долины.
 
-## 8. Глобальный макро-preview рельефа 1°
+## 9. Глобальный макро-preview рельефа 1°
 
 Добавлен отдельный компонент `NewEdenPlanetMacroTerrainPreview` в
 `Assets/Scripts/World/Topology/NewEdenPlanetMacroTerrainPreview.cs`.
