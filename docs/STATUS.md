@@ -1,6 +1,6 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `0dc216e`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
+**Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `72b21da`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
 
 | Подсистема | Текущее состояние | Проверка и границы |
 | --- | --- | --- |
@@ -8,11 +8,13 @@
 | Physical Logistics 1.0 | PARTIAL. PR #40 добавил серверную симуляцию карьера, партий, перевозчика, склада и буфера | 19 тестов логистики и 2 NPC-реестра прошли. Unity-представление груза и LAN-синхронизация запланированы. |
 | Authentication Alpha/Beta | IMPLEMENTED серверное ограничение по фазе, PR #38. Спецификация APPROVED через #39 | Тесты API прошли. Живой Yandex OAuth, миграция и текущий Unity-клиент остаются открытыми. |
 | Corporate System 1.0 | DESIGNED. Спецификация #39 содержит APPROVED и OPEN положения | Corporate Registry 0.1 остаётся кандидатом в открытом [PR #41](https://github.com/i-strannik-i/eternal-galaxy/pull/41). |
-| DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | Статические проверки и 24 Python-теста прошли. Рельеф, геодезическое утверждение, импорт и Play Mode требуют проверки. |
-| Windows | VERIFIED серверный Release build и publish win-x64 | Текущая Unity-сборка Windows не проверена. |
-| Android Offline Planet Test | VERIFIED сборка CI на `175df47`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392351) | Unity 6000.0.77f1 собрал ARM64-прототип. Play Mode и физическое Android-устройство для актуального кандидата не проверены. |
+| DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | 24 Python-теста, импорт 64 800 ячеек и Play Mode обеих preview прошли на `72b21da`. Рельеф и геодезическая приёмка остаются открытыми. |
+| Windows | VERIFIED серверный Release build, publish win-x64 и Unity Windows x64 Player | Player запущен на Windows с Direct3D 11, базовая preview-сцена построила планету. |
+| Android Offline Planet Test | VERIFIED сборка CI на `9bbd1ee`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520417380/artifacts/16394025580) | Unity 6000.0.77f1 собрал ARM64-прототип. Проверка на физическом Android-устройстве остаётся открытой. |
 
 [Матрица проверок и границы интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md). Дальнейшие шаги описаны в [канонической дорожной карте](01_PRODUCT/ROADMAP.md).
+
+В `72b21da` три исторические сцены открываются с Missing Script. [Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) отдельно восстанавливает `FlightPrototype` и добавляет Unity Windows CI. В `PlanetStart` и `ArrivalTitle` остаётся по одной ссылке на удалённый компонент.
 
 ## Перезапуск Unity-разработки · 9 декабря 2026
 
@@ -24,7 +26,7 @@
 
 Ветка также содержит предварительный реестр 8 городов и 5 поселений и базовые примитивы учёта населения. Это подготовительный дизайн/код, не канон и не активный этап реализации: точные городские площадки и демография отложены до приёмки физической основы.
 
-Сцена NewEdenPlanetPreview подключена к новому bootstrap и читает 0.5° topology mask напрямую из Resources; требуется проверка в Unity Play Mode. Импорт 1° DEM в ScriptableObject — отдельный этап для последующего рельефа/гидрологии. Сохранённые старые сцены PlanetStart, ArrivalTitle и FlightPrototype всё ещё содержат ссылки на удалённые MonoBehaviour GUID; их восстановление или замена запланированы отдельно.
+Сцена NewEdenPlanetPreview подключена к новому bootstrap и читает 0.5° topology mask напрямую из Resources. На момент перезапуска Play Mode и импорт 1° DEM оставались открытыми. Сохранённые старые сцены PlanetStart, ArrivalTitle и FlightPrototype ссылались на удалённые MonoBehaviour. Более поздние проверки и состав ветки ремонта указаны в сводке выше.
 
 ## Аудит связности и кандидат переноса островной группы 5 · 9 декабря 2026
 
@@ -43,7 +45,7 @@
 - открытая вода O/S/W — одна 4-связная компонента (211 906 ячеек);
 - Таргон и новая группа 5 — отдельные 8-связные компоненты (15 780 и 116 ячеек).
 
-GitHub Actions run #77 (48371157824) завершился SUCCESS: проверка DEM/partition, воспроизводимость базовой маски, оба аудита пересечений/связности, генерация и проверка отдельной кандидатной маски, аудит её топологии и все 24 unit tests прошли. Workflow не компилирует Unity C# и не проверяет Play Mode. Базовая Unity preview-сцена продолжает читать маску 0.1. Создана отдельная сцена `Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity`, напрямую подключённая к новому TextAsset; C# preview допускает статус relocation candidate. Unity Editor, компиляция и Play Mode для этой сцены ещё не запускались.
+GitHub Actions run #77 (48371157824) завершился SUCCESS. На том снимке прошли проверки DEM/partition, воспроизводимости обеих масок, топологические аудиты и 24 unit tests. Базовая Unity preview-сцена читает маску 0.1. Отдельная сцена `Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity` подключена к своему TextAsset. Результаты последующего Editor и Play Mode приведены в сводке интеграционного снимка выше.
 
 Подробности: `docs/03_WORLD/NEW_EDEN/TARGON_ISLAND_GROUP_5_TOPOLOGY_AUDIT_0_1.md`. Базовый partition 0.7 и новый relocation candidate остаются НЕ УТВЕРЖДЁННЫМИ.
 

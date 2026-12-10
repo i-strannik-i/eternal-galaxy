@@ -109,6 +109,7 @@
 - [Ветки и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md)
 - [Фактическая интеграция и матрица проверок](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md)
 - [Итоговый отчёт ревизии](PROJECT_MANAGEMENT/REPOSITORY_CLEANUP_REPORT_1_0.md)
+- [Unity Validation & Scene Repair 1.0, Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) — отдельная ветка восстановления `FlightPrototype` и проверки сборок.
 
 ## 90 — Archive
 
