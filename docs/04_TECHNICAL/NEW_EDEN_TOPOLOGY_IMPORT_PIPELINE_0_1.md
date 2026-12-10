@@ -152,4 +152,4 @@ Unity Editor import 1° DEM, создание ScriptableObject, C# compilation, 
 Для запуска требуется сначала выполнить импорт через меню Unity Editor:
 **Eternal Galaxy → World → Import New Eden 1° terrain grid**, затем добавить компонент на объект глобальной preview-сцены. Параметр вертикального масштаба — только визуальный коэффициент preview, не физический радиус планеты.
 
-**Проверка:** исходник и Unity metadata добавлены в репозиторий. Unity compilation, создание ScriptableObject, Play Mode и Android performance пока не проверены.
+**Проверка:** исходник и Unity metadata добавлены в репозиторий. Перед построением preview компонент дополнительно проверяет все 64 800 ячеек: конечность высот и глубин, неотрицательную глубину батиметрии, допустимость enum-классификации и совпадение счётчиков типов поверхности. При отсутствии поддерживаемого shader preview останавливается с диагностикой вместо исключения. Unity compilation, создание ScriptableObject, Play Mode и Android performance пока не проверены.
