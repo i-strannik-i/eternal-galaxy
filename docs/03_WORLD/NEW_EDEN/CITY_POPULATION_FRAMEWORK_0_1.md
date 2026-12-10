@@ -1,6 +1,6 @@
 # NEW EDEN — CITY & POPULATION FRAMEWORK 0.1
 
-**Status:** DESIGN PROPOSAL — NOT APPROVED CANON  
+**Status:** DESIGN PROPOSAL — city network and per-location distribution are not approved; planet-wide target of 1,000 NPC is APPROVED  
 **Scope:** Eight planned cities, five regional settlements, population accounting and the first implementation boundary.
 
 ## 1. Purpose
