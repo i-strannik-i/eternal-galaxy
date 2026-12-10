@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rebuild/new-eden-topology-foundation
+      - integration/eternal-galaxy-unified-review
   pull_request:
     branches:
       - main
