@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace EternalGalaxy.World.Topology
@@ -16,6 +17,7 @@ namespace EternalGalaxy.World.Topology
         public float airAltitude = 1.8f;
 
         private NewEdenTopologyMaskData mask;
+        private readonly List<Material> generatedMaterials = new List<Material>();
         private Camera viewCamera;
         private Transform vehicle;
         private VehicleMode mode = VehicleMode.Ground;
@@ -195,7 +197,7 @@ namespace EternalGalaxy.World.Topology
             SetColor(part, color);
         }
 
-        private static void SetColor(GameObject part, Color color)
+        private void SetColor(GameObject part, Color color)
         {
             Renderer renderer = part.GetComponent<Renderer>();
             if (renderer == null) return;
@@ -206,6 +208,7 @@ namespace EternalGalaxy.World.Topology
                 Material material = new Material(shader);
                 material.color = color;
                 renderer.sharedMaterial = material;
+                generatedMaterials.Add(material);
             }
         }
 
@@ -225,7 +228,7 @@ namespace EternalGalaxy.World.Topology
         {
             if (mode == newMode) return;
             mode = newMode;
-            if (vehicle != null) Destroy(vehicle.gameObject);
+            DestroyVehicle();
             CreateVehicle();
             UpdateVehiclePose();
         }
@@ -242,7 +245,8 @@ namespace EternalGalaxy.World.Topology
                 + "  |  " + longitude.ToString("F1") + "°E  " + latitude.ToString("F1") + "°N"
                 + "  |  поверхность: " + SurfaceCode(longitude, latitude), small);
 
-            float buttonW = Mathf.Min(190f, Screen.width * 0.34f);
+            float pad = Mathf.Clamp(Mathf.Min(Screen.width * 0.12f, Screen.height * 0.12f), 54f, 120f);
+            float buttonW = Mathf.Min(190f, Screen.width * 0.25f);
             float buttonH = Mathf.Max(48f, Screen.height * 0.065f);
             float y = Screen.height - buttonH - 18f;
             if (GUI.Button(new Rect(12, y, buttonW, buttonH), "НАЗЕМНЫЙ"))
@@ -250,9 +254,9 @@ namespace EternalGalaxy.World.Topology
             if (GUI.Button(new Rect(24 + buttonW, y, buttonW, buttonH), "ВОЗДУШНЫЙ"))
                 SwitchMode(VehicleMode.Air);
 
-            float pad = Mathf.Max(54f, Screen.width * 0.12f);
             float x0 = Screen.width - pad * 3.2f;
-            float y0 = Screen.height - buttonH * 2.7f;
+            // Keep the two-row touch pad inside the screen on landscape phones and tablets.
+            float y0 = Screen.height - pad * 2f - 18f;
             forward = GUI.RepeatButton(new Rect(x0 + pad, y0, pad, pad), "▲");
             left = GUI.RepeatButton(new Rect(x0, y0 + pad, pad, pad), "◀");
             backward = GUI.RepeatButton(new Rect(x0 + pad, y0 + pad, pad, pad), "▼");
@@ -262,6 +266,25 @@ namespace EternalGalaxy.World.Topology
                 up = GUI.RepeatButton(new Rect(12, y0, pad, pad), "+");
                 down = GUI.RepeatButton(new Rect(12, y0 + pad, pad, pad), "−");
             }
+        }
+
+        private void DestroyVehicle()
+        {
+            if (vehicle != null)
+            {
+                Destroy(vehicle.gameObject);
+                vehicle = null;
+            }
+
+            for (int i = 0; i < generatedMaterials.Count; i++)
+                if (generatedMaterials[i] != null)
+                    Destroy(generatedMaterials[i]);
+            generatedMaterials.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            DestroyVehicle();
         }
 
         private static int sixty() { return 60; }
