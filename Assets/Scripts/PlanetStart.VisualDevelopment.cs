@@ -368,6 +368,10 @@ namespace EternalGalaxy
             var mesh = new Mesh { name = "FL-ED-003 Honey-spike meadow flowers" };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
+            var normals = new List<Vector3>(vertices.Count);
+            for (int i = 0; i < vertices.Count; i++)
+                normals.Add(Vector3.up);
+            mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
             AddTerrainDetail(parent, mesh, windWeight: 0.92f);
         }
@@ -417,6 +421,10 @@ namespace EternalGalaxy
             var mesh = new Mesh { name = "FL-ED-006 Blue moss on damp stone" };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
+            var normals = new List<Vector3>(vertices.Count);
+            for (int i = 0; i < vertices.Count; i++)
+                normals.Add(Vector3.up);
+            mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
             AddTerrainDetail(parent, mesh);
         }
