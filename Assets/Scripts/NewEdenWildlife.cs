@@ -33,6 +33,7 @@ namespace EternalGalaxy
         {
             public Transform root;
             public Transform body;
+            public Transform head;
             public Transform[] legs;
             public Vector3 home;
             public Vector3 target;
@@ -120,9 +121,9 @@ namespace EternalGalaxy
 
             float headX = bodyLength * 0.72f;
             float headY = bodyHeight + 0.27f;
-            CreatePart(animal.root, PrimitiveType.Sphere, new Vector3(headX, headY, 0f),
+            animal.head = CreatePart(animal.root, PrimitiveType.Sphere, new Vector3(headX, headY, 0f),
                 Vector3.one * (spawn.species == Species.ValleyStag ? 0.29f : 0.23f),
-                Quaternion.identity, coat);
+                Quaternion.identity, coat).transform;
 
             CreatePart(animal.root, PrimitiveType.Sphere,
                 new Vector3(headX + 0.095f, headY + 0.025f, -0.078f),
@@ -265,6 +266,10 @@ namespace EternalGalaxy
             float moving = animal.behaviour == Behaviour.Rest ? 0f : 1f;
             float bob = Mathf.Sin(Time.time * (animal.behaviour == Behaviour.Flee ? 11f : 5f) + animal.phase);
             animal.body.localPosition = animal.bodyRest + Vector3.up * (bob * 0.018f * moving);
+            Quaternion feedingPose = animal.behaviour == Behaviour.Forage
+                ? Quaternion.Euler(22f, 0f, 0f) : Quaternion.identity;
+            animal.head.localRotation = Quaternion.Slerp(animal.head.localRotation,
+                feedingPose, Mathf.Clamp01(delta * 2.8f));
             for (int i = 0; i < animal.legs.Length; i++)
             {
                 float phase = Time.time * 6.5f + animal.phase + (i % 2) * Mathf.PI;
