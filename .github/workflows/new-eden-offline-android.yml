@@ -7,6 +7,7 @@ on:
       - feature/unity-validation-scene-repair-1-0
       - integration/eternal-galaxy-unified-review
       - feature/new-eden-world-android-integration-1-0
+      - feature/new-eden-mobile-controls-1-0
   pull_request:
     branches:
       - main
@@ -72,7 +73,7 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           test -x "$aapt"
           manifest=$("$aapt" dump badging Build/NewEden-Offline-Android.apk)
-          grep -E "^package: name='com\.eternalgalaxy\.neweden\.offline'.*versionName='0\.1\.0'" <<< "$manifest"
+          grep -E "^package: name='com\.eternalgalaxy\.neweden\.offline'.*versionName='0\.1-АЛЬФА-1\.001'" <<< "$manifest"
           grep -Fx "native-code: 'arm64-v8a'" <<< "$(sed 's/[[:space:]]*$//' <<< "$manifest")"
 
       - name: Upload APK
