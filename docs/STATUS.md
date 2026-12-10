@@ -523,3 +523,20 @@ FL-ED-003: фильтр уклона переведён на нормализо�
 В `BuildRockMoss` заменены фиксированные точки в сухой части стартовой долины на 18 детерминированных участков вдоль обоих берегов реки. Мшистые пятна размещаются в той же внешней прибрежной зоне, где формируются речные камни; высота центра и краёв каждого пятна рассчитывается через `SampleLandscapeSurface`. Добавлена проверка, исключающая точки ниже уровня воды с небольшим запасом.
 
 **Статус:** IMPLEMENTED IN SOURCE / NOT VERIFIED IN UNITY. Совпадение с конкретными камнями визуально не подтверждено; геометрическая проверка, компиляция Unity, Play Mode и Android profiling остаются открытыми.
+
+
+## Блокер разработки: GitHub Actions не назначает hosted runner · 10 декабря 2026
+
+**Статус:** BLOCKED / ROOT CAUSE NOT YET CONFIRMED. Разработка новых функций приостановлена до восстановления CI.
+
+Повторная проверка текущего HEAD `a0010c9762dfc5a183337b3120369e1eb4adaefe` выявила одинаковый pre-runner failure во всех четырёх workflow PR #46: Unity Windows Player, New Eden economy, New Eden topology и Android. Проверены 8 последних jobs для push и pull_request; среди них есть и `ubuntu-latest`, и `windows-latest`. Во всех payload: `conclusion=failure`, `runner_id=0`, `runner_name=""`, `runner_group_id=0`, `steps=[]`; завершение — примерно за 2–3 секунды. Ни checkout, ни C#/Unity, ни dotnet, ни Android build шаги не выполнялись.
+
+Workflow-файлы активны, используют стандартные GitHub-hosted labels и не содержат self-hosted runner labels. Это исключает ошибку внутри шагов как причину наблюдаемого отказа, но само по себе не устанавливает, почему GitHub не назначает runner.
+
+История статуса GitHub сообщает о деградации Actions 10 декабря с 17:16 до 17:32 UTC; наши повторные отказы зафиксированы позднее, в 19:19 UTC. Инцидент был отмечен как resolved до этих запусков, поэтому связь возможна, но не доказана. На момент проверки публичная страница статуса показывала Actions Operational.
+
+**Что ещё не проверено:** приватные настройки Billing/compute usage и spending/budget limit владельца репозитория; разрешение GitHub-hosted runners в Settings → Actions → General; возможное account-level ограничение или остаточная инфраструктурная проблема GitHub. Доступный GitHub API-интерфейс не предоставил эти приватные настройки. Не считать причиной лимит, оплату или permissions до фактической проверки.
+
+**Следующий диагностический шаг:** проверить в настройках владельца репозитория Billing & licensing → Usage/Budgets (Actions/compute usage, остаток включённого объёма, spending/budget limit и способ оплаты), затем Repository Settings → Actions → General (разрешено ли использование GitHub-hosted actions/runners). Если обе проверки нормальны, передать GitHub Support run IDs `48626707750`, `48626707808`, `48626707806`, `48626707765` и job IDs `149439295355`, `149439295345`, `149439296141`, `149439295389`, `149439295200`; запросить проверку runner dispatch для private repository.
+
+До подтверждения причины не перезапускать те же workflow без новой диагностической гипотезы, не менять настройки/permissions без согласия пользователя, не сливать PR #46 и не менять main. Unity compile, тесты, Android build и runtime остаются NOT VERIFIED.
