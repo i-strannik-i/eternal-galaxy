@@ -340,6 +340,7 @@ namespace EternalGalaxy
                 DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, questPanel);
 
             DrawJoystick();
+            DrawVerticalJoystick();
 
             DrawChatAndEskin();
             Site nearby = NearestSite(false, InteractionRange);
@@ -412,6 +413,33 @@ namespace EternalGalaxy
             DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
             DrawStickTexture(serverRing, thumb, 20, Aqua);
             DrawStickTexture(joystickDisc, thumb, 4, Aqua);
+        }
+
+        private void DrawVerticalJoystick()
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            if (joystickDisc == null)
+                joystickDisc = MakeControlDisc(false);
+            if (serverRing == null)
+                serverRing = MakeControlDisc(true);
+
+            DrawStickTexture(joystickDisc, VerticalJoystickCenter, VerticalJoystickRadius, new Color32(9, 24, 35, 198));
+            DrawStickTexture(serverRing, VerticalJoystickCenter, VerticalJoystickRadius, new Color32(118, 178, 191, 170));
+            DrawStickTexture(serverRing, VerticalJoystickCenter, 45, new Color32(118, 178, 191, 80));
+            Vector2 up = VerticalJoystickCenter + Vector2.up * 62f;
+            Vector2 down = VerticalJoystickCenter + Vector2.down * 62f;
+            Color upColor = verticalJoystickPosition.y > 10f ? Aqua : new Color32(225, 233, 239, 230);
+            Color downColor = verticalJoystickPosition.y < -10f ? Aqua : new Color32(225, 233, 239, 230);
+            DrawCompassLine(up + Vector2.down * 8f + Vector2.left * 6f, up, 2.4f, upColor);
+            DrawCompassLine(up, up + Vector2.down * 8f + Vector2.right * 6f, 2.4f, upColor);
+            DrawCompassLine(down + Vector2.up * 8f + Vector2.left * 6f, down, 2.4f, downColor);
+            DrawCompassLine(down, down + Vector2.up * 8f + Vector2.right * 6f, 2.4f, downColor);
+            Vector2 thumb = VerticalJoystickCenter + verticalJoystickPosition;
+            DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
+            DrawStickTexture(serverRing, thumb, 20, Aqua);
+            DrawStickTexture(joystickDisc, thumb, 4, Aqua);
+            GUI.Label(new Rect(VerticalJoystickCenter.x - 42, VerticalJoystickCenter.y + 79, 84, 20), "ВЕРТИКАЛЬ", hudSmall);
         }
 
         private static void DrawStickTexture(Texture2D texture, Vector2 center, float radius, Color tint)
