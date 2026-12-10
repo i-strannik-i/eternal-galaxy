@@ -21,6 +21,10 @@ namespace EternalGalaxy.Editor.World
             try
             {
                 ImportFromRepository();
+                EditorUtility.DisplayDialog(
+                    "New Eden topology import",
+                    "Импортировано 64 800 ячеек сетки 1°.\n\nРесурс: " + AssetPath,
+                    "OK");
             }
             catch (Exception exception)
             {
@@ -32,7 +36,7 @@ namespace EternalGalaxy.Editor.World
             }
         }
 
-        private static void ImportFromRepository()
+        internal static void ImportFromRepository()
         {
             string repositoryRoot = Directory.GetParent(Application.dataPath).FullName;
             string sourcePath = Path.Combine(repositoryRoot, SourceRelativePath);
@@ -149,8 +153,9 @@ namespace EternalGalaxy.Editor.World
                 AssetDatabase.LoadAssetAtPath<NewEdenTerrainGridAsset>(AssetPath);
             if (asset == null)
             {
+                if (AssetDatabase.LoadMainAssetAtPath(AssetPath) != null || File.Exists(AssetPath))
+                    throw new InvalidDataException("An incompatible asset already exists at " + AssetPath);
                 asset = ScriptableObject.CreateInstance<NewEdenTerrainGridAsset>();
-                AssetDatabase.CreateAsset(asset, AssetPath);
             }
 
             asset.sourceVersion = "1deg_0_1";
@@ -165,6 +170,8 @@ namespace EternalGalaxy.Editor.World
             asset.oceanCellCount = oceanCount;
             asset.riverChannelCellCount = riverCellCount;
 
+            if (!AssetDatabase.Contains(asset))
+                AssetDatabase.CreateAsset(asset, AssetPath);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -176,20 +183,17 @@ namespace EternalGalaxy.Editor.World
                 + ", river-channel cells=" + riverCellCount
                 + ". This is macro-scale 1-degree data, not local terrain.");
 
-            EditorUtility.DisplayDialog(
-                "New Eden topology import",
-                "Импортировано 64 800 ячеек сетки 1°.\n"
-                + "Суша: 11 801 · внутренние воды: 1 162 · озёра: 20 · океан: 51 817.\n"
-                + "Речные ячейки макросетки: 248.\n\n"
-                + "Создан ресурс: " + AssetPath,
-                "OK");
         }
 
         private static Dictionary<string, int> BuildColumnMap(string[] headers)
         {
             Dictionary<string, int> map = new Dictionary<string, int>();
             for (int i = 0; i < headers.Length; i++)
-                map[headers[i].Trim()] = i;
+            {
+                string header = headers[i].Trim();
+                if (!map.TryAdd(header, i))
+                    throw new InvalidDataException("Duplicate CSV column: " + header);
+            }
             return map;
         }
 

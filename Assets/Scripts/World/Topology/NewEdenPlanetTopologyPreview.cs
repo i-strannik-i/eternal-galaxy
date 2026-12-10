@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using EternalGalaxy.World.Topology;
 using UnityEngine;
 
 namespace EternalGalaxy.World.Topology
@@ -131,7 +130,7 @@ namespace EternalGalaxy.World.Topology
                     AddVertex(vertices, normals, uv, vertex++, east, north);
                     AddVertex(vertices, normals, uv, vertex++, east, south);
 
-                    // Counter-clockwise winding when viewed from outside the sphere.
+                    // Clockwise winding when viewed from outside the sphere.
                     triangles[triangle++] = vertex - 4;
                     triangles[triangle++] = vertex - 3;
                     triangles[triangle++] = vertex - 2;
@@ -223,7 +222,7 @@ namespace EternalGalaxy.World.Topology
 
         private void EnsurePreviewLight()
         {
-            if (FindObjectOfType<Light>() != null)
+            if (FindAnyObjectByType<Light>() != null)
                 return;
 
             GameObject lightObject = new GameObject("Topology Preview Sun");
@@ -239,11 +238,19 @@ namespace EternalGalaxy.World.Topology
             if (existing != null)
             {
                 if (Application.isPlaying)
+                {
+                    existing.SetParent(null, false);
                     Destroy(existing.gameObject);
+                }
                 else
                     DestroyImmediate(existing.gameObject);
             }
 
+            ReleaseGeneratedAssets();
+        }
+
+        private void ReleaseGeneratedAssets()
+        {
             for (int i = 0; i < generatedMeshes.Count; i++)
             {
                 if (generatedMeshes[i] == null)
@@ -269,15 +276,7 @@ namespace EternalGalaxy.World.Topology
 
         private void OnDestroy()
         {
-            if (!Application.isPlaying)
-                return;
-
-            for (int i = 0; i < generatedMeshes.Count; i++)
-                if (generatedMeshes[i] != null)
-                    Destroy(generatedMeshes[i]);
-            for (int i = 0; i < generatedMaterials.Count; i++)
-                if (generatedMaterials[i] != null)
-                    Destroy(generatedMaterials[i]);
+            ReleaseGeneratedAssets();
         }
     }
 }

@@ -109,6 +109,7 @@
 - [Ветки и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md)
 - [Фактическая интеграция и матрица проверок](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md)
 - [Итоговый отчёт ревизии](PROJECT_MANAGEMENT/REPOSITORY_CLEANUP_REPORT_1_0.md)
+- [Unity Validation & Scene Repair 1.0](PROJECT_MANAGEMENT/UNITY_VALIDATION_FINAL_REPORT_1_0.md)
 
 ## 90 — Archive
 
