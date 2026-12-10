@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild/new-eden-topology-foundation
       - integration/eternal-galaxy-unified-review
+      - feature/new-eden-mobile-controls-1-0
   pull_request:
     branches:
       - main
