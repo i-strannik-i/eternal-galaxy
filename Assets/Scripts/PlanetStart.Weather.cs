@@ -34,6 +34,11 @@ namespace EternalGalaxy
         private GameObject rain;
         private Mesh rainMesh;
         private Material rainMaterial;
+        private ParticleSystem rainSplashes;
+        private Material rainSplashMaterial;
+        private AudioSource rainAudio;
+        private AudioClip rainAudioClip;
+        private AudioLowPassFilter rainAudioFilter;
         private float rainIntensity;
         private float wetness;
         private float windIntensity;
@@ -202,6 +207,17 @@ namespace EternalGalaxy
             Vector3 position = view.transform.position;
             rain.transform.position = new Vector3(position.x, 0.08f, position.z);
             rainMaterial.SetFloat("_RainStrength", rainIntensity);
+            if (rainSplashes != null)
+            {
+                rainSplashes.transform.position = new Vector3(position.x,
+                    SampleLandscapeSurface(position.x, position.z) + 0.045f, position.z);
+                var emission = rainSplashes.emission;
+                emission.rateOverTime = new ParticleSystem.MinMaxCurve(115f * rainIntensity);
+                if (!rainSplashes.isPlaying)
+                    rainSplashes.Play();
+            }
+            if (rainAudio != null)
+                rainAudio.volume = 0.16f * rainIntensity;
         }
 
         private void BuildRain()
@@ -236,10 +252,95 @@ namespace EternalGalaxy
             renderer.sharedMaterial = rainMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+
+            BuildRainImpacts();
+            BuildRainAmbience();
+        }
+
+        private void BuildRainImpacts()
+        {
+            var host = new GameObject("Rain · ground splashes");
+            host.transform.SetParent(transform, false);
+            rainSplashes = host.AddComponent<ParticleSystem>();
+            var main = rainSplashes.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 260;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.12f, 0.24f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.16f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.065f);
+            main.startColor = new Color(0.72f, 0.84f, 0.91f, 0.52f);
+
+            var emission = rainSplashes.emission;
+            emission.rateOverTime = 0f;
+            var shape = rainSplashes.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(34f, 0.035f, 34f);
+
+            var velocity = rainSplashes.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.y = new ParticleSystem.MinMaxCurve(0.12f, 0.32f);
+
+            var color = rainSplashes.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0.5f, 0f), new GradientAlphaKey(0f, 1f) });
+            color.color = new ParticleSystem.MinMaxGradient(gradient);
+
+            var particleRenderer = host.GetComponent<ParticleSystemRenderer>();
+            Shader particleShader = Shader.Find("Sprites/Default");
+            if (particleShader != null)
+            {
+                rainSplashMaterial = new Material(particleShader);
+                particleRenderer.sharedMaterial = rainSplashMaterial;
+            }
+            particleRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+            particleRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            particleRenderer.receiveShadows = false;
+        }
+
+        private void BuildRainAmbience()
+        {
+            const int sampleRate = 22050;
+            const int seconds = 3;
+            int sampleCount = sampleRate * seconds;
+            var samples = new float[sampleCount];
+            var random = new System.Random(8128);
+            float filtered = 0f;
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float noise = (float)random.NextDouble() * 2f - 1f;
+                filtered += (noise - filtered) * 0.075f;
+                float distantRumble = Mathf.Sin(i * 0.00071f) * 0.12f
+                    + Mathf.Sin(i * 0.00019f + 1.4f) * 0.08f;
+                samples[i] = Mathf.Clamp((filtered * 0.72f + distantRumble) * 0.34f, -1f, 1f);
+            }
+
+            rainAudioClip = AudioClip.Create("New Eden · soft rainfall ambience",
+                sampleCount, 1, sampleRate, false);
+            rainAudioClip.SetData(samples, 0);
+            rainAudio = gameObject.AddComponent<AudioSource>();
+            rainAudio.clip = rainAudioClip;
+            rainAudio.loop = true;
+            rainAudio.playOnAwake = false;
+            rainAudio.spatialBlend = 0f;
+            rainAudio.volume = 0f;
+            rainAudioFilter = gameObject.AddComponent<AudioLowPassFilter>();
+            rainAudioFilter.cutoffFrequency = 2600f;
+            rainAudioFilter.lowpassResonanceQ = 0.7f;
+            rainAudio.Play();
         }
 
         private void DisposeColonyWeather()
         {
+            if (rainAudio != null)
+                rainAudio.Stop();
+            Destroy(rainAudioClip);
+            Destroy(rainSplashMaterial);
             Destroy(rainMaterial);
             Destroy(rainMesh);
         }
