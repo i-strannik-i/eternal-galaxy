@@ -421,10 +421,11 @@ namespace EternalGalaxy
         {
             const float maxTravel = 43f;
             const float deadZone = 7f;
+            // IMGUI Y grows downward, so dragging toward the top must ascend.
             float delta = Mathf.Clamp(point.y - VerticalJoystickCenter.y, -maxTravel, maxTravel);
             verticalJoystickPosition = new Vector2(0f, delta);
             float strength = Mathf.InverseLerp(deadZone, maxTravel, Mathf.Abs(delta));
-            return Mathf.Abs(delta) <= deadZone ? 0f : Mathf.Sign(delta) * strength;
+            return Mathf.Abs(delta) <= deadZone ? 0f : -Mathf.Sign(delta) * strength;
         }
 
         private void RotateView(Vector2 delta)
