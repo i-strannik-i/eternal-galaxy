@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/new-eden-*
+      - feature/new-eden-mobile-controls-1-0
   pull_request:
   workflow_dispatch:
 
