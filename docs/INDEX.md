@@ -44,6 +44,8 @@
 - [Старт на планете](02_GAMEPLAY/PLANET_START.md) — стартовый маршрут, управление, NPC, задания и Эскин.
 - [Physical Logistics 1.0](03_WORLD/NEW_EDEN/PHYSICAL_LOGISTICS_1_0.md) — серверные партии груза, добыча, диспетчеризация и доставка в мастерскую.
 
+- [Corporate System 1.0](02_GAMEPLAY/CORPORATE_SYSTEM.md) — каноническая спецификация. Реестр 0.1 рассматривается в PR #41.
+
 ## 03 — World
 
 ### Галактика и система Гелиос
@@ -92,6 +94,8 @@
 
 ## 04 — Technical
 
+- [Authentication Alpha/Beta 1.0](04_TECHNICAL/AUTHENTICATION_ALPHA_BETA_1_0.md) — требования и состояние серверных ограничений.
+
 - [Unity visual audit](04_TECHNICAL/UNITY_VISUAL_AUDIT.md) — версия Unity, фактическая структура сцены, существующие шейдеры и статус визуальных изменений.
 - [Импорт топологии Новой Эдем 0.1](04_TECHNICAL/NEW_EDEN_TOPOLOGY_IMPORT_PIPELINE_0_1.md) — проверка и импорт макросетки 1° в Unity; статус candidate и ограничения данных.
 - Технические архитектурные спецификации добавлять сюда по подсистемам: клиент, сервер, сеть, данные, безопасность, производительность, сборка и обновления.
@@ -99,6 +103,12 @@
 ## 05 — Testing
 
 - [Тест альфы](05_TESTING/ALPHA_TEST.md) — запуск Windows-сервера и проверка Android-клиента.
+
+## Аудит и управление репозиторием
+
+- [Ветки и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md)
+- [Фактическая интеграция и матрица проверок](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md)
+- [Итоговый отчёт ревизии](PROJECT_MANAGEMENT/REPOSITORY_CLEANUP_REPORT_1_0.md)
 
 ## 90 — Archive
 

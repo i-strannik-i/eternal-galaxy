@@ -1,14 +1,18 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено:** 2026-12-09 · топологический импорт и глобальный preview Новой Эдем
-**Активная рабочая ветка Unity:** `rebuild/new-eden-topology-foundation`
-**Историческая ветка прежней альфы:** `integration/new-eden-consolidation`
-**Документационная ветка:** `codex/docs-reorganization` (историческая)
-**Unity:** проект закреплён на 6000.0.77f1. Текущая ветка перезапуска не компилировалась в Unity; импорт ScriptableObject, Play Mode и Android-сборка не проверены.
-**main:** этой работой не изменялась.
+**Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `0dc216e`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
 
-> Этот файл разделяет текущее состояние перезапуска и исторические отчёты прежней альфы. Проектные спецификации не означают, что системы реализованы.
+| Подсистема | Текущее состояние | Проверка и границы |
+| --- | --- | --- |
+| New Eden economy | IMPLEMENTED на сервере, включая фоновый тик и смены Льва | 31 тест экономики и 3 HTTP API integration-теста локально. Полный цикл в текущем клиенте остаётся открытым. |
+| Physical Logistics 1.0 | PARTIAL. PR #40 добавил серверную симуляцию карьера, партий, перевозчика, склада и буфера | 19 тестов логистики и 2 NPC-реестра прошли. Unity-представление груза и LAN-синхронизация запланированы. |
+| Authentication Alpha/Beta | IMPLEMENTED серверное ограничение по фазе, PR #38. Спецификация APPROVED через #39 | Тесты API прошли. Живой Yandex OAuth, миграция и текущий Unity-клиент остаются открытыми. |
+| Corporate System 1.0 | DESIGNED. Спецификация #39 содержит APPROVED и OPEN положения | Corporate Registry 0.1 остаётся кандидатом в открытом [PR #41](https://github.com/i-strannik-i/eternal-galaxy/pull/41). |
+| DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | Статические проверки и 24 Python-теста прошли. Рельеф, геодезическое утверждение, импорт и Play Mode требуют проверки. |
+| Windows | VERIFIED серверный Release build и publish win-x64 | Текущая Unity-сборка Windows не проверена. |
+| Android Offline Planet Test | VERIFIED сборка CI на `175df47`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392351) | Unity 6000.0.77f1 собрал ARM64-прототип. Play Mode и физическое Android-устройство для актуального кандидата не проверены. |
 
+[Матрица проверок и границы интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md). Дальнейшие шаги описаны в [канонической дорожной карте](01_PRODUCT/ROADMAP.md).
 
 ## Перезапуск Unity-разработки · 9 декабря 2026
 
