@@ -77,7 +77,7 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            AddTerrainDetail(parent, mesh).receiveShadows = false;
+            AddTerrainDetail(parent, mesh, seasonalSurface: 1f).receiveShadows = false;
         }
 
         private void BuildValleyRiver(Transform parent)
@@ -294,7 +294,7 @@ namespace EternalGalaxy
             mesh.SetColors(colors);
             mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
-            AddTerrainDetail(parent, mesh);
+            AddTerrainDetail(parent, mesh, windWeight: 0.78f);
         }
 
         private static float SampleLandscapeSurface(float x, float z)
@@ -311,9 +311,11 @@ namespace EternalGalaxy
                 + east * (1f - v) + north * (1f - u);
         }
 
-        private MeshRenderer AddTerrainDetail(Transform parent, Mesh mesh)
+        private MeshRenderer AddTerrainDetail(Transform parent, Mesh mesh,
+            float windWeight = 0f, float seasonalSurface = 0f)
         {
-            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white,
+                windWeight: windWeight, seasonalSurface: seasonalSurface);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             return renderer;
         }
