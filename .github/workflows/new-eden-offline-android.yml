@@ -6,9 +6,11 @@ on:
       - rebuild/new-eden-topology-foundation
       - feature/unity-validation-scene-repair-1-0
       - integration/eternal-galaxy-unified-review
+      - feature/new-eden-world-android-integration-1-0
   pull_request:
     branches:
       - main
+      - integration/eternal-galaxy-unified-review
   workflow_dispatch:
 
 permissions:
