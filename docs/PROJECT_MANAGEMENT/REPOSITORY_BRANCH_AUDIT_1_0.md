@@ -79,27 +79,27 @@
 
 | Ветка | Результат пробного merge |
 | --- | --- |
-| `codex/alpha-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha-readme-status` | 1 конфликтов по сообщениям Git |
-| `codex/alpha2-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha3-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha4-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha5-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha6-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/alpha7-download-links` | 1 конфликтов по сообщениям Git |
-| `codex/android-5019-download-links` | 2 конфликтов по сообщениям Git |
-| `codex/docs-reorganization` | 7 конфликтов по сообщениям Git |
+| `codex/alpha-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha-readme-status` | 1 конфликт по сообщениям Git |
+| `codex/alpha2-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha3-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha4-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha5-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha6-download-links` | 1 конфликт по сообщениям Git |
+| `codex/alpha7-download-links` | 1 конфликт по сообщениям Git |
+| `codex/android-5019-download-links` | 2 конфликта по сообщениям Git |
+| `codex/docs-reorganization` | 8 конфликтов по сообщениям Git |
 | `codex/new-eden-planet-atlas` | 11 конфликтов по сообщениям Git |
-| `codex/project-docs-index` | 1 конфликтов по сообщениям Git |
-| `codex/readme-stage-updates` | 1 конфликтов по сообщениям Git |
-| `codex/world-visual-simulation-brief` | Чистый |
-| `docs/auth-alpha-nickname-beta-yandex` | 3 конфликтов по сообщениям Git |
-| `docs/client-server-security-update-1.0` | 2 конфликтов по сообщениям Git |
-| `docs/corporate-system-1.0` | 2 конфликтов по сообщениям Git |
+| `codex/project-docs-index` | 1 конфликт по сообщениям Git |
+| `codex/readme-stage-updates` | 1 конфликт по сообщениям Git |
+| `codex/world-visual-simulation-brief` | 1 конфликт по сообщениям Git |
+| `docs/auth-alpha-nickname-beta-yandex` | 4 конфликта по сообщениям Git |
+| `docs/client-server-security-update-1.0` | 2 конфликта по сообщениям Git |
+| `docs/corporate-system-1.0` | 2 конфликта по сообщениям Git |
 | `docs/world-development-1.0` | Чистый |
-| `feature/account-auth-1.0` | 1 конфликтов по сообщениям Git |
+| `feature/account-auth-1.0` | 1 конфликт по сообщениям Git |
 | `feature/corporate-registry-mvp` | Чистый |
-| `feature/new-eden-physical-logistics` | 5 конфликтов по сообщениям Git |
+| `feature/new-eden-physical-logistics` | 6 конфликтов по сообщениям Git |
 
 ## Открытые PR
 
