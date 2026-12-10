@@ -8,6 +8,9 @@ namespace EternalGalaxy
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
         private static readonly Vector3 Relay = new Vector3(0, 0, 14);
         private static readonly Vector2 JoystickCenter = new Vector2(886, 375);
+        private static readonly Vector2 VerticalJoystickCenter = new Vector2(114, 375);
+        private const float VerticalJoystickRadius = 75f;
+        private const float VerticalSpeed = 4.5f;
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
@@ -40,6 +43,9 @@ namespace EternalGalaxy
         private float cameraTilt;
         private int lookFinger = -1;
         private int movementFinger = -1;
+        private int verticalFinger = -1;
+        private Vector2 verticalJoystickPosition;
+        private float verticalInput;
         private int pinchFirstFinger = -1;
         private int pinchSecondFinger = -1;
         private float pinchDistance;
@@ -62,7 +68,7 @@ namespace EternalGalaxy
         private void Awake()
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
-            Input.simulateMouseWithTouches = true;
+            Input.simulateMouseWithTouches = false;
             Application.targetFrameRate = 60;
             Rect layout = InterfaceArea(out float scale);
             UpdateHudPlacementBounds(layout, scale);
@@ -184,12 +190,13 @@ namespace EternalGalaxy
             Vector3 direction = Quaternion.Euler(0, cameraYaw, 0) * new Vector3(input.x, 0, input.y);
             float acceleration = input.sqrMagnitude > 0.001f ? 25f : 31f;
             movementVelocity = Vector3.MoveTowards(movementVelocity, direction * WalkSpeed, acceleration * dt);
-            fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
+            if (Mathf.Abs(verticalInput) > 0.05f) fallSpeed = 0f;
+            else fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
             Vector3 position = walker.transform.position;
             Vector3 destination = position + movementVelocity * dt;
             destination.x = Mathf.Clamp(destination.x, WalkMinX, WalkMaxX);
             destination.z = Mathf.Clamp(destination.z, WalkMinZ, WalkMaxZ);
-            walker.Move(destination - position + Vector3.up * (fallSpeed * dt));
+            walker.Move(destination - position + Vector3.up * ((fallSpeed + verticalInput * VerticalSpeed) * dt));
             if (movementVelocity.sqrMagnitude > 0.04f)
             {
                 float facing = Mathf.Atan2(-movementVelocity.x, -movementVelocity.z) * Mathf.Rad2Deg;
@@ -211,6 +218,8 @@ namespace EternalGalaxy
             Rect area = InterfaceArea(out float scale);
             var movement = Vector2.zero;
             joystickPosition = Vector2.zero;
+            verticalJoystickPosition = Vector2.zero;
+            verticalInput = 0f;
             if (Input.touchCount > 0)
             {
                 mouseLooking = false;
@@ -223,16 +232,16 @@ namespace EternalGalaxy
                 if (TryStartPinch(area, scale))
                     return Vector2.zero;
                 bool movementSeen = false;
+                bool verticalSeen = false;
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
                     Vector2 point = InterfacePoint(touch.position, area, scale);
                     if (touch.phase == TouchPhase.Began)
                     {
-                        if (movementFinger == -1 && CanStartMovement(point))
-                            movementFinger = touch.fingerId;
-                        else if (lookFinger == -1 && CanStartLook(point))
-                            lookFinger = touch.fingerId;
+                        if (movementFinger == -1 && CanStartMovement(point)) movementFinger = touch.fingerId;
+                        else if (verticalFinger == -1 && CanStartVerticalMovement(point)) verticalFinger = touch.fingerId;
+                        else if (lookFinger == -1 && CanStartLook(point)) lookFinger = touch.fingerId;
                     }
                     if (touch.fingerId == lookFinger)
                     {
@@ -246,14 +255,20 @@ namespace EternalGalaxy
                         movementSeen = true;
                         movement = ReadJoystick(point);
                     }
+                    else if (touch.fingerId == verticalFinger && touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
+                    {
+                        verticalSeen = true;
+                        verticalInput = ReadVerticalJoystick(point);
+                    }
                 }
-                if (!movementSeen)
-                    movementFinger = -1;
+                if (!movementSeen) movementFinger = -1;
+                if (!verticalSeen) verticalFinger = -1;
                 return movement;
             }
 
             lookFinger = -1;
             movementFinger = -1;
+            verticalFinger = -1;
             ResetPinch();
             Vector2 pointer = Input.mousePosition;
             Vector2 pointUnderMouse = InterfacePoint(pointer, area, scale);
@@ -304,6 +319,8 @@ namespace EternalGalaxy
                 pinchDistance = Vector2.Distance(first.position, touch.position);
                 lookFinger = -1;
                 movementFinger = -1;
+                verticalFinger = -1;
+                verticalInput = 0f;
                 return true;
             }
             return false;
@@ -359,7 +376,7 @@ namespace EternalGalaxy
             desiredCameraZoom = Mathf.Clamp(desiredCameraZoom * factor, MinCameraZoom, MaxCameraZoom);
 
         private bool CanStartLook(Vector2 point) =>
-            !OnJoystick(point)
+            !OnJoystick(point) && !OnVerticalJoystick(point)
             && !eskinPlacement.Area.Contains(point)
             && (!eskinOpen || !EskinHitArea().Contains(point))
             && (!chatOpen || !ChatHitArea.Contains(point))
@@ -369,6 +386,23 @@ namespace EternalGalaxy
         private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
             && (!chatOpen || !ChatHitArea.Contains(point)) && (!eskinOpen || !EskinHitArea().Contains(point))
             && !compassPlacement.Area.Contains(point);
+
+        private bool CanStartVerticalMovement(Vector2 point) => OnVerticalJoystick(point)
+            && !eskinPlacement.Area.Contains(point) && (!chatOpen || !ChatHitArea.Contains(point))
+            && (!eskinOpen || !EskinHitArea().Contains(point)) && !compassPlacement.Area.Contains(point);
+
+        private static bool OnVerticalJoystick(Vector2 point) =>
+            (point - VerticalJoystickCenter).sqrMagnitude <= VerticalJoystickRadius * VerticalJoystickRadius;
+
+        private float ReadVerticalJoystick(Vector2 point)
+        {
+            const float maxTravel = 43f;
+            const float deadZone = 7f;
+            float delta = Mathf.Clamp(point.y - VerticalJoystickCenter.y, -maxTravel, maxTravel);
+            verticalJoystickPosition = new Vector2(0f, delta);
+            float strength = Mathf.InverseLerp(deadZone, maxTravel, Mathf.Abs(delta));
+            return Mathf.Abs(delta) <= deadZone ? 0f : Mathf.Sign(delta) * strength;
+        }
 
         private void RotateView(Vector2 delta)
         {
