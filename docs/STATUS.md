@@ -1,10 +1,11 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено:** 2026-12-09 · топологический импорт и глобальный preview Новой Эдем
-**Активная рабочая ветка Unity:** `rebuild/new-eden-topology-foundation`
+**Обновлено:** 2026-12-10 · аудит глобальной топологии и интеграции macro preview
+**Активная рабочая ветка Unity:** `feature/new-eden-planetary-world-1-0` (13 коммитов поверх `rebuild/new-eden-topology-foundation`)
+**Базовая ветка топологии:** `rebuild/new-eden-topology-foundation` · текущая feature-ветка на 60 коммитов позади `integration/eternal-galaxy-unified-review`
 **Историческая ветка прежней альфы:** `integration/new-eden-consolidation`
 **Документационная ветка:** `codex/docs-reorganization` (историческая)
-**Unity:** проект закреплён на 6000.0.77f1. Текущая ветка перезапуска не компилировалась в Unity; импорт ScriptableObject, Play Mode и Android-сборка не проверены.
+**Unity:** проект закреплён на 6000.0.77f1. На базовом коммите `175df476` CI успешно собрал ARM64 offline APK и прошёл topology validation. Текущий feature HEAD содержит новый `NewEdenPlanetMacroTerrainPreview` и последующую правку offline transport test; именно эти изменения в Unity ещё не компилировались. DEM ScriptableObject import, macro-preview Play Mode и физический Android не проверены.
 **main:** этой работой не изменялась.
 
 > Этот файл разделяет текущее состояние перезапуска и исторические отчёты прежней альфы. Проектные спецификации не означают, что системы реализованы.
