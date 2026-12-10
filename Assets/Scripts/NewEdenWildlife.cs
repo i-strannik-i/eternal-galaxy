@@ -204,6 +204,7 @@ namespace EternalGalaxy
                 shader = Shader.Find("Legacy Shaders/Diffuse");
             var material = new Material(shader);
             material.color = color;
+            material.enableInstancing = true;
             return material;
         }
 
