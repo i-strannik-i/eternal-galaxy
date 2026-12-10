@@ -38,6 +38,7 @@ namespace EternalGalaxy
             public Transform leftWing;
             public Transform rightWing;
             public float hoverHeight;
+            public bool isPollinator;
             public Vector3 home;
             public Vector3 target;
             public Vector3 bodyRest;
@@ -52,6 +53,7 @@ namespace EternalGalaxy
         private readonly System.Random random = new System.Random(481516);
         private Func<float, float, float> sampleHeight;
         private Transform player;
+        private int currentSeason = -1;
         private Material leafTailMaterial;
         private Material stagMaterial;
         private Material otterMaterial;
@@ -75,6 +77,20 @@ namespace EternalGalaxy
 
         public void SetPlayer(Transform target) => player = target;
 
+        public void SetSeason(int season)
+        {
+            season = Mathf.Clamp(season, 0, 3);
+            if (currentSeason == season)
+                return;
+            currentSeason = season;
+            bool pollinatorsActive = season == 0 || season == 1;
+            foreach (Animal animal in animals)
+            {
+                if (animal.isPollinator)
+                    animal.root.gameObject.SetActive(pollinatorsActive);
+            }
+        }
+
         private void Update()
         {
             float delta = Time.deltaTime;
@@ -96,6 +112,7 @@ namespace EternalGalaxy
                     : spawn.species == Species.ValleyStag ? 1.65f
                     : spawn.species == Species.Glasswing ? 0.82f : 0.95f,
                 hoverHeight = spawn.species == Species.Glasswing ? 0.72f : 0.035f,
+                isPollinator = spawn.species == Species.Glasswing,
                 phase = (float)random.NextDouble() * Mathf.PI * 2f,
                 behaviour = Behaviour.Forage,
                 timer = 1.5f + (float)random.NextDouble() * 2f
