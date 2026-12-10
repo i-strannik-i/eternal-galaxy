@@ -327,10 +327,16 @@ namespace EternalGalaxy
                     || (x > 28f && riverDistance < 7f))
                     continue;
 
-                // Honey-spike prefers open, gently rolling meadow ground; density varies by local patch.
-                float slopeX = Mathf.Abs(GroundHeight(x + 1f, z) - GroundHeight(x - 1f, z));
-                float slopeZ = Mathf.Abs(GroundHeight(x, z + 1f) - GroundHeight(x, z - 1f));
-                if (slopeX + slopeZ > 2.8f)
+                // Use the same normalized central-difference gradient as terrain material analysis.
+                // This keeps the meadow species on gentle ground instead of admitting steep slopes
+                // merely because the raw two-unit height delta was compared to an arbitrary threshold.
+                const float slopeSample = 1f;
+                float slopeX = (GroundHeight(x + slopeSample, z) - GroundHeight(x - slopeSample, z))
+                    / (2f * slopeSample);
+                float slopeZ = (GroundHeight(x, z + slopeSample) - GroundHeight(x, z - slopeSample))
+                    / (2f * slopeSample);
+                float slope = Mathf.Sqrt(slopeX * slopeX + slopeZ * slopeZ);
+                if (slope > 0.58f)
                     continue;
 
                 float patchNoise = Mathf.PerlinNoise(x * 0.047f + 27f, z * 0.047f + 13f);
@@ -345,7 +351,8 @@ namespace EternalGalaxy
                 {
                     float fx = x + random.Next(-12, 13) * 0.045f;
                     float fz = z + random.Next(-12, 13) * 0.045f;
-                    float ground = GroundHeight(fx, fz);
+                    // Match the visible terrain mesh's triangle interpolation to prevent floating/sunken roots.
+                    float ground = SampleLandscapeSurface(fx, fz);
                     float height = random.Next(12, 29) * 0.01f;
                     float width = random.Next(2, 5) * 0.01f;
                     Vector3 root = new Vector3(fx, ground - 0.018f, fz);
