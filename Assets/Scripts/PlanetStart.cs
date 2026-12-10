@@ -316,7 +316,7 @@ namespace EternalGalaxy
             {
                 Touch touch = Input.GetTouch(i);
                 Vector2 point = InterfacePoint(touch.position, area, scale);
-                bool available = IsActiveTouch(touch) && (orbitCamera ? CanStartOrbitLook(point) : CanStartLook(point));
+                bool available = IsActiveTouch(touch) && (orbitCamera ? CanStartOrbitLook(point) : CanStartPinch(point));
                 if (!available)
                     continue;
                 if (!foundFirst)
@@ -395,6 +395,16 @@ namespace EternalGalaxy
             && (!chatOpen || !ChatHitArea.Contains(point))
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
+
+        // Pinch zoom may start on either movement joystick or on the free look area.
+        // Interactive HUD panels remain excluded so a two-finger gesture cannot steal UI input.
+        private bool CanStartPinch(Vector2 point) =>
+            !eskinPlacement.Area.Contains(point)
+            && (!eskinOpen || !EskinHitArea().Contains(point))
+            && (!chatOpen || !ChatHitArea.Contains(point))
+            && !compassPlacement.Area.Contains(point)
+            && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
+
 
         private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
             && (!chatOpen || !ChatHitArea.Contains(point)) && (!eskinOpen || !EskinHitArea().Contains(point))
