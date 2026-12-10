@@ -4,6 +4,7 @@ Shader "EternalGalaxy/ColonySky"
     {
         _MainTex ("Panorama", 2D) = "gray" {}
         _GalacticMap ("Stellar panorama", 2D) = "black" {}
+        _CloudMap ("New Eden cloud formations", 2D) = "gray" {}
         _SelenaMap ("Selena surface", 2D) = "gray" {}
         _GranMap ("Gran atmosphere", 2D) = "gray" {}
         _Haze ("Horizon tint", Color) = (0.58,0.63,0.68,1)
@@ -24,7 +25,7 @@ Shader "EternalGalaxy/ColonySky"
             #pragma fragment Frag
             #include "UnityCG.cginc"
             #include "CelestialSky.cginc"
-            sampler2D _MainTex, _GalacticMap, _SelenaMap, _GranMap;
+            sampler2D _MainTex, _CloudMap, _GalacticMap, _SelenaMap, _GranMap;
             half4 _Haze, _Zenith, _SunTint;
             float3 _SunDirection;
             float4 _Weather;
@@ -44,13 +45,18 @@ Shader "EternalGalaxy/ColonySky"
             {
                 float3 ray = normalize(i.ray);
                 float2 uv = CelestialPanoramaUV(ray);
-                half3 light = tex2D(_MainTex, float2(frac(uv.x + _Weather.z), uv.y)).rgb * 0.31h;
-                half3 clouds = light / (0.80h + light);
+                half3 panorama = tex2D(_MainTex, uv).rgb;
+                half cloudSample = tex2D(_CloudMap,
+                    float2(frac(uv.x + _Weather.z * 0.035h), saturate(uv.y))).r;
+                half cloudThreshold = lerp(0.82h, 0.39h, saturate(_Weather.y));
+                half cloudShape = smoothstep(cloudThreshold, min(0.99h, cloudThreshold + 0.19h), cloudSample);
+                half cloudAlpha = saturate(cloudShape * (0.24h + _Weather.y * 1.15h)
+                    * smoothstep(-0.15h, 0.12h, ray.y));
                 half horizon = 1 - smoothstep(-0.08h, 0.39h, ray.y);
                 float facing = saturate(dot(ray, normalize(_SunDirection)));
                 half3 sky = lerp(_Zenith.rgb, _Haze.rgb, horizon);
-                half patch = smoothstep(0.17h, 0.47h, dot(clouds, half3(0.2126h, 0.7152h, 0.0722h)));
-                half transmission = (1 - saturate(_SkyExtinction + patch * _Weather.y * 0.47h));
+                sky += panorama * 0.025h;
+                half transmission = 1 - saturate(_SkyExtinction + cloudAlpha * 0.42h);
                 half night = 1 - smoothstep(0.02h, 0.51h, _Weather.x);
                 sky += GalacticRadiance(_GalacticMap, ray, _GalacticRotation)
                     * (night * transmission * smoothstep(0.012, 0.46, ray.y) * 0.83h);
@@ -60,7 +66,10 @@ Shader "EternalGalaxy/ColonySky"
                     half3(1.02h, 0.93h, 0.76h), 0.76h, 0.034h, 0.63);
                 sky = lerp(sky, giant.rgb + sky * 0.56h, giant.a * transmission * night);
                 sky = lerp(sky, moon.rgb + sky * 0.46h, moon.a * transmission * lerp(0.54h, 1, night));
-                sky += clouds * lerp(0.039h, 0.31h, _Weather.x) * lerp(0.67h, 1.12h, _Weather.y);
+                half3 cloudColor = lerp(half3(0.035h, 0.047h, 0.068h),
+                    half3(0.86h, 0.90h, 0.95h), saturate(_Weather.x * 0.94h + 0.06h));
+                cloudColor *= lerp(0.72h, 1.08h, _Weather.y);
+                sky = lerp(sky, cloudColor, cloudAlpha * lerp(0.82h, 1.0h, _Weather.x));
                 sky += pow(facing, 35) * _SunTint.rgb * _Weather.w * 0.26h;
                 sky += smoothstep(0.99951, 0.99972, facing) * _SunTint.rgb * _Weather.w * 1.25h;
                 return half4(sky, 1);
