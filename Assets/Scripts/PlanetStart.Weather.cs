@@ -115,6 +115,9 @@ namespace EternalGalaxy
             Shader.SetGlobalFloat("_ColonyWetness", wetness);
             Shader.SetGlobalFloat("_ColonySeason", (float)season);
             Shader.SetGlobalFloat("_ColonyTemperature", colonyTemperature);
+            wildlife?.SetSeason((int)season);
+            if (meadowFlowers != null)
+                meadowFlowers.gameObject.SetActive(season == ColonySeason.Spring || season == ColonySeason.Summer);
 
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);
