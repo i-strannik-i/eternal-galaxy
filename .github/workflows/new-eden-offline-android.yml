@@ -76,7 +76,10 @@ jobs:
           grep -E "^package: name='com\.eternalgalaxy\.neweden\.offline'.*versionName='0\.1-АЛЬФА-1\.002'" <<< "$manifest"
           grep -Fx "native-code: 'arm64-v8a'" <<< "$(sed 's/[[:space:]]*$//' <<< "$manifest")"
 
+      # PR/push runs build and validate the APK but do not publish a downloadable artifact.
+      # Artifact upload is reserved for an intentional manual workflow_dispatch after review.
       - name: Upload APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: NewEden-Offline-Android-APK
