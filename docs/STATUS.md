@@ -494,3 +494,14 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 5. Android performance/thermal QA. До этого не маркировать визуальный вертикальный срез как VERIFIED.
 
 Каноническая очередность этапов и критерии обновлены в `docs/01_PRODUCT/ROADMAP.md`; подробности — в `docs/03_WORLD/NEW_EDEN/PLANET_READINESS_AUDIT.md`.
+
+
+## New Eden nature pass — 10 December 2026
+
+| Подсистема | Статус | Последнее изменение / ограничение |
+|---|---|---|
+| FL-ED-003 Honey-spike meadow placement | IMPLEMENTED IN SOURCE / NOT VERIFIED | Учтены локальные луговые пятна, уклон и граница речного берега; визуальная проверка Unity ещё не выполнена. |
+| Flora biome/microhabitat distribution | PARTIAL | Реализованы отдельные прототипы луговой флоры и влажных мшистых пятен; полный набор лесной опушки, подлеска и береговой растительности ещё не завершён. |
+| Unity Play Mode / Android visual QA | NOT VERIFIED | Не подтверждены компиляция, визуальная корректность, производительность и поведение на устройстве. |
+
+Работа продолжается в feature/new-eden-mobile-controls-1-0 / Draft PR #46. Не переносить статусы в VERIFIED без фактической проверки.
