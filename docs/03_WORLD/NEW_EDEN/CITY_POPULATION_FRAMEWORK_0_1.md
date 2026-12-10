@@ -26,35 +26,13 @@ The existing city registry contains eight candidate cities, two on each continen
 
 The capital remains separate from the starting colony. Strategic infrastructure is planned as public/state infrastructure under the approved New Eden government direction.
 
-## 3. Provisional population planning bands
+## 3. Planet-wide population target (APPROVED)
 
-The following values are **long-term planning ranges for a developed planetary network**, not current census figures, launch-day population, or implemented game state.
+The approved target for New Eden is **1,000 NPC across the entire planet**. This is a planet-wide total, not a target for each city or settlement.
 
-| City | Planning population range |
-|---|---:|
-| Новая Эдем | 35,000–60,000 |
-| Астерион | 250,000–400,000 |
-| Лиорен | 80,000–140,000 |
-| Селвар | 60,000–110,000 |
-| Кардон | 45,000–85,000 |
-| Вейр | 70,000–120,000 |
-| Меридия | 35,000–70,000 |
-| Соларис | 60,000–100,000 |
-| **Eight-city network total** | **635,000–1,085,000** |
+No population allocation between the eight candidate cities, five candidate settlements, rural areas or other planetary locations has been approved. Do not infer or assign per-city figures from the former planning bands.
 
-These ranges are initial balancing placeholders. They must be revised after the planet's habitable land, water availability, food production, industry, transport capacity and development timeline are quantified.
-
-### Five smaller settlements
-
-| Settlement | Provisional population range | Primary function |
-|---|---:|---|
-| Речной форпост | 500–1,500 | River monitoring, local services and river logistics |
-| Каменоломный лагерь | 300–900 | Quarrying and materials |
-| Южная фермерская община | 800–2,000 | Farming and food supply |
-| Прибрежный порт | 700–2,000 | Coastal cargo and fishing support |
-| Научная станция Заводи | 80–250 | Field science and wetland monitoring |
-
-**Combined preliminary network planning envelope:** 637,380–1,091,650 people across the eight cities and five settlements. This is not a planet-wide population estimate; rural households, mobile workers, orbital residents and other future communities are not included.
+**Superseded:** all earlier per-city and per-settlement ranges in the hundreds of thousands, including the former combined planning envelope, are withdrawn and must not be used for design, simulation, balancing or implementation. The candidate city/settlement list remains a spatial and organizational proposal only.
 
 ## 4. Population is more than a number
 
@@ -94,7 +72,7 @@ The initial code foundation should:
 - **Stage A — World topology:** build the physical planet from the approved/candidate geography and validate land, water, relief and climate layers.
 - **Stage B — Regional suitability:** test each city anchor against terrain, water, flood risk, coast access, resources and ecological constraints.
 - **Stage C — City plans:** define boundaries, districts, housing, public services, industrial areas and transport interfaces.
-- **Stage D — Population baseline:** assign initial residents and demographic structure to each city and settlement, consistent with the world timeline.
+- **Stage D — Population baseline:** assign residents across the planetary network within the approved total of 1,000 NPC; per-location distribution requires a separate decision.
 - **Stage E — Simulation:** implement births, deaths, migration, employment, housing and supply constraints with server-authoritative persistence.
 - **Stage F — Runtime integration:** connect city population to economy, logistics, NPC activity and player-facing world state.
 
@@ -107,8 +85,8 @@ No city coordinates are promoted to final construction sites by this proposal. T
 ## 8. Acceptance criteria for the next stage
 
 - All eight city IDs and five settlement IDs are stable and unique.
-- Every population planning band is labelled provisional.
+- The aggregate New Eden population target remains 1,000 NPC planet-wide; no city-specific allocation is invented or inferred.
 - Candidate geographic anchors remain separate from final build sites.
-- Population changes reconcile exactly through births, deaths and migration.
+- Population changes reconcile exactly through births, deaths and migration, while the aggregate planetary total is checked against the approved target.
 - Housing, water, food, jobs and services are represented as capacity constraints before autonomous growth is enabled.
 - No population system is called implemented until runtime tests and persistence tests pass.
