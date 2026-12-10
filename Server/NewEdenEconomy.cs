@@ -19,6 +19,8 @@ internal sealed class EdenDistrict : IJsonOnDeserialized
 {
     public int Quarry { get; set; } = NewEdenEconomy.QuarryCapacity;
     public int OreStock { get; set; } = 12;
+    public int WorkshopInputOre { get; set; }
+    public bool WorkshopInputInitialized { get; set; }
     public int AlloyStock { get; set; } = 6;
     public long QuarryTick { get; set; }
     public long MarketTick { get; set; }
@@ -146,12 +148,12 @@ internal static class NewEdenEconomy
     private static void RunWorkshopSlots(EdenDistrict district, long workshopTick, long marketTick)
     {
         for (long slot = NextWorkingSlot(district.WorkshopTick + 1);
-            slot <= workshopTick && district.OreStock >= 2; slot = NextWorkingSlot(slot + 1))
+            slot <= workshopTick && WorkshopOreAvailable(district) >= 2; slot = NextWorkingSlot(slot + 1))
         {
             // At a shared boundary market consumption occurs before the scheduled batch,
             // regardless of whether the worker ticks regularly or catches up after a restart.
             AdvanceMarket(district, Math.Min(marketTick, slot * (WorkshopIntervalMinutes / MarketIntervalMinutes)));
-            if (district.OreStock < 2)
+            if (WorkshopOreAvailable(district) < 2)
                 break;
             if (district.AlloyStock >= AlloyCapacity)
             {
@@ -160,12 +162,18 @@ internal static class NewEdenEconomy
                 continue;
             }
 
-            district.OreStock -= 2;
+            if (district.WorkshopInputInitialized)
+                district.WorkshopInputOre -= 2;
+            else
+                district.OreStock -= 2;
             district.AlloyStock++;
             district.WorkshopJobsCompleted++;
             district.WorkshopOreConsumed += 2;
         }
     }
+
+    private static int WorkshopOreAvailable(EdenDistrict district) =>
+        district.WorkshopInputInitialized ? district.WorkshopInputOre : district.OreStock;
 
     private static long NextWorkingSlot(long tick)
     {
@@ -212,7 +220,7 @@ internal static class NewEdenEconomy
             return slot >= BreakStart && slot < AfternoonStart ? "BREAK" : "OFF_SHIFT";
         if (!CanRunWorkshop(district))
             return "WORKSTATION_UNAVAILABLE";
-        if (district.OreStock < 2)
+        if (WorkshopOreAvailable(district) < 2)
             return "WAITING_FOR_ORE";
         if (district.AlloyStock >= AlloyCapacity)
             return "OUTPUT_STORAGE_FULL";

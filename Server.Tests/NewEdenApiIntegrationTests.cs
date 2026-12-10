@@ -207,8 +207,10 @@ public sealed class NewEdenApiIntegrationTests
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 var district = JsonNode.Parse(stream)!["edenDistrict"]!;
-                if (district["workshopTick"]!.GetValue<long>() == workshopTick &&
-                    (quarryTick is null || district["quarryTick"]!.GetValue<long>() == quarryTick))
+                long? savedWorkshopTick = district["workshopTick"]?.GetValue<long>();
+                long? savedQuarryTick = district["quarryTick"]?.GetValue<long>();
+                if (savedWorkshopTick == workshopTick &&
+                    (quarryTick is null || savedQuarryTick == quarryTick))
                     return district;
             }
             await Task.Delay(20, timeout.Token);
