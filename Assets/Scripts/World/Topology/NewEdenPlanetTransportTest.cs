@@ -263,13 +263,18 @@ namespace EternalGalaxy.World.Topology
             right = GUI.RepeatButton(new Rect(x0 + pad * 2f, y0 + pad, pad, pad), "▶");
             up = false;
             down = false;
-            if (mode == VehicleMode.Air && y >= 154f)
+            if (mode == VehicleMode.Air)
             {
-                // Place altitude controls above the mode selectors, not over them.
-                float altitudePad = Mathf.Min(pad, Mathf.Max(32f, y - 126f));
-                float altitudeY = y - altitudePad - 18f;
-                up = GUI.RepeatButton(new Rect(12, altitudeY, altitudePad, altitudePad), "+");
-                down = GUI.RepeatButton(new Rect(24 + altitudePad, altitudeY, altitudePad, altitudePad), "−");
+                // Place altitude controls above the mode selectors and left of the D-pad.
+                float availableHeight = y - 126f;
+                float availableWidth = (x0 - 36f) * 0.5f;
+                float altitudePad = Mathf.Min(pad, Mathf.Min(availableHeight, availableWidth));
+                if (altitudePad >= 32f)
+                {
+                    float altitudeY = y - altitudePad - 18f;
+                    up = GUI.RepeatButton(new Rect(12, altitudeY, altitudePad, altitudePad), "+");
+                    down = GUI.RepeatButton(new Rect(24 + altitudePad, altitudeY, altitudePad, altitudePad), "−");
+                }
             }
         }
 
