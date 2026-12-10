@@ -34,6 +34,7 @@ namespace EternalGalaxy
         private ArrivalServer.Character[] roster;
         private Camera view;
         private CharacterController walker;
+        private NewEdenWildlife wildlife;
         private readonly RaycastHit[] cameraHits = new RaycastHit[8];
         private Vector3 cameraPivot;
         private float cameraDistance;
@@ -133,6 +134,29 @@ namespace EternalGalaxy
             BuildAcademy(outpost);
             BuildSpaceport(outpost);
             PrepareGroundNavigation(outpost);
+            BuildWildlife(outpost);
+        }
+
+        private void BuildWildlife(Transform outpost)
+        {
+            var habitat = new GameObject("New Eden · native fauna").transform;
+            habitat.SetParent(outpost, false);
+            wildlife = habitat.gameObject.AddComponent<NewEdenWildlife>();
+            wildlife.Initialize(SampleLandscapeSurface,
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.LeafTail,
+                    new Vector3(-43f, SampleLandscapeSurface(-43f, 8f), 8f), 7f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.LeafTail,
+                    new Vector3(-55f, SampleLandscapeSurface(-55f, 42f), 42f), 8f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.LeafTail,
+                    new Vector3(-35f, SampleLandscapeSurface(-35f, 66f), 66f), 6f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.ValleyStag,
+                    new Vector3(-25f, SampleLandscapeSurface(-25f, 60f), 60f), 9f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.ValleyStag,
+                    new Vector3(27f, SampleLandscapeSurface(27f, 79f), 79f), 8f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.RiverOtter,
+                    new Vector3(RiverCenter(-20f) - 6f, SampleLandscapeSurface(RiverCenter(-20f) - 6f, -20f), -20f), 4f),
+                new NewEdenWildlife.SpawnPoint(NewEdenWildlife.Species.RiverOtter,
+                    new Vector3(RiverCenter(20f) + 6f, SampleLandscapeSurface(RiverCenter(20f) + 6f, 20f), 20f), 4f));
         }
 
         private void Spawn()
@@ -143,6 +167,7 @@ namespace EternalGalaxy
             walker.height = 1.8f;
             walker.radius = 0.31f;
             walker.center = Vector3.up * 0.9f;
+            wildlife?.SetPlayer(walker.transform);
             preview.Dispose();
             preview = null;
             Destroy(previewAnchor.gameObject);
