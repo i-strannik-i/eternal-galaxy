@@ -48,6 +48,10 @@ Shader "EternalGalaxy/ColonySky"
                 half3 panorama = tex2D(_MainTex, uv).rgb;
                 half cloudSample = tex2D(_CloudMap,
                     float2(frac(uv.x + _Weather.z * 0.035h), saturate(uv.y))).r;
+                half upperCloudLayer = tex2D(_CloudMap,
+                    float2(frac(uv.x * 1.47h - _Weather.z * 0.022h),
+                        saturate(uv.y * 1.18h + 0.025h))).r;
+                cloudSample = saturate(cloudSample * 0.72h + upperCloudLayer * 0.28h);
                 half cloudThreshold = lerp(0.82h, 0.39h, saturate(_Weather.y));
                 half cloudShape = smoothstep(cloudThreshold, min(0.99h, cloudThreshold + 0.19h), cloudSample);
                 half cloudAlpha = saturate(cloudShape * (0.24h + _Weather.y * 1.15h)
