@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/unity-validation-scene-repair-1-0
+      - feature/unity-scene-repair-1-2
       - integration/eternal-galaxy-unified-review
   pull_request:
     branches:
