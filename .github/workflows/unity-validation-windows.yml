@@ -13,6 +13,15 @@ jobs:
   windows-player:
     runs-on: ubuntu-latest
     steps:
+      - name: Free disk space for the Unity Windows image
+        uses: jlumbroso/free-disk-space@v2
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
       - uses: actions/checkout@v4
       - name: Validate Unity scenes and build the Windows Player
         uses: game-ci/unity-builder@v4
