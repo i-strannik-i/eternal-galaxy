@@ -72,6 +72,34 @@
 | [feature/account-auth-1.0](https://github.com/i-strannik-i/eternal-galaxy/tree/feature/account-auth-1.0) | `b77f3306e1` · 2026-12-08 | SUPERSEDED — password authentication (do not merge) | [#32](https://github.com/i-strannik-i/eternal-galaxy/pull/32) | расходится, база `7d233a7e` | 341 / 11 / 11 | 3 из 5 | Заменено политикой Alpha/Beta из #33/#38/#39. |
 | [feature/new-eden-physical-logistics](https://github.com/i-strannik-i/eternal-galaxy/tree/feature/new-eden-physical-logistics) | `5ed2fbd21d` · 2026-12-08 | Integration: New Eden physical logistics 1.0 | [#29](https://github.com/i-strannik-i/eternal-galaxy/pull/29), [#37](https://github.com/i-strannik-i/eternal-galaxy/pull/37) | расходится, база `7d233a7e` | 341 / 64 / 62 | 12 из 15 | Первая реализация логистики. Для интеграции использован #40. Тестовый merge #37 выявил конфликты. |
 
+## Пробное объединение расходящихся веток
+
+Проверены все 21 ветка с коммитами вне истории интеграционной базы. Использован `git merge-tree --write-tree` на зафиксированных SHA, без изменения рабочего дерева и ссылок Git. Для остальных 25 веток head достижим из интеграционного снимка.
+
+| Ветка | Результат пробного merge |
+| --- | --- |
+| `codex/alpha-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha-readme-status` | 1 конфликтов по сообщениям Git |
+| `codex/alpha2-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha3-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha4-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha5-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha6-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/alpha7-download-links` | 1 конфликтов по сообщениям Git |
+| `codex/android-5019-download-links` | 2 конфликтов по сообщениям Git |
+| `codex/docs-reorganization` | 7 конфликтов по сообщениям Git |
+| `codex/new-eden-planet-atlas` | 11 конфликтов по сообщениям Git |
+| `codex/project-docs-index` | 1 конфликтов по сообщениям Git |
+| `codex/readme-stage-updates` | 1 конфликтов по сообщениям Git |
+| `codex/world-visual-simulation-brief` | Чистый |
+| `docs/auth-alpha-nickname-beta-yandex` | 3 конфликтов по сообщениям Git |
+| `docs/client-server-security-update-1.0` | 2 конфликтов по сообщениям Git |
+| `docs/corporate-system-1.0` | 2 конфликтов по сообщениям Git |
+| `docs/world-development-1.0` | Чистый |
+| `feature/account-auth-1.0` | 1 конфликтов по сообщениям Git |
+| `feature/corporate-registry-mvp` | Чистый |
+| `feature/new-eden-physical-logistics` | 5 конфликтов по сообщениям Git |
+
 ## Открытые PR
 
 | PR | Статус | Цель | Head и интеграция | CI на head SHA | Оставшаяся работа |

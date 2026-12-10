@@ -4,7 +4,7 @@
 
 ## Состояние Git и интеграции
 
-Инвентаризированы 46 удалённых веток и 41 PR. [Аудит веток](REPOSITORY_BRANCH_AUDIT_1_0.md) содержит назначение, SHA, расхождения и доступный CI. [Аудит интеграции](INTEGRATION_AUDIT_1_0.md) связывает историю с исходниками, данными и проверками. New Eden foundation и экономика достижимы в истории, #38–#40 включены фактически. Корпоративный реестр из #41 остаётся в открытом PR. Исходная Physical Logistics в #37 конфликтует с текущей реализацией, которую уже согласовали через #40.
+Инвентаризированы 46 удалённых веток и 41 PR. [Аудит веток](REPOSITORY_BRANCH_AUDIT_1_0.md) содержит назначение, SHA, расхождения и доступный CI. [Аудит интеграции](INTEGRATION_AUDIT_1_0.md) связывает историю с исходниками, данными и проверками. New Eden foundation и экономика достижимы в истории, #38–#40 включены фактически. Для всех 21 расходящейся ветки выполнен пробный merge без обновления ссылок. Корпоративный реестр из #41 остаётся в открытом PR. Исходная Physical Logistics в #37 конфликтует с текущей реализацией, которую уже согласовали через #40.
 
 ## Структура
 
@@ -39,6 +39,8 @@
 ## Автоматические проверки
 
 Серверный Release build, publish win-x64, 55 серверных тестов и 24 топологических теста прошли локально. На исходном SHA интеграции прошёл [серверный CI Linux и Windows](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48517552747). На ветке-источнике `175df47` успешны [topology CI](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392390) и [Android APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392351). [Подробная матрица](INTEGRATION_AUDIT_1_0.md) перечисляет команды и границы проверки.
+
+Повторные прогоны на коммите ревизии `9bbd1ee`: [сервер Linux/Windows](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520392863), [топология](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520412542) и [Android APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520417380). Итоговые статусы отражены в [Draft PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36).
 
 ## Открытые вопросы и порядок продолжения
 
