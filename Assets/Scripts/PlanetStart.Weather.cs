@@ -22,6 +22,8 @@ namespace EternalGalaxy
             ColonyWeather.Rain, ColonyWeather.LightCloud, ColonyWeather.Fog,
             ColonyWeather.Clear, ColonyWeather.Rain
         };
+        private static readonly float[] SeasonalMeanTemperatures = { 12f, 22f, 11f, 2f };
+        private static readonly float[] SeasonalTemperatureRanges = { 5f, 4f, 5f, 3f };
 
         private float nextWeatherUpdate;
         private int colonyMinutes;
@@ -72,11 +74,9 @@ namespace EternalGalaxy
                 + Mathf.Sin((float)elapsed * 0.00011f + 1.7f) * 0.24f;
             windDirection = new Vector2(Mathf.Cos(windAngle), Mathf.Sin(windAngle));
 
-            float[] seasonalMeans = { 12f, 22f, 11f, 2f };
-            float[] seasonalRanges = { 5f, 4f, 5f, 3f };
             float seasonalWave = Mathf.Sin(seasonProgress * Mathf.PI);
-            colonyTemperature = seasonalMeans[(int)season]
-                + seasonalRanges[(int)season] * seasonalWave
+            colonyTemperature = SeasonalMeanTemperatures[(int)season]
+                + SeasonalTemperatureRanges[(int)season] * seasonalWave
                 - cloud * 2.2f - rainIntensity * 1.4f;
 
             // Rain wets surfaces; they dry gradually after precipitation ends.
