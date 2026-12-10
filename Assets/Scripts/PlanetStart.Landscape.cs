@@ -327,7 +327,7 @@ namespace EternalGalaxy
                     float offset = spread * rng.Next(18, 55) * 0.01f;
                     float lx = x + Mathf.Cos(angle) * offset;
                     float lz = z + Mathf.Sin(angle) * offset * 0.82f;
-                    Vector3 ground = new Vector3(lx, GroundHeight(lx, lz) - 0.018f, lz);
+                    Vector3 ground = new Vector3(lx, SampleLandscapeSurface(lx, lz) - 0.018f, lz);
                     float radius = rng.Next(20, 39) * 0.01f;
                     float height = rng.Next(19, 34) * 0.01f;
                     int first = vertices.Count;
