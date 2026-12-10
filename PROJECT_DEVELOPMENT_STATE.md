@@ -66,13 +66,13 @@
 - Topology validation run `48513392390` — SUCCESS на базовом коммите `175df476`: валидатор геоданных, воспроизводимость маски, аудиты связности/пересечений, relocation candidate и 24 unit tests.
 - Offline Android run `48513392351` — SUCCESS на том же `175df476`: Unity 6000.0.77f1 ARM64 APK build и upload прошли; артефакт `NewEden-Offline-Android-APK` размером 25 880 694 bytes создан, срок хранения до 2026-12-24.
 - Эти CI runs предшествуют добавлению macro preview и последующей правке transport test на текущей feature-ветке. Они не подтверждают компиляцию нового macro-компонента и последнего transport-кода.
-- Для HEAD `675ee045941417b75ee55802be85828a3ad055ce` combined status пуст (`total_count=0`), workflow runs для новой feature-ветки отсутствуют. Её имя не включено в push-фильтры topology, offline Android и Unity Windows workflows. У topology PR trigger есть `integration`, но PR этой ветки ещё не создан; Android/Windows PR triggers сейчас ориентированы на `main`. Новые Actions не запускались.
+- Для HEAD `f3d8f67db907a5c5820ea58ad829687eb14bd3e0` combined status пуст (`total_count=0`), workflow runs для новой feature-ветки отсутствуют. Её имя не включено в push-фильтры topology, offline Android и Unity Windows workflows. У topology PR trigger есть `integration`, но PR этой ветки ещё не создан; Android/Windows PR triggers сейчас ориентированы на `main`. Новые Actions не запускались.
 - Физическое Android-устройство, установка APK, касания, FPS, память и нагрев не проверены.
 
 ## Git / PR состояние
 
 - Рабочая ветка: `feature/new-eden-planetary-world-1-1`, создана от актуального `integration/eternal-galaxy-unified-review` (`61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`).
-- На проверенном SHA `675ee045941417b75ee55802be85828a3ad055ce` compare показывал 18 commits ahead / 0 behind относительно integration; merge base — сам integration SHA `61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`. Этот финальный журнал добавляет ещё один commit. Старую ветку `feature/new-eden-planetary-world-1-0` не сливал целиком: она была 22 commits ahead / 60 behind относительно integration.
+- На проверенном SHA `f3d8f67db907a5c5820ea58ad829687eb14bd3e0` compare показывал 20 commits ahead / 0 behind относительно integration; merge base — сам integration SHA `61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`. Этот финальный журнал добавляет ещё один commit. Старую ветку `feature/new-eden-planetary-world-1-0` не сливал целиком: она была 22 commits ahead / 60 behind относительно integration.
 - Планетарные изменения перенесены выборочно; история старой feature-ветки целиком не вливалась. Scene repairs из PR #43/#44 сохранены из integration.
 - PR #36 остаётся OPEN / Draft с integration в качестве head и main в качестве base. Не менять и не сливать.
 - `main`, integration, PR #36, PR #43 и PR #44 этим переносом не изменялись.
@@ -88,7 +88,7 @@
 - Создана новая ветка от актуальной integration, чтобы не тащить 60 устаревших интеграционных коммитов.
 - `NewEdenPlanetTransportTest.cs`: сохранены исправления D-pad и освобождения runtime Material; оставлена интеграционная ориентация транспорта по локальному северу (не возвращена удалённая переменная heading).
 - `docs/STATUS.md`: сохранён актуальный интеграционный статус и добавлен отдельный блок аудита planetary feature; старый файл статуса целиком не перезаписывался.
-- Macro preview и его `.meta`, обновлённые offline test note и technical pipeline note теперь перенесены; pipeline note содержит предупреждение о необходимости отдельной сцены и о том, что topology preview нельзя накладывать на DEM preview.
+- Macro preview и его `.meta`, обновлённые offline test note и technical pipeline note теперь перенесены; pipeline note содержит предупреждение о необходимости отдельной сцены, запрет накладывать DEM preview на активный topology preview и исправленную нумерацию разделов.
 - Unity compilation, importer execution и Play Mode после переноса не запускались. Не считать перенос runtime-проверкой.
 
 
@@ -107,4 +107,4 @@
 - ROADMAP не изменялась. Её фактический приоритет — завершить Новую Эдем до расширения Гелиоса; детальная последовательность DEM/macro-preview описывается техническим pipeline документом.
 - На новой ветке не запускались Unity, importer, Play Mode, Android build или GitHub Actions. Существующие успешные CI результаты относятся к прежним SHA и PR #44; физический Android не проверен.
 
-**Последний проверенный HEAD перед этим обновлением журнала:** `675ee045941417b75ee55802be85828a3ad055ce` (18 ahead / 0 behind). Текущий commit создаётся этим обновлением журнала.
+**Последний проверенный HEAD перед этим обновлением журнала:** `f3d8f67db907a5c5820ea58ad829687eb14bd3e0` (20 ahead / 0 behind). Текущий commit создаётся этим обновлением журнала.
