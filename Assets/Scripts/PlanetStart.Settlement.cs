@@ -327,7 +327,7 @@ namespace EternalGalaxy
 
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
-            Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
+            Rect questPanel = new Rect(safe.center.x - 139, safe.yMin + 12, 278, 82);
             DrawHudCard(questPanel);
             GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
                 quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
