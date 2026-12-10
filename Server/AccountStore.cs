@@ -177,6 +177,49 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (EdenLogisticsSnapshot? State, string? Error) EdenLogistics(Guid account, Guid character, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+            return (NewEdenLogistics.Snapshot(data.EdenDistrict, data.EdenLogistics, now), null);
+        }
+    }
+
+    internal (EdenCargoBatchSnapshot? Batch, string? Error) ReserveEdenCargo(
+        Guid account, Guid character, EdenCargoLoadRequest request, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+
+            var result = NewEdenLogistics.ReserveCargo(data.EdenLogistics, character, request, now);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal (EdenCargoBatchSnapshot? Batch, string? Error) DispatchEdenCargo(
+        Guid account, Guid character, EdenCargoDispatchRequest request, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
+                return (null, "character-not-found");
+
+            var result = NewEdenLogistics.DispatchCargo(data.EdenLogistics, request, now);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
     // Advances the shared colony simulation independently of player API requests.
     internal void AdvanceWorld(DateTimeOffset now)
     {
@@ -184,6 +227,9 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         {
             var data = Read();
             bool changed = NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
+            changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
+            changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
+            changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
@@ -224,13 +270,35 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     private void Write(StoreData data)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        string temporary = path + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            JsonSerializer.Serialize(stream, data, Json);
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, data, Json);
+                stream.Flush(flushToDisk: true);
+            }
+
+            // Windows can briefly deny replacement while another reader releases the old snapshot.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temporary, path, overwrite: true);
+                    break;
+                }
+                catch (Exception ex) when (attempt < 4 &&
+                    (ex is IOException || ex is UnauthorizedAccessException))
+                {
+                    Thread.Sleep(20 * (attempt + 1));
+                }
+            }
         }
-        File.Move(temporary, path, overwrite: true);
+        finally
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+        }
     }
 
     internal sealed record AlphaAccount(string Nickname, Guid PlayerId, string DeviceHash);
@@ -244,5 +312,6 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public List<CharacterRecord> Characters { get; set; } = [];
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
+        public EdenLogisticsState EdenLogistics { get; set; } = new();
     }
 }
