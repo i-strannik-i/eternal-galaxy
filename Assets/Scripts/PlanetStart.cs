@@ -349,6 +349,8 @@ namespace EternalGalaxy
             }
             if (active == 2)
                 ApplyPinchDistance(Vector2.Distance(first, second), orbitCamera);
+            else
+                ResetPinch();
         }
 
         private void ApplyPinchDistance(float distance, bool orbitCamera)
