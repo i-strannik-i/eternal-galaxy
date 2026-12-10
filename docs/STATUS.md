@@ -512,3 +512,8 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 FL-ED-003: фильтр уклона переведён на нормализованный центральный градиент (порог 0.58); высота корней цветов берётся из SampleLandscapeSurface, совпадающей с треугольной интерполяцией видимого terrain mesh. Это исправление алгоритма посадки, не визуальная приёмка.
 
 **Статус:** IMPLEMENTED IN SOURCE / NOT VERIFIED IN UNITY. CI для HEAD `cfed783` завершился failure во всех четырёх проверенных workflow (topology, Windows Player, Android, economy). Jobs вернули null steps и отсутствующие logs_url; техническая причина не установлена. Unity compile/Play Mode и Android QA не подтверждены.
+
+
+## GitHub Actions — уточнение причины failure · 10 декабря 2026
+
+Прямой ответ GitHub API по jobs четырёх workflow показал одинаковую картину: `runner_id = 0`, пустое `runner_name`, `steps = []`, завершение за 1–3 секунды. Ни один runner не был назначен; workflow не дошли до checkout, компиляции, тестов или сборки. Поэтому это pre-runner failure, а не установленная ошибка игрового кода. Возможные причины относятся к provisioning/инфраструктуре GitHub Actions либо настройкам/лимитам репозитория; конкретную причину нельзя подтвердить без диагностики настроек Actions. Unity compile, Android build и economy tests остаются NOT VERIFIED.
