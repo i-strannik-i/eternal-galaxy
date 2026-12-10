@@ -11,7 +11,7 @@ namespace EternalGalaxy
     /// </summary>
     public sealed class NewEdenWildlife : MonoBehaviour
     {
-        public enum Species { LeafTail, ValleyStag, RiverOtter }
+        public enum Species { LeafTail, ValleyStag, RiverOtter, Glasswing }
 
         public struct SpawnPoint
         {
@@ -35,6 +35,9 @@ namespace EternalGalaxy
             public Transform body;
             public Transform head;
             public Transform[] legs;
+            public Transform leftWing;
+            public Transform rightWing;
+            public float hoverHeight;
             public Vector3 home;
             public Vector3 target;
             public Vector3 bodyRest;
@@ -54,6 +57,7 @@ namespace EternalGalaxy
         private Material otterMaterial;
         private Material darkMaterial;
         private Material antlerMaterial;
+        private Material wingMaterial;
 
         public void Initialize(Func<float, float, float> heightSampler, params SpawnPoint[] spawnPoints)
         {
@@ -63,6 +67,7 @@ namespace EternalGalaxy
             otterMaterial = MakeMaterial(new Color32(75, 96, 91, 255));
             darkMaterial = MakeMaterial(new Color32(38, 48, 45, 255));
             antlerMaterial = MakeMaterial(new Color32(173, 151, 112, 255));
+            wingMaterial = MakeMaterial(new Color32(164, 196, 190, 255));
 
             foreach (SpawnPoint point in spawnPoints)
                 animals.Add(CreateAnimal(point));
@@ -88,7 +93,9 @@ namespace EternalGalaxy
                 target = spawn.position,
                 radius = Mathf.Max(2f, spawn.roamRadius),
                 speed = spawn.species == Species.LeafTail ? 1.25f
-                    : spawn.species == Species.ValleyStag ? 1.65f : 0.95f,
+                    : spawn.species == Species.ValleyStag ? 1.65f
+                    : spawn.species == Species.Glasswing ? 0.82f : 0.95f,
+                hoverHeight = spawn.species == Species.Glasswing ? 0.72f : 0.035f,
                 phase = (float)random.NextDouble() * Mathf.PI * 2f,
                 behaviour = Behaviour.Forage,
                 timer = 1.5f + (float)random.NextDouble() * 2f
@@ -98,11 +105,45 @@ namespace EternalGalaxy
             {
                 Species.LeafTail => "FA-ED-001 Leaf-tail",
                 Species.ValleyStag => "FA-ED-002 Valley stag",
+                Species.Glasswing => "FA-ED-005 Glasswing pollinator",
                 _ => "FA-ED-004 River otter"
             };
             animal.root = new GameObject(id).transform;
             animal.root.SetParent(transform, false);
             animal.root.localPosition = spawn.position;
+
+            if (spawn.species == Species.Glasswing)
+            {
+                animal.body = CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(0f, 0.19f, 0f), new Vector3(0.13f, 0.12f, 0.34f),
+                    Quaternion.identity, darkMaterial).transform;
+                animal.bodyRest = animal.body.localPosition;
+                animal.head = CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(0.19f, 0.22f, 0f), Vector3.one * 0.13f,
+                    Quaternion.identity, leafTailMaterial).transform;
+                CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(0.245f, 0.245f, -0.045f), Vector3.one * 0.026f,
+                    Quaternion.identity, darkMaterial);
+                CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(0.245f, 0.245f, 0.045f), Vector3.one * 0.026f,
+                    Quaternion.identity, darkMaterial);
+                animal.leftWing = CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(-0.035f, 0.29f, -0.17f), new Vector3(0.31f, 0.025f, 0.19f),
+                    Quaternion.identity, wingMaterial).transform;
+                animal.rightWing = CreatePart(animal.root, PrimitiveType.Sphere,
+                    new Vector3(-0.035f, 0.29f, 0.17f), new Vector3(0.31f, 0.025f, 0.19f),
+                    Quaternion.identity, wingMaterial).transform;
+                animal.legs = new Transform[6];
+                for (int i = 0; i < animal.legs.Length; i++)
+                {
+                    float x = 0.08f - (i / 2) * 0.12f;
+                    float z = (i % 2 == 0 ? -1f : 1f) * 0.075f;
+                    animal.legs[i] = CreatePart(animal.root, PrimitiveType.Capsule,
+                        new Vector3(x, 0.10f, z), new Vector3(0.022f, 0.095f, 0.022f),
+                        Quaternion.Euler(0f, 0f, 18f), darkMaterial).transform;
+                }
+                return animal;
+            }
 
             Material coat = spawn.species == Species.LeafTail ? leafTailMaterial
                 : spawn.species == Species.ValleyStag ? stagMaterial : otterMaterial;
@@ -261,16 +302,23 @@ namespace EternalGalaxy
 
             next.x = Mathf.Clamp(next.x, animal.home.x - animal.radius, animal.home.x + animal.radius);
             next.z = Mathf.Clamp(next.z, animal.home.z - animal.radius, animal.home.z + animal.radius);
-            next.y = sampleHeight(next.x, next.z) + 0.035f;
+            next.y = sampleHeight(next.x, next.z) + animal.hoverHeight;
             animal.root.localPosition = next;
 
             float moving = animal.behaviour == Behaviour.Rest ? 0f : 1f;
             float bob = Mathf.Sin(Time.time * (animal.behaviour == Behaviour.Flee ? 11f : 5f) + animal.phase);
-            animal.body.localPosition = animal.bodyRest + Vector3.up * (bob * 0.018f * moving);
+            animal.body.localPosition = animal.bodyRest + Vector3.up * (bob * (animal.hoverHeight > 0.1f ? 0.055f : 0.018f) * moving);
+            if (animal.leftWing != null && animal.rightWing != null)
+            {
+                float flap = Mathf.Sin(Time.time * 24f + animal.phase) * 48f;
+                animal.leftWing.localRotation = Quaternion.Euler(flap, 0f, -12f);
+                animal.rightWing.localRotation = Quaternion.Euler(-flap, 0f, 12f);
+            }
             Quaternion feedingPose = animal.behaviour == Behaviour.Forage
                 ? Quaternion.Euler(22f, 0f, 0f) : Quaternion.identity;
-            animal.head.localRotation = Quaternion.Slerp(animal.head.localRotation,
-                feedingPose, Mathf.Clamp01(delta * 2.8f));
+            if (animal.hoverHeight < 0.1f)
+                animal.head.localRotation = Quaternion.Slerp(animal.head.localRotation,
+                    feedingPose, Mathf.Clamp01(delta * 2.8f));
             for (int i = 0; i < animal.legs.Length; i++)
             {
                 float phase = Time.time * 6.5f + animal.phase + (i % 2) * Mathf.PI;
@@ -288,6 +336,7 @@ namespace EternalGalaxy
             Destroy(otterMaterial);
             Destroy(darkMaterial);
             Destroy(antlerMaterial);
+            Destroy(wingMaterial);
         }
     }
 }
