@@ -416,7 +416,7 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(tree, mesh, Color.white);
+            MeshRenderer renderer = AddLandscapeMesh(tree, mesh, Color.white, windWeight: 0.42f);
             renderer.shadowCastingMode = ShadowCastingMode.On;
         }
 
