@@ -399,46 +399,54 @@ namespace EternalGalaxy
         // FL-ED-006 "Голубой мох": small damp patches on exposed stone and cool ground.
         private void BuildRockMoss(Transform parent)
         {
-            Vector2[] sites =
-            {
-                new Vector2(-5.3f, -10.8f), new Vector2(5.2f, -9.1f), new Vector2(4.0f, -3.2f),
-                new Vector2(-5.3f, 9.2f), new Vector2(15.7f, 9.5f), new Vector2(-15.2f, 18.3f),
-                new Vector2(-24.4f, 25.9f), new Vector2(13.4f, 21.3f), new Vector2(5.8f, 26.4f),
-                new Vector2(-10f, 34f), new Vector2(20.3f, 28.7f), new Vector2(24.4f, 0.4f)
-            };
-            var vertices = new List<Vector3>(sites.Length * 24);
+            // FL-ED-006 belongs on damp stones along the river corridor, not scattered
+            // through the dry arrival valley. Keep its placement aligned with the
+            // visible terrain mesh and the same bank zone used by the river cobbles.
+            const int sites = 18;
+            var vertices = new List<Vector3>(sites * 3 * 21);
             var colors = new List<Color>(vertices.Capacity);
-            var triangles = new List<int>(sites.Length * 36);
+            var triangles = new List<int>(sites * 3 * 36);
             var random = new System.Random(66006);
             Color moss = new Color32(89, 133, 119, 255);
             Color pale = new Color32(132, 160, 137, 255);
 
-            foreach (Vector2 site in sites)
-            for (int patch = 0; patch < 3; patch++)
+            for (int site = 0; site < sites; site++)
             {
-                float x = site.x + random.Next(-24, 25) * 0.1f;
-                float z = site.y + random.Next(-18, 19) * 0.1f;
-                float radius = random.Next(12, 27) * 0.01f;
-                Vector3 center = new Vector3(x, GroundHeight(x, z) + 0.018f, z);
-                int first = vertices.Count;
-                vertices.Add(center);
-                colors.Add(Color.Lerp(moss, pale, (float)random.NextDouble()));
-                const int segments = 6;
-                for (int i = 0; i < segments; i++)
+                float z = -59f + site * 6.8f + random.Next(-8, 9) * 0.1f;
+                int side = site % 2 == 0 ? -1 : 1;
+                float bankOffset = 3.0f + random.Next(0, 28) * 0.1f;
+                float siteX = RiverCenter(z) + side * (RiverHalfWidth(z) + bankOffset);
+
+                for (int patch = 0; patch < 3; patch++)
                 {
-                    float angle = i * Mathf.PI * 2f / segments;
-                    float scale = radius * (0.72f + (float)random.NextDouble() * 0.55f);
-                    float px = x + Mathf.Cos(angle) * scale;
-                    float pz = z + Mathf.Sin(angle) * scale * 0.72f;
-                    vertices.Add(new Vector3(px, GroundHeight(px, pz) + 0.02f, pz));
+                    float x = siteX + random.Next(-12, 13) * 0.1f;
+                    float pz = z + random.Next(-12, 13) * 0.1f;
+                    float radius = random.Next(12, 27) * 0.01f;
+                    float ground = SampleLandscapeSurface(x, pz);
+                    if (ground < RiverLevel(pz) + 0.08f)
+                        continue;
+
+                    Vector3 center = new Vector3(x, ground + 0.022f, pz);
+                    int first = vertices.Count;
+                    vertices.Add(center);
                     colors.Add(Color.Lerp(moss, pale, (float)random.NextDouble()));
-                    int current = first + 1 + i;
-                    int next = first + 1 + (i + 1) % segments;
-                    AddDoubleSidedTriangle(triangles, first, current, next);
+                    const int segments = 6;
+                    for (int i = 0; i < segments; i++)
+                    {
+                        float angle = i * Mathf.PI * 2f / segments;
+                        float scale = radius * (0.72f + (float)random.NextDouble() * 0.55f);
+                        float px = x + Mathf.Cos(angle) * scale;
+                        float pzEdge = pz + Mathf.Sin(angle) * scale * 0.72f;
+                        vertices.Add(new Vector3(px, SampleLandscapeSurface(px, pzEdge) + 0.024f, pzEdge));
+                        colors.Add(Color.Lerp(moss, pale, (float)random.NextDouble()));
+                        int current = first + 1 + i;
+                        int next = first + 1 + (i + 1) % segments;
+                        AddDoubleSidedTriangle(triangles, first, current, next);
+                    }
                 }
             }
 
-            var mesh = new Mesh { name = "FL-ED-006 Blue moss on damp stone" };
+            var mesh = new Mesh { name = "FL-ED-006 Blue moss on damp river stones" };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             var normals = new List<Vector3>(vertices.Count);
@@ -448,7 +456,6 @@ namespace EternalGalaxy
             mesh.SetTriangles(triangles, 0);
             AddTerrainDetail(parent, mesh);
         }
-
         private static void AddDoubleSidedTriangle(List<int> triangles, int a, int b, int c)
         {
             triangles.Add(a);
