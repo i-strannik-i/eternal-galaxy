@@ -6,6 +6,7 @@ on:
       - rebuild/new-eden-topology-foundation
   pull_request:
     branches:
+      - main
       - integration/new-eden-consolidation
       - integration/eternal-galaxy-unified-review
   workflow_dispatch:
