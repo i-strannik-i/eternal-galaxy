@@ -13,6 +13,8 @@ Shader "EternalGalaxy/ColonySurface"
         _Glow ("Emission", Range(0, 1)) = 0
         _VertexTint ("Vertex tint", Float) = 0
         _HullDetail ("Hull surface detail", Float) = 0
+        _WindWeight ("Wind response", Range(0, 1)) = 0
+        _SeasonWeight ("Seasonal ground response", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -31,8 +33,11 @@ Shader "EternalGalaxy/ColonySurface"
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
             half _Gloss, _Glow;
-            half _VertexTint, _HullDetail;
+            half _VertexTint, _HullDetail, _WindWeight, _SeasonWeight;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
+            float4 _ColonyWind;
+            half _ColonyWetness;
+            float _ColonySeason;
 
             struct Varyings
             {
@@ -47,8 +52,13 @@ Shader "EternalGalaxy/ColonySurface"
             Varyings Vert(appdata_full v)
             {
                 Varyings o;
-                o.pos = UnityObjectToClipPos(v.vertex);
-                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
+                float3 world = mul(unity_ObjectToWorld, v.vertex).xyz;
+                float heightWeight = saturate(v.vertex.y * 0.55);
+                float windWave = sin(_Time.y * 1.6 + world.x * 0.19 + world.z * 0.15);
+                float2 windDirection = normalize(_ColonyWind.xy + float2(0.001, 0.001));
+                world.xz += windDirection * windWave * _ColonyWind.z * _WindWeight * heightWeight * 0.16;
+                o.pos = mul(UNITY_MATRIX_VP, float4(world, 1));
+                o.world = world;
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.uv = v.texcoord.xy;
                 o.tint = v.color;
@@ -73,6 +83,15 @@ Shader "EternalGalaxy/ColonySurface"
                 else
                     textureColor = tex2D(_MainTex, i.uv).rgb;
                 half3 albedo = textureColor * _Color.rgb * lerp(1, i.tint.rgb, _VertexTint);
+                half autumn = saturate(1 - abs(_ColonySeason - 2));
+                half winter = saturate(1 - abs(_ColonySeason - 3));
+                half seasonalFoliage = _WindWeight * autumn * 0.72h;
+                albedo = lerp(albedo, albedo * half3(1.08h, 0.77h, 0.49h), seasonalFoliage);
+                albedo = lerp(albedo, albedo * half3(0.72h, 0.81h, 0.77h),
+                    _WindWeight * winter * 0.52h);
+                half snow = _SeasonWeight * winter * smoothstep(13, 31, i.world.y);
+                albedo = lerp(albedo, half3(0.78h, 0.84h, 0.88h), snow * 0.86h);
+                albedo *= lerp(1.0h, 0.91h, _ColonyWetness);
                 if (_HullDetail > 0.5h)
                 {
                     float2 panels = i.uv * float2(4, 3);
@@ -104,8 +123,10 @@ Shader "EternalGalaxy/ColonySurface"
                 half shadow = SHADOW_ATTENUATION(i);
                 half3 ambient = _ColonyAmbient.rgb * lerp(0.56h, 1.0h, sky);
                 half3 lit = albedo * (ambient + diffuse * shadow * _ColonySunlight.rgb);
-                half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
-                lit += (_Gloss * glint * shadow * _ColonySunlight.rgb + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
+                half surfaceGloss = saturate(_Gloss + _ColonyWetness * 0.52h);
+                half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, surfaceGloss));
+                lit += (surfaceGloss * glint * shadow * _ColonySunlight.rgb
+                    + rim * _ColonyAmbient.rgb * 0.24h) * (surfaceGloss + 0.10h);
                 lit += albedo * _Glow;
                 half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a);
                 return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
