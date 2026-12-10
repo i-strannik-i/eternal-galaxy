@@ -1,7 +1,8 @@
 # New Eden Offline Planet Test 0.1
 
-**Status:** implementation added; Unity compilation and Android build pending CI.  
-**Branch:** `rebuild/new-eden-topology-foundation`
+**Status:** offline topology scene and ARM64 Android APK build passed in CI on base commit `175df476`; later changes on the planetary feature branch are not yet covered by Unity CI. Physical Android runtime remains unverified.  
+**Original implementation branch:** `rebuild/new-eden-topology-foundation`  
+**Current audit branch:** `feature/new-eden-planetary-world-1-1`
 
 ## Purpose
 
@@ -34,7 +35,11 @@ GitHub Actions workflow: `.github/workflows/new-eden-offline-android.yml`.
 
 It uses Unity `6000.0.77f1`, builds an ARM64 Android APK through the dedicated Editor entry point, and publishes `NewEden-Offline-Android-APK` as a 14-day workflow artifact.
 
-The workflow requires repository Actions secrets `UNITY_EMAIL` and `UNITY_PASSWORD`, plus either `UNITY_LICENSE` (Personal) or `UNITY_SERIAL` (Professional) for Unity activation. The APK is not considered delivered until the workflow completes successfully and the artifact is available. Unity compilation, device installation, and runtime behavior must still be checked.
+The workflow requires repository Actions secrets `UNITY_EMAIL` and `UNITY_PASSWORD`, plus either `UNITY_LICENSE` (Personal) or `UNITY_SERIAL` (Professional) for Unity activation.
+
+**Verified CI result:** run [48513392351](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392351) completed successfully on `175df476` with the Unity Android build and APK upload steps successful. Artifact `NewEden-Offline-Android-APK` was produced (25,880,694 bytes; retention expiry 2026-12-24). Topology data validation also passed in [run 48513392390](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48513392390), including all 24 unit tests.
+
+These runs predate the macro-preview component and the latest offline transport-control/material-cleanup edits on `feature/new-eden-planetary-world-1-1`; they do not validate those changes. The workflow push filter includes `rebuild/new-eden-topology-foundation`, `feature/unity-validation-scene-repair-1-0` and `integration/eternal-galaxy-unified-review`, but not the current planetary feature branch. Its pull-request filter targets `main`, not `integration`; no PR or workflow run exists for this branch. No new workflow run was started during this audit. Physical device installation, touch behavior, runtime performance, and thermal behavior remain unverified.
 
 ## Controls
 
