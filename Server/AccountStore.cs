@@ -237,6 +237,40 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (OrganizationSnapshot? Organization, string? Error) CreateOrganization(
+        Guid account, OrganizationDraft draft, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            var result = CorporateSystem.Create(data.Organizations, account, draft, now);
+            if (result.Organization is null)
+                return (null, result.Error);
+            Write(data);
+            return (CorporateSystem.Snapshot(result.Organization), null);
+        }
+    }
+
+    internal OrganizationSnapshot[] ListOrganizations(Guid account)
+    {
+        lock (gate)
+            return Read().Organizations
+                .Where(x => x.Members.Any(member => member.AccountId == account))
+                .OrderBy(x => x.CreatedAt)
+                .Select(CorporateSystem.Snapshot)
+                .ToArray();
+    }
+
+    internal OrganizationSnapshot? GetOrganization(Guid account, Guid organizationId)
+    {
+        lock (gate)
+        {
+            var organization = Read().Organizations.FirstOrDefault(x =>
+                x.Id == organizationId && x.Members.Any(member => member.AccountId == account));
+            return organization is null ? null : CorporateSystem.Snapshot(organization);
+        }
+    }
+
     internal (Character? Result, string? Error) Create(Guid account, CharacterDraft draft)
     {
         if (draft.Complexion is < 0 or > 2 || draft.Uniform is < 0 or > 2 || draft.Background is < 0 or > 2)
@@ -313,5 +347,6 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
         public EdenLogisticsState EdenLogistics { get; set; } = new();
+        public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }

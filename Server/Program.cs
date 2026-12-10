@@ -126,6 +126,32 @@ app.MapPost("/auth/logout", (HttpContext context, AccountStore store) =>
     store.Revoke(token!);
     return Results.NoContent();
 });
+app.MapGet("/organizations", (HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } account)
+        return Results.Unauthorized();
+    return Results.Ok(new { organizations = store.ListOrganizations(account) });
+});
+app.MapPost("/organizations", (OrganizationDraft draft, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } account)
+        return Results.Unauthorized();
+
+    var (organization, error) = store.CreateOrganization(account, draft, now);
+    if (organization is not null)
+        return Results.Created($"/organizations/{organization.Id}", new { organization });
+    return Results.Json(new { error },
+        statusCode: error == "organization-name-taken" ? 409 : 400);
+});
+app.MapGet("/organizations/{id:guid}", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } account)
+        return Results.Unauthorized();
+    var organization = store.GetOrganization(account, id);
+    return organization is null ? Results.NotFound() : Results.Ok(new { organization });
+});
+
 app.MapGet("/characters", (HttpContext context, AccountStore store) =>
     store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is { } owner
         ? Results.Ok(new { characters = store.List(owner) }) : Results.Unauthorized());
