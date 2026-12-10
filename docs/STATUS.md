@@ -505,3 +505,10 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 | Unity Play Mode / Android visual QA | NOT VERIFIED | Не подтверждены компиляция, визуальная корректность, производительность и поведение на устройстве. |
 
 Работа продолжается в feature/new-eden-mobile-controls-1-0 / Draft PR #46. Не переносить статусы в VERIFIED без фактической проверки.
+
+
+## New Eden flora refinement — 10 December 2026
+
+FL-ED-003: фильтр уклона переведён на нормализованный центральный градиент (порог 0.58); высота корней цветов берётся из SampleLandscapeSurface, совпадающей с треугольной интерполяцией видимого terrain mesh. Это исправление алгоритма посадки, не визуальная приёмка.
+
+**Статус:** IMPLEMENTED IN SOURCE / NOT VERIFIED IN UNITY. CI для HEAD `cfed783` завершился failure во всех четырёх проверенных workflow (topology, Windows Player, Android, economy). Jobs вернули null steps и отсутствующие logs_url; техническая причина не установлена. Unity compile/Play Mode и Android QA не подтверждены.
