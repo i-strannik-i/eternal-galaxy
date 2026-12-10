@@ -1,28 +1,41 @@
 using System;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
+        // The local game clock runs at 24 minutes per colony day. Climate is deliberately
+        // regional and lightweight: New Eden's arrival valley uses the approved temperate profile.
         private const double ColonyDaySeconds = 24 * 60;
         private const double WeatherPeriodSeconds = 180;
-        private static readonly DateTimeOffset ColonyEpoch = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        private enum ColonyWeather { Clear, Cloudy, Fog, Rain }
+        private const double ColonySeasonDays = 24;
+        private static readonly DateTimeOffset ColonyEpoch =
+            new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        private enum ColonySeason { Spring, Summer, Autumn, Winter }
+        private enum ColonyWeather { Clear, LightCloud, Overcast, Fog, Rain }
+
         private static readonly ColonyWeather[] Forecast =
         {
-            ColonyWeather.Clear, ColonyWeather.Cloudy, ColonyWeather.Rain, ColonyWeather.Cloudy,
-            ColonyWeather.Fog, ColonyWeather.Clear, ColonyWeather.Rain, ColonyWeather.Clear
+            ColonyWeather.Clear, ColonyWeather.LightCloud, ColonyWeather.Overcast,
+            ColonyWeather.Rain, ColonyWeather.LightCloud, ColonyWeather.Fog,
+            ColonyWeather.Clear, ColonyWeather.Rain
         };
+
         private float nextWeatherUpdate;
         private int colonyMinutes;
         private string colonyDayPhase;
+        private ColonySeason season;
         private ColonyWeather weather;
         private GameObject rain;
         private Mesh rainMesh;
         private Material rainMaterial;
         private float rainIntensity;
+        private float wetness;
+        private float windIntensity;
+        private float colonyTemperature;
+        private Vector2 windDirection = new Vector2(0.82f, 0.57f);
 
         private void UpdateColonyWeather()
         {
@@ -36,56 +49,95 @@ namespace EternalGalaxy
         {
             double cycle = elapsed / ColonyDaySeconds;
             float day = (float)(cycle - Math.Floor(cycle));
+            double gameDays = Math.Max(0.0, cycle);
+            int seasonDay = (int)Math.Floor(gameDays % (ColonySeasonDays * 4.0));
+            season = (ColonySeason)(seasonDay / (int)ColonySeasonDays);
+            float seasonProgress = (seasonDay % (int)ColonySeasonDays) / (float)ColonySeasonDays;
             colonyMinutes = Mathf.FloorToInt(day * 1440f);
+
             int step = (int)Math.Floor(elapsed / WeatherPeriodSeconds);
-            int index = ((step % Forecast.Length) + Forecast.Length) % Forecast.Length;
+            int index = ((step + (int)season * 2) % Forecast.Length + Forecast.Length) % Forecast.Length;
             ColonyWeather incoming = Forecast[index];
             ColonyWeather outgoing = Forecast[(index + Forecast.Length - 1) % Forecast.Length];
-            float blend = Mathf.SmoothStep(0f, 1f, (float)((elapsed - step * WeatherPeriodSeconds) / 22));
+            float blend = Mathf.SmoothStep(0f, 1f,
+                (float)((elapsed - Math.Floor(elapsed / WeatherPeriodSeconds) * WeatherPeriodSeconds) / 22.0));
             weather = blend < 0.5f ? outgoing : incoming;
+
             float cloud = Mathf.Lerp(CloudCover(outgoing), CloudCover(incoming), blend);
             float fog = Mathf.Lerp(FogDensity(outgoing), FogDensity(incoming), blend);
-            rainIntensity = Mathf.Lerp(outgoing == ColonyWeather.Rain ? 1f : 0f, incoming == ColonyWeather.Rain ? 1f : 0f, blend);
+            rainIntensity = Mathf.Lerp(outgoing == ColonyWeather.Rain ? 1f : 0f,
+                incoming == ColonyWeather.Rain ? 1f : 0f, blend);
+            windIntensity = Mathf.Lerp(WindStrength(outgoing), WindStrength(incoming), blend);
+            float windAngle = 0.23f + Mathf.Sin((float)elapsed * 0.00031f) * 0.58f
+                + Mathf.Sin((float)elapsed * 0.00011f + 1.7f) * 0.24f;
+            windDirection = new Vector2(Mathf.Cos(windAngle), Mathf.Sin(windAngle));
+
+            float[] seasonalMeans = { 12f, 22f, 11f, 2f };
+            float[] seasonalRanges = { 5f, 4f, 5f, 3f };
+            float seasonalWave = Mathf.Sin(seasonProgress * Mathf.PI);
+            colonyTemperature = seasonalMeans[(int)season]
+                + seasonalRanges[(int)season] * seasonalWave
+                - cloud * 2.2f - rainIntensity * 1.4f;
+
+            // Rain wets surfaces; they dry gradually after precipitation ends.
+            wetness = Mathf.MoveTowards(wetness, rainIntensity,
+                Time.unscaledDeltaTime * (rainIntensity > wetness ? 0.34f : 0.035f));
 
             float angle = (day - 0.25f) * 2f * Mathf.PI;
-            Vector3 direction = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle) * 0.82f, Mathf.Sin(angle) * 0.57f).normalized;
+            Vector3 direction = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle) * 0.82f,
+                Mathf.Sin(angle) * 0.57f).normalized;
             colonyDayPhase = DayPhase(direction.y, colonyMinutes);
             float light = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.23f, direction.y));
-            float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y)) * (1f - cloud * 0.75f);
+            float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y))
+                * (1f - cloud * 0.75f);
             float warmth = 1f - Mathf.InverseLerp(0f, 0.48f, Mathf.Abs(direction.y));
-            Color sunlight = Color.Lerp(new Color(1f, 0.93f, 0.83f), new Color(1f, 0.52f, 0.26f), warmth);
-            Color zenith = Color.Lerp(new Color(0.009f, 0.016f, 0.036f), new Color(0.27f, 0.45f, 0.65f), light);
-            Color horizon = Color.Lerp(new Color(0.031f, 0.049f, 0.092f), new Color(0.55f, 0.66f, 0.74f), light);
-            horizon = Color.Lerp(horizon, new Color(0.68f, 0.38f, 0.26f), warmth * light * (1f - cloud) * 0.66f);
-            horizon = Color.Lerp(horizon, new Color(0.40f, 0.47f, 0.54f) * Mathf.Lerp(0.26f, 1f, light), cloud * 0.62f);
-            Color ambient = Color.Lerp(new Color(0.16f, 0.21f, 0.32f), new Color(0.70f, 0.76f, 0.86f), light);
+            Color sunlight = Color.Lerp(new Color(1f, 0.93f, 0.83f),
+                new Color(1f, 0.52f, 0.26f), warmth);
+            Color zenith = Color.Lerp(new Color(0.009f, 0.016f, 0.036f),
+                new Color(0.27f, 0.45f, 0.65f), light);
+            Color horizon = Color.Lerp(new Color(0.031f, 0.049f, 0.092f),
+                new Color(0.55f, 0.66f, 0.74f), light);
+            horizon = Color.Lerp(horizon, new Color(0.68f, 0.38f, 0.26f),
+                warmth * light * (1f - cloud) * 0.66f);
+            horizon = Color.Lerp(horizon, new Color(0.40f, 0.47f, 0.54f)
+                * Mathf.Lerp(0.26f, 1f, light), cloud * 0.62f);
+            Color ambient = Color.Lerp(new Color(0.16f, 0.21f, 0.32f),
+                new Color(0.70f, 0.76f, 0.86f), light);
 
             colonySun.transform.rotation = Quaternion.LookRotation(-direction);
             colonySun.color = sunlight;
             colonySun.intensity = sun;
             SetColonyLighting(ambient, sunlight * sun, horizon, fog);
             Shader.SetGlobalVector("_ColonySunDirection", direction);
+            Shader.SetGlobalVector("_ColonyWind",
+                new Vector4(windDirection.x, windDirection.y, windIntensity, (float)elapsed));
+            Shader.SetGlobalFloat("_ColonyWetness", wetness);
+            Shader.SetGlobalFloat("_ColonySeason", (float)season);
+            Shader.SetGlobalFloat("_ColonyTemperature", colonyTemperature);
+
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);
             sky.SetVector("_SunDirection", direction);
             sky.SetColor("_SunTint", sunlight);
             SetSurfaceCelestialSky(cycle, day, cloud, fog);
-            sky.SetVector("_Weather", new Vector4(light, cloud, (float)(elapsed % 1400 / 1400),
-                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.04f, 0.035f, direction.y)) * (1f - cloud * 0.90f)));
+            sky.SetVector("_Weather", new Vector4(light, cloud,
+                (float)(elapsed % 1400 / 1400), sun));
         }
 
         private static void SetColonyLighting(Color ambient, Color sunlight, Color horizon, float fog)
         {
             Shader.SetGlobalColor("_ColonyAmbient", ambient);
             Shader.SetGlobalColor("_ColonySunlight", sunlight);
-            Shader.SetGlobalVector("_ColonyFog", new Vector4(horizon.r, horizon.g, horizon.b, fog));
+            Shader.SetGlobalVector("_ColonyFog",
+                new Vector4(horizon.r, horizon.g, horizon.b, fog));
         }
 
         private static float CloudCover(ColonyWeather state) => state switch
         {
             ColonyWeather.Rain => 0.96f,
             ColonyWeather.Fog => 0.77f,
-            ColonyWeather.Cloudy => 0.62f,
+            ColonyWeather.Overcast => 0.88f,
+            ColonyWeather.LightCloud => 0.42f,
             _ => 0.13f
         };
 
@@ -93,8 +145,18 @@ namespace EternalGalaxy
         {
             ColonyWeather.Fog => 0.047f,
             ColonyWeather.Rain => 0.025f,
-            ColonyWeather.Cloudy => 0.014f,
-            _ => 0.009f
+            ColonyWeather.Overcast => 0.018f,
+            ColonyWeather.LightCloud => 0.011f,
+            _ => 0.007f
+        };
+
+        private static float WindStrength(ColonyWeather state) => state switch
+        {
+            ColonyWeather.Rain => 0.82f,
+            ColonyWeather.Overcast => 0.55f,
+            ColonyWeather.LightCloud => 0.34f,
+            ColonyWeather.Fog => 0.16f,
+            _ => 0.22f
         };
 
         private static string DayPhase(float sunElevation, int localMinutes)
@@ -110,8 +172,17 @@ namespace EternalGalaxy
         {
             ColonyWeather.Rain => "дождь",
             ColonyWeather.Fog => "туман",
-            ColonyWeather.Cloudy => "облачно",
+            ColonyWeather.Overcast => "пасмурно",
+            ColonyWeather.LightCloud => "переменная облачность",
             _ => "ясно"
+        };
+
+        private string SeasonCaption() => season switch
+        {
+            ColonySeason.Spring => "весна",
+            ColonySeason.Summer => "лето",
+            ColonySeason.Autumn => "осень",
+            _ => "зима"
         };
 
         private void DrawRain()
@@ -139,7 +210,8 @@ namespace EternalGalaxy
             for (int i = 0; i < count; i++)
             {
                 int first = i * 2;
-                var drop = new Vector3((float)random.NextDouble() * 36f - 18f, (float)random.NextDouble() * 16f,
+                var drop = new Vector3((float)random.NextDouble() * 36f - 18f,
+                    (float)random.NextDouble() * 16f,
                     (float)random.NextDouble() * 36f - 18f);
                 points[first] = drop;
                 points[first + 1] = drop;
@@ -147,7 +219,7 @@ namespace EternalGalaxy
                 indices[first] = first;
                 indices[first + 1] = first + 1;
             }
-            rainMesh = new Mesh { name = "Shelter valley rain" };
+            rainMesh = new Mesh { name = "New Eden valley rain" };
             rainMesh.vertices = points;
             rainMesh.uv = sides;
             rainMesh.SetIndices(indices, MeshTopology.Lines, 0);
