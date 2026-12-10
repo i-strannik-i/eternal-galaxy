@@ -17,6 +17,8 @@ namespace EternalGalaxy
             galacticMap = Resources.Load<Texture2D>("Colony/GalacticSky");
             selenaMap = Resources.Load<Texture2D>("Colony/SelenaSurface");
             granMap = Resources.Load<Texture2D>("Colony/GranSurface");
+            Texture2D cloudMap = Resources.Load<Texture2D>("Colony/EdenClouds");
+            sky.SetTexture("_CloudMap", cloudMap);
             sky.SetTexture("_GalacticMap", galacticMap);
             sky.SetTexture("_SelenaMap", selenaMap);
             sky.SetTexture("_GranMap", granMap);

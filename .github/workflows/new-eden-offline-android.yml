@@ -6,9 +6,12 @@ on:
       - rebuild/new-eden-topology-foundation
       - feature/unity-validation-scene-repair-1-0
       - integration/eternal-galaxy-unified-review
+      - feature/new-eden-world-android-integration-1-0
+      - feature/new-eden-mobile-controls-1-0
   pull_request:
     branches:
       - main
+      - integration/eternal-galaxy-unified-review
   workflow_dispatch:
 
 permissions:
@@ -70,10 +73,13 @@ jobs:
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)
           test -x "$aapt"
           manifest=$("$aapt" dump badging Build/NewEden-Offline-Android.apk)
-          grep -E "^package: name='com\.eternalgalaxy\.neweden\.offline'.*versionName='0\.1\.0'" <<< "$manifest"
+          grep -E "^package: name='com\.eternalgalaxy\.neweden\.offline'.*versionName='0\.1-АЛЬФА-1\.002'" <<< "$manifest"
           grep -Fx "native-code: 'arm64-v8a'" <<< "$(sed 's/[[:space:]]*$//' <<< "$manifest")"
 
+      # PR/push runs build and validate the APK but do not publish a downloadable artifact.
+      # Artifact upload is reserved for an intentional manual workflow_dispatch after review.
       - name: Upload APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: NewEden-Offline-Android-APK

@@ -119,18 +119,19 @@ namespace EternalGalaxy
             }
 
             Mesh ground = new Mesh { name = "New Eden terrain", vertices = points, colors = colors, triangles = indices };
-            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f);
+            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f, seasonalSurface: 1f);
             terrain.gameObject.AddComponent<MeshCollider>().sharedMesh = ground;
             terrain.shadowCastingMode = ShadowCastingMode.Off;
 
             BuildGroundCover(outpost);
             BuildGranite(outpost);
             BuildShrubLayer(outpost);
+            BuildSilverleaf(outpost);
             var rng = new System.Random(43);
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < 60; i++)
             {
-                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 59);
-                float z = rng.Next(-18, 81);
+                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 66);
+                float z = rng.Next(-34, 96);
                 if (x < -13 && z > 10 && z < 29)
                     continue;
                 float height = rng.Next(34, 69) * 0.1f;
@@ -141,7 +142,8 @@ namespace EternalGalaxy
         }
 
         private MeshRenderer AddLandscapeMesh(Transform parent, Mesh mesh, Color tint,
-            Texture2D texture = null, float tiling = 0, float gloss = 0.04f)
+            Texture2D texture = null, float tiling = 0, float gloss = 0.04f,
+            float windWeight = 0f, float seasonalSurface = 0f)
         {
             if (!mesh.HasVertexAttribute(VertexAttribute.Normal))
                 mesh.RecalculateNormals();
@@ -151,6 +153,11 @@ namespace EternalGalaxy
             item.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = item.AddComponent<MeshRenderer>();
             ApplySurface(renderer, tint, texture, tiling, gloss, vertexTint: mesh.HasVertexAttribute(VertexAttribute.Color));
+            var properties = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(properties);
+            properties.SetFloat("_WindWeight", windWeight);
+            properties.SetFloat("_SeasonWeight", seasonalSurface);
+            renderer.SetPropertyBlock(properties);
             return renderer;
         }
 
@@ -202,13 +209,13 @@ namespace EternalGalaxy
                 normals.Add(Vector3.up);
             mesh.SetNormals(normals);
             mesh.SetTriangles(indices, 0);
-            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white, windWeight: 0.92f);
             grass.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private void BuildShrubLayer(Transform parent)
         {
-            const int clusters = 240;
+            const int clusters = 360;
             var vertices = new List<Vector3>(clusters * 3 * 6);
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>(clusters * 3 * 8 * 3);
@@ -268,7 +275,92 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, windWeight: 0.48f);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
+        // FL-ED-001 "Серебролист": a cool-toned, low-growing shrub of forest edges and foothills.
+        // Kept separate from the generic native shrub layer so its habitat and silhouette remain legible.
+        private void BuildSilverleaf(Transform parent)
+        {
+            const int candidates = 132;
+            var vertices = new List<Vector3>(candidates * 4 * 6);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(candidates * 4 * 24);
+            var rng = new System.Random(41001);
+            Color deep = new Color32(65, 83, 82, 255);
+            Color silver = new Color32(139, 158, 151, 255);
+            Color pale = new Color32(180, 188, 169, 255);
+
+            for (int site = 0; site < candidates; site++)
+            {
+                float x = rng.Next(-540, 541) * 0.1f;
+                float z = rng.Next(-690, 1061) * 0.1f;
+                float foothillEdge = Mathf.Max(Mathf.Abs(x) - 25f,
+                    Mathf.Max(z - 31f, -z - 22f));
+
+                // Restrict the species to the transition from valley floor to rolling foothills.
+                if (foothillEdge < 5.5f || foothillEdge > 38f)
+                    continue;
+                if (Mathf.Abs(x) < 13f && z > -18f && z < 31f)
+                    continue;
+                if (x > 28f && DistanceFromRiverBank(x, z) < 8f)
+                    continue;
+
+                const float sample = 1f;
+                float dx = (GroundHeight(x + sample, z) - GroundHeight(x - sample, z)) / (2f * sample);
+                float dz = (GroundHeight(x, z + sample) - GroundHeight(x, z - sample)) / (2f * sample);
+                float slope = Mathf.Sqrt(dx * dx + dz * dz);
+                if (slope > 0.66f)
+                    continue;
+
+                float habitatNoise = Mathf.PerlinNoise(x * 0.041f + 14.2f, z * 0.039f + 61.8f);
+                if (habitatNoise < 0.37f)
+                    continue;
+
+                int lobes = 3 + rng.Next(3);
+                float spread = rng.Next(42, 76) * 0.01f;
+                for (int lobe = 0; lobe < lobes; lobe++)
+                {
+                    float angle = rng.Next(360) * Mathf.Deg2Rad;
+                    float offset = spread * rng.Next(18, 55) * 0.01f;
+                    float lx = x + Mathf.Cos(angle) * offset;
+                    float lz = z + Mathf.Sin(angle) * offset * 0.82f;
+                    Vector3 ground = new Vector3(lx, SampleLandscapeSurface(lx, lz) - 0.018f, lz);
+                    float radius = rng.Next(20, 39) * 0.01f;
+                    float height = rng.Next(19, 34) * 0.01f;
+                    int first = vertices.Count;
+
+                    // Faceted six-point leaf mound: broad at the base, softly peaked and slightly irregular.
+                    vertices.Add(ground + Vector3.up * height);
+                    vertices.Add(ground + Vector3.right * radius);
+                    vertices.Add(ground - Vector3.right * radius * 0.88f);
+                    vertices.Add(ground + Vector3.forward * radius * 0.82f);
+                    vertices.Add(ground - Vector3.forward * radius * 0.76f);
+                    vertices.Add(ground + Vector3.up * (height * 0.18f));
+                    Color crown = Color.Lerp(silver, pale, rng.Next(100) * 0.01f);
+                    colors.Add(crown);
+                    colors.Add(deep);
+                    colors.Add(Color.Lerp(deep, silver, 0.42f));
+                    colors.Add(silver);
+                    colors.Add(deep);
+                    colors.Add(Color.Lerp(silver, pale, 0.42f));
+
+                    int[] faces = {
+                        0, 1, 3, 0, 3, 2, 0, 2, 4, 0, 4, 1,
+                        1, 5, 3, 3, 5, 2, 2, 5, 4, 4, 5, 1
+                    };
+                    for (int face = 0; face < faces.Length; face++)
+                        triangles.Add(first + faces[face]);
+                }
+            }
+
+            var mesh = new Mesh { name = "FL-ED-001 Silverleaf foothill shrubs" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, windWeight: 0.36f, seasonalSurface: 0.12f);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
         }
@@ -363,7 +455,7 @@ namespace EternalGalaxy
             mesh.SetVertices(points);
             mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
-            AddLandscapeMesh(tree, mesh, Color.white);
+            AddLandscapeMesh(tree, mesh, Color.white, windWeight: 0.42f);
         }
 
         private void AddBroadleafCrown(Transform tree, float height, float turn)
@@ -410,7 +502,7 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(tree, mesh, Color.white);
+            MeshRenderer renderer = AddLandscapeMesh(tree, mesh, Color.white, windWeight: 0.42f);
             renderer.shadowCastingMode = ShadowCastingMode.On;
         }
 

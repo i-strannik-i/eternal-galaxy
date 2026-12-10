@@ -13,6 +13,8 @@ Shader "EternalGalaxy/NewEdenRiver"
 
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
             half3 _ColonySunDirection;
+            float4 _ColonyWind;
+            half _ColonyWetness;
 
             struct Varyings
             {
@@ -32,14 +34,17 @@ Shader "EternalGalaxy/NewEdenRiver"
 
             half4 frag(Varyings input) : SV_Target
             {
-                float drift = input.world.z + _Time.y * 1.15;
+                float drift = input.world.z + _Time.y * (1.15 + _ColonyWind.z * 0.9)
+                    + input.world.x * _ColonyWind.x * 0.16;
                 half longWave = sin(drift * 2.25 + sin(input.world.x * 1.75) * 1.15);
                 half crossWave = sin(input.world.x * 3.65 - drift * 1.05);
                 half detailWave = sin(drift * 5.2 + input.world.x * 2.3);
                 half3 normal = normalize(half3(
-                    crossWave * 0.064 + detailWave * 0.018,
+                    crossWave * 0.064 + detailWave * 0.018
+                        + sin(input.world.x * 9.1 + drift * 7.7) * _ColonyWetness * 0.024,
                     1,
-                    longWave * 0.052 + detailWave * 0.014));
+                    longWave * 0.052 + detailWave * 0.014
+                        + cos(input.world.z * 8.3 - drift * 6.4) * _ColonyWetness * 0.021));
 
                 float3 toCamera = _WorldSpaceCameraPos.xyz - input.world;
                 half3 view = normalize(toCamera);
@@ -67,8 +72,10 @@ Shader "EternalGalaxy/NewEdenRiver"
                 half3 halfVector = normalize(_ColonySunDirection + view);
                 half broadGlint = pow(saturate(dot(normal, halfVector)), 28) * saturate(_ColonySunDirection.y);
                 half sharpGlint = pow(saturate(dot(normal, halfVector)), 76) * saturate(_ColonySunDirection.y);
+                half rainGlint = pow(saturate(dot(normal, halfVector)), 112)
+                    * _ColonyWetness * 0.24h;
                 half3 lit = lerp(albedo * daylight, reflectedSky, fresnel * 0.68)
-                    + _ColonySunlight.rgb * (broadGlint * 0.20 + sharpGlint * 0.16);
+                    + _ColonySunlight.rgb * (broadGlint * 0.20 + sharpGlint * 0.16 + rainGlint);
 
                 float distanceToCamera = length(toCamera);
                 half fog = 1 - exp(-max(0, distanceToCamera - 12) * _ColonyFog.a);
