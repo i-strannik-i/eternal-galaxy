@@ -10,6 +10,7 @@ namespace EternalGalaxy
         private const float TerrainStride = 2.45f;
         private const int TerrainRows = 107;
         private Material riverMaterial;
+        private MeshRenderer meadowFlowers;
 
         private static float RiverCenter(float z) => 41f + 4f * Mathf.Sin(z * 0.045f) + Mathf.Sin(z * 0.094f + 1f);
         private static float RiverHalfWidth(float z) => 3.8f + 0.45f * Mathf.Sin(z * 0.071f + 0.8f);
@@ -41,7 +42,7 @@ namespace EternalGalaxy
             BuildRiverMargins(outpost);
             BuildRiverReeds(outpost);
             BuildRiverStones(outpost);
-            BuildMeadowFlowers(outpost);
+            meadowFlowers = BuildMeadowFlowers(outpost);
             BuildRockMoss(outpost);
         }
 
@@ -300,7 +301,7 @@ namespace EternalGalaxy
         }
 
         // FL-ED-003 "Медовый колос": seasonal meadow flowers and pollinator forage.
-        private void BuildMeadowFlowers(Transform parent)
+        private MeshRenderer BuildMeadowFlowers(Transform parent)
         {
             const int clusters = 150;
             var vertices = new List<Vector3>(clusters * 30);
@@ -373,7 +374,7 @@ namespace EternalGalaxy
                 normals.Add(Vector3.up);
             mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
-            AddTerrainDetail(parent, mesh, windWeight: 0.92f);
+            return AddTerrainDetail(parent, mesh, windWeight: 0.92f);
         }
 
         // FL-ED-006 "Голубой мох": small damp patches on exposed stone and cool ground.
