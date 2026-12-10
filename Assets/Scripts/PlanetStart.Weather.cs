@@ -207,7 +207,7 @@ namespace EternalGalaxy
                 if (rainAudio != null)
                     rainAudio.volume = 0f;
                 if (rainSplashes != null && rainSplashes.isPlaying)
-                    rainSplashes.Stop();
+                    rainSplashes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 return;
             }
             Vector3 position = view.transform.position;
@@ -215,12 +215,23 @@ namespace EternalGalaxy
             rainMaterial.SetFloat("_RainStrength", rainIntensity);
             if (rainSplashes != null)
             {
-                rainSplashes.transform.position = new Vector3(position.x,
-                    SampleLandscapeSurface(position.x, position.z) + 0.045f, position.z);
-                var emission = rainSplashes.emission;
-                emission.rateOverTime = new ParticleSystem.MinMaxCurve(115f * rainIntensity);
+                // Emit each impact at the sampled local ground height. A flat box emitter
+                // floats above hills and sinks below depressions in this sculpted valley.
                 if (!rainSplashes.isPlaying)
                     rainSplashes.Play();
+                int splashCount = Mathf.CeilToInt(115f * rainIntensity * Time.deltaTime);
+                for (int i = 0; i < splashCount; i++)
+                {
+                    Vector2 offset = UnityEngine.Random.insideUnitCircle * 14f;
+                    float x = position.x + offset.x;
+                    float z = position.z + offset.y;
+                    var impact = new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(x, SampleLandscapeSurface(x, z) + 0.035f, z),
+                        startColor = new Color(0.72f, 0.84f, 0.91f, 0.52f)
+                    };
+                    rainSplashes.Emit(impact, 1);
+                }
             }
             if (rainAudio != null)
                 rainAudio.volume = 0.16f * rainIntensity;
@@ -281,8 +292,7 @@ namespace EternalGalaxy
             var emission = rainSplashes.emission;
             emission.rateOverTime = 0f;
             var shape = rainSplashes.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(34f, 0.035f, 34f);
+            shape.enabled = false; // Positions are sampled against the actual valley surface.
 
             var velocity = rainSplashes.velocityOverLifetime;
             velocity.enabled = true;
