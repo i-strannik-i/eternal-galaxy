@@ -41,6 +41,8 @@ namespace EternalGalaxy
             BuildRiverMargins(outpost);
             BuildRiverReeds(outpost);
             BuildRiverStones(outpost);
+            BuildMeadowFlowers(outpost);
+            BuildRockMoss(outpost);
         }
 
         private void BuildDistantRidge(Transform parent, int layer, float depth, float heightScale,
@@ -295,6 +297,138 @@ namespace EternalGalaxy
             mesh.SetNormals(normals);
             mesh.SetTriangles(triangles, 0);
             AddTerrainDetail(parent, mesh, windWeight: 0.78f);
+        }
+
+        // FL-ED-003 "Медовый колос": seasonal meadow flowers and pollinator forage.
+        private void BuildMeadowFlowers(Transform parent)
+        {
+            const int clusters = 150;
+            var vertices = new List<Vector3>(clusters * 30);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(clusters * 60);
+            var random = new System.Random(30017);
+            Color stem = new Color32(68, 91, 48, 255);
+            Color[] petals =
+            {
+                new Color32(227, 205, 137, 255),
+                new Color32(226, 225, 197, 255),
+                new Color32(177, 166, 207, 255),
+                new Color32(206, 177, 119, 255)
+            };
+            Color center = new Color32(106, 91, 49, 255);
+
+            for (int cluster = 0; cluster < clusters; cluster++)
+            {
+                float x = random.Next(-440, 441) * 0.1f;
+                float z = random.Next(-650, 1051) * 0.1f;
+                if (Mathf.Abs(x) < 7f || (z > 7f && z < 30f && x > -25f && x < 12f)
+                    || (x > 28f && DistanceFromRiverBank(x, z) < 7f))
+                    continue;
+                if (Mathf.PerlinNoise(x * 0.047f + 27f, z * 0.047f + 13f) < 0.43f)
+                    continue;
+
+                int stems = 2 + random.Next(3);
+                for (int flower = 0; flower < stems; flower++)
+                {
+                    float fx = x + random.Next(-12, 13) * 0.045f;
+                    float fz = z + random.Next(-12, 13) * 0.045f;
+                    float ground = GroundHeight(fx, fz);
+                    float height = random.Next(12, 29) * 0.01f;
+                    float width = random.Next(2, 5) * 0.01f;
+                    Vector3 root = new Vector3(fx, ground - 0.018f, fz);
+                    int stemStart = vertices.Count;
+                    vertices.Add(root + Vector3.left * width);
+                    vertices.Add(root + Vector3.right * width);
+                    vertices.Add(root + Vector3.up * height);
+                    colors.Add(stem);
+                    colors.Add(stem);
+                    colors.Add(Color.Lerp(stem, petals[0], 0.18f));
+                    AddDoubleSidedTriangle(triangles, stemStart, stemStart + 1, stemStart + 2);
+
+                    Vector3 head = root + Vector3.up * (height + 0.018f);
+                    Color petal = petals[random.Next(petals.Length)];
+                    for (int petalIndex = 0; petalIndex < 5; petalIndex++)
+                    {
+                        float angle = petalIndex * Mathf.PI * 2f / 5f + (float)random.NextDouble();
+                        Vector3 inner = head + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.018f;
+                        Vector3 outer = head + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.075f;
+                        outer.y += 0.012f;
+                        int first = vertices.Count;
+                        vertices.Add(head);
+                        vertices.Add(inner);
+                        vertices.Add(outer);
+                        colors.Add(center);
+                        colors.Add(petal);
+                        colors.Add(Color.Lerp(petal, Color.white, 0.22f));
+                        AddDoubleSidedTriangle(triangles, first, first + 2, first + 1);
+                    }
+                }
+            }
+
+            var mesh = new Mesh { name = "FL-ED-003 Honey-spike meadow flowers" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            AddTerrainDetail(parent, mesh, windWeight: 0.92f);
+        }
+
+        // FL-ED-006 "Голубой мох": small damp patches on exposed stone and cool ground.
+        private void BuildRockMoss(Transform parent)
+        {
+            Vector2[] sites =
+            {
+                new Vector2(-5.3f, -10.8f), new Vector2(5.2f, -9.1f), new Vector2(4.0f, -3.2f),
+                new Vector2(-5.3f, 9.2f), new Vector2(15.7f, 9.5f), new Vector2(-15.2f, 18.3f),
+                new Vector2(-24.4f, 25.9f), new Vector2(13.4f, 21.3f), new Vector2(5.8f, 26.4f),
+                new Vector2(-10f, 34f), new Vector2(20.3f, 28.7f), new Vector2(24.4f, 0.4f)
+            };
+            var vertices = new List<Vector3>(sites.Length * 24);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(sites.Length * 36);
+            var random = new System.Random(66006);
+            Color moss = new Color32(89, 133, 119, 255);
+            Color pale = new Color32(132, 160, 137, 255);
+
+            foreach (Vector2 site in sites)
+            for (int patch = 0; patch < 3; patch++)
+            {
+                float x = site.x + random.Next(-24, 25) * 0.1f;
+                float z = site.y + random.Next(-18, 19) * 0.1f;
+                float radius = random.Next(12, 27) * 0.01f;
+                Vector3 center = new Vector3(x, GroundHeight(x, z) + 0.018f, z);
+                int first = vertices.Count;
+                vertices.Add(center);
+                colors.Add(Color.Lerp(moss, pale, (float)random.NextDouble()));
+                const int segments = 6;
+                for (int i = 0; i < segments; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / segments;
+                    float scale = radius * (0.72f + (float)random.NextDouble() * 0.55f);
+                    float px = x + Mathf.Cos(angle) * scale;
+                    float pz = z + Mathf.Sin(angle) * scale * 0.72f;
+                    vertices.Add(new Vector3(px, GroundHeight(px, pz) + 0.02f, pz));
+                    colors.Add(Color.Lerp(moss, pale, (float)random.NextDouble()));
+                    int current = first + 1 + i;
+                    int next = first + 1 + (i + 1) % segments;
+                    AddDoubleSidedTriangle(triangles, first, current, next);
+                }
+            }
+
+            var mesh = new Mesh { name = "FL-ED-006 Blue moss on damp stone" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            AddTerrainDetail(parent, mesh);
+        }
+
+        private static void AddDoubleSidedTriangle(List<int> triangles, int a, int b, int c)
+        {
+            triangles.Add(a);
+            triangles.Add(b);
+            triangles.Add(c);
+            triangles.Add(c);
+            triangles.Add(b);
+            triangles.Add(a);
         }
 
         private static float SampleLandscapeSurface(float x, float z)
