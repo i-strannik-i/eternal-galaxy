@@ -84,10 +84,10 @@ PR #36 остаётся Draft. `main` не изменялся.
 
 ### Текущая вершина и PR #45
 
-- `integration/eternal-galaxy-unified-review`: `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`.
+- `integration/eternal-galaxy-unified-review`: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`.
 - `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`, не изменён.
 - Сравнение integration → main: 559 commits ahead, 0 behind.
-- PR #45 **MERGED** в integration; merge commit `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`. Изменены только `.github/workflows/new-eden-offline-android.yml`, `.github/workflows/unity-validation-windows.yml` и `Assets/Editor/World/NewEdenAndroidBuild.cs`. Offline Android build теперь проверяет наличие и включает сначала `ArrivalTitle`, затем `PlanetStart`. PR-run на head `f49f750767e22140ffde237c09a9ae9023b2add2`: topology, economy, Unity Windows Player и Android APK — SUCCESS.
+- PR #45 **MERGED** в integration; merge commit `ff07d1163e730aed5fa6a1865742b7ffec0f8877`. Изменены только `.github/workflows/new-eden-offline-android.yml`, `.github/workflows/unity-validation-windows.yml` и `Assets/Editor/World/NewEdenAndroidBuild.cs`. Offline Android build теперь проверяет наличие и включает сначала `ArrivalTitle`, затем `PlanetStart`. PR-run на head `f49f750767e22140ffde237c09a9ae9023b2add2`: topology, economy, Unity Windows Player и Android APK — SUCCESS.
 - После merge GitHub автоматически запустил push workflows на merge SHA: topology run `48714652567`, Android run `48714652451`, Windows Unity run `48714652560`. Все завершились FAILURE примерно за 3 секунды; jobs вернули `steps=null`, логи недоступны. Combined status на merge SHA пуст. Причина неизвестна; это не доказывает ошибку исходников и не подтверждает успешную проверку текущего HEAD. GitHub Actions вручную не запускались.
 
 ### PR #46 — блокирован, не принимать
@@ -120,9 +120,9 @@ PR #36 остаётся Draft. `main` не изменялся.
 
 ### Результат очистки PR — 11 декабря 2026
 
-- #45 — merged в integration, SHA `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`.
+- #45 — merged в integration, SHA `ff07d1163e730aed5fa6a1865742b7ffec0f8877`.
 - Закрыты как устаревшие/дублирующие: #1, #2, #16, #18–35 и #37. Содержимое их commit heads либо уже находится в истории текущей integration, либо выборочно перенесено через #38/#39/#40; повторный merge не выполнялся. Для #29/#37 исходный код логистики уже выборочно заменён PR #40; для #30/#33 документы — PR #39; для #34 stage gating — PR #38.
 - Открыты только #14, #15, #36 и #46. #14/#15 сохраняют уникальные патчи для отдельного ревью. #36 остаётся Draft → main. #46 остаётся Draft, stale base и четыре неуспешных PR workflow.
-- Текущий HEAD после обновления аудиторской документации: `cd7ae7519893cbee4cd5d9e557b1f278e43dac63`; compare integration → main: 562 ahead / 0 behind.
-- Рабочая ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 4 behind integration. Изменения не переносились.
+- Текущий HEAD после обновления аудиторской документации: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`; compare integration → main: 565 ahead / 0 behind.
+- Рабочая ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 7 behind integration. Изменения не переносились.
 
