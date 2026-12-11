@@ -189,7 +189,7 @@
 
 | PR | Состояние на 11 декабря | Решение аудита |
 | --- | --- | --- |
-| #45 New Eden World Integration & Android Build 1.0 | CLOSED / MERGED; merge SHA `ff07d1163e730aed5fa6a1865742b7ffec0f8877` | Принят в integration. PR CI на точном head прошёл четыре workflow; автоматические push runs на merge SHA завершились failure примерно за 3 секунды без шагов/логов, поэтому CI merge SHA не подтверждён. |
+| #45 New Eden World Integration & Android Build 1.0 | CLOSED / MERGED; merge SHA `61d5e9a4f5f114cb9311d25dd1fef528cc48a579` | Принят в integration. PR CI на точном head прошёл четыре workflow; автоматические push runs на merge SHA завершились failure примерно за 3 секунды без шагов/логов, поэтому CI merge SHA не подтверждён. |
 | #46 New Eden Mobile Controls & Alpha Build 1.0 | OPEN / Draft; head `f3361a3347f50a28923033045b87fbbe297f54ae` | Не сливать. Включает изменения #45 и 18 дополнительных файловых путей/групп изменений; четыре PR workflows завершились failure без доступных шагов. После merge #45 отстаёт от base на один коммит и GitHub сообщает `mergeable=false`. |
 | #29 и #37 Physical Logistics | OPEN; один и тот же head `5ed2fbd21d10f5bc0b0b64fadb8c31cee5f41924` | Дубликаты старого исходного PR. #40 уже выборочно перенёс серверную реализацию; старый Unity settlement identity файл намеренно отложен. Не сливать повторно. |
 | #30 Corporate System docs | OPEN, старая ветка | Документ выборочно перенесён через #39; повторное слияние не требуется. |
@@ -229,4 +229,7 @@
 
 Закрытие старых PR не удаляет их ветки и не означает merge в `main`. Исторические изменения доступны в Git. Все решения о merge в рамках очистки ограничены текущей integration; `main` остался на `c688fccb56e6476d94784d0bd896ff5b001ebf0f`.
 
-Текущая integration: `ff07d1163e730aed5fa6a1865742b7ffec0f8877` (565 ahead / 0 behind относительно main). Планетарная ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 7 behind; не трогалась.
+Снимок исходников до финальных документационных обновлений: `ff07d1163e730aed5fa6a1865742b7ffec0f8877` (565 ahead / 0 behind относительно main). Последующие коммиты этого аудита меняют только STATUS и аудиторские документы. Планетарная ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 7 behind; не трогалась.
+
+
+Примечание к точке фиксации аудита: после обновления трёх документов текущий HEAD был `7784c1c4289d39e8f11822de6288a59335e96ad8` (568 ahead / 0 behind относительно main). Следующий и последний коммит этого прохода обновляет только STATUS; кодовые исходники, сцены и ресурсы не меняются.
