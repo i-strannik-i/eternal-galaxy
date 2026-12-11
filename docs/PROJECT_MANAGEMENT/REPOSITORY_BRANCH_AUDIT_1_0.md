@@ -199,7 +199,7 @@
 | #28 | OPEN, прежняя integration → main | Head уже предок текущей integration. Текущий интеграционный кандидат — #36; #28 не переносить в main. |
 | #35 и #1/#2/#16/#18–27 | OPEN, исторические stacked PR | Сравнение показывает, что их commit heads уже находятся позади текущей integration; новых commit-вершин для повторного merge нет. |
 | #14 / #15 | CLOSED, NOT MERGED | Содержательный аудит завершён 11.12.2026. #14 закрыт из-за неподтверждённой геометрии атласа/координат и устаревшей базы; #15 — из-за дублирования канонических документов и конфликта климатических требований. Комментарии оставлены, ветки сохранены. |
-| #36 | OPEN / Draft | 581 commits, 306 файлов, +123,868 / −839; 578 ahead / 0 behind на head `6ef006e`. GitHub `mergeable=true`, но `unstable`; 4 workflow failures до назначения runner, review нет. Не сливать без содержательных CI-проверок и отдельного разрешения. |
+| #36 | OPEN / Draft | 581 commits, 306 файлов, +123,868 / −839; 581 ahead / 0 behind на head `6ef006e`. GitHub `mergeable=true`, но `unstable`; 4 workflow failures до назначения runner, review нет. Не сливать без содержательных CI-проверок и отдельного разрешения. |
 
 ### Политика очистки
 
@@ -247,19 +247,19 @@
 - Integration HEAD: `6f2cd0096efc7794656a530316e92ea9b1b17d7d`; сравнение с `main`: 578 ahead / 0 behind. `main` остаётся `c688fccb56e6476d94784d0bd896ff5b001ebf0f`.
 - PR inventory: 46 всего; 20 merged, 24 closed unmerged, 2 open (#36 и #46). Ветки: 53; ветки #14/#15 не удалялись.
 - PR #36 открыт Draft → main, его head совпадает с текущей integration HEAD; merge не выполнялся.
-- PR #46 открыт Draft → integration, head `f3361a3347f50a28923033045b87fbbe297f54ae`; compare 93 ahead / 17 behind, 21 файл, GitHub `mergeable=false`. Блокировка сохраняется.
-- `feature/new-eden-planetary-world-1-1`: 21 ahead / 17 behind, 11 файлов; не ребейзилась и не сливалась.
+- PR #46 открыт Draft → integration, head `f3361a3347f50a28923033045b87fbbe297f54ae`; compare 93 ahead / 20 behind, 21 файл, GitHub `mergeable=false`. Блокировка сохраняется.
+- `feature/new-eden-planetary-world-1-1`: 21 ahead / 20 behind, 11 файлов; не ребейзилась и не сливалась.
 - Изменения в этом проходе — только три аудиторских/статусных документа. GitHub Actions вручную не запускались.
 ## Финальная проверка PR #36 и #46 — 11 декабря 2026
 
 ### Текущий снимок на момент проверки
-- Integration HEAD до этого документационного коммита: `fed55a0b44fa541452887c51de8fc379dfae1afe`; `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`; compare: 579 ahead / 0 behind.
+- Integration HEAD до этого документационного коммита: `fed55a0b44fa541452887c51de8fc379dfae1afe`; `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`; compare: 582 ahead / 0 behind.
 - PR inventory: 46 всего; 20 merged / 24 closed unmerged / 2 open (#36 и #46); 53 ветки.
 - #14/#15 закрыты без merge после содержательного аудита; их ветки сохранены.
 
 ### PR #36
 - OPEN / Draft → `main`; head совпадает с integration на контрольном SHA `6ef006ee273644fb6b1d11a30c5d3c085b32b2b8`, далее автоматически следует integration.
-- 581 commits, 306 changed files, +123,868 / −839; 578 ahead / 0 behind на контрольном head.
+- 581 commits, 306 changed files, +123,868 / −839; 581 ahead / 0 behind на контрольном head.
 - GitHub `mergeable=true`, `mergeable_state=unstable`; review submissions и inline review threads отсутствуют.
 - Все четыре workflow failed до запуска runner. Пять jobs имеют `runner_id=0`, пустой `runner_name`, `runner_group_id=0`, `steps=[]`; завершение за 1–2 секунды. Job logs вернули 404 BlobNotFound. Это общий pre-runner failure, а не содержательный результат тестирования.
 - Решение: оставить Draft, не переводить в Ready и не сливать до восстановления CI и содержательных проверок; требуется отдельное явное разрешение владельца.
@@ -275,3 +275,16 @@
 - `main` не менялся; PR #36 не слит; PR #46 не обновлялся.
 - Код, сцены, ресурсы и workflow не менялись. Изменялись только аудиторские документы и комментарии PR.
 - Планетарная ветка `feature/new-eden-planetary-world-1-1` не тронута; на контрольном снимке `7373f8a` была 21 ahead / 17 behind.
+## Контрольная сверка ref-ов — 11 декабря 2026
+
+Точные значения GitHub Compare API на контрольном HEAD `12e77b96ec4e7ecee2c7333ac2f986c46c75ebfd` (до следующего документационного коммита):
+- integration → main: 584 ahead / 0 behind;
+- PR #46 head `f3361a3347f50a28923033045b87fbbe297f54ae` относительно integration: 93 ahead / 26 behind, 21 файл;
+- `feature/new-eden-planetary-world-1-1` относительно integration: 21 ahead / 26 behind, 11 файлов.
+
+Предыдущие контрольные снимки:
+- `6f2cd0096efc7794656a530316e92ea9b1b17d7d`: integration 578/0; PR #46 93/20; planetary feature 21/20.
+- `6ef006ee273644fb6b1d11a30c5d3c085b32b2b8`: integration 581/0; PR #46 93/23; planetary feature 21/23.
+- `fed55a0b44fa541452887c51de8fc379dfae1afe`: integration 582/0; PR #46 93/24.
+
+Разница в behind count отражает продвижение integration только документальными коммитами. Ни PR #46, ни planetary feature branch не обновлялись. `main` не менялся.
