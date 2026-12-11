@@ -3,6 +3,7 @@
 ## Global Macro Relief Preview 0.1 — IMPLEMENTATION ADDED / UNITY VERIFICATION PENDING
 
 - Изолированная ветка: `feature/new-eden-global-macro-relief-preview-0-1`, создана от integration `11f31edb706f27e01f460fdd9008d75b41007b4d`.
+- Коммит реализации: `40b0332fbefb75ce25b73e395d1517b577dec2fc`.
 - Добавлена отдельная сцена `Assets/Scenes/NewEdenPlanetMacroReliefPreview.unity` с компонентом `NewEdenPlanetMacroTerrainPreview`, орбитальной камерой и направленным светом.
 - Сцена использует только импортируемый DEM/гидрологический ресурс 1°; кандидатные маски 0.5° не подключаются и не объединяются.
 - Unity compilation, импорт ScriptableObject, открытие сцены и Play Mode ещё не запускались. Не считать preview VERIFIED до локальной проверки в Unity.
