@@ -1,6 +1,6 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено 11 декабря 2026 года.** Текущий HEAD `integration/eternal-galaxy-unified-review` — `ff07d1163e730aed5fa6a1865742b7ffec0f8877`. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f` и не изменён. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft и направлен в `main`; PR #45 слит в integration; PR #46 остаётся Draft и требует исправления/повторной проверки. Исторические результаты ниже не являются подтверждением CI на текущем HEAD.
+**Обновлено 11 декабря 2026 года.** Аудит исходников выполнен на снимке `ff07d1163e730aed5fa6a1865742b7ffec0f8877` (`integration/eternal-galaxy-unified-review`, 565 ahead / 0 behind относительно `main`). После этого добавлялись только документационные коммиты аудита; кодовые исходники, сцены и ресурсы не менялись. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft → `main`; PR #45 слит отдельным merge-коммитом `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`; PR #46 остаётся Draft и заблокирован.
 
 | Подсистема | Текущее состояние | Проверка и границы |
 | --- | --- | --- |
@@ -474,9 +474,9 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 ## Актуальный аудит GitHub — 11 декабря 2026
 
 - Интеграционная ветка: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`; сравнение с `main`: 565 ahead / 0 behind.
-- PR #45 **MERGED** в integration этим коммитом. В Android offline build теперь включены `ArrivalTitle` и `PlanetStart` вместо topology preview; проверки четырёх workflow прошли на PR head `f49f750`.
+- PR #45 **MERGED** в integration отдельным merge-коммитом `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`. В Android offline build теперь включены `ArrivalTitle` и `PlanetStart` вместо topology preview; проверки четырёх workflow прошли на PR head `f49f750`.
 - После merge GitHub автоматически запустил три push-workflow на merge SHA; все завершились failure примерно за 3 секунды, jobs не содержат шагов. Это не ручной запуск. Причина пока не установлена; успешный CI на текущем integration HEAD не подтверждён.
-- PR #46 остаётся Draft. Его head `f3361a3` отстаёт от обновлённой integration на один merge-коммит, GitHub сообщает `mergeable=false`. Четыре PR workflow на его head завершились failure; jobs не предоставили шагов/доступных логов. PR включает не только мобильное управление, но также изменения погоды, шейдеров, флоры/фауны, стартовой сцены, ROADMAP и STATUS. Не принимать его как готовый пакет.
+- PR #46 остаётся Draft. Его head `f3361a3` на снимке аудита отставал от integration на 7 коммитов; после последующих документационных коммитов base продвинулся ещё дальше. GitHub сообщает `mergeable=false`. Четыре PR workflow на его head завершились failure; jobs не предоставили шагов/доступных логов. PR включает не только мобильное управление, но также изменения погоды, шейдеров, флоры/фауны, стартовой сцены, ROADMAP и STATUS. Не принимать его как готовый пакет.
 - PR #36 остаётся Draft; его head автоматически следует integration. `main` не менялся.
 - Текущий аудит веток/PR и решения по устаревшим кандидатам приведены в [аудите веток и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md) и [аудите интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md).
 
@@ -488,4 +488,7 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 
 Открытыми оставлены только четыре PR: #14 и #15 (уникальные патчи для отдельного ревью), #36 (интеграционный кандидат → main, Draft) и #46 (мобильное управление/визуальные изменения, Draft, блокирован CI и отставанием от base). PR #45 уже merged. Всего: 53 ветки, 46 PR; 20 merged, 22 closed unmerged, 4 open.
 
-Рабочая ветка планетарного этапа `feature/new-eden-planetary-world-1-1` остаётся отдельной: 21 commit ahead / 4 behind текущей integration; её не ребейзили и не слияли.
+Рабочая ветка планетарного этапа `feature/new-eden-planetary-world-1-1` остаётся отдельной: 21 commit ahead / 7 behind на снимке аудита; последующие изменения integration были только документационными. Ветку не ребейзили и не слияли.
+
+
+**Оговорка о HEAD:** SHA `ff07d11` — снимок исходников, на котором выполнены сравнения и аудит PR. Более поздние коммиты в этой ветке обновляли только `docs/STATUS.md` и два аудиторских документа. Они не меняют проверенные исходники, но увеличивают число коммитов, на которое отстают старые feature-ветки.
