@@ -190,7 +190,7 @@
 | PR | Состояние на 11 декабря | Решение аудита |
 | --- | --- | --- |
 | #45 New Eden World Integration & Android Build 1.0 | CLOSED / MERGED; merge SHA `61d5e9a4f5f114cb9311d25dd1fef528cc48a579` | Принят в integration. PR CI на точном head прошёл четыре workflow; автоматические push runs на merge SHA завершились failure примерно за 3 секунды без шагов/логов, поэтому CI merge SHA не подтверждён. |
-| #46 New Eden Mobile Controls & Alpha Build 1.0 | OPEN / Draft; head `f3361a3347f50a28923033045b87fbbe297f54ae` | Не сливать. Включает изменения #45 и 18 дополнительных файловых путей/групп изменений; четыре PR workflows завершились failure без доступных шагов. После merge #45 отстаёт от base на один коммит и GitHub сообщает `mergeable=false`. |
+| #46 New Eden Mobile Controls & Alpha Build 1.0 | OPEN / Draft; head `f3361a3347f50a28923033045b87fbbe297f54ae` | Не сливать. 93 ahead / 23 behind относительно integration HEAD `6ef006e`; 21 файл, +1,443 / −81; `mergeable=false`, `dirty`. Четыре workflow failure до назначения runner (runner_id=0, steps=[]). Включает мобильный ввод, но также погоду/ветер, флору, wildlife, shaders и Android build. |
 | #29 и #37 Physical Logistics | OPEN; один и тот же head `5ed2fbd21d10f5bc0b0b64fadb8c31cee5f41924` | Дубликаты старого исходного PR. #40 уже выборочно перенёс серверную реализацию; старый Unity settlement identity файл намеренно отложен. Не сливать повторно. |
 | #30 Corporate System docs | OPEN, старая ветка | Документ выборочно перенесён через #39; повторное слияние не требуется. |
 | #33 Authentication Alpha/Beta docs | OPEN, старая ветка | Спецификация выборочно перенесена через #39; повторное слияние не требуется. |
@@ -198,8 +198,8 @@
 | #31 / #32 | OPEN, titles помечены SUPERSEDED | Не сливать; закрыть как устаревшие после регистрации этого аудита. |
 | #28 | OPEN, прежняя integration → main | Head уже предок текущей integration. Текущий интеграционный кандидат — #36; #28 не переносить в main. |
 | #35 и #1/#2/#16/#18–27 | OPEN, исторические stacked PR | Сравнение показывает, что их commit heads уже находятся позади текущей integration; новых commit-вершин для повторного merge нет. |
-| #14 / #15 | OPEN, уникальные патчи | Сохранить для отдельного ревью. #14 — старый planet atlas/client code; #15 — world visual production brief и AGENTS/index изменения. Не cherry-pick без содержательной сверки. |
-| #36 | OPEN / Draft | Единый интеграционный кандидат → main; не сливать без отдельного разрешения. |
+| #14 / #15 | CLOSED, NOT MERGED | Содержательный аудит завершён 11.12.2026. #14 закрыт из-за неподтверждённой геометрии атласа/координат и устаревшей базы; #15 — из-за дублирования канонических документов и конфликта климатических требований. Комментарии оставлены, ветки сохранены. |
+| #36 | OPEN / Draft | 581 commits, 306 файлов, +123,868 / −839; 578 ahead / 0 behind на head `6ef006e`. GitHub `mergeable=true`, но `unstable`; 4 workflow failures до назначения runner, review нет. Не сливать без содержательных CI-проверок и отдельного разрешения. |
 
 ### Политика очистки
 
@@ -210,14 +210,12 @@
 
 Проведена проверка всех 46 PR и 53 веток. После слияния #45 и закрытия устаревших кандидатов текущее распределение: **20 merged / 24 closed unmerged / 2 open**. Ветки не удалялись.
 
-### Открытые PR
+### Открытые PR после завершения аудита
 
 | PR | Состояние | Действие |
 | --- | --- | --- |
-| #14 | OPEN / Draft | Оставлен: уникальный старый planet atlas/client patch; отдельное ревью, без автоматического merge. |
-| #15 | OPEN / Ready | Оставлен: уникальный visual production brief; проверить применимость AGENTS/index и добавить документ только после сверки. |
-| #36 | OPEN / Draft | Оставлен: единый integration → main. Не сливать без отдельного разрешения. |
-| #46 | OPEN / Draft | Оставлен заблокированным: head отстаёт на 7 commits, GitHub `mergeable=false`, четыре workflow failures без шагов/логов. |
+| #36 | OPEN / Draft | Единый integration → main; CI не стартовал из-за runner provisioning failure. Не переводить в Ready и не сливать до содержательных проверок и отдельного разрешения. |
+| #46 | OPEN / Draft | Заблокирован: 93 ahead / 23 behind, 21 файл, `mergeable=false`; CI jobs завершились до назначения runner. Не сливать и не ребейзить. |
 
 ### Закрытые как устаревшие/уже представленные
 
@@ -252,3 +250,28 @@
 - PR #46 открыт Draft → integration, head `f3361a3347f50a28923033045b87fbbe297f54ae`; compare 93 ahead / 17 behind, 21 файл, GitHub `mergeable=false`. Блокировка сохраняется.
 - `feature/new-eden-planetary-world-1-1`: 21 ahead / 17 behind, 11 файлов; не ребейзилась и не сливалась.
 - Изменения в этом проходе — только три аудиторских/статусных документа. GitHub Actions вручную не запускались.
+## Финальная проверка PR #36 и #46 — 11 декабря 2026
+
+### Текущий снимок на момент проверки
+- Integration HEAD до этого документационного коммита: `fed55a0b44fa541452887c51de8fc379dfae1afe`; `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`; compare: 579 ahead / 0 behind.
+- PR inventory: 46 всего; 20 merged / 24 closed unmerged / 2 open (#36 и #46); 53 ветки.
+- #14/#15 закрыты без merge после содержательного аудита; их ветки сохранены.
+
+### PR #36
+- OPEN / Draft → `main`; head совпадает с integration на контрольном SHA `6ef006ee273644fb6b1d11a30c5d3c085b32b2b8`, далее автоматически следует integration.
+- 581 commits, 306 changed files, +123,868 / −839; 578 ahead / 0 behind на контрольном head.
+- GitHub `mergeable=true`, `mergeable_state=unstable`; review submissions и inline review threads отсутствуют.
+- Все четыре workflow failed до запуска runner. Пять jobs имеют `runner_id=0`, пустой `runner_name`, `runner_group_id=0`, `steps=[]`; завершение за 1–2 секунды. Job logs вернули 404 BlobNotFound. Это общий pre-runner failure, а не содержательный результат тестирования.
+- Решение: оставить Draft, не переводить в Ready и не сливать до восстановления CI и содержательных проверок; требуется отдельное явное разрешение владельца.
+
+### PR #46
+- OPEN / Draft; head `f3361a3347f50a28923033045b87fbbe297f54ae`; на контрольном integration SHA `6ef006e` — 93 ahead / 23 behind, 21 changed file, +1,443 / −81; `mergeable=false`, `dirty`.
+- Четыре workflow failed до назначения runner; все jobs `runner_id=0`, пустой runner, `steps=[]`, logs недоступны. На PR #36 наблюдается та же ошибка provisioning.
+- Помимо мобильного управления PR меняет погоду/сезоны/ветер, флору, shaders, wildlife и Android build. Погодные изменения требуют сверки с упрощённой климатической моделью; Android build частично дублирует уже слитый #45.
+- Решение: оставить Draft и заблокированным; не сливать и не ребейзить. При отдельном согласовании выделить мобильный ввод в самостоятельный patch на актуальной базе.
+
+### Ограничения этого прохода
+- GitHub Actions вручную не запускались, rerun не запрашивались.
+- `main` не менялся; PR #36 не слит; PR #46 не обновлялся.
+- Код, сцены, ресурсы и workflow не менялись. Изменялись только аудиторские документы и комментарии PR.
+- Планетарная ветка `feature/new-eden-planetary-world-1-1` не тронута; на контрольном снимке `7373f8a` была 21 ahead / 17 behind.
