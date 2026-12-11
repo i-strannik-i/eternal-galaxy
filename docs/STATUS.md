@@ -1,13 +1,13 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено 10 декабря 2026 года.** Проверенный снимок интеграции — `72b21da`, рабочая ветка — `integration/eternal-galaxy-unified-review`. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft. `rebuild/new-eden-topology-foundation` — источник офлайн-прототипа, `integration/new-eden-consolidation` — историческая сетевая альфа.
+**Обновлено 11 декабря 2026 года.** Текущий HEAD `integration/eternal-galaxy-unified-review` — `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f` и не изменён. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft и направлен в `main`; PR #45 слит в integration; PR #46 остаётся Draft и требует исправления/повторной проверки. Исторические результаты ниже не являются подтверждением CI на текущем HEAD.
 
 | Подсистема | Текущее состояние | Проверка и границы |
 | --- | --- | --- |
 | New Eden economy | IMPLEMENTED на сервере, включая фоновый тик и смены Льва | 31 тест экономики и 3 HTTP API integration-теста локально. Полный цикл в текущем клиенте остаётся открытым. |
 | Physical Logistics 1.0 | PARTIAL. PR #40 добавил серверную симуляцию карьера, партий, перевозчика, склада и буфера | 19 тестов логистики и 2 NPC-реестра прошли. Unity-представление груза и LAN-синхронизация запланированы. |
 | Authentication Alpha/Beta | IMPLEMENTED серверное ограничение по фазе, PR #38. Спецификация APPROVED через #39 | Тесты API прошли. Живой Yandex OAuth, миграция и текущий Unity-клиент остаются открытыми. |
-| Corporate System 1.0 | DESIGNED. Спецификация #39 содержит APPROVED и OPEN положения | Corporate Registry 0.1 остаётся кандидатом в открытом [PR #41](https://github.com/i-strannik-i/eternal-galaxy/pull/41). |
+| Corporate System 1.0 | DESIGNED; Corporate Registry 0.1 IMPLEMENTED | Спецификация перенесена через #39; серверный реестр организаций вошёл через merged PR #41. Кошелёк, доли, роли/права, governance, активы и Эскин не реализованы. |
 | DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | 24 Python-теста, импорт 64 800 ячеек и Play Mode обеих preview прошли на `72b21da`. Рельеф и геодезическая приёмка остаются открытыми. |
 | Windows | VERIFIED серверный Release build, publish win-x64 и Unity Windows x64 Player | Player запущен на Windows с Direct3D 11, базовая preview-сцена построила планету. |
 | Android Offline Planet Test | VERIFIED сборка CI на `9bbd1ee`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520417380/artifacts/16394025580) | Unity 6000.0.77f1 собрал ARM64-прототип. Проверка на физическом Android-устройстве остаётся открытой. |
@@ -469,3 +469,14 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 Добавлены Editor build entry point и GitHub Actions workflow для ARM64 APK на Unity 6000.0.77f1. Требуется Actions secret `UNITY_LICENSE`. На момент записи Unity-компиляция, сборка APK, установка на Android и Play Mode ещё не подтверждены. Текущая планетарная поверхность — постоянный радиус без применения DEM-высот; наземное перемещение ограничено макроклассом суши 0.5°, транспортные модели временные. Это тест топологии и управления, не готовая локальная игровая поверхность.
 
 Подробности: `03_WORLD/NEW_EDEN/NEW_EDEN_OFFLINE_PLANET_TEST_0_1.md`.
+
+
+## Актуальный аудит GitHub — 11 декабря 2026
+
+- Интеграционная ветка: `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`; сравнение с `main`: 559 ahead / 0 behind.
+- PR #45 **MERGED** в integration этим коммитом. В Android offline build теперь включены `ArrivalTitle` и `PlanetStart` вместо topology preview; проверки четырёх workflow прошли на PR head `f49f750`.
+- После merge GitHub автоматически запустил три push-workflow на merge SHA; все завершились failure примерно за 3 секунды, jobs не содержат шагов. Это не ручной запуск. Причина пока не установлена; успешный CI на текущем integration HEAD не подтверждён.
+- PR #46 остаётся Draft. Его head `f3361a3` отстаёт от обновлённой integration на один merge-коммит, GitHub сообщает `mergeable=false`. Четыре PR workflow на его head завершились failure; jobs не предоставили шагов/доступных логов. PR включает не только мобильное управление, но также изменения погоды, шейдеров, флоры/фауны, стартовой сцены, ROADMAP и STATUS. Не принимать его как готовый пакет.
+- PR #36 остаётся Draft; его head автоматически следует integration. `main` не менялся.
+- Текущий аудит веток/PR и решения по устаревшим кандидатам приведены в [аудите веток и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md) и [аудите интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md).
+
