@@ -86,14 +86,14 @@ PR #36 остаётся Draft. `main` не изменялся.
 
 - `integration/eternal-galaxy-unified-review`: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`.
 - `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`, не изменён.
-- Сравнение integration → main: 559 commits ahead, 0 behind.
-- PR #45 **MERGED** в integration; merge commit `ff07d1163e730aed5fa6a1865742b7ffec0f8877`. Изменены только `.github/workflows/new-eden-offline-android.yml`, `.github/workflows/unity-validation-windows.yml` и `Assets/Editor/World/NewEdenAndroidBuild.cs`. Offline Android build теперь проверяет наличие и включает сначала `ArrivalTitle`, затем `PlanetStart`. PR-run на head `f49f750767e22140ffde237c09a9ae9023b2add2`: topology, economy, Unity Windows Player и Android APK — SUCCESS.
+- Сравнение integration → main на снимке `ff07d11`: 565 commits ahead, 0 behind.
+- PR #45 **MERGED** в integration; merge commit `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`. Изменены только `.github/workflows/new-eden-offline-android.yml`, `.github/workflows/unity-validation-windows.yml` и `Assets/Editor/World/NewEdenAndroidBuild.cs`. Offline Android build теперь проверяет наличие и включает сначала `ArrivalTitle`, затем `PlanetStart`. PR-run на head `f49f750767e22140ffde237c09a9ae9023b2add2`: topology, economy, Unity Windows Player и Android APK — SUCCESS.
 - После merge GitHub автоматически запустил push workflows на merge SHA: topology run `48714652567`, Android run `48714652451`, Windows Unity run `48714652560`. Все завершились FAILURE примерно за 3 секунды; jobs вернули `steps=null`, логи недоступны. Combined status на merge SHA пуст. Причина неизвестна; это не доказывает ошибку исходников и не подтверждает успешную проверку текущего HEAD. GitHub Actions вручную не запускались.
 
 ### PR #46 — блокирован, не принимать
 
 - Head: `f3361a3347f50a28923033045b87fbbe297f54ae`; прежняя base SHA — `61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`.
-- После merge #45 integration продвинулась на один коммит; PR #46 теперь на один коммит позади base, GitHub сообщает `mergeable=false`.
+- На снимке `ff07d11` PR #46 отставал от integration на 7 коммитов после merge #45 и последующих audit-doc commits; более поздние коммиты этого аудита также меняли только документы. GitHub сообщает `mergeable=false`.
 - До merge #45 сравнение PR #46 с integration показывало 93 commits ahead и 21 изменённый файл. Его история включает head PR #45; фактически PR #46 уже содержит Android scene/build изменения #45.
 - PR #46 — не только mobile controls: затронуты четыре workflows, Android build, `PlanetStart`, погодные/ландшафтные/визуальные исходники, четыре shader-файла, новый wildlife script, ROADMAP, PLANET_READINESS_AUDIT, VISUAL_DEVELOPMENT и STATUS.
 - На точном head #46 все четыре PR workflows завершились FAILURE: economy `48629083452`, topology `48629083337`, Android `48629083393`, Windows Unity `48629083332`. Jobs не вернули шагов; логи через доступный endpoint не получены. Не объявлять это ни доказанной ошибкой C# кода, ни успешной проверкой. PR остаётся Draft; merge запрещён до выяснения причины, синхронизации с integration и повторной проверки.
