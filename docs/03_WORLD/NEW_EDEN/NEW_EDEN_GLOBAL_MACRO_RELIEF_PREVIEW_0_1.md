@@ -2,7 +2,8 @@
 
 **Status:** IMPLEMENTATION ADDED / UNITY VERIFICATION PENDING  
 **Branch:** `feature/new-eden-global-macro-relief-preview-0-1`  
-**Base:** integration `11f31edb706f27e01f460fdd9008d75b41007b4d`
+**Base:** integration `11f31edb706f27e01f460fdd9008d75b41007b4d`  
+**Implementation commit:** `40b0332fbefb75ce25b73e395d1517b577dec2fc`
 
 ## Purpose
 
