@@ -1,6 +1,6 @@
 # Статус проекта ETERNAL GALAXY
 
-**Обновлено 11 декабря 2026 года.** Текущий HEAD `integration/eternal-galaxy-unified-review` — `cd7ae7519893cbee4cd5d9e557b1f278e43dac63`. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f` и не изменён. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft и направлен в `main`; PR #45 слит в integration; PR #46 остаётся Draft и требует исправления/повторной проверки. Исторические результаты ниже не являются подтверждением CI на текущем HEAD.
+**Обновлено 11 декабря 2026 года.** Текущий HEAD `integration/eternal-galaxy-unified-review` — `ff07d1163e730aed5fa6a1865742b7ffec0f8877`. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f` и не изменён. [PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36) остаётся Draft и направлен в `main`; PR #45 слит в integration; PR #46 остаётся Draft и требует исправления/повторной проверки. Исторические результаты ниже не являются подтверждением CI на текущем HEAD.
 
 | Подсистема | Текущее состояние | Проверка и границы |
 | --- | --- | --- |
@@ -473,7 +473,7 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 
 ## Актуальный аудит GitHub — 11 декабря 2026
 
-- Интеграционная ветка: `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`; сравнение с `main`: 559 ahead / 0 behind.
+- Интеграционная ветка: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`; сравнение с `main`: 565 ahead / 0 behind.
 - PR #45 **MERGED** в integration этим коммитом. В Android offline build теперь включены `ArrivalTitle` и `PlanetStart` вместо topology preview; проверки четырёх workflow прошли на PR head `f49f750`.
 - После merge GitHub автоматически запустил три push-workflow на merge SHA; все завершились failure примерно за 3 секунды, jobs не содержат шагов. Это не ручной запуск. Причина пока не установлена; успешный CI на текущем integration HEAD не подтверждён.
 - PR #46 остаётся Draft. Его head `f3361a3` отстаёт от обновлённой integration на один merge-коммит, GitHub сообщает `mergeable=false`. Четыре PR workflow на его head завершились failure; jobs не предоставили шагов/доступных логов. PR включает не только мобильное управление, но также изменения погоды, шейдеров, флоры/фауны, стартовой сцены, ROADMAP и STATUS. Не принимать его как готовый пакет.
