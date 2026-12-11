@@ -124,7 +124,7 @@ PR #36 остаётся Draft. `main` не изменялся.
 - Закрыты как устаревшие/дублирующие: #1, #2, #16, #18–35 и #37. Содержимое их commit heads либо уже находится в истории текущей integration, либо выборочно перенесено через #38/#39/#40; повторный merge не выполнялся. Для #29/#37 исходный код логистики уже выборочно заменён PR #40; для #30/#33 документы — PR #39; для #34 stage gating — PR #38.
 - Открыты только #14, #15, #36 и #46. #14/#15 сохраняют уникальные патчи для отдельного ревью. #36 остаётся Draft → main. #46 остаётся Draft, stale base и четыре неуспешных PR workflow.
 - Снимок исходников до финальных документационных обновлений: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`; compare integration → main на этом снимке: 565 ahead / 0 behind. Последующие коммиты этого прохода меняют только STATUS и аудиторские документы.
-- Рабочая ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 7 behind integration. Изменения не переносились.
+- Рабочая ветка `feature/new-eden-planetary-world-1-1`: актуально 21 ahead / 17 behind integration, 11 изменённых файлов. Изменения не переносились.
 
 
 
@@ -145,3 +145,12 @@ PR #36 остаётся Draft. `main` не изменялся.
 **PR #15.** Добавляет `WORLD_VISUAL_PRODUCTION_BRIEF.md`, меняет `AGENTS.md` и `docs/INDEX.md`. Brief объявляет себя APPROVED без отдельного утверждения пользователя, дублирует существующие Visual Bible / Visual Development / географию / NPC-экономику / HELIOS_SYSTEM и каноническую ROADMAP, а погодные требования (штормы и локальные атмосферные явления) шире утверждённой упрощённой климатической модели. P0–P4 не заменяют канонический порядок ROADMAP. Документ и правила не перенесены.
 
 Для обоих PR в GitHub оставлены поясняющие комментарии; PR закрыты как устаревшие кандидаты, не merged. Ветки не удалялись.
+
+## Финальный снимок после закрытия #14/#15 — 11 декабря 2026
+
+- Integration HEAD после обновления документов: `6f2cd0096efc7794656a530316e92ea9b1b17d7d`; `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`; compare: 578 ahead / 0 behind.
+- PR #36 остаётся Draft → main; его head следует integration HEAD. Merge не выполнялся.
+- PR #46 остаётся Draft и заблокирован: 93 ahead / 17 behind, 21 changed file, GitHub `mergeable=false`. Четыре workflow на его точном head ранее завершились failure с недоступными шагами/логами; Actions вручную не запускались.
+- Планетарная ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 17 behind, 11 changed files. Не ребейзилась и не переносилась.
+- GitHub PR inventory: 20 merged / 24 closed unmerged / 2 open; всего 46 PR и 53 ветки. #14/#15 закрыты без merge, их ветки сохранены.
+- Изменения после исходникового снимка `7373f8a` ограничены `docs/PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md`, `docs/PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md` и `docs/STATUS.md`. Код, сцены, ресурсы и workflow не менялись.
