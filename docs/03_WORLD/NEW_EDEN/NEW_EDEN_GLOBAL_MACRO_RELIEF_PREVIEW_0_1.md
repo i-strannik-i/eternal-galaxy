@@ -1,6 +1,7 @@
 # NEW EDEN — Global Macro Relief Preview 0.1
 
-**Status:** IMPLEMENTATION ADDED / UNITY VERIFICATION PENDING  
+**Статус:** VERIFIED в Unity Editor 6000.0.77f1 · 2026-12-11
+
 **Branch:** `feature/new-eden-global-macro-relief-preview-0-1`  
 **Base:** integration `11f31edb706f27e01f460fdd9008d75b41007b4d`  
 **Implementation commit:** `40b0332fbefb75ce25b73e395d1517b577dec2fc`
@@ -44,16 +45,10 @@ The conceptual physical layout 0.2 remains the approved qualitative reference. C
 
 ## Verification boundary
 
-At commit creation:
-- source component and its Unity metadata are present;
-- scene references the component GUID and has a dedicated camera/light;
-- importer and 1-degree source grid are inherited unchanged from integration.
+- Штатный импортёр обработал все 64 800 ячеек. Сцена открылась без Missing Script и построила семь мешей в Play Mode.
+- Unity ожидает сериализованный прямоугольник камеры версии 2. После исправления viewport занимает весь кадр.
+- Полярные ячейки строятся одним треугольником, вершины каждой полярной точки совпадают. Радиус самой точки вычисляется по среднему значению соседнего пояса исходных ячеек. У ±180° координаты вершин совпадают, а UV сохраняют обе границы текстурной развёртки.
+- У мешей 258 480 вершин и 128 880 треугольников. После объединения совпадающих позиций для проверки нет открытых рёбер, вырожденных граней или инвертированных нормалей. Радиус поверхности — 94,800–102,875 условной единицы.
+- Сохранены ракурсы с орбиты, со среднего и с близкого расстояния. Ступенчатые границы классов и полосы освещения у полюса видны при приближении. Вертикальный масштаб визуализации остался 0,001.
 
-Not yet verified:
-- Unity C# compilation on this branch;
-- Editor import and generated ScriptableObject;
-- scene opening and Play Mode;
-- visual readability of the relief from the orbital camera;
-- Android build, device performance, memory, or thermal behavior.
-
-Do not merge this branch into integration or use this preview as the Android Planet Test until those checks are completed and the geography is separately reviewed.
+Android, производительность на устройстве и геодезическая приёмка остаются отдельными проверками. Сцена макрорельефа существует отдельно от Android Planet Test.

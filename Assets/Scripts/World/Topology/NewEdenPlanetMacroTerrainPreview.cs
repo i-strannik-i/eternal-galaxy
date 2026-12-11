@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using EternalGalaxy.World.Topology;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -23,6 +22,8 @@ namespace EternalGalaxy.World.Topology
         private readonly List<Mesh> generatedMeshes = new List<Mesh>();
         private readonly List<Material> generatedMaterials = new List<Material>();
         private NewEdenTerrainGridAsset grid;
+        private float southPoleHeight;
+        private float northPoleHeight;
 
         private void Start()
         {
@@ -49,6 +50,9 @@ namespace EternalGalaxy.World.Topology
 
             if (!ValidateGridData())
                 return;
+
+            southPoleHeight = GetPoleHeight(0);
+            northPoleHeight = GetPoleHeight(NewEdenTerrainGridAsset.LatitudeCount - 1);
 
             ClearGeneratedObjects();
             Transform root = new GameObject("Generated 1-degree Macro Terrain").transform;
@@ -93,9 +97,17 @@ namespace EternalGalaxy.World.Topology
             {
                 int first = chunk * MaxCellsPerMesh;
                 int count = Mathf.Min(MaxCellsPerMesh, indices.Count - first);
-                Vector3[] vertices = new Vector3[count * 4];
-                Vector2[] uv = new Vector2[count * 4];
-                int[] triangles = new int[count * 6];
+                int polarCells = 0;
+                for (int local = 0; local < count; local++)
+                {
+                    int row = indices[first + local] / NewEdenTerrainGridAsset.LongitudeCount;
+                    if (row == 0 || row == NewEdenTerrainGridAsset.LatitudeCount - 1)
+                        polarCells++;
+                }
+
+                Vector3[] vertices = new Vector3[count * 4 - polarCells];
+                Vector2[] uv = new Vector2[vertices.Length];
+                int[] triangles = new int[count * 6 - polarCells * 3];
 
                 int vertex = 0;
                 int triangle = 0;
@@ -110,22 +122,27 @@ namespace EternalGalaxy.World.Topology
                     float south = -90f + latitudeIndex;
                     float north = south + 1f;
 
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex,
-                        west, south);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex + 1,
-                        west, north);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex + 1,
-                        east, north);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex,
-                        east, south);
+                    int firstVertex = vertex;
+                    bool southPole = latitudeIndex == 0;
+                    bool northPole = latitudeIndex == NewEdenTerrainGridAsset.LatitudeCount - 1;
 
-                    // Counter-clockwise when viewed from outside the sphere.
-                    triangles[triangle++] = vertex - 4;
-                    triangles[triangle++] = vertex - 3;
-                    triangles[triangle++] = vertex - 2;
-                    triangles[triangle++] = vertex - 4;
-                    triangles[triangle++] = vertex - 2;
-                    triangles[triangle++] = vertex - 1;
+                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex, west, south);
+                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex + 1, west, north);
+                    if (!northPole)
+                        AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex + 1, east, north);
+                    if (!southPole)
+                        AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex, east, south);
+
+                    // Each polar tile is one triangle sharing the same point at the pole.
+                    triangles[triangle++] = firstVertex;
+                    triangles[triangle++] = firstVertex + 1;
+                    triangles[triangle++] = firstVertex + 2;
+                    if (!southPole && !northPole)
+                    {
+                        triangles[triangle++] = firstVertex;
+                        triangles[triangle++] = firstVertex + 2;
+                        triangles[triangle++] = firstVertex + 3;
+                    }
                 }
 
                 Mesh mesh = new Mesh();
@@ -156,16 +173,25 @@ namespace EternalGalaxy.World.Topology
             float longitude,
             float latitude)
         {
-            float heightMeters = GetSharedVertexHeight(gridVertexX, gridVertexY);
-            float radius = planetRadius + heightMeters * verticalScalePerMeter;
-            float latRadians = latitude * Mathf.Deg2Rad;
-            float lonRadians = longitude * Mathf.Deg2Rad;
-            float cosLat = Mathf.Cos(latRadians);
+            if (gridVertexY == 0)
+                vertices[vertex] = Vector3.down * (planetRadius + southPoleHeight * verticalScalePerMeter);
+            else if (gridVertexY == NewEdenTerrainGridAsset.LatitudeCount)
+                vertices[vertex] = Vector3.up * (planetRadius + northPoleHeight * verticalScalePerMeter);
+            else
+            {
+                float heightMeters = GetSharedVertexHeight(gridVertexX, gridVertexY);
+                float radius = planetRadius + heightMeters * verticalScalePerMeter;
+                float latRadians = latitude * Mathf.Deg2Rad;
+                // Keep both UVs, but evaluate the antimeridian with the same angle.
+                float lonRadians = (gridVertexX == NewEdenTerrainGridAsset.LongitudeCount ? -180f : longitude)
+                    * Mathf.Deg2Rad;
+                float cosLat = Mathf.Cos(latRadians);
 
-            vertices[vertex] = new Vector3(
-                cosLat * Mathf.Cos(lonRadians),
-                Mathf.Sin(latRadians),
-                cosLat * Mathf.Sin(lonRadians)) * radius;
+                vertices[vertex] = new Vector3(
+                    cosLat * Mathf.Cos(lonRadians),
+                    Mathf.Sin(latRadians),
+                    cosLat * Mathf.Sin(lonRadians)) * radius;
+            }
             uv[vertex] = new Vector2(
                 (longitude + 180f) / 360f,
                 (latitude + 90f) / 180f);
@@ -185,6 +211,14 @@ namespace EternalGalaxy.World.Topology
             float total = GetCellHeight(left, south) + GetCellHeight(right, south)
                 + GetCellHeight(left, north) + GetCellHeight(right, north);
             return total * 0.25f;
+        }
+
+        private float GetPoleHeight(int adjacentRow)
+        {
+            float sum = 0f;
+            for (int longitude = 0; longitude < NewEdenTerrainGridAsset.LongitudeCount; longitude++)
+                sum += GetCellHeight(longitude, adjacentRow);
+            return sum / NewEdenTerrainGridAsset.LongitudeCount;
         }
 
         private float GetCellHeight(int longitudeIndex, int latitudeIndex)
