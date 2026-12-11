@@ -78,3 +78,41 @@
 
 PR #36 остаётся Draft. `main` не изменялся.
 
+
+
+## Повторный аудит GitHub — 11 декабря 2026
+
+### Текущая вершина и PR #45
+
+- `integration/eternal-galaxy-unified-review`: `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`.
+- `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`, не изменён.
+- Сравнение integration → main: 559 commits ahead, 0 behind.
+- PR #45 **MERGED** в integration; merge commit `61d5e9a4f5f114cb9311d25dd1fef528cc48a579`. Изменены только `.github/workflows/new-eden-offline-android.yml`, `.github/workflows/unity-validation-windows.yml` и `Assets/Editor/World/NewEdenAndroidBuild.cs`. Offline Android build теперь проверяет наличие и включает сначала `ArrivalTitle`, затем `PlanetStart`. PR-run на head `f49f750767e22140ffde237c09a9ae9023b2add2`: topology, economy, Unity Windows Player и Android APK — SUCCESS.
+- После merge GitHub автоматически запустил push workflows на merge SHA: topology run `48714652567`, Android run `48714652451`, Windows Unity run `48714652560`. Все завершились FAILURE примерно за 3 секунды; jobs вернули `steps=null`, логи недоступны. Combined status на merge SHA пуст. Причина неизвестна; это не доказывает ошибку исходников и не подтверждает успешную проверку текущего HEAD. GitHub Actions вручную не запускались.
+
+### PR #46 — блокирован, не принимать
+
+- Head: `f3361a3347f50a28923033045b87fbbe297f54ae`; прежняя base SHA — `61037f8e82b9c3bc47c1fb54506ce6f4b3de6cc6`.
+- После merge #45 integration продвинулась на один коммит; PR #46 теперь на один коммит позади base, GitHub сообщает `mergeable=false`.
+- До merge #45 сравнение PR #46 с integration показывало 93 commits ahead и 21 изменённый файл. Его история включает head PR #45; фактически PR #46 уже содержит Android scene/build изменения #45.
+- PR #46 — не только mobile controls: затронуты четыре workflows, Android build, `PlanetStart`, погодные/ландшафтные/визуальные исходники, четыре shader-файла, новый wildlife script, ROADMAP, PLANET_READINESS_AUDIT, VISUAL_DEVELOPMENT и STATUS.
+- На точном head #46 все четыре PR workflows завершились FAILURE: economy `48629083452`, topology `48629083337`, Android `48629083393`, Windows Unity `48629083332`. Jobs не вернули шагов; логи через доступный endpoint не получены. Не объявлять это ни доказанной ошибкой C# кода, ни успешной проверкой. PR остаётся Draft; merge запрещён до выяснения причины, синхронизации с integration и повторной проверки.
+- После #45 merge #46 не обновлялся и не сливался.
+
+### Разбор старых и дублирующих веток
+
+- PR #29 и #37 используют одну ветку и один head `5ed2fbd21d10f5bc0b0b64fadb8c31cee5f41924`; оба показывают один и тот же набор из 15 файлов. #37 направлен в новую integration, но GitHub сообщает `mergeable=false`. Серверная логистика была выборочно перенесена и принята через #40; #40 намеренно не переносил старый Unity-файл `PlanetStart.Settlement.cs` и визуальную идентичность NPC. Не делать слепой merge #29/#37; рассматривать их как superseded кандидаты после сверки остаточных отличий.
+- PR #30 и #33 — старые исходные ветки спецификаций, документация выборочно перенесена через #39. PR #34 — исходная реализация stage gating, выборочно перенесённая через #38. PR #31 и #32 сами помечены SUPERSEDED. Их уникальные патчи не следует сливать поверх актуальной integration.
+- PR #28 — прежняя integration-ветка; её история является предком текущей интеграции. Не сливать обратно в main: текущий интеграционный кандидат оформлен через #36.
+- PR #35 и старые stacked PR #1, #2, #16, #18–27 не содержат новых commit-вершин относительно текущей integration (сравнение показывает, что их head уже позади интеграции). Это исторические источники, а не самостоятельные кандидаты на повторный merge.
+- PR #14 и #15 имеют уникальные патчи, отсутствующие в текущей integration. Оставить на отдельном содержательном ревью; не переносить автоматически. #14 затрагивает старый Unity/planet atlas код и 18 путей; #15 — AGENTS, docs index и отдельный visual production brief, которого пока нет в текущем дереве.
+- Всего на момент снимка GitHub: 53 ветки и 46 PR (27 открытых до дальнейшей очистки; 19 merged). Сводная таблица и точные состояния — в аудите веток.
+
+### Итоговые ограничения
+
+- #36 остаётся Draft; не сливать в `main` без отдельного разрешения.
+- #46 остаётся Draft и требует устранения stale base/CI failure.
+- #14/#15 требуют отдельного ревью уникальных изменений.
+- #29/#37 и superseded PR не сливать.
+- Успешные PR-run #45 не подменяют push-проверку merge SHA.
+- Не запускать GitHub Actions вручную без отдельного решения пользователя.
