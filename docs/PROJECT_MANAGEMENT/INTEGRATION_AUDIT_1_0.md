@@ -124,7 +124,7 @@ PR #36 остаётся Draft. `main` не изменялся.
 - Закрыты как устаревшие/дублирующие: #1, #2, #16, #18–35 и #37. Содержимое их commit heads либо уже находится в истории текущей integration, либо выборочно перенесено через #38/#39/#40; повторный merge не выполнялся. Для #29/#37 исходный код логистики уже выборочно заменён PR #40; для #30/#33 документы — PR #39; для #34 stage gating — PR #38.
 - На момент первичной очистки были открыты #14, #15, #36 и #46. После содержательного аудита #14/#15 закрыты без merge; сейчас открыты только #36 и #46. #36 остаётся Draft → main; #46 — Draft, stale base, четыре workflow failures до назначения runner.
 - Снимок исходников до финальных документационных обновлений: `ff07d1163e730aed5fa6a1865742b7ffec0f8877`; compare integration → main на этом снимке: 565 ahead / 0 behind. Последующие коммиты этого прохода меняют только STATUS и аудиторские документы.
-- Рабочая ветка `feature/new-eden-planetary-world-1-1`: актуально 21 ahead / 17 behind integration, 11 изменённых файлов. Изменения не переносились.
+- Рабочая ветка `feature/new-eden-planetary-world-1-1`: актуально 21 ahead / 20 behind integration на снимке `6f2cd00`, 11 изменённых файлов. Изменения не переносились.
 
 
 
@@ -150,8 +150,8 @@ PR #36 остаётся Draft. `main` не изменялся.
 
 - Integration HEAD после обновления документов: `6f2cd0096efc7794656a530316e92ea9b1b17d7d`; `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`; compare: 578 ahead / 0 behind.
 - PR #36 остаётся Draft → main; его head следует integration HEAD. Merge не выполнялся.
-- PR #46 остаётся Draft и заблокирован: 93 ahead / 17 behind, 21 changed file, GitHub `mergeable=false`. Четыре workflow на его точном head ранее завершились failure с недоступными шагами/логами; Actions вручную не запускались.
-- Планетарная ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 17 behind, 11 changed files. Не ребейзилась и не переносилась.
+- PR #46 остаётся Draft и заблокирован: 93 ahead / 20 behind, 21 changed file, GitHub `mergeable=false`. Четыре workflow на его точном head ранее завершились failure с недоступными шагами/логами; Actions вручную не запускались.
+- Планетарная ветка `feature/new-eden-planetary-world-1-1`: 21 ahead / 20 behind, 11 changed files. Не ребейзилась и не переносилась.
 - GitHub PR inventory: 20 merged / 24 closed unmerged / 2 open; всего 46 PR и 53 ветки. #14/#15 закрыты без merge, их ветки сохранены.
 - Изменения после исходникового снимка `7373f8a` ограничены `docs/PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md`, `docs/PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md` и `docs/STATUS.md`. Код, сцены, ресурсы и workflow не менялись.
 
@@ -162,7 +162,7 @@ PR #36 остаётся Draft. `main` не изменялся.
 Проверен точный head `6ef006ee273644fb6b1d11a30c5d3c085b32b2b8`, совпадающий с integration на момент проверки:
 - Base `main`: `c688fccb56e6476d94784d0bd896ff5b001ebf0f`.
 - 581 commits в PR; 306 changed files; +123,868 / −839.
-- Compare integration → main: 578 ahead / 0 behind.
+- Compare integration → main: 581 ahead / 0 behind.
 - GitHub сообщает `mergeable=true`, но `mergeable_state=unstable`.
 - Нет review submissions и inline review threads; PR остаётся Draft.
 - Все четыре PR workflows завершились FAILURE: Unity Windows `48726438021`, Android `48726438028`, topology `48726438014`, economy `48726438026`. В economy workflow два job, всего проверено пять jobs.
@@ -185,6 +185,14 @@ PR #36 остаётся Draft. `main` не изменялся.
 
 - Открыты только PR #36 и #46; #14/#15 закрыты без merge, ветки сохранены.
 - PR inventory: 20 merged / 24 closed unmerged / 2 open; всего 46 PR и 53 ветки.
-- `main` не менялся. Планетарная ветка `feature/new-eden-planetary-world-1-1` остаётся 21 ahead / 17 behind, 11 файлов; не ребейзилась и не сливалась.
+- `main` не менялся. Планетарная ветка `feature/new-eden-planetary-world-1-1` остаётся 21 ahead / 23 behind на контрольном SHA `6ef006e`, 11 файлов; не ребейзилась и не сливалась.
 - GitHub Actions вручную не запускались; rerun не запрашивались.
 - Изменения этого аудиторского прохода — только документация и комментарии PR; код, сцены, ресурсы и workflow не менялись.
+
+## Уточнение сравнений Git refs — 11 декабря 2026
+
+Повторная сверка GitHub Compare API уточнила значения для точных снимков (не переносить показатели одного SHA на другой):
+- `6f2cd0096efc7794656a530316e92ea9b1b17d7d`: integration 578 ahead / 0 behind относительно main; PR #46 93 ahead / 20 behind; planetary feature 21 ahead / 20 behind.
+- `6ef006ee273644fb6b1d11a30c5d3c085b32b2b8`: integration 581 ahead / 0 behind; PR #46 93 ahead / 23 behind; planetary feature 21 ahead / 23 behind.
+- `12e77b96ec4e7ecee2c7333ac2f986c46c75ebfd`: integration 584 ahead / 0 behind; PR #46 93 ahead / 26 behind; planetary feature 21 ahead / 26 behind.
+- Эти расхождения — только история/документационные коммиты integration; feature-ветки не обновлялись. Исходники в текущем аудиторском проходе не менялись.
