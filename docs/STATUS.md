@@ -1,5 +1,14 @@
 # Статус проекта ETERNAL GALAXY
 
+## Global Macro Relief Preview 0.1 — IMPLEMENTATION ADDED / UNITY VERIFICATION PENDING
+
+- Изолированная ветка: `feature/new-eden-global-macro-relief-preview-0-1`, создана от integration `11f31edb706f27e01f460fdd9008d75b41007b4d`.
+- Добавлена отдельная сцена `Assets/Scenes/NewEdenPlanetMacroReliefPreview.unity` с компонентом `NewEdenPlanetMacroTerrainPreview`, орбитальной камерой и направленным светом.
+- Сцена использует только импортируемый DEM/гидрологический ресурс 1°; кандидатные маски 0.5° не подключаются и не объединяются.
+- Unity compilation, импорт ScriptableObject, открытие сцены и Play Mode ещё не запускались. Не считать preview VERIFIED до локальной проверки в Unity.
+- `integration`, `main`, PR #36/#46 и GitHub Actions не изменялись.
+
+
 **Обновлено 11 декабря 2026 года.** Исходниковый аудит выполнен на снимке `ff07d1163e730aed5fa6a1865742b7ffec0f8877` (на тот момент 565 ahead / 0 behind относительно `main`). Последующие коммиты до контрольного HEAD `fa0962f6097bb65c4e585f89e90624351aa6d9f2` и более поздние коммиты меняли только аудиторские документы; код, сцены и ресурсы не менялись. `main` остаётся на `c688fccb56e6476d94784d0bd896ff5b001ebf0f`. PR #45 слит в integration (`61d5e9a4f5f114cb9311d25dd1fef528cc48a579`). PR #36 остаётся Draft → `main`, PR #46 остаётся Draft и заблокирован.
 
 | Подсистема | Текущее состояние | Проверка и границы |

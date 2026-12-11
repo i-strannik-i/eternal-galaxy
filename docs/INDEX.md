@@ -156,6 +156,7 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 
 - [Сетка рельефа и гидрологии 1°](03_WORLD/NEW_EDEN/TERRAIN_HYDROLOGY_GRID_1DEG_0_1.md) — уточнённая сетка 64 800 ячеек с речными руслами, D8 и растровыми водосборами.
 - [CSV сетка рельефа и гидрологии 1°](03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv).
+- [Глобальный макро-preview рельефа 0.1](03_WORLD/NEW_EDEN/NEW_EDEN_GLOBAL_MACRO_RELIEF_PREVIEW_0_1.md) — отдельная диагностическая орбитальная сцена по DEM 1°; не смешивает её с кандидатными масками 0.5°.
 - [Сводка водосборов 1°](03_WORLD/NEW_EDEN/NEW_EDEN_DRAINAGE_BASIN_RASTER_1DEG_0_1.csv).
 
 - [GIS и гидрологическая проверка 1.0](03_WORLD/NEW_EDEN/NEW_EDEN_GIS_HYDROLOGY_VALIDATION_1_0.md) — проверка колец GeoJSON, графа D8 1°, непрерывности шести русел и известных ограничений топологии.
