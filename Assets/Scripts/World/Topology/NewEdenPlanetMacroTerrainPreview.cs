@@ -38,7 +38,19 @@ namespace EternalGalaxy.World.Topology
 
         public void BuildPreview() => BuildPreview(null);
 
-        public bool BuildPreview(Func<NewEdenSurfaceType, Material> surfaceMaterial)
+        public bool BuildPreview(Func<NewEdenSurfaceType, Material> surfaceMaterial) =>
+            BuildPreview(surfaceMaterial, null);
+
+        internal bool BuildPreview(Func<NewEdenSurfaceType, Material> surfaceMaterial, RectInt? excludedCells,
+            Action<Vector3[], Vector3[]> captureWindow = null)
+        {
+            if (!TryLoadGrid())
+                return false;
+
+            return BuildLoadedPreview(surfaceMaterial, excludedCells, captureWindow);
+        }
+
+        private bool TryLoadGrid()
         {
             grid = Resources.Load<NewEdenTerrainGridAsset>(GridResourcePath);
             if (grid == null)
@@ -55,23 +67,51 @@ namespace EternalGalaxy.World.Topology
                 return false;
             }
 
-            if (!ValidateGridData())
-                return false;
+            return ValidateGridData();
+        }
 
+        internal void CaptureWindow(RectInt cells, Action<Vector3[], Vector3[]> capture)
+        {
+            if (!TryLoadGrid())
+                throw new InvalidOperationException("Cannot sample the macro terrain.");
+            CaptureWindow(cells, BuildSharedSurface(), capture);
+        }
+
+        private static void CaptureWindow(RectInt cells,
+            (Vector3[] positions, Vector3[] normals) shared, Action<Vector3[], Vector3[]> capture)
+        {
+            var positions = new Vector3[(cells.width + 1) * (cells.height + 1)];
+            var normals = new Vector3[positions.Length];
+            int next = 0;
+            for (int y = cells.yMin; y <= cells.yMax; y++)
+                for (int x = cells.xMin; x <= cells.xMax; x++)
+                {
+                    int index = SharedVertexIndex(x, y);
+                    positions[next] = shared.positions[index];
+                    normals[next++] = shared.normals[index];
+                }
+            capture(positions, normals);
+        }
+
+        private bool BuildLoadedPreview(Func<NewEdenSurfaceType, Material> surfaceMaterial, RectInt? excludedCells,
+            Action<Vector3[], Vector3[]> captureWindow)
+        {
             var surface = BuildSharedSurface();
+            if (excludedCells.HasValue && captureWindow != null)
+                CaptureWindow(excludedCells.Value, surface, captureWindow);
 
             ClearGeneratedObjects();
             Transform root = new GameObject("Generated 1-degree Macro Terrain").transform;
             root.SetParent(transform, false);
 
             BuildSurface(root, surface, NewEdenSurfaceType.Ocean, "Ocean bathymetry",
-                new Color(0.018f, 0.075f, 0.16f), surfaceMaterial);
+                new Color(0.018f, 0.075f, 0.16f), surfaceMaterial, excludedCells);
             BuildSurface(root, surface, NewEdenSurfaceType.Water, "Inland and coastal water",
-                new Color(0.025f, 0.15f, 0.25f), surfaceMaterial);
+                new Color(0.025f, 0.15f, 0.25f), surfaceMaterial, excludedCells);
             BuildSurface(root, surface, NewEdenSurfaceType.Lake, "Lakes",
-                new Color(0.08f, 0.34f, 0.39f), surfaceMaterial);
+                new Color(0.08f, 0.34f, 0.39f), surfaceMaterial, excludedCells);
             BuildSurface(root, surface, NewEdenSurfaceType.Land, "Land relief",
-                new Color(0.28f, 0.38f, 0.23f), surfaceMaterial);
+                new Color(0.28f, 0.38f, 0.23f), surfaceMaterial, excludedCells);
 
             Debug.Log(
                 "[New Eden macro terrain] Built global 360 x 180 (1-degree) diagnostic surface. "
@@ -86,11 +126,12 @@ namespace EternalGalaxy.World.Topology
             (Vector3[] positions, Vector3[] normals) shared,
             NewEdenSurfaceType surfaceType,
             string objectName,
-            Color color, Func<NewEdenSurfaceType, Material> surfaceMaterial)
+            Color color, Func<NewEdenSurfaceType, Material> surfaceMaterial, RectInt? excludedCells)
         {
             List<int> indices = new List<int>();
             for (int i = 0; i < grid.cells.Length; i++)
-                if (grid.cells[i].surfaceType == surfaceType)
+                if (grid.cells[i].surfaceType == surfaceType
+                    && (!excludedCells.HasValue || !excludedCells.Value.Contains(new Vector2Int(i % Columns, i / Columns))))
                     indices.Add(i);
 
             if (indices.Count == 0)
@@ -117,7 +158,7 @@ namespace EternalGalaxy.World.Topology
                 Vector3[] normals = new Vector3[vertices.Length];
                 Vector2[] uv = new Vector2[vertices.Length];
                 int[] triangles = new int[count * 6 - polarCells * 3];
-                Vector2[] opticalData = surfaceMaterial != null && surfaceType != NewEdenSurfaceType.Land
+                Vector2[] opticalData = surfaceMaterial != null && !excludedCells.HasValue && surfaceType != NewEdenSurfaceType.Land
                     ? new Vector2[vertices.Length] : null;
 
                 float maximumLift = 0f;
