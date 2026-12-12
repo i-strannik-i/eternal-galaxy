@@ -13,6 +13,10 @@ namespace EternalGalaxy.World.Topology
     {
         private const string GridResourcePath = "World/NewEdenTerrainGrid_1deg_0_1";
         private const int MaxCellsPerMesh = 16000;
+        private const int Columns = NewEdenTerrainGridAsset.LongitudeCount;
+        private const int Rows = NewEdenTerrainGridAsset.LatitudeCount;
+        private const float PolarCapDegrees = 16f;
+        private const float PolarBlendDegrees = 28f;
 
         [Min(1f)] public float planetRadius = 100f;
         [Tooltip("Visual-only radial scale. This is not a conversion to real planetary radius.")]
@@ -22,8 +26,6 @@ namespace EternalGalaxy.World.Topology
         private readonly List<Mesh> generatedMeshes = new List<Mesh>();
         private readonly List<Material> generatedMaterials = new List<Material>();
         private NewEdenTerrainGridAsset grid;
-        private float southPoleHeight;
-        private float northPoleHeight;
 
         private void Start()
         {
@@ -51,20 +53,19 @@ namespace EternalGalaxy.World.Topology
             if (!ValidateGridData())
                 return;
 
-            southPoleHeight = GetPoleHeight(0);
-            northPoleHeight = GetPoleHeight(NewEdenTerrainGridAsset.LatitudeCount - 1);
+            var surface = BuildSharedSurface();
 
             ClearGeneratedObjects();
             Transform root = new GameObject("Generated 1-degree Macro Terrain").transform;
             root.SetParent(transform, false);
 
-            BuildSurface(root, NewEdenSurfaceType.Ocean, "Ocean bathymetry",
+            BuildSurface(root, surface, NewEdenSurfaceType.Ocean, "Ocean bathymetry",
                 new Color(0.018f, 0.075f, 0.16f));
-            BuildSurface(root, NewEdenSurfaceType.Water, "Inland and coastal water",
+            BuildSurface(root, surface, NewEdenSurfaceType.Water, "Inland and coastal water",
                 new Color(0.025f, 0.15f, 0.25f));
-            BuildSurface(root, NewEdenSurfaceType.Lake, "Lakes",
+            BuildSurface(root, surface, NewEdenSurfaceType.Lake, "Lakes",
                 new Color(0.08f, 0.34f, 0.39f));
-            BuildSurface(root, NewEdenSurfaceType.Land, "Land relief",
+            BuildSurface(root, surface, NewEdenSurfaceType.Land, "Land relief",
                 new Color(0.28f, 0.38f, 0.23f));
 
             Debug.Log(
@@ -76,6 +77,7 @@ namespace EternalGalaxy.World.Topology
 
         private void BuildSurface(
             Transform parent,
+            (Vector3[] positions, Vector3[] normals) shared,
             NewEdenSurfaceType surfaceType,
             string objectName,
             Color color)
@@ -106,6 +108,7 @@ namespace EternalGalaxy.World.Topology
                 }
 
                 Vector3[] vertices = new Vector3[count * 4 - polarCells];
+                Vector3[] normals = new Vector3[vertices.Length];
                 Vector2[] uv = new Vector2[vertices.Length];
                 int[] triangles = new int[count * 6 - polarCells * 3];
 
@@ -117,22 +120,16 @@ namespace EternalGalaxy.World.Topology
                     int latitudeIndex = cellIndex / NewEdenTerrainGridAsset.LongitudeCount;
                     int longitudeIndex = cellIndex % NewEdenTerrainGridAsset.LongitudeCount;
 
-                    float west = -180f + longitudeIndex;
-                    float east = west + 1f;
-                    float south = -90f + latitudeIndex;
-                    float north = south + 1f;
-
                     int firstVertex = vertex;
                     bool southPole = latitudeIndex == 0;
-                    bool northPole = latitudeIndex == NewEdenTerrainGridAsset.LatitudeCount - 1;
+                    bool northPole = latitudeIndex == Rows - 1;
 
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex, west, south);
-                    AddCorner(vertices, uv, ref vertex, longitudeIndex, latitudeIndex + 1, west, north);
+                    AddCorner(longitudeIndex, latitudeIndex);
+                    AddCorner(longitudeIndex, latitudeIndex + 1);
                     if (!northPole)
-                        AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex + 1, east, north);
+                        AddCorner(longitudeIndex + 1, latitudeIndex + 1);
                     if (!southPole)
-                        AddCorner(vertices, uv, ref vertex, longitudeIndex + 1, latitudeIndex, east, south);
-
+                        AddCorner(longitudeIndex + 1, latitudeIndex);
                     // Each polar tile is one triangle sharing the same point at the pole.
                     triangles[triangle++] = firstVertex;
                     triangles[triangle++] = firstVertex + 1;
@@ -145,13 +142,22 @@ namespace EternalGalaxy.World.Topology
                     }
                 }
 
+                void AddCorner(int x, int y)
+                {
+                    int corner = SharedVertexIndex(x, y);
+                    vertices[vertex] = shared.positions[corner];
+                    normals[vertex] = shared.normals[corner];
+                    uv[vertex] = new Vector2((float)x / Columns, (float)y / Rows);
+                    vertex++;
+                }
+
                 Mesh mesh = new Mesh();
                 mesh.name = objectName + " " + (chunk + 1);
                 mesh.indexFormat = IndexFormat.UInt16;
                 mesh.vertices = vertices;
                 mesh.uv = uv;
                 mesh.triangles = triangles;
-                mesh.RecalculateNormals();
+                mesh.normals = normals;
                 mesh.RecalculateBounds();
                 generatedMeshes.Add(mesh);
 
@@ -164,40 +170,74 @@ namespace EternalGalaxy.World.Topology
             }
         }
 
-        private void AddCorner(
-            Vector3[] vertices,
-            Vector2[] uv,
-            ref int vertex,
-            int gridVertexX,
-            int gridVertexY,
-            float longitude,
-            float latitude)
+        private static int SharedVertexIndex(int x, int y)
         {
-            if (gridVertexY == 0)
-                vertices[vertex] = Vector3.down * (planetRadius + southPoleHeight * verticalScalePerMeter);
-            else if (gridVertexY == NewEdenTerrainGridAsset.LatitudeCount)
-                vertices[vertex] = Vector3.up * (planetRadius + northPoleHeight * verticalScalePerMeter);
-            else
-            {
-                float heightMeters = GetSharedVertexHeight(gridVertexX, gridVertexY);
-                float radius = planetRadius + heightMeters * verticalScalePerMeter;
-                float latRadians = latitude * Mathf.Deg2Rad;
-                // Keep both UVs, but evaluate the antimeridian with the same angle.
-                float lonRadians = (gridVertexX == NewEdenTerrainGridAsset.LongitudeCount ? -180f : longitude)
-                    * Mathf.Deg2Rad;
-                float cosLat = Mathf.Cos(latRadians);
-
-                vertices[vertex] = new Vector3(
-                    cosLat * Mathf.Cos(lonRadians),
-                    Mathf.Sin(latRadians),
-                    cosLat * Mathf.Sin(lonRadians)) * radius;
-            }
-            uv[vertex] = new Vector2(
-                (longitude + 180f) / 360f,
-                (latitude + 90f) / 180f);
-            vertex++;
+            // One vertex per pole and one position/normal on both sides of the ±180° seam.
+            return y * Columns + (y == 0 || y == Rows ? 0 : x % Columns);
         }
 
+        private (Vector3[] positions, Vector3[] normals) BuildSharedSurface()
+        {
+            var positions = new Vector3[Rows * Columns + 1];
+            var normals = new Vector3[positions.Length];
+            positions[0] = Vector3.down * (planetRadius + GetPoleHeight(0) * verticalScalePerMeter);
+            positions[Rows * Columns] = Vector3.up * (planetRadius + GetPoleHeight(Rows - 1) * verticalScalePerMeter);
+            for (int y = 1; y < Rows; y++)
+            {
+                float latitude = (y - 90f) * Mathf.Deg2Rad;
+                float cosLatitude = Mathf.Cos(latitude);
+                float sinLatitude = Mathf.Sin(latitude);
+                for (int x = 0; x < Columns; x++)
+                {
+                    float longitude = (x - 180f) * Mathf.Deg2Rad;
+                    float radius = planetRadius + GetSharedVertexHeight(x, y) * verticalScalePerMeter;
+                    positions[SharedVertexIndex(x, y)] = new Vector3(
+                        cosLatitude * Mathf.Cos(longitude),
+                        sinLatitude,
+                        cosLatitude * Mathf.Sin(longitude)) * radius;
+                }
+            }
+
+            // Accumulate area-weighted normals from all incident faces before splitting by material.
+            for (int y = 0; y < Rows; y++)
+                for (int x = 0; x < Columns; x++)
+                {
+                    int southWest = SharedVertexIndex(x, y);
+                    int northWest = SharedVertexIndex(x, y + 1);
+                    int northEast = SharedVertexIndex(x + 1, y + 1);
+                    int southEast = SharedVertexIndex(x + 1, y);
+                    if (y != Rows - 1)
+                        Accumulate(southWest, northWest, northEast);
+                    if (y != 0)
+                        Accumulate(southWest, northEast, southEast);
+                }
+
+            normals[0] = Vector3.down;
+            normals[Rows * Columns] = Vector3.up;
+            for (int y = 1; y < Rows; y++)
+            {
+                float distanceFromPole = Mathf.Min(y, Rows - y);
+                float reliefWeight = Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(PolarCapDegrees, PolarBlendDegrees, distanceFromPole));
+                for (int x = 0; x < Columns; x++)
+                {
+                    int i = SharedVertexIndex(x, y);
+                    // Meridians converge at the pole. Fade sampled slopes into a radial normal
+                    // so longitudinal DEM steps do not become lighting spikes at the apex.
+                    normals[i] = Vector3.Lerp(positions[i].normalized, normals[i].normalized, reliefWeight).normalized;
+                }
+            }
+
+            return (positions, normals);
+
+            void Accumulate(int a, int b, int c)
+            {
+                Vector3 weighted = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);
+                normals[a] += weighted;
+                normals[b] += weighted;
+                normals[c] += weighted;
+            }
+        }
         // Adjacent cells share the same corner height, avoiding cracks between macro tiles.
         // This averages source cell centres only; it does not create additional terrain detail.
         private float GetSharedVertexHeight(int vertexX, int vertexY)
