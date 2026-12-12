@@ -26,35 +26,22 @@ The existing city registry contains eight candidate cities, two on each continen
 
 The capital remains separate from the starting colony. Strategic infrastructure is planned as public/state infrastructure under the approved New Eden government direction.
 
-## 3. Provisional population planning bands
+## 3. Approved planet-wide population cap
 
-The following values are **long-term planning ranges for a developed planetary network**, not current census figures, launch-day population, or implemented game state.
+**APPROVED DECISION — EG-020 (2026-12-12): New Eden has a maximum total population of 1,000 NPCs across the entire planet.**
 
-| City | Planning population range |
-|---|---:|
-| Новая Эдем | 35,000–60,000 |
-| Астерион | 250,000–400,000 |
-| Лиорен | 80,000–140,000 |
-| Селвар | 60,000–110,000 |
-| Кардон | 45,000–85,000 |
-| Вейр | 70,000–120,000 |
-| Меридия | 35,000–70,000 |
-| Соларис | 60,000–100,000 |
-| **Eight-city network total** | **635,000–1,085,000** |
+This is a global cap, not a per-city allowance. The sum of all NPCs assigned to cities, small settlements, rural locations, mobile work groups and any other planetary population categories must never exceed 1,000.
 
-These ranges are initial balancing placeholders. They must be revised after the planet's habitable land, water availability, food production, industry, transport capacity and development timeline are quantified.
+The eight-city and five-settlement network below remains a design proposal only. The approved population cap does not approve the proposed city network, city locations, settlement locations, or any population split between them.
 
-### Five smaller settlements
+No per-city or per-settlement population numbers are currently approved. Do not infer, distribute or invent allocations. Any future allocation must:
+- remain within the single planet-wide limit of 1,000 NPCs;
+- account for all planetary NPC categories, not only residents in named cities;
+- distinguish named/unique NPCs from any abstract or aggregated population representation;
+- be explicitly approved before becoming canon or implementation input.
 
-| Settlement | Provisional population range | Primary function |
-|---|---:|---|
-| Речной форпост | 500–1,500 | River monitoring, local services and river logistics |
-| Каменоломный лагерь | 300–900 | Quarrying and materials |
-| Южная фермерская община | 800–2,000 | Farming and food supply |
-| Прибрежный порт | 700–2,000 | Coastal cargo and fishing support |
-| Научная станция Заводи | 80–250 | Field science and wetland monitoring |
+The former population ranges (including the 35,000–400,000 city ranges and the 637,380–1,091,650 network envelope) are obsolete and must not be used for planning, balancing, spawning or simulation. They are superseded by EG-020.
 
-**Combined preliminary network planning envelope:** 637,380–1,091,650 people across the eight cities and five settlements. This is not a planet-wide population estimate; rural households, mobile workers, orbital residents and other future communities are not included.
 
 ## 4. Population is more than a number
 
@@ -107,6 +94,8 @@ No city coordinates are promoted to final construction sites by this proposal. T
 ## 8. Acceptance criteria for the next stage
 
 - All eight city IDs and five settlement IDs are stable and unique.
+- The total population across the entire planet never exceeds 1,000 NPCs.
+- No city/settlement allocation is treated as approved unless separately approved.
 - Every population planning band is labelled provisional.
 - Candidate geographic anchors remain separate from final build sites.
 - Population changes reconcile exactly through births, deaths and migration.
