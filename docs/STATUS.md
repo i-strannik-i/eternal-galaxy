@@ -519,3 +519,14 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 - **NewEdenAndroidBuild.cs:** скрипт меняет глобальные PlayerSettings и EditorUserBuildSettings без восстановления исходных значений. Требуется изоляция настроек сборки либо гарантированное восстановление в `finally`.
 
 Эти пункты являются результатами source/GitHub audit, а не доказательством runtime-поведения. Unity Editor, Play Mode, Windows Player и физическое Android-устройство на этом проходе не запускались.
+
+
+## Исправления аудита · 12 декабря 2026
+
+В отдельной ветке `fix/new-eden-population-cap-and-baseline-audit-1-0`:
+- В `DECISIONS.md` добавлено утверждённое решение EG-020: глобальный предел 1 000 NPC на всю планету.
+- В `CITY_POPULATION_FRAMEWORK_0_1.md` удалены противоречащие пределу старые диапазоны; распределение населения не назначалось.
+- В `UnityValidation.cs` устранён повторный вызов Preview, поиск обязательных компонентов расширен на всю иерархию сцены, `Validate()` перенесён перед Windows Player build.
+- Добавлен [отчёт аудита](reports/NEW_EDEN_POPULATION_CAP_AND_UNITY_BASELINE_AUDIT_1_0.md).
+
+Это source/documentation fixes. Unity runtime validation и повторный CI ещё не выполнены. Android build settings isolation остаётся открытой задачей.
