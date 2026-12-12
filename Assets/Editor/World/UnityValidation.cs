@@ -28,12 +28,14 @@ namespace EternalGalaxy.Editor.World
             RequireSceneComponent<FlightPrototype>(Flight);
             CheckPreview(BasePreview, "candidate_not_approved");
             CheckPreview(CandidatePreview, "candidate_relocation_not_approved");
-            CheckPreview(BasePreview, "candidate_not_approved");
             CheckTerrainImport();
         }
 
         public static void BuildWindows()
         {
+            // Validate source scenes and imported data before producing a Player.
+            Validate();
+
             const string output = "Build/NewEden-Windows/NewEden.exe";
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -46,13 +48,14 @@ namespace EternalGalaxy.Editor.World
             Require(report.summary.result == BuildResult.Succeeded,
                 $"Windows x64 build failed: {report.summary.result}, errors: {report.summary.totalErrors}.");
             Debug.Log($"[Unity validation] Windows x64 Player built: {report.summary.totalSize} bytes.");
-            Validate();
         }
 
         private static void RequireSceneComponent<T>(string path) where T : MonoBehaviour
         {
-            Require(CheckScene(path).Any(root => root.GetComponent<T>() != null),
-                $"{path}: {typeof(T).Name} component not found.");
+            Require(CheckScene(path)
+                    .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                    .Any(item => item.GetComponent<T>() != null),
+                $"{path}: {typeof(T).Name} component not found in the scene hierarchy.");
         }
 
         private static GameObject[] CheckScene(string path)
