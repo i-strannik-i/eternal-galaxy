@@ -23,10 +23,15 @@ namespace EternalGalaxy.World.Orbital
         [SerializeField] private TextAsset relocationMask;
         [SerializeField, Range(0, 1)] private float atmosphereDensity = 0.85f;
         [SerializeField, Range(0, 1)] private float cloudOpacity = 0.82f;
+        [SerializeField, Range(0f, 3f)]
+        [Tooltip("Provisional visual lighting gain on DEM slopes. The mesh and DEM elevations do not change.")]
+        private float reliefContrast = 1.85f;
 
         private static readonly string[] CoastLabels = { "DEM shore", "Partition 0.7", "Group 5 relocation" };
         private readonly List<Material> materials = new List<Material>();
-        private readonly Dictionary<NewEdenSurfaceType, Material> surface = new Dictionary<NewEdenSurfaceType, Material>();
+        private Material land;
+        private Material water;
+        private NewEdenOrbitalDemOptics demOptics;
         private NewEdenOrbitalCoastlines coastlines;
         private NewEdenOrbitalShells shells;
         private GUIStyle titleStyle;
@@ -52,27 +57,24 @@ namespace EternalGalaxy.World.Orbital
 
             sky.material = OwnMaterial(spaceShader, "New Eden space");
             coastlines = new NewEdenOrbitalCoastlines(partitionMask, relocationMask);
-            surface.Add(NewEdenSurfaceType.Land, OwnMaterial(landShader, "Land mineral and slope palette"));
-            surface.Add(NewEdenSurfaceType.Ocean, CreateWater("Ocean", new Color(0.09f, 0.34f, 0.35f),
-                new Color(0.012f, 0.07f, 0.16f), 0f));
-            surface.Add(NewEdenSurfaceType.Water, CreateWater("Inland and coastal water", new Color(0.105f, 0.37f, 0.33f),
-                new Color(0.028f, 0.115f, 0.17f), 0f));
-            surface.Add(NewEdenSurfaceType.Lake, CreateWater("Lakes", new Color(0.16f, 0.51f, 0.48f),
-                new Color(0.038f, 0.15f, 0.18f), 0.9f));
+            land = OwnMaterial(landShader, "DEM surface relief");
+            water = OwnMaterial(oceanShader, "DEM optical water");
 
             var air = OwnMaterial(atmosphereShader, "Atmospheric scattering");
             air.SetFloat("_Strength", atmosphereDensity);
             var clouds = OwnMaterial(cloudsShader, "Procedural cloud cover");
             clouds.SetFloat("_Strength", cloudOpacity);
             shells = new NewEdenOrbitalShells(transform, terrain.planetRadius, air, clouds);
-            foreach (Material material in surface.Values)
-                material.SetFloat("_Radius", terrain.planetRadius);
 
-            if (!terrain.BuildPreview(kind => surface[kind]))
+            if (!terrain.BuildPreview(kind => kind == NewEdenSurfaceType.Land ? land : water))
             {
                 enabled = false;
                 return;
             }
+
+            demOptics = new NewEdenOrbitalDemOptics(terrain.ImportedGrid);
+            demOptics.Apply(land, reliefContrast);
+            demOptics.Apply(water, reliefContrast);
 
             SetSun(54f, 15f);
             SetCoastMode(0);
@@ -84,15 +86,6 @@ namespace EternalGalaxy.World.Orbital
         {
             var material = new Material(shader) { name = name };
             materials.Add(material);
-            return material;
-        }
-
-        private Material CreateWater(string name, Color shallow, Color deep, float visualLevel)
-        {
-            Material material = OwnMaterial(oceanShader, name);
-            material.SetColor("_Shallow", shallow);
-            material.SetColor("_Deep", deep);
-            material.SetFloat("_WaterLevel", visualLevel);
             return material;
         }
 
@@ -115,8 +108,8 @@ namespace EternalGalaxy.World.Orbital
         public void SetCoastMode(int mode)
         {
             coastMode = Mathf.Clamp(mode, 0, CoastLabels.Length - 1);
-            foreach (Material material in surface.Values)
-                coastlines.Apply(material, coastMode);
+            coastlines.Apply(land, coastMode);
+            coastlines.Apply(water, coastMode);
         }
 
         public void SetClouds(bool visible) => shells.Clouds.SetActive(visible);
@@ -199,6 +192,7 @@ namespace EternalGalaxy.World.Orbital
         private void OnDestroy()
         {
             coastlines?.Dispose();
+            demOptics?.Dispose();
             shells?.Dispose();
             foreach (Material material in materials)
                 Destroy(material);

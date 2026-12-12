@@ -28,6 +28,8 @@ namespace EternalGalaxy.World.Topology
         private readonly List<Material> generatedMaterials = new List<Material>();
         private NewEdenTerrainGridAsset grid;
 
+        public NewEdenTerrainGridAsset ImportedGrid => grid;
+
         private void Start()
         {
             if (buildOnStart)
@@ -59,18 +61,17 @@ namespace EternalGalaxy.World.Topology
             var surface = BuildSharedSurface();
 
             ClearGeneratedObjects();
-            float[] shoreWeights = surfaceMaterial == null ? null : BuildShoreWeights();
             Transform root = new GameObject("Generated 1-degree Macro Terrain").transform;
             root.SetParent(transform, false);
 
             BuildSurface(root, surface, NewEdenSurfaceType.Ocean, "Ocean bathymetry",
-                new Color(0.018f, 0.075f, 0.16f), surfaceMaterial, shoreWeights);
+                new Color(0.018f, 0.075f, 0.16f), surfaceMaterial);
             BuildSurface(root, surface, NewEdenSurfaceType.Water, "Inland and coastal water",
-                new Color(0.025f, 0.15f, 0.25f), surfaceMaterial, shoreWeights);
+                new Color(0.025f, 0.15f, 0.25f), surfaceMaterial);
             BuildSurface(root, surface, NewEdenSurfaceType.Lake, "Lakes",
-                new Color(0.08f, 0.34f, 0.39f), surfaceMaterial, shoreWeights);
+                new Color(0.08f, 0.34f, 0.39f), surfaceMaterial);
             BuildSurface(root, surface, NewEdenSurfaceType.Land, "Land relief",
-                new Color(0.28f, 0.38f, 0.23f), surfaceMaterial, shoreWeights);
+                new Color(0.28f, 0.38f, 0.23f), surfaceMaterial);
 
             Debug.Log(
                 "[New Eden macro terrain] Built global 360 x 180 (1-degree) diagnostic surface. "
@@ -85,7 +86,7 @@ namespace EternalGalaxy.World.Topology
             (Vector3[] positions, Vector3[] normals) shared,
             NewEdenSurfaceType surfaceType,
             string objectName,
-            Color color, Func<NewEdenSurfaceType, Material> surfaceMaterial, float[] shoreWeights)
+            Color color, Func<NewEdenSurfaceType, Material> surfaceMaterial)
         {
             List<int> indices = new List<int>();
             for (int i = 0; i < grid.cells.Length; i++)
@@ -116,8 +117,8 @@ namespace EternalGalaxy.World.Topology
                 Vector3[] normals = new Vector3[vertices.Length];
                 Vector2[] uv = new Vector2[vertices.Length];
                 int[] triangles = new int[count * 6 - polarCells * 3];
-                Vector2[] opticalData = shoreWeights == null ? null : new Vector2[vertices.Length];
-                bool isWater = surfaceType != NewEdenSurfaceType.Land;
+                Vector2[] opticalData = surfaceMaterial != null && surfaceType != NewEdenSurfaceType.Land
+                    ? new Vector2[vertices.Length] : null;
 
                 float maximumLift = 0f;
                 int vertex = 0;
@@ -158,8 +159,8 @@ namespace EternalGalaxy.World.Topology
                     uv[vertex] = new Vector2((float)x / Columns, (float)y / Rows);
                     if (opticalData != null)
                     {
-                        float lift = isWater ? GetWaterLift(x, y, surfaceType, vertices[vertex].magnitude) : 0f;
-                        opticalData[vertex] = new Vector2(lift, shoreWeights[corner]);
+                        float lift = GetWaterLift(x, y, surfaceType, vertices[vertex].magnitude);
+                        opticalData[vertex] = new Vector2(lift, 0f);
                         maximumLift = Mathf.Max(maximumLift, lift);
                     }
                     vertex++;
@@ -273,32 +274,6 @@ namespace EternalGalaxy.World.Topology
             float total = GetCellHeight(left, south) + GetCellHeight(right, south)
                 + GetCellHeight(left, north) + GetCellHeight(right, north);
             return total * 0.25f;
-        }
-
-        private float[] BuildShoreWeights()
-        {
-            var weights = new float[Rows * Columns + 1];
-            for (int y = 1; y < Rows; y++)
-                for (int x = 0; x < Columns; x++)
-                {
-                    int west = (x + Columns - 1) % Columns;
-                    bool land = IsLand(x, y);
-                    if (land != IsLand(west, y) || land != IsLand(x, y - 1) || land != IsLand(west, y - 1))
-                        weights[SharedVertexIndex(x, y)] = 1f;
-                }
-            weights[0] = PoleWeight(0);
-            weights[Rows * Columns] = PoleWeight(Rows - 1);
-            return weights;
-
-            bool IsLand(int x, int y) => grid.GetCell(x, y).surfaceType == NewEdenSurfaceType.Land;
-            float PoleWeight(int y)
-            {
-                bool land = IsLand(0, y);
-                for (int x = 1; x < Columns; x++)
-                    if (IsLand(x, y) != land)
-                        return 1f;
-                return 0f;
-            }
         }
 
         // Lift the optical water surface in open water only. At a land or lake-level

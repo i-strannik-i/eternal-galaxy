@@ -2,10 +2,15 @@
 #define EG_ORBITAL_SURFACE_INCLUDED
 #include "UnityCG.cginc"
 
+sampler2D _DemOptics;
+float4 _DemOptics_TexelSize;
+float4 _DemSouthPole;
+float4 _DemNorthPole;
+float _ReliefContrast;
+
 sampler2D _ShoreMask;
 float4 _ShoreTint;
 float4 _SunDirection;
-float _Radius;
 
 struct VertexInput
 {
@@ -21,7 +26,6 @@ struct SurfaceVaryings
     float3 world : TEXCOORD1;
     float3 normal : TEXCOORD2;
     float3 radial : TEXCOORD3;
-    float shoreWeight : TEXCOORD4;
 };
 
 SurfaceVaryings SurfaceVertex(VertexInput input)
@@ -29,31 +33,117 @@ SurfaceVaryings SurfaceVertex(VertexInput input)
     SurfaceVaryings output;
     output.position = input.vertex.xyz;
     float3 direction = normalize(input.vertex.xyz);
-    float4 opticalSurface = float4(input.vertex.xyz + direction * input.lift.x, 1);
+    float4 opticalSurface = input.vertex;
+#if defined(EG_OPTICAL_WATER)
+    opticalSurface.xyz += direction * input.lift.x;
+#endif
     output.clip = UnityObjectToClipPos(opticalSurface);
     output.world = mul(unity_ObjectToWorld, opticalSurface).xyz;
     output.normal = UnityObjectToWorldNormal(input.normal);
     output.radial = UnityObjectToWorldDir(direction);
-    output.shoreWeight = input.lift.y;
     return output;
 }
 
-float3 OpticalShore(float3 color, float weight, float day, float above)
+float2 GeographicUv(float3 direction)
 {
-    float3 edge = float3(0.13, 0.24, 0.22) * (0.13 + day * (0.45 + 0.52 * sqrt(saturate(above))));
-    return lerp(color, edge, smoothstep(0.35, 1, weight) * 0.91);
+    return float2(atan2(direction.z, direction.x) * (0.5 / UNITY_PI) + 0.5,
+        asin(clamp(direction.y, -1, 1)) / UNITY_PI + 0.5);
 }
 
-float3 CandidateCoast(float3 color, float3 direction, float daylight)
+float4 SampleDemOptics(float2 uv)
+{
+    float2 cell = uv * _DemOptics_TexelSize.zw - 0.5;
+    float2 t = frac(cell);
+    // Cubic weights over the four native centres, with exactly the original value at
+    // each centre. Both materials read this same continuous field through the shore.
+    float2 weights = t * t * (3 - 2 * t);
+    float4 field = tex2D(_DemOptics, (floor(cell) + weights + 0.5) * _DemOptics_TexelSize.xy);
+    float polarWeight = smoothstep(0.9944444, 1, abs(2 * uv.y - 1));
+    float4 pole = uv.y < 0.5 ? _DemSouthPole : _DemNorthPole;
+    return lerp(field, pole, polarWeight);
+}
+
+float3 LandRadiance(float4 field, float3 radial, float3 normal, float3 sun, float day)
+{
+    // Reject water samples when recovering the interpolated elevation. The scale is
+    // the same as the texture encoding, not a Unity or physical radius conversion.
+    float elevation = 4000 * field.g / max(field.r, 0.001);
+    float agreement = saturate(dot(normal, radial));
+    float3 tangentSlope = normal - radial * agreement;
+    float resolvedSlope = smoothstep(0.55, 0.98, field.r);
+    float3 reliefNormal = normalize(radial + tangentSlope * _ReliefContrast * resolvedSlope);
+    float slope = 1 - agreement;
+    float3 low = float3(0.27, 0.34, 0.265);
+    float3 plateau = float3(0.49, 0.415, 0.30);
+    float3 rock = float3(0.62, 0.575, 0.50);
+    float3 albedo = lerp(low, plateau, smoothstep(150, 1450, elevation));
+    albedo = lerp(albedo, rock, smoothstep(1150, 2919, elevation));
+    albedo *= lerp(1, 0.81 + 0.19 * smoothstep(0.08, 0.46, slope),
+        resolvedSlope * smoothstep(360, 1650, elevation));
+
+    float incidence = saturate(dot(reliefNormal, sun));
+    float3 direct = (0.22 + 1.07 * pow(incidence, 0.94)) * float3(1.0, 0.91, 0.78);
+    float3 ambient = float3(0.061, 0.082, 0.117) * (0.70 + 0.30 * day);
+    return albedo * (ambient + day * direct);
+}
+
+float3 WaterRadiance(float4 field, float3 world, float3 radial, float3 sun, float above, float day)
+{
+    // Exclude dry centres when interpolating depths. Lakes have no modelled bed,
+    // so the separate lake palette does not infer a depth from missing values.
+    float depth = 6000 * field.b / max(1 - field.r, 0.001);
+    float waterClass = field.a / max(1 - field.r, 0.001);
+    float inland = saturate(2 * waterClass);
+    float lake = saturate(2 * waterClass - 1);
+    float shelf = 1 - smoothstep(180, 2380, depth);
+    float3 deep = lerp(float3(0.012, 0.048, 0.105), float3(0.034, 0.104, 0.129), inland);
+    float3 mid = lerp(float3(0.041, 0.173, 0.255), float3(0.052, 0.208, 0.216), inland);
+    float3 shallow = lerp(float3(0.13, 0.31, 0.29), float3(0.158, 0.34, 0.28), inland);
+    float3 water = lerp(lerp(deep, mid, 1 - smoothstep(1500, 5200, depth)), shallow, shelf);
+    water = lerp(water, float3(0.083, 0.232, 0.219), lake);
+    float3 view = normalize(_WorldSpaceCameraPos.xyz - world);
+    float fresnel = pow(1 - saturate(dot(radial, view)), 3.6);
+    float alignment = saturate(dot(reflect(-sun, radial), view));
+    float specular = pow(alignment, 26) * 0.33 + pow(alignment, 7) * 0.06;
+    return water * (0.14 + day * (0.23 + 0.83 * sqrt(saturate(above))))
+        + day * specular * float3(1, 0.89, 0.72)
+        + (0.03 + 0.19 * day) * fresnel * float3(0.20, 0.43, 0.63);
+}
+
+float3 CandidateCoast(float3 color, float2 uv, float daylight)
 {
     if (_ShoreTint.a <= 0)
         return color;
 
-    float2 uv = float2(atan2(direction.z, direction.x) * (0.5 / UNITY_PI) + 0.5,
-        asin(clamp(direction.y, -1, 1)) / UNITY_PI + 0.5);
     float weight = tex2D(_ShoreMask, uv).r;
     float width = clamp(fwidth(weight) * 0.55, 0.035, 0.24);
     float edge = 1 - smoothstep(0.035, 0.065 + width, abs(weight - 0.5));
     return lerp(color, _ShoreTint.rgb * lerp(0.65, 1.05, daylight), edge * _ShoreTint.a);
+}
+
+float4 ShadeSurface(SurfaceVaryings input) : SV_Target
+{
+    float3 radial = normalize(input.radial);
+    float3 sun = normalize(_SunDirection.xyz);
+    float2 uv = GeographicUv(normalize(input.position));
+    float above = dot(radial, sun);
+    float daylight = smoothstep(-0.15, 0.22, above);
+    float4 field = SampleDemOptics(uv);
+    float coverage = smoothstep(0.05, 0.95, field.r);
+    float3 color;
+
+    if (coverage >= 1)
+        color = LandRadiance(field, radial, normalize(input.normal), sun, daylight);
+    else if (coverage <= 0)
+        color = WaterRadiance(field, input.world, radial, sun, above, daylight);
+    else
+    {
+        float3 water = WaterRadiance(field, input.world, radial, sun, above, daylight);
+        float3 land = LandRadiance(field, radial, normalize(input.normal), sun, daylight);
+        color = lerp(water, land, coverage);
+    }
+
+    color += exp(-abs(above) * 9) * float3(0.021, 0.010, 0.005);
+    return float4(CandidateCoast(color, uv, daylight), 1);
 }
 #endif
