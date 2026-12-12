@@ -74,7 +74,8 @@ The initial code foundation should:
 3. store a population snapshot;
 4. apply an explicit population flow safely;
 5. reject negative counts and invalid definitions;
-6. keep design targets separate from live population state.
+6. keep design targets separate from live population state;
+7. enforce EG-020 as a server-authoritative global invariant: the sum of all planetary NPC population categories must remain between 0 and 1,000 inclusive.
 
 ## 6. Development stages
 
@@ -96,7 +97,6 @@ No city coordinates are promoted to final construction sites by this proposal. T
 - All eight city IDs and five settlement IDs are stable and unique.
 - The total population across the entire planet never exceeds 1,000 NPCs.
 - No city/settlement allocation is treated as approved unless separately approved.
-- Every population planning band is labelled provisional.
 - Candidate geographic anchors remain separate from final build sites.
 - Population changes reconcile exactly through births, deaths and migration.
 - Housing, water, food, jobs and services are represented as capacity constraints before autonomous growth is enabled.
