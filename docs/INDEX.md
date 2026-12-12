@@ -92,6 +92,7 @@
 ### Визуальное направление
 - [Визуальная библия Новой Эдем](03_WORLD/NEW_EDEN/VISUAL/VISUAL_BIBLE.md) — художественный стандарт и качество.
 - [Единая планетарная визуальная система 1.0](03_WORLD/NEW_EDEN/NEW_EDEN_PLANETARY_VISUAL_SYSTEM_1_0.md) — проектная спецификация визуализации Новой Эдем от орбиты до поверхности; DRAFT FOR USER REVIEW, не подтверждает реализацию.
+- [Пространственный контракт New Eden 1.0](03_WORLD/NEW_EDEN/NEW_EDEN_SPATIAL_DATA_CONTRACT_1_0.md) — версии источников, координатные соглашения и диагностика L0→L1.
 - [Visual Development 1.0](03_WORLD/NEW_EDEN/VISUAL/VISUAL_DEVELOPMENT.md) — конкретный вертикальный срез стартовой долины.
 
 ## 04 — Technical
