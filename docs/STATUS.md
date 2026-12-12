@@ -9,6 +9,7 @@
 | Authentication Alpha/Beta | IMPLEMENTED серверное ограничение по фазе, PR #38. Спецификация APPROVED через #39 | Тесты API прошли. Живой Yandex OAuth, миграция и текущий Unity-клиент остаются открытыми. |
 | Corporate System 1.0 | DESIGNED; Corporate Registry 0.1 IMPLEMENTED | Спецификация перенесена через #39; серверный реестр организаций вошёл через merged PR #41. Кошелёк, доли, роли/права, governance, активы и Эскин не реализованы. |
 | DEM, топология, preview | IMPLEMENTED импортёр и отдельные прототипы preview. Концепция 0.2 утверждена, partition 0.7 и обе маски имеют статус candidate | 24 Python-теста, импорт 64 800 ячеек и Play Mode обеих preview прошли на `72b21da`. Рельеф и геодезическая приёмка остаются открытыми. |
+| Население Новой Эдем | APPROVED, [EG-020](../DECISIONS.md). С 12 декабря 2026 года постоянная планетарная цель — 1 000 NPC на всю Новую Эдем. | Распределение 790/150/60 остаётся PROVISIONAL PROPOSAL и требует согласования. Действующие игровые значения не менялись. [Мастерплан](03_WORLD/NEW_EDEN/NEW_EDEN_CITY_NETWORK_MASTERPLAN_1_0.md#2-население-всей-планеты) |
 | Windows | VERIFIED серверный Release build, publish win-x64 и Unity Windows x64 Player | Player запущен на Windows с Direct3D 11, базовая preview-сцена построила планету. |
 | Android Offline Planet Test | VERIFIED сборка CI на `9bbd1ee`, [APK](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/48520417380/artifacts/16394025580) | Unity 6000.0.77f1 собрал ARM64-прототип. Проверка на физическом Android-устройстве остаётся открытой. |
 
