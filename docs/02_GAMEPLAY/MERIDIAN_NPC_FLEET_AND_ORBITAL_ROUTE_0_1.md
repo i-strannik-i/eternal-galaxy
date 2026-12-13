@@ -1,6 +1,6 @@
 # MERIDIAN NPC FLEET & PHYSICAL ORBITAL ROUTE 0.1
 
-**Status:** IMPLEMENTATION FOUNDATION / DESIGN GATE — no autonomous NPC fleet or physical Unity movement is claimed yet.  
+**Status:** SERVER SOURCE IMPLEMENTED IN PART / RUNTIME VALIDATION PENDING — NPC fleet lifecycle and station inspection/clearance exist in source; Unity movement remains deferred.  
 **Date:** 13 December 2026  
 **Base:** `feature/meridian-npc-orbital-logistics-0-1` at `1876183e50f73992eecca34129991ec7892aa352`.
 
@@ -132,8 +132,8 @@ The physical route must preserve the existing reservation/deduction/delivery rul
 ## 8. Explicit non-claims
 
 At this foundation stage:
-- no NPC ship fleet has been provisioned;
-- no NPC vessel has autonomously docked;
+- no production NPC fleet population is configured; test fixtures provision NPC vessels through the trusted server path;
+- autonomous NPC docking/undocking is implemented as logical server state transitions, not yet validated in a running server;
 - no Unity autopilot or physical orbital corridor has been implemented;
 - no internal station entrance/berth has passed geometric clearance validation;
 - no regional air hub, main spaceport or orbital cargo terminal has been physically placed;
@@ -159,3 +159,23 @@ The following server source changes now implement the first NPC-fleet slice:
 ## 10. Validation gate
 
 Before adding physical Unity movement, run the server build and test suite in a supported .NET environment and correct any failures. Then inspect the station blockout and define a real controlled entry aperture, approach corridor and internal berth target. The current `DockPoint` remains only a local scene reference, not a validated physical entrance. A Unity proxy hull can then be driven using the canonical class envelope and server-issued docking order, with the server retaining final authority over the docked state.
+
+
+## 11. Station service workflow 0.2 — server source
+
+NPC-owned ships no longer leave the station immediately after a generic service hand-off. On confirmed logical docking, the fleet scheduler creates one persistent service work order bound to the exact docking order. The workflow is:
+
+`QUEUED → TECHNICAL_INSPECTION → SECURITY_CLEARANCE → READY_FOR_DEPARTURE`.
+
+- `NPC-MERIDIAN-TECH-01` owns the technical inspection stage.
+- `NPC-MERIDIAN-SECURITY-01` owns departure clearance.
+- Each world tick checks that the vessel is still NPC-owned by the recorded owner, the docking order is still DOCKED, the exact berth remains occupied by that order and operational, and the vessel remains OPERATIONAL.
+- A failed check blocks the service work order and NPC mission. The berth remains occupied; there is no automatic unsafe release.
+- The service work order, assigned NPC role IDs and state are stored in AccountStore and survive restart.
+- Fleet departure is requested only after READY_FOR_DEPARTURE.
+
+This first service implementation is deliberately narrow: it provides operational inspection and departure clearance. It does not claim repair, refuelling, cargo loading/unloading, insurance, or a full law-enforcement simulation. No service rate, duration, fuel quantity, repair cost or cargo capacity was invented. The current transitions are deterministic world-tick stages, not measured physical work times.
+
+## 12. Unity-last sequencing
+
+All server-side lifecycle, ownership, station dispatch, inspection/clearance, persistence, EGO-facing command/API contracts and planetary cargo accounting should be completed and reviewed before Unity route execution. Unity is the final integration stage: validate the actual station entry geometry, create a proxy hull from the canonical class envelope, traverse approach/entry/berth/departure, and reconcile transforms with server-authoritative docking state. No Unity work is started in this server slice.
