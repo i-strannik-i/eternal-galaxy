@@ -231,6 +231,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
+            changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
@@ -267,6 +268,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var ship = new MeridianShipRecord
             {
                 Id = shipId,
+                OwnerKind = "PLAYER",
                 OwnerAccountId = account,
                 OwnerCharacterId = characterId,
                 ClassId = profile.ClassId,
@@ -285,6 +287,54 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
 
     // Navigation, shipyard and recovery services may update location/condition.
     // This method is not exposed as a player endpoint.
+    internal (Guid? ShipId, string? Error) ProvisionMeridianNpcVesselFromTrustedSystem(
+        string npcOwnerId, Guid shipId, string classId, string locationId, string missionId, DateTimeOffset now)
+    {
+        string ownerId = (npcOwnerId ?? "").Trim();
+        string normalizedMission = (missionId ?? "").Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(ownerId) || ownerId.Length > 96 || shipId == Guid.Empty
+            || string.IsNullOrWhiteSpace(locationId) || normalizedMission != "ROUND_TRIP")
+            return (null, "invalid-npc-vessel-registration");
+        if (!IsKnownMeridianNpcOwner(ownerId))
+            return (null, "unknown-npc-owner");
+        if (!MeridianShipClassCatalog.TryGet(classId, out MeridianShipClassProfile profile))
+            return (null, "unsupported-ship-class");
+
+        lock (gate)
+        {
+            var data = Read();
+            if (data.MeridianShips.Ships.ContainsKey(shipId))
+                return (null, "ship-already-registered");
+            var ship = new MeridianShipRecord
+            {
+                Id = shipId,
+                OwnerKind = "NPC",
+                OwnerNpcId = ownerId,
+                ClassId = profile.ClassId,
+                LocationId = locationId.Trim(),
+                LocationKind = "SPACE",
+                OperationalStatus = "OPERATIONAL",
+                StationPresence = "NONE",
+                MissionId = normalizedMission,
+                MissionState = "ARRIVAL_REQUESTED",
+                RegisteredAt = now,
+                UpdatedAt = now
+            };
+            data.MeridianShips.Ships.Add(shipId, ship);
+            Write(data);
+            return (shipId, null);
+        }
+    }
+
+    private static bool IsKnownMeridianNpcOwner(string ownerId) =>
+        NewEdenNpcRegistry.TryGet(ownerId, out _)
+        || ownerId == MeridianNpcOperations.TrafficDispatcherId
+        || ownerId == MeridianNpcOperations.DockOperatorId
+        || ownerId == MeridianNpcOperations.CargoDispatcherId
+        || ownerId == MeridianNpcOperations.OrbitalFreightCarrierId
+        || ownerId == MeridianNpcOperations.TechnicalServiceId
+        || ownerId == MeridianNpcOperations.SecurityServiceId;
+
     internal (MeridianShipSnapshot? Ship, string? Error) UpdateMeridianShipFromTrustedSystem(
         Guid shipId, string locationId, string locationKind, string operationalStatus, DateTimeOffset now)
     {
@@ -321,7 +371,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return [];
             return data.MeridianShips.Ships.Values
-                .Where(x => x.OwnerAccountId == account && x.OwnerCharacterId == characterId)
+                .Where(x => x.OwnerKind == "PLAYER" && x.OwnerAccountId == account && x.OwnerCharacterId == characterId)
                 .OrderBy(x => x.RegisteredAt)
                 .Select(ToMeridianShipSnapshot)
                 .ToArray();
@@ -335,7 +385,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId)
                 || !data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship)
-                || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                || ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
                 return null;
             return ToMeridianShipSnapshot(ship);
         }
@@ -351,7 +401,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "character-not-found");
             if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
                 return (null, "ship-not-found");
-            if (ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
                 return (null, "ship-not-owned");
             return (MeridianDocking.GetActiveOrder(data.MeridianStation, shipId), null);
         }
