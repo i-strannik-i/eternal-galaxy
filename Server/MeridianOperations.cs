@@ -389,3 +389,14 @@ internal static class MeridianLogistics
             shipment.CreatedAt, shipment.UpdatedAt);
     }
 }
+
+
+// Atomic read model for EGO's station panel. All collections are scoped to one character.
+internal sealed record MeridianEgoStationOverview(
+    IReadOnlyList<MeridianEgoShipStationStatus> Ships,
+    MeridianLogisticsSnapshot Logistics);
+
+internal sealed record MeridianEgoShipStationStatus(
+    MeridianShipSnapshot Ship,
+    MeridianDockingOrderSnapshot? DockingOrder,
+    MeridianStationServicesSnapshot Services);
