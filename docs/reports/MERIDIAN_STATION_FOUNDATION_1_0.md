@@ -788,3 +788,43 @@ These are assigned standard design envelopes for future ship models; no ship mod
 The value-free schema in section 15 remains the metadata contract; this section now supplies its initial class values. It supersedes the earlier statement that class dimensions had not yet been assigned.
 
 **Status:** SHIP CLASS DIMENSIONS 0.1 — 18-CLASS BASELINE AND JSON CATALOG WRITTEN; USER REVIEW AND GEOMETRIC VALIDATION PENDING.
+
+
+## 24. Canonical ship-class runtime catalog 0.1
+
+The 18-class baseline from section 23 is now represented in server code by `Server/MeridianShipClassCatalog.cs`.
+
+### Implemented
+
+- Added 18 canonical class IDs: `SHUTTLE`, `FIGHTER`, `INTERCEPTOR`, `CORVETTE`, `FRIGATE`, `DESTROYER`, `CRUISER`, `HEAVY_CRUISER`, `BATTLESHIP`, `TRANSPORTER`, `MINER`, `EXPLORER`, `SCIENCE`, `ENGINEERING`, `INDUSTRIAL`, `KBT`, `CARRIER`, `DREADNOUGHT`.
+- Runtime profiles contain hull envelope, clear entrance aperture, minimum berth volume, preliminary maneuvering reserve and approved internal station zone.
+- Entrance and berth values are derived using the same round-up-to-5-metre rules recorded in `SHIP_CLASS_DIMENSIONS_0_1.md`; maneuvering reserve is 2L × 2W × 2H.
+- Dock configuration accepts canonical IDs only and rejects unknown/legacy category labels.
+- A berth definition is rejected if its declared station zone does not match the zone assigned to any accepted class.
+- Docking requests now validate and persist the canonical class ID. The trusted vessel identity names this field `ShipClassId`.
+- Existing state-machine behavior remains: reservation, queueing, idempotency, state transitions, maintenance and persistence.
+
+### Tests added or updated
+
+- Existing docking tests now use canonical class IDs rather than broad categories.
+- New catalog tests cover all 18 unique IDs, the 11/4/3 class-zone split, derived dimensions for fighter and dreadnought, case-insensitive lookup, rejection of the old `CAPITAL` alias, and invalid zone/class combinations.
+- The occupied-berth reconfiguration test uses a valid alternate heavy-zone definition so it reaches the intended `berth-in-use` guard.
+
+### Boundaries
+
+- This catalog is a runtime mirror of the JSON specification, not measured data from ship models; no ship models exist yet.
+- It does not configure actual berth dimensions, create berth counts or class quotas, simulate ship movement, or prove that any hull can physically pass through a station entrance.
+- The 1,000 simultaneous-ship figure remains a logical upper bound, not a geometrically demonstrated capacity.
+- The authoritative owned-ship registry still does not exist. The public player/EGO endpoint remains blocked until the server can resolve ship ownership and class from authoritative inventory data.
+- NPC traffic, flight-path execution, station services and EGO command orchestration remain later stages.
+
+### Verification status
+
+- Source and documentation were statically reviewed against the 18 entries in the JSON specification.
+- The C# automated tests were **not executed** in this environment. No build or passing test result is claimed.
+- No GitHub Actions workflow was triggered.
+- No Unity Editor, scene, Play Mode, Windows Player or Android build was run.
+- Changes are isolated to the new feature branch; no PR or merge was created.
+
+**Status:** CANONICAL 18-CLASS RUNTIME CATALOG 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION AND OWNED-SHIP REGISTRY INTEGRATION PENDING.
+
