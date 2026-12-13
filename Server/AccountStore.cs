@@ -231,7 +231,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
-            changed |= MeridianLogistics.Advance(data.MeridianLogistics, data.EdenLogistics, now);
+            changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
@@ -508,7 +508,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
-            return (MeridianLogistics.Snapshot(data.MeridianLogistics, characterId), null);
+            return (MeridianLogistics.Snapshot(data.MeridianCargo, characterId), null);
         }
     }
 
@@ -521,8 +521,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
             var result = outbound
-                ? MeridianLogistics.ReserveOutbound(data.MeridianLogistics, data.EdenLogistics, characterId, request, now)
-                : MeridianLogistics.ReserveInbound(data.MeridianLogistics, data.EdenLogistics, characterId, request, now);
+                ? MeridianLogistics.ReserveOutbound(data.MeridianCargo, data.EdenLogistics, characterId, request, now)
+                : MeridianLogistics.ReserveInbound(data.MeridianCargo, data.EdenLogistics, characterId, request, now);
             if (result.Shipment is not null)
                 Write(data);
             return result;
@@ -534,7 +534,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         lock (gate)
         {
             var data = Read();
-            if (!MeridianLogistics.ConfigureStationWarehouse(data.MeridianLogistics, capacity))
+            if (!MeridianLogistics.ConfigureStationWarehouse(data.MeridianCargo, capacity))
                 return false;
             Write(data);
             return true;
@@ -659,7 +659,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public EdenLogisticsState EdenLogistics { get; set; } = new();
         public MeridianStationState MeridianStation { get; set; } = new();
         public MeridianShipRegistryState MeridianShips { get; set; } = new();
-        public MeridianLogisticsState MeridianLogistics { get; set; } = new();
+        public MeridianLogisticsState MeridianCargo { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
