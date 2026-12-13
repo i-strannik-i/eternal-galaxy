@@ -541,7 +541,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "character-not-found");
             if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
                 return (null, "ship-not-found");
-            if (ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
                 return (null, "ship-not-owned");
             if (ship.ActiveDockingOrderId is not { } orderId)
                 return (null, "ship-not-docked");
