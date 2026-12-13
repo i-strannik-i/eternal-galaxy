@@ -664,7 +664,8 @@ A first placeholder-only Unity blockout was added on the separate branch `protot
 
 ### Validation
 - Static source review confirms the new builder is called from `BuildOrbit()` and the existing station method is bypassed.
+- Torus triangle winding was corrected for outward-facing normals and rechecked in source; this is not a substitute for rendered inspection.
 - Unity compilation, scene opening, Play Mode, rendered inspection, Windows Player and Android build were NOT run in this environment.
-- Therefore this change is **NOT YET UNITY-VERIFIED**. The first local validation should check script compilation, torus winding/visible normals, material shader availability and scene teardown/rebuild behavior.
+- Therefore this change is **NOT YET UNITY-VERIFIED**. The first local validation should check script compilation, visible normals, material shader availability and scene teardown/rebuild behavior.
 
 **Status:** IMPLEMENTED AS SOURCE-LEVEL VISUAL BLOCKOUT 0.1; UNITY VALIDATION PENDING.
