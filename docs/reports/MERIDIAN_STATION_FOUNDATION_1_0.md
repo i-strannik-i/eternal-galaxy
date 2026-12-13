@@ -1003,3 +1003,16 @@ The technical service role (`NPC-MERIDIAN-TECH-01`) is assigned to inspection; t
 The NPC round-trip test was extended to assert the two service stages, role assignments, restart persistence during inspection, final departure clearance and berth release. This test has not been executed.
 
 **Scope boundary:** this implements technical inspection and departure clearance only. It does not repair damaged ships, add fuel, load/unload cargo, change ship inventory or simulate detailed security/law enforcement. No service durations, rates, costs or material quantities were invented. No Unity route, physical entry geometry, proxy hull, or client/server transform synchronization was added. Unity remains the final integration stage per the user's instruction.
+
+
+## 31. Player EGO inspection API 0.3
+
+**Status:** SERVER SOURCE IMPLEMENTED / BUILD AND RUNTIME VALIDATION PENDING.
+
+Added authenticated EGO-facing endpoints:
+- `POST /characters/{id}/ships/{shipId}/services/inspection` — accepts an idempotency request ID and creates or returns a service work order.
+- `GET /characters/{id}/ships/{shipId}/services` — returns work orders filtered to the authenticated account, character and ship.
+
+The AccountStore verifies character/account ownership, player ownership of the vessel, and an authoritative DOCKED station order before accepting the request. Repeating the same request ID for the same owner/ship returns the existing work order; conflicting reuse is rejected. Player work orders use the same NPC technical inspection and security-clearance service roles as NPC fleet turnarounds. On READY_FOR_DEPARTURE the player ship remains docked; only a separate player/EGO undocking request begins departure. One new automated test covers the docked precondition, idempotency, ownership isolation, service progression and explicit player-controlled departure. It has not been run.
+
+**Boundary:** this does not add natural-language EGO parsing, Unity EGO UI, repair, refuelling, cargo loading/unloading or a detailed security simulation. Those remain later server/client slices; Unity stays the final stage.
