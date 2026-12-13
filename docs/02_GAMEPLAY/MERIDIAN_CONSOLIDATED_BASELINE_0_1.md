@@ -45,7 +45,8 @@ The branch `feature/meridian-npc-fleet-lifecycle-0-1` contains source for:
 - persistent NPC vessel provisioning and autonomous logical arrival/service/departure lifecycle;
 - NPC technical inspection and security departure clearance;
 - authenticated EGO docking, undocking and inspection endpoints;
-- persistent ORE cargo dispatch between the existing New Eden workshop/orbital logistics nodes and Meridian.
+- persistent ORE cargo dispatch between the existing New Eden workshop/orbital logistics nodes and Meridian;
+- an authenticated, atomic EGO station overview endpoint combining the character's ships, active docking orders, inspection work orders and cargo logistics snapshot.
 
 These are source-level implementation claims, not verified runtime behavior. The .NET SDK was unavailable in the prior working environment; automated tests/build have not been executed. No successful test result is claimed. No GitHub Actions run was triggered.
 
@@ -62,6 +63,7 @@ The visual prototype is on a divergent branch and is not included in the server 
 ## 7. Remaining work and gates
 
 1. Continue server-side station behavior and authoritative service contracts without adding physical berth geometry.
+   - EGO station overview read endpoint is now implemented in source; client wiring remains deferred.
 2. Define only the missing gameplay rules needed by the next server slice; do not invent capacities, prices, durations or NPC populations.
 3. Execute .NET build and automated tests when a suitable local environment is available; until then mark validation pending.
 4. Complete server-side station/EGO/logistics scope and acceptance planning.
