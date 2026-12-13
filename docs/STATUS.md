@@ -560,3 +560,13 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Preserves the existing New Eden workshop → regional air-logistics node → main spaceport → orbital cargo terminal → Meridian ORE ledger. Physical positions for the logical planetary terminals remain unapproved.
 - No NPC vessels provisioned; no NPC autonomous docking; no Unity autopilot, physical station entry, route traversal, or geometric clearance validation implemented. No fleet count, class quota, service duration, fuel rate or route time invented.
 - Next: implement NPC ownership/provisioning and lifecycle against the shared docking core, then connect it to Unity movement after validating the actual station entry geometry.
+
+## Meridian NPC fleet lifecycle 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
+- Added explicit `PLAYER` / `NPC` ownership discriminator to the authoritative ship registry and docking orders. Legacy serialized player records default to `PLAYER`.
+- Added trusted NPC-vessel provisioning for known NPC identities and canonical ship classes. First mission profile is `ROUND_TRIP`; no fleet population or class quotas are pre-created.
+- NPC and player ships use the same compatible berth catalogue, reservation, queue and station-wide logical capacity.
+- Added autonomous server-tick lifecycle: arrival request → reserved/queued → approach → docked → service hand-off → departure request → departure → complete. Location is restored after departure and mission/order state persists in AccountStore.
+- Player ship listing, lookup, docking and undocking paths explicitly reject NPC-owned vessels.
+- Added four tests for round-trip lifecycle, player/NPC ownership isolation, shared berth contention and NPC provisioning persistence. Tests/build were not run.
+- Service hand-off currently performs no repair, refuelling, security or cargo operation; it is a lifecycle boundary only. No Unity movement, real approach corridor, station entry geometry or runtime synchronization is implemented.
+- Next: validate/build/test the server slice, then implement a Unity proxy-hull route only after the station entry/berth geometry and client/server movement contract are established.
