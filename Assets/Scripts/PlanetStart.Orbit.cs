@@ -62,7 +62,7 @@ namespace EternalGalaxy
                 new Color(0.15f, 0.45f, 1f, 0.91f), 0.57f);
             BuildOrbitalBody(3, 22f, selenaMap, 0f, longitude: 0.22f);
             BuildOrbitalBody(4, 88f, granMap, 2f, new Color(0.57f, 0.66f, 0.79f, 0.36f), 0.52f);
-            BuildStation();
+            MeridianStationBlockout.Create(orbit, OrbitalDestinations[StationIndex].Position);
             BuildBelt(6, 714);
             BuildBelt(7, 2056);
             Transform portal = Building(orbit, "Врата Гелиоса", OrbitalDestinations[8].Position);
