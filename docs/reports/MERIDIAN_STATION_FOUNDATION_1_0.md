@@ -669,3 +669,18 @@ A first placeholder-only Unity blockout was added on the separate branch `protot
 - Therefore this change is **NOT YET UNITY-VERIFIED**. The first local validation should check script compilation, visible normals, material shader availability and scene teardown/rebuild behavior.
 
 **Status:** IMPLEMENTED AS SOURCE-LEVEL VISUAL BLOCKOUT 0.1; UNITY VALIDATION PENDING.
+## 22. Inner-side sector portals — visual blockout 0.2
+
+Extended the placeholder blockout with one representative portal frame on the inner-facing side of each approved functional neighborhood:
+- small/medium;
+- large;
+- heavy (visually distinct and adjacent to the large sector);
+- cargo/industrial.
+
+The portal faces the central opening of the torus, communicating that the corresponding hall is accessed from within the station shell. Each marker has a dark placeholder door plane and a simple structural frame.
+
+These are **not real cut-outs or traversable openings**: the torus mesh remains a continuous placeholder surface, and the portal pieces do not implement interior geometry, collision passage, ship clearance or docking. They communicate the intended inner-side arrangement only. Relative values remain arbitrary visual proportions, not engineering dimensions.
+
+No Unity Editor or Play Mode validation was run, as requested; local visual verification remains deferred. No server, NPC, docking, freight or EGO systems were added.
+
+**Status:** SOURCE-LEVEL VISUAL BLOCKOUT 0.2; UNITY VALIDATION DEFERRED.
