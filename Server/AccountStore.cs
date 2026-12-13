@@ -607,6 +607,41 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (MeridianStationServiceWorkOrderSnapshot? WorkOrder, string? Error)
+        RequestMeridianInspection(Guid account, Guid characterId, Guid shipId, Guid requestId,
+            DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            var result = MeridianStationServices.RequestPlayerInspection(data.MeridianServices,
+                data.MeridianStation, data.MeridianShips, characterId, shipId, requestId, now);
+            if (result.WorkOrder is not null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal (MeridianStationServicesSnapshot? State, string? Error)
+        GetMeridianShipServices(Guid account, Guid characterId, Guid shipId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account
+                || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+            return (MeridianStationServices.SnapshotForPlayer(data.MeridianServices,
+                characterId, shipId), null);
+        }
+    }
+
     internal MeridianStationServicesSnapshot MeridianStationServicesFromTrustedSystem()
     {
         lock (gate)
