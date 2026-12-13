@@ -565,11 +565,12 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Added explicit `PLAYER` / `NPC` ownership discriminator to the authoritative ship registry and docking orders. Legacy serialized player records default to `PLAYER`.
 - Added trusted NPC-vessel provisioning for known NPC identities and canonical ship classes. First mission profile is `ROUND_TRIP`; no fleet population or class quotas are pre-created.
 - NPC and player ships use the same compatible berth catalogue, reservation, queue and station-wide logical capacity.
-- Added autonomous server-tick lifecycle: arrival request → reserved/queued → approach → docked → service hand-off → departure request → departure → complete. Location is restored after departure and mission/order state persists in AccountStore.
+- Added autonomous server-tick lifecycle: arrival request → reserved/queued → approach → docked → persistent station service work order → departure clearance → departure → complete. Location is restored after departure and mission/order state persists in AccountStore.
 - Player ship listing, lookup, docking and undocking paths explicitly reject NPC-owned vessels.
-- Added four tests for round-trip lifecycle, player/NPC ownership isolation, shared berth contention and NPC provisioning persistence. Tests/build were not run.
-- Service hand-off currently performs no repair, refuelling, security or cargo operation; it is a lifecycle boundary only. No Unity movement, real approach corridor, station entry geometry or runtime synchronization is implemented.
-- Next: validate/build/test the server slice, then implement a Unity proxy-hull route only after the station entry/berth geometry and client/server movement contract are established.
+- Added NPC technical inspection and security departure clearance, plus authenticated player EGO inspection request/status endpoints. Player ships remain docked until the player separately requests undocking.
+- The NPC round-trip test covers inspection/clearance role assignments and persistence; a separate player test covers idempotency, ownership isolation and explicit departure. Tests/build were not run.
+- Service does not yet repair, refuel or transfer cargo; detailed security simulation is also pending. No Unity movement, real approach corridor, station entry geometry or runtime synchronization is implemented.
+- Next: complete remaining server-side service/economy/route contracts and validation planning; Unity is reserved for the final integration stage.
 
 ## Meridian NPC station service workflow 0.2 · SOURCE IMPLEMENTED / RUNTIME PENDING
 - Added persistent per-docking-order station service work orders for NPC vessels.
