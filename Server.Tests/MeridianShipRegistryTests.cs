@@ -119,6 +119,9 @@ public sealed class MeridianShipRegistryTests
             Assert.Null(request.Error);
             Assert.Equal("RESERVED", fixture.Store.GetMeridianShip(
                 fixture.Account, fixture.Character.Id, shipId)!.StationPresence);
+            var duplicateFlow = fixture.Store.RequestMeridianDocking(
+                fixture.Account, fixture.Character.Id, shipId, Guid.NewGuid(), Now.AddMinutes(1));
+            Assert.Equal("ship-already-in-station-flow", duplicateFlow.Error);
 
             var approaching = fixture.Store.AdvanceMeridianDocking(
                 request.Order!.Id, "BEGIN_APPROACH", Now.AddMinutes(2));
