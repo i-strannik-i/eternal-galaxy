@@ -598,3 +598,4 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Completion produces READY_FOR_DEPARTURE but does not automatically undock a player ship; the player/EGO must separately request departure.
 - This is an inspection and departure-clearance service only, not repair, refuelling, cargo transfer or detailed security simulation. The EGO natural-language client and Unity UI are deferred to the final integration stage.
 - One additional automated test covers docked-only request, idempotency, ownership isolation, service progress and explicit player-controlled undocking. Total MeridianOperationsTests facts: 11. Tests/build remain unexecuted.
+- EGO undocking is now blocked while a requested inspection is queued/in progress or blocked; it becomes available only at READY_FOR_DEPARTURE. Ships without a requested inspection retain the existing direct undocking flow.
