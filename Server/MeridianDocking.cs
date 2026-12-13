@@ -2,8 +2,6 @@ namespace EternalGalaxy.Server;
 
 // Server-authoritative logical docking core. Compatibility uses canonical ship class IDs;
 // physical berth geometry and swept-volume clearance remain a separate validation stage.
-internal sealed record MeridianVesselIdentity(Guid ShipId, Guid OwnerCharacterId, string ShipClassId);
-
 internal static class MeridianDocking
 {
     internal const int MaximumSimultaneousShips = 1000;
@@ -333,3 +331,38 @@ internal sealed record MeridianDockingOrderSnapshot(
     string Status, string? BerthId, int QueuePosition, DateTimeOffset CreatedAt,
     DateTimeOffset? ReservedAt, DateTimeOffset? ApproachStartedAt,
     DateTimeOffset? DockedAt, DateTimeOffset? DepartureStartedAt, DateTimeOffset? DepartedAt);
+
+
+internal sealed class MeridianShipRegistryState
+{
+    public Dictionary<Guid, MeridianShipRecord> Ships { get; set; } = [];
+}
+
+internal sealed class MeridianShipRecord
+{
+    public Guid Id { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public Guid OwnerCharacterId { get; set; }
+    public string ClassId { get; set; } = "";
+    public string LocationId { get; set; } = "";
+    public string LocationKind { get; set; } = "SPACE";
+    public string OperationalStatus { get; set; } = "OPERATIONAL";
+    public string StationPresence { get; set; } = "NONE";
+    public Guid? ActiveDockingOrderId { get; set; }
+    public DateTimeOffset RegisteredAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed record MeridianShipSnapshot(
+    Guid Id,
+    Guid OwnerCharacterId,
+    string ClassId,
+    string DisplayName,
+    MeridianShipDimensions HullEnvelope,
+    string LocationId,
+    string LocationKind,
+    string OperationalStatus,
+    string StationPresence,
+    Guid? ActiveDockingOrderId,
+    DateTimeOffset RegisteredAt,
+    DateTimeOffset UpdatedAt);
