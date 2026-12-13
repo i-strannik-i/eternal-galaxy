@@ -65,9 +65,14 @@ internal static class MeridianDocking
 
     internal static (MeridianDockingOrderSnapshot? Order, string? Error) Request(
         MeridianStationState state, Guid requestId, Guid characterId, Guid shipId,
-        string shipClassId, DateTimeOffset now)
+        string shipClassId, DateTimeOffset now, string ownerKind = "PLAYER", string? ownerNpcId = null)
     {
-        if (requestId == Guid.Empty || characterId == Guid.Empty || shipId == Guid.Empty)
+        string normalizedOwnerKind = (ownerKind ?? "").Trim().ToUpperInvariant();
+        bool validOwner = normalizedOwnerKind == "PLAYER"
+            ? characterId != Guid.Empty && string.IsNullOrWhiteSpace(ownerNpcId)
+            : normalizedOwnerKind == "NPC" && characterId == Guid.Empty
+                && !string.IsNullOrWhiteSpace(ownerNpcId);
+        if (requestId == Guid.Empty || shipId == Guid.Empty || !validOwner)
             return (null, "invalid-docking-request");
 
         if (!MeridianShipClassCatalog.TryGet(shipClassId, out MeridianShipClassProfile profile))
@@ -79,7 +84,8 @@ internal static class MeridianDocking
         if (existing is not null)
         {
             return existing.CharacterId == characterId && existing.ShipId == shipId
-                && existing.ShipClass == normalizedClass
+                && existing.ShipClass == normalizedClass && existing.OwnerKind == normalizedOwnerKind
+                && string.Equals(existing.OwnerNpcId, ownerNpcId, StringComparison.Ordinal)
                 ? (ToSnapshot(existing, QueuePosition(state, existing)), null)
                 : (null, "idempotency-conflict");
         }
@@ -99,6 +105,8 @@ internal static class MeridianDocking
             RequestId = requestId,
             CharacterId = characterId,
             ShipId = shipId,
+            OwnerKind = normalizedOwnerKind,
+            OwnerNpcId = normalizedOwnerKind == "NPC" ? ownerNpcId!.Trim() : null,
             ShipClass = normalizedClass,
             Status = "QUEUED",
             CreatedAt = now
@@ -291,7 +299,7 @@ internal static class MeridianDocking
         new(order.Id, order.RequestId, order.CharacterId, order.ShipId, order.ShipClass,
             order.Status, order.BerthId, queuePosition, order.CreatedAt, order.ReservedAt,
             order.ApproachStartedAt, order.DockedAt, order.DepartureStartedAt, order.DepartedAt,
-            order.DispatcherNpcId, order.DockOperatorNpcId);
+            order.DispatcherNpcId, order.DockOperatorNpcId, order.OwnerKind, order.OwnerNpcId);
 }
 
 internal sealed class MeridianStationState
@@ -317,6 +325,8 @@ internal sealed class MeridianDockingOrderRecord
     public Guid RequestId { get; set; }
     public Guid CharacterId { get; set; }
     public Guid ShipId { get; set; }
+    public string OwnerKind { get; set; } = "PLAYER";
+    public string? OwnerNpcId { get; set; }
     public string ShipClass { get; set; } = "";
     public string Status { get; set; } = "QUEUED";
     public string? BerthId { get; set; }
@@ -344,7 +354,7 @@ internal sealed record MeridianDockingOrderSnapshot(
     string Status, string? BerthId, int QueuePosition, DateTimeOffset CreatedAt,
     DateTimeOffset? ReservedAt, DateTimeOffset? ApproachStartedAt,
     DateTimeOffset? DockedAt, DateTimeOffset? DepartureStartedAt, DateTimeOffset? DepartedAt,
-    string? DispatcherNpcId, string? DockOperatorNpcId);
+    string? DispatcherNpcId, string? DockOperatorNpcId, string OwnerKind, string? OwnerNpcId);
 
 
 internal sealed class MeridianShipRegistryState
@@ -355,8 +365,12 @@ internal sealed class MeridianShipRegistryState
 internal sealed class MeridianShipRecord
 {
     public Guid Id { get; set; }
+    public string OwnerKind { get; set; } = "PLAYER";
+    public string? OwnerNpcId { get; set; }
     public Guid OwnerAccountId { get; set; }
     public Guid OwnerCharacterId { get; set; }
+    public string MissionId { get; set; } = "";
+    public string MissionState { get; set; } = ""
     public string ClassId { get; set; } = "";
     public string LocationId { get; set; } = "";
     public string LocationKind { get; set; } = "SPACE";
