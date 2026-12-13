@@ -118,3 +118,8 @@ internal static class MeridianNpcFleet
             : station.Orders.Where(x => x.ShipId == ship.Id)
                 .OrderByDescending(x => x.CreatedAt).FirstOrDefault();
 }
+
+internal sealed record MeridianNpcVesselSnapshot(
+    Guid Id, string OwnerNpcId, string ClassId, string LocationId, string LocationKind,
+    string OperationalStatus, string StationPresence, Guid? ActiveDockingOrderId,
+    string MissionId, string MissionState, string? LastMissionError);
