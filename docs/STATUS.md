@@ -553,13 +553,13 @@ All routes use the authenticated Bearer account and character ownership checks. 
 Added tests for NPC docking/undocking transitions, location restoration, cargo route progression, idempotency, capacity blocking and inbound/outbound stock accounting. Tests and build were **not run**; no CI workflow was triggered. Unity scene, physical movement and Android were not tested.
 
 
-## Meridian NPC fleet + physical orbital route 0.1 · DESIGN FOUNDATION / IMPLEMENTATION PENDING
-- Added `docs/02_GAMEPLAY/MERIDIAN_NPC_FLEET_AND_ORBITAL_ROUTE_0_1.md`.
-- Defines explicit NPC-vessel ownership (no synthetic player accounts), trusted provisioning, shared player/NPC berth allocation, autonomous arrival/service/departure lifecycle and server-authoritative Unity movement contract.
-- Anchors the first orbital route to existing local Unity references in `PlanetStart.Orbit.cs`; no orbital coordinates were invented or changed.
-- Preserves the existing New Eden workshop → regional air-logistics node → main spaceport → orbital cargo terminal → Meridian ORE ledger. Physical positions for the logical planetary terminals remain unapproved.
-- No NPC vessels provisioned; no NPC autonomous docking; no Unity autopilot, physical station entry, route traversal, or geometric clearance validation implemented. No fleet count, class quota, service duration, fuel rate or route time invented.
-- Next: implement NPC ownership/provisioning and lifecycle against the shared docking core, then connect it to Unity movement after validating the actual station entry geometry.
+## Meridian NPC fleet + physical orbital route 0.1 · DESIGN FOUNDATION / SUPERSEDED BY SOURCE IMPLEMENTATION
+- This section records the original design gate; implementation progress is tracked in the sections below.
+- The NPC ownership discriminator, trusted vessel provisioning, shared player/NPC berth allocation and logical autonomous arrival/departure lifecycle are now present in server source.
+- Persistent NPC technical inspection/security clearance, player EGO inspection endpoints and NPC cargo-dispatch work orders are now implemented in source; see sections 0.2–0.4 below.
+- No production NPC fleet population is configured. The logical server lifecycle and cargo flow have not been built/tested in a runtime environment.
+- Unity autopilot, physical station entry, route traversal, geometric clearance and physical planetary terminal placement remain unimplemented and are reserved for the final Unity integration stage.
+- No fleet count, class quota, service duration, fuel rate, route time, carrier payload or cargo capacity has been invented.
 
 ## Meridian NPC fleet lifecycle 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
 - Added explicit `PLAYER` / `NPC` ownership discriminator to the authoritative ship registry and docking orders. Legacy serialized player records default to `PLAYER`.
