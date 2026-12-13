@@ -242,6 +242,41 @@ app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/undocking", (Guid id, Gui
         _ => Results.Conflict(new { error })
     };
 });
+app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/services/inspection", (Guid id,
+    Guid shipId, MeridianServiceRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    if (request.RequestId == Guid.Empty)
+        return Results.BadRequest(new { error = "invalid-service-request" });
+    var (workOrder, error) = store.RequestMeridianInspection(owner, id, shipId, request.RequestId, now);
+    if (workOrder is not null)
+        return Results.Ok(new { workOrder });
+    return error switch
+    {
+        "character-not-found" or "ship-not-found" or "ship-not-owned" =>
+            Results.NotFound(new { error }),
+        "invalid-service-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/services", (Guid id,
+    Guid shipId, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.GetMeridianShipServices(owner, id, shipId);
+    if (state is not null)
+        return Results.Ok(new { services = state.WorkOrders });
+    return error switch
+    {
+        "character-not-found" or "ship-not-found" or "ship-not-owned" =>
+            Results.NotFound(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+
 app.MapGet("/characters/{id:guid}/meridian/logistics", (Guid id, HttpContext context, AccountStore store) =>
 {
     if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
@@ -357,6 +392,7 @@ static string? Bearer(HttpContext context)
 
 internal sealed record FinishLogin(string? State, string? PollSecret);
 internal sealed record MeridianDockingRequest(Guid RequestId);
+internal sealed record MeridianServiceRequest(Guid RequestId);
 
 public partial class Program { }
 
