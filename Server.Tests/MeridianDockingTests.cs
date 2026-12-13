@@ -11,14 +11,14 @@ public sealed class MeridianDockingTests
     public void RequestReservesOnlyCompatibleAvailableBerth_AndRetryIsIdempotent()
     {
         var state = new MeridianStationState();
-        Assert.Null(MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL", "MEDIUM"], Now).Error);
-        Assert.Null(MeridianDocking.ConfigureBerth(state, "L-01", "LARGE", ["LARGE"], Now).Error);
+        Assert.Null(MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now).Error);
+        Assert.Null(MeridianDocking.ConfigureBerth(state, "L-01", "LARGE", ["CRUISER"], Now).Error);
 
         Guid character = Guid.NewGuid();
         Guid ship = Guid.NewGuid();
         Guid requestId = Guid.NewGuid();
-        var first = MeridianDocking.Request(state, requestId, character, ship, "SMALL", Now);
-        var retry = MeridianDocking.Request(state, requestId, character, ship, "SMALL", Now.AddMinutes(1));
+        var first = MeridianDocking.Request(state, requestId, character, ship, "FIGHTER", Now);
+        var retry = MeridianDocking.Request(state, requestId, character, ship, "FIGHTER", Now.AddMinutes(1));
 
         Assert.Null(first.Error);
         Assert.Null(retry.Error);
@@ -32,11 +32,11 @@ public sealed class MeridianDockingTests
     public void BusyBerthQueuesSecondShip_AndDeparturePromotesFifoQueue()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL", "MEDIUM"], Now);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now);
         var first = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "SMALL", Now).Order!;
+            Guid.NewGuid(), "FIGHTER", Now).Order!;
         var second = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "MEDIUM", Now.AddMinutes(1)).Order!;
+            Guid.NewGuid(), "CORVETTE", Now.AddMinutes(1)).Order!;
 
         Assert.Equal("RESERVED", first.Status);
         Assert.Equal("QUEUED", second.Status);
@@ -57,7 +57,7 @@ public sealed class MeridianDockingTests
     public void IncompatibleClassIsRejectedInsteadOfWaitingForever()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "L-01", "LARGE", ["LARGE"], Now);
+        MeridianDocking.ConfigureBerth(state, "L-01", "LARGE", ["CRUISER"], Now);
 
         var result = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now);
@@ -70,11 +70,11 @@ public sealed class MeridianDockingTests
     public void ReservedBerthCannotBeReconfiguredOrTakenOutOfService()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["CAPITAL", "CARRIER", "DREADNOUGHT"], Now);
+        MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["KBT", "CARRIER", "DREADNOUGHT"], Now);
         var order = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now).Order!;
 
-        var reconfigure = MeridianDocking.ConfigureBerth(state, "H-01", "LARGE", ["LARGE"], Now);
+        var reconfigure = MeridianDocking.ConfigureBerth(state, "H-01", "LARGE", ["CRUISER"], Now);
         var disable = MeridianDocking.SetBerthOperational(state, "H-01", false, Now);
 
         Assert.Equal("berth-in-use", reconfigure.Error);
@@ -86,12 +86,12 @@ public sealed class MeridianDockingTests
     public void InvalidStateTransitionsAndDuplicateShipRequestsAreRejected()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL"], Now);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now);
         Guid character = Guid.NewGuid();
         Guid ship = Guid.NewGuid();
-        var first = MeridianDocking.Request(state, Guid.NewGuid(), character, ship, "SMALL", Now).Order!;
+        var first = MeridianDocking.Request(state, Guid.NewGuid(), character, ship, "FIGHTER", Now).Order!;
 
-        var duplicate = MeridianDocking.Request(state, Guid.NewGuid(), character, ship, "SMALL", Now);
+        var duplicate = MeridianDocking.Request(state, Guid.NewGuid(), character, ship, "FIGHTER", Now);
         var dockTooEarly = MeridianDocking.CompleteDocking(state, first.Id, Now);
 
         Assert.Equal("ship-already-in-station-flow", duplicate.Error);
@@ -103,11 +103,11 @@ public sealed class MeridianDockingTests
     public void CancelledReservationReleasesBerthAndPromotesQueue()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL", "MEDIUM"], Now);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now);
         var first = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "SMALL", Now).Order!;
+            Guid.NewGuid(), "FIGHTER", Now).Order!;
         var second = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "MEDIUM", Now.AddMinutes(1)).Order!;
+            Guid.NewGuid(), "CORVETTE", Now.AddMinutes(1)).Order!;
 
         Assert.Null(MeridianDocking.Cancel(state, first.Id, Now.AddMinutes(2)).Error);
         Assert.Equal("CANCELLED", state.Orders.Single(x => x.Id == first.Id).Status);
@@ -120,14 +120,14 @@ public sealed class MeridianDockingTests
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["DREADNOUGHT"], Now);
-        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL"], Now);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now);
 
         var firstHeavy = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now).Order!;
         var secondHeavy = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now.AddMinutes(1)).Order!;
         var small = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "SMALL", Now.AddMinutes(2)).Order!;
+            Guid.NewGuid(), "FIGHTER", Now.AddMinutes(2)).Order!;
 
         Assert.Equal("RESERVED", firstHeavy.Status);
         Assert.Equal("QUEUED", secondHeavy.Status);
@@ -139,9 +139,9 @@ public sealed class MeridianDockingTests
     public void ReopeningAnOutOfServiceBerthPromotesWaitingShip()
     {
         var state = new MeridianStationState();
-        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL"], Now, operational: false);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now, operational: false);
         var waiting = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "SMALL", Now).Order!;
+            Guid.NewGuid(), "FIGHTER", Now).Order!;
         Assert.Equal("QUEUED", waiting.Status);
 
         var restored = MeridianDocking.SetBerthOperational(state, "SM-01", true, Now.AddMinutes(1));
@@ -160,11 +160,11 @@ public sealed class MeridianDockingTests
             var store = new AccountStore(path, null);
             Guid account = Guid.NewGuid();
             var character = store.Create(account, new CharacterDraft("MeridianPilot", false, 0, 0, 0)).Result!;
-            Assert.Null(store.ConfigureMeridianBerth("SM-01", "SMALL_MEDIUM", ["SMALL", "MEDIUM"], Now).Error);
+            Assert.Null(store.ConfigureMeridianBerth("SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now).Error);
 
             Guid requestId = Guid.NewGuid();
             Guid shipId = Guid.NewGuid();
-            var vessel = new MeridianVesselIdentity(shipId, character.Id, "SMALL");
+            var vessel = new MeridianVesselIdentity(shipId, character.Id, "FIGHTER");
             var reserved = store.RequestMeridianDocking(account, character.Id, vessel, requestId, Now);
             Assert.Null(reserved.Error);
             Assert.Equal("RESERVED", reserved.Order!.Status);
@@ -199,7 +199,7 @@ public sealed class MeridianDockingTests
             {
                 Id = berthId,
                 Zone = "SMALL_MEDIUM",
-                AcceptedShipClasses = ["SMALL"],
+                AcceptedShipClasses = ["FIGHTER"],
                 Status = "OCCUPIED",
                 DockingOrderId = orderId
             });
@@ -209,7 +209,7 @@ public sealed class MeridianDockingTests
                 RequestId = Guid.NewGuid(),
                 CharacterId = Guid.NewGuid(),
                 ShipId = Guid.NewGuid(),
-                ShipClass = "SMALL",
+                ShipClass = "FIGHTER",
                 Status = "DOCKED",
                 BerthId = berthId,
                 CreatedAt = Now
@@ -219,13 +219,13 @@ public sealed class MeridianDockingTests
         {
             Id = "SM-AVAILABLE",
             Zone = "SMALL_MEDIUM",
-            AcceptedShipClasses = ["SMALL"],
+            AcceptedShipClasses = ["FIGHTER"],
             Status = "AVAILABLE",
             Operational = true
         });
 
         var result = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
-            Guid.NewGuid(), "SMALL", Now);
+            Guid.NewGuid(), "FIGHTER", Now);
 
         Assert.Null(result.Error);
         Assert.Equal("QUEUED", result.Order!.Status);
@@ -242,8 +242,8 @@ public sealed class MeridianDockingTests
             var store = new AccountStore(path, null);
             Guid account = Guid.NewGuid();
             var character = store.Create(account, new CharacterDraft("PilotOne", false, 0, 0, 0)).Result!;
-            store.ConfigureMeridianBerth("SM-01", "SMALL_MEDIUM", ["SMALL"], Now);
-            var vessel = new MeridianVesselIdentity(Guid.NewGuid(), Guid.NewGuid(), "SMALL");
+            store.ConfigureMeridianBerth("SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now);
+            var vessel = new MeridianVesselIdentity(Guid.NewGuid(), Guid.NewGuid(), "FIGHTER");
 
             var result = store.RequestMeridianDocking(account, character.Id, vessel, Guid.NewGuid(), Now);
 
