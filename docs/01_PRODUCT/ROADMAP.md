@@ -114,3 +114,8 @@
 **Следующие шаги:** согласовать масштаб и форму материков; уточнить речные бассейны и ресурсные районы; выбрать макрорегионы городов; утвердить/изменить названия; нанести автомобильные, железнодорожные, водные, воздушные и космические связи. Не считать кандидатные названия и маршруты утверждёнными до отдельного решения пользователя.
 
 [Проект городов и региональной сети](../03_WORLD/NEW_EDEN/CITIES_AND_REGIONAL_NETWORK_0_1.md).
+
+
+## Meridian — consolidated baseline
+
+The approved station scope, virtual-berth rule, server-source status, visual-prototype limitations and final Unity gate are consolidated in [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](../02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md). This baseline supersedes conflicting historical descriptions of physical berth geometry or early Unity sequencing. Server implementation and runtime validation remain distinct; no test/build success is implied.
