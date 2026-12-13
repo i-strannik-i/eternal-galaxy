@@ -67,12 +67,12 @@ internal static class MeridianDocking
 
     internal static (MeridianDockingOrderSnapshot? Order, string? Error) Request(
         MeridianStationState state, Guid requestId, Guid characterId, Guid shipId,
-        string shipClass, DateTimeOffset now)
+        string shipClassId, DateTimeOffset now)
     {
         if (requestId == Guid.Empty || characterId == Guid.Empty || shipId == Guid.Empty)
             return (null, "invalid-docking-request");
 
-        if (!MeridianShipClassCatalog.TryGet(shipClass, out MeridianShipClassProfile profile))
+        if (!MeridianShipClassCatalog.TryGet(shipClassId, out MeridianShipClassProfile profile))
             return (null, "unsupported-ship-class");
 
         string normalizedClass = profile.ClassId;
