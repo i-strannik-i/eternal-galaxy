@@ -7,7 +7,7 @@ internal static class MeridianNpcOperations
     internal const string DockOperatorId = "NPC-MERIDIAN-DOCK-01";
     internal const string CargoDispatcherId = "NPC-MERIDIAN-CARGO-01";
     internal const string OrbitalFreightCarrierId = "NPC-HELIOS-ORBITAL-FREIGHT-01";
-    internal const string PlanetaryAirCarrierId = "NPC-NE-007";
+    internal const string PlanetaryAirCarrierId = NewEdenNpcRegistry.RegionalAirCarrierId;
     internal const string TechnicalServiceId = "NPC-MERIDIAN-TECH-01";
     internal const string SecurityServiceId = "NPC-MERIDIAN-SECURITY-01";
 
