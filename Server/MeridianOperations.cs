@@ -195,7 +195,8 @@ internal static class MeridianLogistics
                 changed = true;
             }
 
-            if (shipment.Status != "ARRIVED")
+            if (shipment.Status is not ("ARRIVED" or "ARRIVED_AWAITING_STATION_CAPACITY"
+                or "ARRIVED_AWAITING_PLANET_CAPACITY"))
                 continue;
 
             if (shipment.Direction == "PLANET_TO_STATION")
