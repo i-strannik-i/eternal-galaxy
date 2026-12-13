@@ -499,3 +499,40 @@ The central command core uses multiple independent structural/service links to t
 6. Only then derive Unity geometry and implementation tasks.
 
 No numerical geometry or implementation code is introduced by this specification.
+
+## 17. Internal room arrangement — simple layout candidate 0.3
+
+This is the next-level arrangement of the already approved four-zone topology. It is a design candidate, not a final engineering drawing.
+
+### 17.1 Four main areas
+
+- **Small and medium ships:** enclosed hangars grouped together, with a direct controlled entrance, a short holding area and clear access to their berths.
+- **Large ships:** a separate enclosed docking hall with its own entrance and maneuvering route.
+- **Heavy ships (КБТ, carriers and dreadnoughts):** a neighboring but independently isolated hall. Its entrance and route do not pass through the large-ship hall.
+- **Cargo and industry:** cargo berths, loading/unloading, staging and storage grouped together. Freight movement uses its own passages and does not cross ship maneuvering routes.
+
+The four areas do not have to occupy equal portions of the torus. All hangars and berths remain inside the station shell.
+
+### 17.2 Shared support spaces
+
+- **Technical service:** repair, refuelling and inspection access connected to the docking areas through controlled service passages.
+- **Utilities:** power and station services distributed to the areas they support.
+- **Command core:** monitors and coordinates all areas through multiple independent links. Ships and cargo do not need to pass through the core.
+- **Emergency access:** independent routes and access points allow response to a local incident without routing through an occupied hangar.
+
+### 17.3 Basic movement
+
+A ship follows one simple sequence: controlled entrance → holding area → its class-specific hall → assigned berth. Departure uses the cleared route in reverse.
+
+Cargo follows a separate sequence: cargo berth → handling area → storage or industrial service. It does not use ship maneuvering passages.
+
+Service crews use service passages. Emergency teams use emergency access. These flows must not depend on a single shared corridor.
+
+### 17.4 What remains open
+
+Exact positions, dimensions, number of entrances, number of halls and berths, deck arrangement, and ship capacity by class are not set. They depend on future ship dimensions and engineering checks. The total station target remains up to 1,000 ships simultaneously; this has not yet been geometrically verified.
+
+The existing Unity station mesh has not been audited against this arrangement. No Unity geometry or code is changed in this design step.
+
+**Status:** CANDIDATE 0.3 — ready for user review; not yet approved.
+
