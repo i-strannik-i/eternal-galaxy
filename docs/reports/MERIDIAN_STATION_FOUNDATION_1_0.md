@@ -968,3 +968,23 @@ No fleet population, ship-class allocation, service duration, route duration, fu
 **Not implemented in this slice:** NPC ship registry ownership discriminator, NPC ship provisioning, autonomous NPC docking/departure, Unity autopilot, physical station entry/berth geometry, collision/swept-volume validation, or physical planetary terminal placement. No C# tests, build, Unity Editor, scene, Play Mode, Windows Player, Android build or CI run was performed.
 
 **Next implementation slice:** add explicit NPC ownership and trusted vessel provisioning to the authoritative registry, then schedule NPC arrivals/service/departures through the shared docking core. After that, connect server-approved orders to Unity movement using the existing orbital references and a validated station entry path.
+
+
+## 29. NPC-owned Meridian vessel lifecycle 0.1 — source implementation
+
+**Status:** SERVER SOURCE IMPLEMENTED / BUILD AND RUNTIME VALIDATION PENDING.
+
+Implemented in this slice:
+- Added `OwnerKind` (`PLAYER` / `NPC`), `OwnerNpcId`, mission ID/state and mission diagnostic fields to the authoritative ship registry record. Existing persisted records default to `PLAYER`.
+- Docking orders now persist owner kind and NPC owner ID; idempotency is scoped to the full owner identity.
+- Added trusted `AccountStore.ProvisionMeridianNpcVesselFromTrustedSystem`. Provisioning accepts known registered NPC/service identities, an existing canonical ship class, a unique ship ID and the currently supported `ROUND_TRIP` mission profile. No public client endpoint provisions NPC vessels.
+- Added `MeridianNpcFleet.Advance` to schedule NPC docking through the same `MeridianDocking.Request` used by players. The fleet lifecycle progresses through `ARRIVAL_REQUESTED`, `DOCKING`, `SERVICE_HANDOFF`, `DEPARTURE_REQUESTED`, `DEPARTING` and `COMPLETE`.
+- NPC and player vessels contend for the same berth inventory, compatibility filters, queue and logical station-wide ceiling.
+- Player list/get/docking/undocking methods now explicitly reject NPC-owned ships. NPC vessel state is available only through a trusted internal server snapshot method.
+- The shared world ticker advances both NPC docking operations and the NPC mission scheduler. NPC logical location is set to Meridian on docking and restored after departure.
+
+Added four tests covering: full NPC logical round-trip and berth release; player EGO ownership isolation; NPC/player contention for one berth; and trusted NPC provisioning plus persistence across AccountStore restart.
+
+**Boundaries:** `SERVICE_HANDOFF` currently does not perform repair, refuelling, cargo transfer or security work. No NPC fleet count or class allocation is preconfigured. No Unity transform movement, physical approach corridor, station entry aperture, geometric hull clearance or real-time client/server movement synchronization is implemented. No build, test, HTTP smoke test, Unity Editor, scene, Play Mode, Player build, Android build or CI workflow was run.
+
+**Next gate:** validate server compilation and tests; then establish the actual station entry/berth geometry and movement protocol before implementing a Unity proxy-hull autopilot. The existing `DockPoint` remains an approach reference only.
