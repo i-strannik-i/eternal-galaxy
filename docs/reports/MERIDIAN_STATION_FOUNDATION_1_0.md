@@ -892,7 +892,7 @@ EGO selects a registered ship, generates one requestId for the intent, submits P
 ### Boundaries and verification
 
 - This is an HTTP command/query boundary suitable for an EGO client to call; Unity UI, natural-language intent resolution and client-side EGO orchestration are not wired in this change.
-- The docking core only queues/reserves a berth. There is no physical approach controller, NPC dispatcher implementation or automatic completion of movement.
+- The server world ticker now advances logical docking/undocking transitions under NPC dispatcher/dock-operator IDs (see section 27). There is still no physical Unity approach controller, navigation corridor, braking or berth-alignment controller.
 - No station berth inventory is fabricated. A request requires at least one configured compatible berth; otherwise it returns a conflict.
 - Ship provisioning still depends on trusted server systems; there is no player shipyard/inventory creation endpoint.
 - Source changes were statically inspected. C# tests, build, HTTP integration tests, Unity, Android and CI were not run. No runtime success is claimed.
