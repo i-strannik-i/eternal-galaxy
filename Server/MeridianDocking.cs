@@ -325,6 +325,8 @@ internal sealed class MeridianDockingOrderRecord
     public DateTimeOffset? DockedAt { get; set; }
     public DateTimeOffset? DepartureStartedAt { get; set; }
     public DateTimeOffset? DepartedAt { get; set; }
+    public string? DispatcherNpcId { get; set; }
+    public string? DockOperatorNpcId { get; set; }
 }
 
 internal sealed record MeridianDockingSnapshot(
@@ -359,6 +361,8 @@ internal sealed class MeridianShipRecord
     public string OperationalStatus { get; set; } = "OPERATIONAL";
     public string StationPresence { get; set; } = "NONE";
     public Guid? ActiveDockingOrderId { get; set; }
+    public string? PreviousLocationId { get; set; }
+    public string? PreviousLocationKind { get; set; }
     public DateTimeOffset RegisteredAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
