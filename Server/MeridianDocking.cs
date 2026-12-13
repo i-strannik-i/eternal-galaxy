@@ -15,7 +15,7 @@ internal static class MeridianDocking
 
     internal static (MeridianDockingSnapshot? Snapshot, string? Error) ConfigureBerth(
         MeridianStationState state, string berthId, string zone, IEnumerable<string> acceptedClasses,
-        bool operational = true)
+        DateTimeOffset now, bool operational = true)
     {
         if (string.IsNullOrWhiteSpace(berthId) || string.IsNullOrWhiteSpace(zone))
             return (null, "invalid-berth-definition");
@@ -176,7 +176,7 @@ internal static class MeridianDocking
         ReleaseBerth(state, order);
         order.Status = "DEPARTED";
         order.DepartedAt = now;
-        TryAssignNext(state);
+        TryAssignNext(state, now);
         state.Revision++;
         return (ToSnapshot(order, 0), null);
     }
@@ -193,7 +193,7 @@ internal static class MeridianDocking
         ReleaseBerth(state, order);
         order.Status = "CANCELLED";
         order.DepartedAt = now;
-        TryAssignNext(state);
+        TryAssignNext(state, now);
         state.Revision++;
         return (ToSnapshot(order, 0), null);
     }
