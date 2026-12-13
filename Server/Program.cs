@@ -173,6 +173,57 @@ app.MapGet("/characters/{id:guid}", (Guid id, HttpContext context, AccountStore 
     return character is null ? Results.NotFound() : Results.Ok(character);
 });
 
+app.MapGet("/characters/{id:guid}/ships", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    if (!store.List(owner).Any(character => character.Id == id))
+        return Results.NotFound(new { error = "character-not-found" });
+    return Results.Ok(new { ships = store.ListMeridianShips(owner, id) });
+});
+app.MapGet("/characters/{id:guid}/ships/{shipId:guid}", (Guid id, Guid shipId,
+    HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    if (!store.List(owner).Any(character => character.Id == id))
+        return Results.NotFound(new { error = "character-not-found" });
+    var ship = store.GetMeridianShip(owner, id, shipId);
+    return ship is null ? Results.NotFound(new { error = "ship-not-found" }) : Results.Ok(new { ship });
+});
+app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid shipId,
+    MeridianDockingRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    if (!store.List(owner).Any(character => character.Id == id))
+        return Results.NotFound(new { error = "character-not-found" });
+    if (request.RequestId == Guid.Empty)
+        return Results.BadRequest(new { error = "invalid-docking-request" });
+
+    var (order, error) = store.RequestMeridianDocking(owner, id, shipId, request.RequestId, now);
+    if (order is not null)
+        return Results.Ok(new { order, idempotentRetry = order.CreatedAt < now.AddSeconds(-1) });
+    return error switch
+    {
+        "ship-not-found" or "character-not-found" or "ship-not-owned" =>
+            Results.NotFound(new { error }),
+        "invalid-docking-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid shipId,
+    HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    if (!store.List(owner).Any(character => character.Id == id))
+        return Results.NotFound(new { error = "character-not-found" });
+    var (order, error) = store.GetMeridianShipDockingOrder(owner, id, shipId);
+    return order is null ? Results.NotFound(new { error }) : Results.Ok(new { order });
+});
+
 app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, AccountStore store) =>
     EdenResponse(id, context, store, null));
 app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
@@ -246,7 +297,7 @@ static string? Bearer(HttpContext context)
     return value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? value[7..] : null;
 }
 
-internal sealed record FinishLogin(string? State, string? PollSecret);
+internal sealed record FinishLogin(string? State, string? PollSecret);\ninternal sealed record MeridianDockingRequest(Guid RequestId);
 
 public partial class Program { }
 
