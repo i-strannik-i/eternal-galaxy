@@ -455,13 +455,13 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     // These internal station operations are called only by trusted server systems.
     internal (MeridianDockingSnapshot? State, string? Error) ConfigureMeridianBerth(
         string berthId, string zone, IEnumerable<string> acceptedShipClasses, DateTimeOffset now,
-        bool operational = true, MeridianShipDimensions? clearEnvelope = null)
+        bool operational = true)
     {
         lock (gate)
         {
             var data = Read();
             var result = MeridianDocking.ConfigureBerth(data.MeridianStation, berthId, zone,
-                acceptedShipClasses, now, operational, clearEnvelope);
+                acceptedShipClasses, now, operational);
             if (result.Error is null)
                 Write(data);
             return result;
