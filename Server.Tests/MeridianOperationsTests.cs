@@ -192,6 +192,12 @@ public sealed class MeridianOperationsTests
             Assert.Equal("DOCKING", reserved.MissionState);
             Assert.Equal("RESERVED", reserved.StationPresence);
 
+            // Recreate the store to verify the NPC vessel, mission and berth reservation survive restart.
+            store = new AccountStore(path, null);
+            var restored = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("DOCKING", restored.MissionState);
+            Assert.Equal("RESERVED", restored.StationPresence);
+
             store.AdvanceWorld(Now.AddSeconds(30));
             var approaching = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
             Assert.Equal("DOCKING", approaching.MissionState);
