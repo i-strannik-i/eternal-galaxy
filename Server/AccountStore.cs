@@ -584,6 +584,32 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    // One lock/read produces a coherent, owner-scoped EGO station overview.
+    internal (MeridianEgoStationOverview? Overview, string? Error) GetMeridianStationOverview(
+        Guid account, Guid characterId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+
+            MeridianEgoShipStationStatus[] ships = data.MeridianShips.Ships.Values
+                .Where(x => x.OwnerKind == "PLAYER" && x.OwnerAccountId == account
+                    && x.OwnerCharacterId == characterId)
+                .OrderBy(x => x.RegisteredAt)
+                .Select(ship => new MeridianEgoShipStationStatus(
+                    ToMeridianShipSnapshot(ship),
+                    MeridianDocking.GetActiveOrder(data.MeridianStation, ship.Id),
+                    MeridianStationServices.SnapshotForPlayer(
+                        data.MeridianServices, characterId, ship.Id)))
+                .ToArray();
+
+            return (new MeridianEgoStationOverview(
+                ships, MeridianLogistics.Snapshot(data.MeridianCargo, characterId)), null);
+        }
+    }
+
     internal (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveMeridianCargo(
         Guid account, Guid characterId, MeridianCargoRequest request, bool outbound, DateTimeOffset now)
     {
