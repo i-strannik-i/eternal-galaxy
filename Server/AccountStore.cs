@@ -413,9 +413,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "ship-not-in-space");
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "ship-not-operational");
-            if (ship.StationPresence != "NONE")
-                return (null, "ship-already-in-station-flow");
-
+            // The docking core handles same-request retries idempotently and rejects a
+            // different request while this ship already has an active station flow.
             var result = MeridianDocking.Request(data.MeridianStation, requestId,
                 characterId, ship.Id, ship.ClassId, now);
             if (result.Order is { } order)
