@@ -556,6 +556,12 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (active.Status != "DOCKED")
                 return (null, "ship-not-docked");
 
+            MeridianStationServiceWorkOrder? service = data.MeridianServices.WorkOrders
+                .FirstOrDefault(x => x.DockingOrderId == orderId);
+            if (service is not null && service.Status != "READY_FOR_DEPARTURE")
+                return (null, service.Status == "BLOCKED"
+                    ? "station-service-blocked" : "station-service-incomplete");
+
             var result = MeridianDocking.BeginDeparture(data.MeridianStation, orderId, now);
             if (result.Order is { } order)
             {
@@ -616,6 +622,11 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account
+                || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
             var result = MeridianStationServices.RequestPlayerInspection(data.MeridianServices,
                 data.MeridianStation, data.MeridianShips, characterId, shipId, requestId, now);
             if (result.WorkOrder is not null)
