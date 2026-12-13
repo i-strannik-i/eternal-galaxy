@@ -644,3 +644,84 @@ This was a static source inspection only. No Unity Editor, scene opening, Play M
 
 **Status:** SOURCE AUDIT COMPLETE; EXISTING MESH DOES NOT MATCH THE APPROVED VISUAL DIRECTION. UNITY VALIDATION NOT PERFORMED.
 
+
+## 21. Internal dock-hall architecture concept 0.5
+
+This step develops the approved interior arrangement into a simple, buildable architectural concept. It is a design specification only: no Unity code, scene geometry, ship models or engineering dimensions are introduced.
+
+### 21.1 Shared construction principle
+
+All ship halls are enclosed volumes built **inside the stationary toroidal shell**. The station's outer structural/armored skin remains continuous around the halls except for controlled, closable access portals on the inner-facing side. No external docking arms, external berths or exposed hangars are permitted.
+
+Each hall is treated as an independently isolatable compartment. Its basic construction is:
+- primary structural frame tied into the torus;
+- reinforced outer and sector-dividing bulkheads;
+- a continuous docking floor/deck with local berth foundations;
+- overhead structural deck carrying utilities and station systems;
+- side service galleries for maintenance access;
+- sealed entrance gate and a separate inner isolation boundary;
+- local emergency systems and controlled utility shutoffs.
+
+The overhead and side service spaces are service infrastructure, not player corridors. The player remains aboard the ship and interacts through EGO. NPC station services and system-level station operations use these service spaces.
+
+### 21.2 Standard ship-hall access sequence
+
+The normal ship path is represented by the following sequence:
+
+`central void / approach lane → controlled inner portal → isolation vestibule → hall maneuvering volume → assigned internal berth`
+
+The entrance assembly contains:
+- an outer traffic-control gate, normally closed when not authorized;
+- a protected isolation vestibule;
+- an inner hall gate;
+- local traffic-control and safety equipment.
+
+The two gates must not be open as an uncontrolled through-passage. The station controller and NPC traffic service authorize each transition. The ship is not considered docked until the authoritative berth service confirms the assigned berth and completes the docking state transition.
+
+The vestibule is a conceptual safety compartment. Its eventual pressure, atmosphere and vacuum-handling behavior must be selected according to the final ship and station engineering specification; this document does not assume that every hall is permanently pressurized.
+
+### 21.3 Hall-specific construction
+
+- **Small/medium hall groups:** repeated compact enclosed bays connected to their own maneuvering and service galleries. Repetition supports frequent traffic without turning the area into one unrestricted shared hangar.
+- **Large-ship hall:** a separate enclosed volume with a reinforced entrance frame, clear maneuvering envelope and local service gallery.
+- **Heavy-ship hall:** adjacent to the large-ship hall but separated by its own reinforced bulkheads, entrance throat, gate control and maneuvering/service route. It must not depend on the large-ship hall remaining clear.
+- **Cargo/industrial complex:** a separate enclosed logistics volume with cargo reception, transfer deck, staging/storage areas and service access. Container movement does not use ship maneuvering lanes.
+
+No exact hall count, deck count, berth count, class quota or dimensions are set.
+
+### 21.4 Deck and utility arrangement
+
+Use a small number of understandable functional layers rather than a maze:
+1. **Docking deck:** ship berths, local maneuvering space and docking interfaces.
+2. **Service layer:** repair, inspection, refueling and maintenance interfaces, reached from protected service galleries.
+3. **Utility layer:** power, life-support where required, data, cooling and emergency distribution, routed through protected trunks above or beside the halls.
+4. **Cargo transfer layer:** dedicated to freight movement and storage within the industrial sector; it remains independent from ship approach and docking circulation.
+
+These are functional layers, not a commitment to a specific number of physical floors. Exact vertical stacking and local connections remain open until ship envelopes and engineering requirements exist.
+
+### 21.5 Isolation and emergency behavior
+
+- Each hall can be isolated without shutting down neighboring sectors.
+- Large and heavy halls have independent entrance control, local utility isolation and emergency routes.
+- Emergency/service routes are separated from normal ship and freight movement.
+- Cross-sector emergency links, if required by later engineering, remain normally sealed and cannot become routine shared traffic corridors.
+- A local incident must not force traffic through another class's berth or entrance throat.
+- The station's redundant links to the central command core are retained; the core is not a single physical traffic choke point.
+
+### 21.6 EGO and NPC operating boundary
+
+The player does not walk through the station. The player asks EGO to request docking, change ships, obtain service, move cargo or depart. EGO plans and tracks the task; authoritative station services reserve the berth and update state; NPC dispatch, dock, cargo and technical services execute their operational responsibilities. The interior architecture supports those services without requiring individually simulated staff or a walkable player interior in the first implementation.
+
+### 21.7 Conceptual acceptance checklist
+
+- All ship halls remain inside the toroidal shell.
+- Each hall has controlled access and can be sealed independently.
+- Small/medium, large and heavy halls remain distinct.
+- Large and heavy halls are adjacent but do not share an entrance throat or routine maneuvering route.
+- Cargo has its own transfer volume and route.
+- Docking, service and utility spaces are distinct functional layers.
+- Emergency access does not create a routine shared choke point.
+- The player remains aboard the ship and uses EGO for station operations.
+- No unsupported dimensions, class quotas or 1,000-ship capacity claim is introduced.
+
+**Status:** INTERNAL ARCHITECTURE CONCEPT 0.5 — DESIGN DEFINITION ONLY. It is not a validated engineering layout, Unity implementation or proof of ship clearance/capacity.
