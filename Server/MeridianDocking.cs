@@ -1,17 +1,12 @@
 namespace EternalGalaxy.Server;
 
-// Server-authoritative logical docking core. Berth compatibility is categorical only;
-// physical ship envelopes and berth dimensions are intentionally not inferred here.
-internal sealed record MeridianVesselIdentity(Guid ShipId, Guid OwnerCharacterId, string ShipClass);
+// Server-authoritative logical docking core. Compatibility uses canonical ship class IDs;
+// physical berth geometry and swept-volume clearance remain a separate validation stage.
+internal sealed record MeridianVesselIdentity(Guid ShipId, Guid OwnerCharacterId, string ShipClassId);
 
 internal static class MeridianDocking
 {
     internal const int MaximumSimultaneousShips = 1000;
-
-    internal static readonly string[] SupportedShipClasses =
-    [
-        "SMALL", "MEDIUM", "LARGE", "CAPITAL", "CARRIER", "DREADNOUGHT"
-    ];
 
     internal static (MeridianDockingSnapshot? Snapshot, string? Error) ConfigureBerth(
         MeridianStationState state, string berthId, string zone, IEnumerable<string> acceptedClasses,
@@ -25,8 +20,14 @@ internal static class MeridianDocking
             .Select(x => x.Trim().ToUpperInvariant())
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        if (classes.Length == 0 || classes.Any(x => !SupportedShipClasses.Contains(x, StringComparer.Ordinal)))
+        if (classes.Length == 0
+            || classes.Any(x => !MeridianShipClassCatalog.TryGet(x, out _)))
             return (null, "invalid-berth-classes");
+
+        string normalizedZone = zone.Trim().ToUpperInvariant();
+        if (classes.Any(classId =>
+            MeridianShipClassCatalog.GetRequired(classId).StationZone != normalizedZone))
+            return (null, "invalid-berth-zone");
 
         MeridianBerthRecord? berth = state.Berths.FirstOrDefault(x => x.Id == berthId);
         if (berth is null)
@@ -39,7 +40,7 @@ internal static class MeridianDocking
             return (null, "berth-in-use");
         }
 
-        berth.Zone = zone.Trim().ToUpperInvariant();
+        berth.Zone = normalizedZone;
         berth.AcceptedShipClasses = classes.ToList();
         berth.Operational = operational;
         berth.Status = operational ? "AVAILABLE" : "OUT_OF_SERVICE";
@@ -71,9 +72,10 @@ internal static class MeridianDocking
         if (requestId == Guid.Empty || characterId == Guid.Empty || shipId == Guid.Empty)
             return (null, "invalid-docking-request");
 
-        string normalizedClass = (shipClass ?? "").Trim().ToUpperInvariant();
-        if (!SupportedShipClasses.Contains(normalizedClass, StringComparer.Ordinal))
+        if (!MeridianShipClassCatalog.TryGet(shipClass, out MeridianShipClassProfile profile))
             return (null, "unsupported-ship-class");
+
+        string normalizedClass = profile.ClassId;
 
         MeridianDockingOrderRecord? existing = state.Orders.FirstOrDefault(x => x.RequestId == requestId);
         if (existing is not null)
