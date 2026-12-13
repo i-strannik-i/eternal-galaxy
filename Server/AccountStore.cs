@@ -241,12 +241,27 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     // These internal station operations are called only by trusted server systems.
     // A public player endpoint must first resolve the ship from the authoritative ship-ownership registry.
     internal (MeridianDockingSnapshot? State, string? Error) ConfigureMeridianBerth(
-        string berthId, string zone, IEnumerable<string> acceptedShipClasses, bool operational = true)
+        string berthId, string zone, IEnumerable<string> acceptedShipClasses, DateTimeOffset now,
+        bool operational = true)
     {
         lock (gate)
         {
             var data = Read();
-            var result = MeridianDocking.ConfigureBerth(data.MeridianStation, berthId, zone, acceptedShipClasses, operational);
+            var result = MeridianDocking.ConfigureBerth(data.MeridianStation, berthId, zone,
+                acceptedShipClasses, now, operational);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal (MeridianDockingSnapshot? State, string? Error) SetMeridianBerthOperational(
+        string berthId, bool operational, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            var result = MeridianDocking.SetBerthOperational(data.MeridianStation, berthId, operational, now);
             if (result.Error is null)
                 Write(data);
             return result;
