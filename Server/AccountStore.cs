@@ -231,7 +231,10 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
-            changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips, now);
+            changed |= MeridianStationServices.Advance(data.MeridianServices,
+                data.MeridianStation, data.MeridianShips, now);
+            changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
+                data.MeridianServices, now);
             changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
@@ -604,6 +607,12 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal MeridianStationServicesSnapshot MeridianStationServicesFromTrustedSystem()
+    {
+        lock (gate)
+            return MeridianStationServices.Snapshot(Read().MeridianServices);
+    }
+
     internal MeridianDockingSnapshot MeridianDockingState()
     {
         lock (gate)
@@ -723,6 +732,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public MeridianStationState MeridianStation { get; set; } = new();
         public MeridianShipRegistryState MeridianShips { get; set; } = new();
         public MeridianLogisticsState MeridianCargo { get; set; } = new();
+        public MeridianStationServiceState MeridianServices { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
