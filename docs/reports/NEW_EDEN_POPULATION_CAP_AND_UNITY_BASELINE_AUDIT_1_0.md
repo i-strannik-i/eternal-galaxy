@@ -54,7 +54,13 @@ On base HEAD `11f31edb706f27e01f460fdd9008d75b41007b4d`, the three reviewed work
 | New Eden Offline Android APK | `48770793960` | `149934096988` | Empty step list |
 | New Eden topology validation | `48770793887` | `149934097208` | Empty step list |
 
-The connector returned empty job-step lists for all three jobs. Attempts to download each job log returned Azure `BlobNotFound` (HTTP 404). Therefore the failing phase and root cause remain **unconfirmed**. These results do not establish a source-code failure, nor do they prove runner provisioning was the cause. The workflow definitions were not changed and no workflow was manually dispatched or rerun.
+The workflow definitions were also inspected on the same integration base:
+
+- `.github/workflows/unity-validation-windows.yml`: `windows-player` on `ubuntu-latest`; checkout, then `game-ci/unity-builder@v4` targeting `StandaloneWindows64` with Unity `6000.0.77f1`, then artifact upload.
+- `.github/workflows/new-eden-offline-android.yml`: `build-android` on `ubuntu-latest`; disk cleanup/check, checkout with LFS, `game-ci/unity-builder@v4` targeting Android with Unity `6000.0.77f1`, APK manifest/ARM64 verification, then artifact upload.
+- `.github/workflows/new-eden-topology.yml`: `topology-data-validation` on `ubuntu-latest`; checkout, Python `3.13`, topology/partition/mask/connectivity scripts and Python unit tests.
+
+The three workflows therefore share the `ubuntu-latest` runner class, but their job steps and workloads differ. The connector returned empty job-step lists for all three jobs. Attempts to download each job log returned Azure `BlobNotFound` (HTTP 404). Therefore the failing phase and root cause remain **unconfirmed**. A common runner/Actions execution issue is a possibility worth checking with usable logs, not a proven diagnosis. These results do not establish a source-code failure, nor do they prove runner provisioning was the cause. Workflow definitions were not changed and no workflow was manually dispatched or rerun.
 
 Unity Baseline Validation 1.0 was blocked because the disposable project copy had write-denying NTFS ACLs on directories Unity needed to initialize. This does not establish incompatibility with Unity 6000.7.0f1.
 
