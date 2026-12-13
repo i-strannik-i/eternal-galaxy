@@ -107,6 +107,9 @@ internal static class MeridianStationServices
                 ? station.Berths.FirstOrDefault(x => x.Id == berthId)
                 : null;
             if (order is null || order.Status != "DOCKED" || order.ShipId != ship.Id
+                || order.OwnerKind != work.OwnerKind
+                || (work.OwnerKind == "NPC" && order.OwnerNpcId != work.OwnerNpcId)
+                || (work.OwnerKind == "PLAYER" && order.CharacterId != work.OwnerCharacterId)
                 || berth is null || berth.DockingOrderId != order.Id || !berth.Operational)
             {
                 work.Status = "BLOCKED";
