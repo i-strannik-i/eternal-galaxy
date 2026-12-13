@@ -508,7 +508,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
-            return (MeridianLogistics.Snapshot(data.MeridianLogistics), null);
+            return (MeridianLogistics.Snapshot(data.MeridianLogistics, characterId), null);
         }
     }
 
