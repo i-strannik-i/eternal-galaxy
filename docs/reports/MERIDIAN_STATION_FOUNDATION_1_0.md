@@ -761,3 +761,30 @@ NPC arrival and departure automation, flight-path execution, traffic-control NPC
 - This is a server-side logical foundation, not a complete player-facing docking feature.
 
 **Status:** SERVER DOCKING CORE 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION AND SHIP-REGISTRY/EGO INTEGRATION PENDING.
+
+## 23. Ship class dimensions 0.1 — baseline assigned
+
+A baseline dimensional specification was added at `docs/02_GAMEPLAY/SHIP_CLASS_DIMENSIONS_0_1.md`.
+
+### Covered hull classes
+
+The specification assigns metre-based L × W × H envelopes to all hull types already listed in `PROJECT_OVERVIEW.md`: shuttle, fighter, interceptor, corvette, frigate, destroyer, cruiser, heavy cruiser, battleship, carrier/dreadnought, transporter, miner, explorer, science, engineering and industrial ships. It also distinguishes the heavy-tonnage vessel (КБТ) as its own heavy hull class.
+
+### Station interface values
+
+For each class the document defines:
+- standard maximum hull envelope in docking configuration;
+- clear entrance aperture derived from 1.5 × hull width and 1.5 × hull height;
+- minimum berth volume derived from 1.25 × hull length and 1.5 × width/height;
+- a preliminary maneuvering reserve of 2L × 2W × 2H;
+- assignment to the already approved small/medium, large or heavy internal station zone.
+
+The cargo/industrial zone remains a freight-handling function, not an additional ship-size class. Large and heavy ship halls remain independent and internally accessed.
+
+### Important limits
+
+These are assigned standard design envelopes for future ship models; no ship models currently exist to measure. They do not define ship mass, acceleration, thrust, turn radius, braking distance, container dimensions or the number of berths. Individual variants require explicit variant profiles. The 1,000-ship station target remains a logical upper bound, not a geometrically verified capacity.
+
+The value-free schema in section 15 remains the metadata contract; this section now supplies its initial class values. It supersedes the earlier statement that class dimensions had not yet been assigned.
+
+**Status:** SHIP CLASS DIMENSIONS 0.1 — BASELINE SPECIFICATION WRITTEN; USER REVIEW AND GEOMETRIC VALIDATION PENDING.
