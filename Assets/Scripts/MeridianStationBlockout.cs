@@ -60,6 +60,13 @@ namespace EternalGalaxy
             AddAccessMarkers(majorRadius, tubeRadius, 146f, 218f, 3, heavy, access, "Heavy access");
             AddAccessMarkers(majorRadius, tubeRadius, 218f, 302f, 5, cargo, access, "Cargo access");
 
+            // Representative portals face the inner central void: all halls remain inside the torus.
+            // These are visual placeholders only; they do not cut operational openings through the shell.
+            AddInnerPortal("Small / medium internal hall portal", 38f, majorRadius, tubeRadius, 13f, 7f, smallMedium, access);
+            AddInnerPortal("Large internal hall portal", 112f, majorRadius, tubeRadius, 19f, 9f, large, access);
+            AddInnerPortal("Heavy internal hall portal — isolated", 182f, majorRadius, tubeRadius, 25f, 11f, heavy, access);
+            AddInnerPortal("Cargo / industrial internal portal", 260f, majorRadius, tubeRadius, 21f, 10f, cargo, access);
+
             // Simplified service and emergency markers distributed around the shell.
             for (int i = 0; i < 8; i++)
             {
@@ -173,6 +180,50 @@ namespace EternalGalaxy
                 marker.GetComponent<Renderer>().sharedMaterial = darkMaterial;
                 AddMarker(prefix + " frame " + (i + 1), position + radial * 0.45f, sectorMaterial);
             }
+        }
+
+        private void AddInnerPortal(string objectName, float angleDegrees, float majorRadius,
+            float tubeRadius, float width, float height, Material frameMaterial, Material doorMaterial)
+        {
+            float angle = angleDegrees * Mathf.Deg2Rad;
+            Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            Vector3 tangent = new Vector3(-Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+            float innerFaceRadius = majorRadius - tubeRadius * 0.88f;
+            Vector3 center = radial * innerFaceRadius;
+            Quaternion facing = Quaternion.LookRotation(-radial, Vector3.up);
+
+            var door = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            door.name = objectName + " — visual placeholder";
+            door.transform.SetParent(transform, false);
+            door.transform.localPosition = center;
+            door.transform.localRotation = facing;
+            door.transform.localScale = new Vector3(width, height, 1.2f);
+            Collider doorCollider = door.GetComponent<Collider>();
+            if (doorCollider != null) Destroy(doorCollider);
+            door.GetComponent<Renderer>().sharedMaterial = doorMaterial;
+
+            AddPortalFramePiece(objectName + " left frame", center - tangent * (width * 0.5f),
+                facing, new Vector3(1.8f, height + 2.4f, 2.2f), frameMaterial);
+            AddPortalFramePiece(objectName + " right frame", center + tangent * (width * 0.5f),
+                facing, new Vector3(1.8f, height + 2.4f, 2.2f), frameMaterial);
+            AddPortalFramePiece(objectName + " upper frame", center + Vector3.up * (height * 0.5f),
+                facing, new Vector3(width + 2f, 1.8f, 2.2f), frameMaterial);
+            AddPortalFramePiece(objectName + " lower threshold", center - Vector3.up * (height * 0.5f),
+                facing, new Vector3(width + 2f, 1.2f, 2.2f), frameMaterial);
+        }
+
+        private void AddPortalFramePiece(string objectName, Vector3 position, Quaternion rotation,
+            Vector3 scale, Material material)
+        {
+            var piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            piece.name = objectName;
+            piece.transform.SetParent(transform, false);
+            piece.transform.localPosition = position;
+            piece.transform.localRotation = rotation;
+            piece.transform.localScale = scale;
+            Collider collider = piece.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            piece.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private void AddMarker(string objectName, Vector3 position, Material material)
