@@ -87,6 +87,26 @@ public sealed class MeridianOperationsTests
     }
 
     [Fact]
+    public void CargoHistoryIsScopedToRequestingCharacter()
+    {
+        var station = new MeridianLogisticsState { StationOreWarehouseCapacity = 20 };
+        var planet = new EdenLogisticsState { WorkshopWarehouseOre = 10 };
+        Guid firstCharacter = Guid.NewGuid();
+        Guid secondCharacter = Guid.NewGuid();
+        Assert.Null(MeridianLogistics.ReserveOutbound(station, planet, firstCharacter,
+            new MeridianCargoRequest(Guid.NewGuid(), 2), Now).Error);
+        Assert.Null(MeridianLogistics.ReserveOutbound(station, planet, secondCharacter,
+            new MeridianCargoRequest(Guid.NewGuid(), 3), Now).Error);
+
+        var firstView = MeridianLogistics.Snapshot(station, firstCharacter);
+        var secondView = MeridianLogistics.Snapshot(station, secondCharacter);
+
+        Assert.Single(firstView.Shipments);
+        Assert.Single(secondView.Shipments);
+        Assert.NotEqual(firstView.Shipments.Single().Id, secondView.Shipments.Single().Id);
+    }
+
+    [Fact]
     public void CargoWaitsAtMeridianUntilWarehouseCapacityIsConfigured()
     {
         var station = new MeridianLogisticsState();
