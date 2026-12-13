@@ -237,6 +237,68 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+
+    // These internal station operations are called only by trusted server systems.
+    // A public player endpoint must first resolve the ship from the authoritative ship-ownership registry.
+    internal (MeridianDockingSnapshot? State, string? Error) ConfigureMeridianBerth(
+        string berthId, string zone, IEnumerable<string> acceptedShipClasses, bool operational = true)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            var result = MeridianDocking.ConfigureBerth(data.MeridianStation, berthId, zone, acceptedShipClasses, operational);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal (MeridianDockingOrderSnapshot? Order, string? Error) RequestMeridianDocking(
+        Guid account, Guid characterId, MeridianVesselIdentity vessel, Guid requestId, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (vessel.OwnerCharacterId != characterId || vessel.ShipId == Guid.Empty)
+                return (null, "ship-not-owned");
+
+            var result = MeridianDocking.Request(data.MeridianStation, requestId,
+                characterId, vessel.ShipId, vessel.ShipClass, now);
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal (MeridianDockingOrderSnapshot? Order, string? Error) AdvanceMeridianDocking(
+        Guid orderId, string operation, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            var result = operation switch
+            {
+                "BEGIN_APPROACH" => MeridianDocking.BeginApproach(data.MeridianStation, orderId, now),
+                "COMPLETE_DOCKING" => MeridianDocking.CompleteDocking(data.MeridianStation, orderId, now),
+                "BEGIN_DEPARTURE" => MeridianDocking.BeginDeparture(data.MeridianStation, orderId, now),
+                "COMPLETE_DEPARTURE" => MeridianDocking.CompleteDeparture(data.MeridianStation, orderId, now),
+                "CANCEL" => MeridianDocking.Cancel(data.MeridianStation, orderId, now),
+                _ => (null, "invalid-station-operation")
+            };
+            if (result.Error is null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal MeridianDockingSnapshot MeridianDockingState()
+    {
+        lock (gate)
+            return MeridianDocking.Snapshot(Read().MeridianStation);
+    }
+
     internal (OrganizationSnapshot? Organization, string? Error) CreateOrganization(
         Guid account, OrganizationDraft draft, DateTimeOffset now)
     {
@@ -347,6 +409,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
         public EdenLogisticsState EdenLogistics { get; set; } = new();
+        public MeridianStationState MeridianStation { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
