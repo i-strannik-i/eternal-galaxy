@@ -109,6 +109,29 @@ public sealed class MeridianOperationsTests
     }
 
     [Fact]
+    public void MeridianWarehouseConfigurationPersistsAcrossAccountStoreRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-logistics-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account,
+                new CharacterDraft("MeridianLogisticsPilot", false, 0, 0, 0)).Result!;
+            Assert.True(store.ConfigureMeridianWarehouse(20));
+
+            var restarted = new AccountStore(path, null);
+            var snapshot = restarted.GetMeridianLogistics(account, character.Id);
+            Assert.Null(snapshot.Error);
+            Assert.Equal(20, snapshot.State!.StationOreWarehouseCapacity);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void MeridianToPlanetCargoUsesOnlyExistingStationInventory()
     {
         var station = new MeridianLogisticsState
