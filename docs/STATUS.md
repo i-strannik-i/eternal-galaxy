@@ -551,3 +551,12 @@ All routes use the authenticated Bearer account and character ownership checks. 
 
 ### Verification
 Added tests for NPC docking/undocking transitions, location restoration, cargo route progression, idempotency, capacity blocking and inbound/outbound stock accounting. Tests and build were **not run**; no CI workflow was triggered. Unity scene, physical movement and Android were not tested.
+
+
+## Meridian NPC fleet + physical orbital route 0.1 · DESIGN FOUNDATION / IMPLEMENTATION PENDING
+- Added `docs/02_GAMEPLAY/MERIDIAN_NPC_FLEET_AND_ORBITAL_ROUTE_0_1.md`.
+- Defines explicit NPC-vessel ownership (no synthetic player accounts), trusted provisioning, shared player/NPC berth allocation, autonomous arrival/service/departure lifecycle and server-authoritative Unity movement contract.
+- Anchors the first orbital route to existing local Unity references in `PlanetStart.Orbit.cs`; no orbital coordinates were invented or changed.
+- Preserves the existing New Eden workshop → regional air-logistics node → main spaceport → orbital cargo terminal → Meridian ORE ledger. Physical positions for the logical planetary terminals remain unapproved.
+- No NPC vessels provisioned; no NPC autonomous docking; no Unity autopilot, physical station entry, route traversal, or geometric clearance validation implemented. No fleet count, class quota, service duration, fuel rate or route time invented.
+- Next: implement NPC ownership/provisioning and lifecycle against the shared docking core, then connect it to Unity movement after validating the actual station entry geometry.
