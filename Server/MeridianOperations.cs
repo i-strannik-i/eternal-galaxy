@@ -247,9 +247,10 @@ internal static class MeridianLogistics
         return true;
     }
 
-    internal static MeridianLogisticsSnapshot Snapshot(MeridianLogisticsState state) =>
+    internal static MeridianLogisticsSnapshot Snapshot(MeridianLogisticsState state, Guid? characterId = null) =>
         new(state.StationOreWarehouse, state.StationOreWarehouseCapacity,
-            state.Shipments.Select(Snapshot).ToArray());
+            state.Shipments.Where(x => characterId is null || x.CharacterId == characterId.Value)
+                .Select(Snapshot).ToArray());
 
     private static MeridianCargoShipmentSnapshot Snapshot(MeridianCargoShipment shipment)
     {
