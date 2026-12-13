@@ -1,0 +1,143 @@
+# MERIDIAN NPC FLEET & PHYSICAL ORBITAL ROUTE 0.1
+
+**Status:** IMPLEMENTATION FOUNDATION / DESIGN GATE — no autonomous NPC fleet or physical Unity movement is claimed yet.  
+**Date:** 13 December 2026  
+**Base:** `feature/meridian-npc-orbital-logistics-0-1` at `1876183e50f73992eecca34129991ec7892aa352`.
+
+## 1. Scope
+
+This slice prepares the next implementation stage: NPC-owned vessels must use the same authoritative Meridian docking/berth system as player ships, and Unity must render/execute the physical orbital approach and departure rather than instantly changing only server-side logical state.
+
+The planetary connection remains part of the same transport chain:
+
+`New Eden workshop warehouse → regional air-logistics node → main spaceport → orbital cargo terminal → Meridian cargo terminal`.
+
+The existing ORE stock ledger and persistent shipment workflow remain authoritative. This document does not create a second inventory or replace that route.
+
+## 2. Existing implementation verified in source
+
+- `Server/MeridianDocking.cs` owns compatible-berth assignment, queueing, reservations, docking/departure state transitions and the logical 1,000 active-ship ceiling.
+- `Server/MeridianShipRegistryState` currently records player-owned vessels with account/character ownership, canonical class, broad location, operational condition and station-presence state.
+- `Server/MeridianOperations.cs` advances player docking requests under stable NPC dispatcher and dock-operator role IDs. It does not own NPC vessels.
+- `Server/AccountStore.AdvanceWorld` runs the deterministic server world tick and persists changed state.
+- `Assets/Scripts/PlanetStart.Orbit.cs` contains the current local Unity orbital reference points:
+  - New Eden body: `(117, -130, 393)`; approach reference: `(70, 5, 392)`.
+  - Meridian station reference: `(0, 9, 305)`; docking approach point: `(0, 9, 281)`.
+  - Freight buoy M-02: `(55, 11, 236)`.
+  - Existing orbit gates: `(0,0,54)`, `(13,6,116)`, `(1,11,179)`.
+- The current Meridian Unity object is assembled from primitive geometry. Its visual presence does not establish a validated internal access aperture, collision corridor, berth geometry or physical ship clearance.
+- The current cargo route's regional air hub, main spaceport and orbital cargo terminal are logical server nodes; their physical Unity locations are not established by this document.
+
+## 3. NPC fleet ownership model required
+
+NPC vessels must not be represented as player-owned ships with fabricated player accounts or character IDs.
+
+The next server implementation must introduce an explicit ownership discriminator:
+- `PLAYER`: account and character ownership are mandatory and checked by authenticated EGO endpoints.
+- `NPC`: stable NPC owner/organization ID is mandatory; account and character ownership are absent.
+
+NPC vessel registration and state mutation remain trusted server operations. No public client endpoint may register an NPC vessel, change its owner, class, location or operational state.
+
+Each NPC vessel record must contain:
+- stable ship ID;
+- owner kind and stable NPC owner ID;
+- canonical ship class ID from the existing 18-class catalogue;
+- broad location kind and stable location ID;
+- operational condition;
+- current mission/traffic intent;
+- active docking order ID and station-presence state;
+- last transition time and persistence metadata.
+
+Do not invent a fleet size or a class allocation. The existing `NPC-HELIOS-ORBITAL-FREIGHT-01` role is a logical NPC role, not proof that a physical carrier vessel has already been provisioned. The first active NPC vessels must be created through an explicit trusted provisioning/configuration step using an approved class and mission.
+
+## 4. Autonomous NPC vessel lifecycle
+
+The intended authoritative state flow is:
+
+1. NPC traffic scheduler selects an eligible NPC vessel and mission.
+2. Navigation service verifies its current location, operational state and valid route.
+3. Vessel receives a station-arrival intent and requests a berth through the same Meridian docking core.
+4. Meridian traffic dispatcher assigns a compatible free berth or leaves the vessel queued.
+5. The Unity movement controller follows server-issued route/approach targets; client-side visuals do not grant docking authority.
+6. Server confirms arrival/alignment and commits `DOCKED` only after the physical movement controller reports the validated docking condition.
+7. Dock operator and station service roles execute the configured service/cargo workflow.
+8. Scheduler requests departure; berth remains occupied until server confirms departure clearance and physical exit.
+9. Server commits `DEPARTED`, releases the berth and updates the vessel's authoritative location.
+
+Retries must be idempotent. One ship cannot hold two active station orders. Busy, reserved, unavailable or incompatible berths cannot be double-assigned. NPC and player traffic share the same berth inventory and station-wide logical capacity limit.
+
+A service duration, traffic rate, fleet population or route time must be configuration data, not a hard-coded invented constant. If no approved value exists, the service remains explicitly unconfigured.
+
+## 5. Physical Unity orbital route
+
+The first physical movement scope should be the existing local orbital scene, not a new astronomical model.
+
+Use the current `OrbitalDestinations`, approach references, `DockPoint`, `FreightPoint` and orbit gates as source data. Do not recalculate or silently replace these positions. They are local Unity scene coordinates, not physical orbital elements or real-world distances.
+
+Required Unity route stages:
+- spawn/restore vessel at its authoritative current location;
+- navigate to a validated station holding/approach point;
+- follow a controlled approach corridor to the station's actual internal entry interface;
+- align with the assigned internal berth;
+- confirm docking to the server;
+- reverse the sequence for departure and restore the vessel to its approved destination.
+
+The existing `DockPoint` may be used as an approach reference only. It must not be treated as a proven physical entrance or berth until the station geometry audit identifies the actual aperture and internal berth target.
+
+The route controller must:
+- consume server-approved route/order/berth data;
+- use ship-class hull envelopes from `SHIP_CLASS_DIMENSIONS_0_1.json`;
+- enforce speed, braking, turning and clearance limits from validated movement profiles;
+- stop safely on lost authorization, lost server connection, obstacle/clearance failure or berth reservation loss;
+- never mark a vessel docked solely because a client timer elapsed;
+- interpolate visual motion without allowing client state to override server authority.
+
+No ship models currently exist. A temporary proxy may be used only as a clearly labeled test representation and must use the canonical class envelope; it is not a final ship model.
+
+## 6. Planetary route integration
+
+The current planet-to-Meridian ORE route remains the material-accounting source of truth. The next physical integration must map logical hand-offs to real transport actors and terminals only after their Unity objects and positions are defined.
+
+Do not invent:
+- the regional air hub's geographic position;
+- the main spaceport's physical coordinates;
+- orbital terminal coordinates;
+- flight durations, schedules, fuel use or carrier capacities;
+- cargo container dimensions or station warehouse capacity.
+
+The physical route must preserve the existing reservation/deduction/delivery rules and must not create resources when a transport visual is spawned.
+
+## 7. Acceptance gates
+
+### Server
+- NPC-owned ship registration rejects missing/invalid NPC identity and duplicate ship IDs.
+- Player EGO APIs cannot query, mutate or command NPC-owned vessels as if they were player property.
+- NPC vessels request and release berths through the shared docking core.
+- NPC and player vessels compete for the same compatible berths and station capacity.
+- Queueing, retries, persistence/restart and dispatcher assignment are covered by automated tests.
+- A service cannot begin before docking is committed; departure cannot release a berth before clearance.
+
+### Unity
+- Scene opens and compiles in the pinned project version.
+- Orbital route is visualized and physically traversed by a proxy hull.
+- Class-envelope clearance and collision checks are validated for the configured test class.
+- Server state and Unity transform remain synchronized through approach, dock and departure.
+- Interrupted movement safely recovers without duplicate reservations or ghost occupancy.
+
+### Planet ↔ orbit
+- A real transport actor links the existing planetary cargo ledger to a configured physical terminal chain.
+- Inventory conservation is verified end to end.
+- Logical placeholders are not reported as physically built terminals.
+
+## 8. Explicit non-claims
+
+At this foundation stage:
+- no NPC ship fleet has been provisioned;
+- no NPC vessel has autonomously docked;
+- no Unity autopilot or physical orbital corridor has been implemented;
+- no internal station entrance/berth has passed geometric clearance validation;
+- no regional air hub, main spaceport or orbital cargo terminal has been physically placed;
+- no fleet population, per-class fleet quotas, route times, fuel rates or cargo capacities are approved;
+- the station's 1,000-ship value remains a logical upper bound, not proven physical capacity.
+
+**Next implementation slice:** add NPC ownership to the authoritative ship registry and implement trusted NPC-vessel provisioning + autonomous request/service/departure scheduling. Then connect server docking orders to a Unity orbital movement controller using the existing scene references, after validating the station's actual entry geometry.
