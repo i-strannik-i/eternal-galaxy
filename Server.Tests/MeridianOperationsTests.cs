@@ -80,9 +80,19 @@ public sealed class MeridianOperationsTests
         for (int tick = 1; tick <= 4; tick++)
             MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
-        var delivered = MeridianLogistics.Snapshot(station).Shipments.Single();
-        Assert.Equal("DELIVERED", delivered.Status);
-        Assert.Equal(MeridianLogistics.StationCargoTerminal, delivered.CurrentNode);
+        var arrived = MeridianLogistics.Snapshot(station);
+        Assert.Equal("AWAITING_STATION_UNLOADING", arrived.Shipments.Single().Status);
+        Assert.Equal("QUEUED", arrived.CargoWorkOrders.Single().Status);
+        Assert.Equal(MeridianNpcOperations.CargoDispatcherId,
+            arrived.CargoWorkOrders.Single().DispatcherNpcId);
+        MeridianLogistics.Advance(station, planet, Now.AddSeconds(75));
+        Assert.Equal("IN_PROGRESS", MeridianLogistics.Snapshot(station).CargoWorkOrders.Single().Status);
+        MeridianLogistics.Advance(station, planet, Now.AddSeconds(90));
+
+        var delivered = MeridianLogistics.Snapshot(station);
+        Assert.Equal("DELIVERED", delivered.Shipments.Single().Status);
+        Assert.Equal(MeridianLogistics.StationCargoTerminal, delivered.Shipments.Single().CurrentNode);
+        Assert.Equal("COMPLETED", delivered.CargoWorkOrders.Single().Status);
         Assert.Equal(5, station.StationOreWarehouse);
     }
 
@@ -123,8 +133,13 @@ public sealed class MeridianOperationsTests
         Assert.Equal(0, station.StationOreWarehouse);
 
         Assert.True(MeridianLogistics.ConfigureStationWarehouse(station, 10));
-        MeridianLogistics.Advance(station, planet, Now.AddSeconds(60));
+        MeridianLogistics.Advance(station, planet, Now.AddSeconds(75));
+        Assert.Equal("AWAITING_STATION_UNLOADING", MeridianLogistics.Snapshot(station).Shipments.Single().Status);
+        MeridianLogistics.Advance(station, planet, Now.AddSeconds(90));
+        Assert.Equal("IN_PROGRESS", MeridianLogistics.Snapshot(station).CargoWorkOrders.Single().Status);
+        MeridianLogistics.Advance(station, planet, Now.AddSeconds(105));
         Assert.Equal("DELIVERED", MeridianLogistics.Snapshot(station).Shipments.Single().Status);
+        Assert.Equal("COMPLETED", MeridianLogistics.Snapshot(station).CargoWorkOrders.Single().Status);
         Assert.Equal(2, station.StationOreWarehouse);
     }
 
@@ -165,11 +180,16 @@ public sealed class MeridianOperationsTests
 
         Assert.Null(reserved.Error);
         Assert.Equal(3, station.StationOreWarehouse);
-        for (int tick = 1; tick <= 4; tick++)
+        Assert.Equal("AWAITING_STATION_LOADING", reserved.Shipment!.Status);
+        Assert.Single(MeridianLogistics.Snapshot(station).CargoWorkOrders);
+        for (int tick = 1; tick <= 6; tick++)
             MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
+        var completed = MeridianLogistics.Snapshot(station);
         Assert.Equal(5, planet.WorkshopWarehouseOre);
-        Assert.Equal("DELIVERED", MeridianLogistics.Snapshot(station).Shipments.Single().Status);
+        Assert.Equal("DELIVERED", completed.Shipments.Single().Status);
+        Assert.Equal("LOAD", completed.CargoWorkOrders.Single().Operation);
+        Assert.Equal("COMPLETED", completed.CargoWorkOrders.Single().Status);
     }
 
     [Fact]
