@@ -186,6 +186,53 @@ public sealed class MeridianDockingTests
         }
     }
 
+
+    [Fact]
+    public void StationWideOneThousandShipCeilingQueuesFurtherDockingRequests()
+    {
+        var state = new MeridianStationState();
+        for (int i = 0; i < MeridianDocking.MaximumSimultaneousShips; i++)
+        {
+            Guid orderId = Guid.NewGuid();
+            string berthId = $"SM-{i:D4}";
+            state.Berths.Add(new MeridianBerthRecord
+            {
+                Id = berthId,
+                Zone = "SMALL_MEDIUM",
+                AcceptedShipClasses = ["SMALL"],
+                Status = "OCCUPIED",
+                DockingOrderId = orderId
+            });
+            state.Orders.Add(new MeridianDockingOrderRecord
+            {
+                Id = orderId,
+                RequestId = Guid.NewGuid(),
+                CharacterId = Guid.NewGuid(),
+                ShipId = Guid.NewGuid(),
+                ShipClass = "SMALL",
+                Status = "DOCKED",
+                BerthId = berthId,
+                CreatedAt = Now
+            });
+        }
+        state.Berths.Add(new MeridianBerthRecord
+        {
+            Id = "SM-AVAILABLE",
+            Zone = "SMALL_MEDIUM",
+            AcceptedShipClasses = ["SMALL"],
+            Status = "AVAILABLE",
+            Operational = true
+        });
+
+        var result = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "SMALL", Now);
+
+        Assert.Null(result.Error);
+        Assert.Equal("QUEUED", result.Order!.Status);
+        Assert.Equal(MeridianDocking.MaximumSimultaneousShips, MeridianDocking.Snapshot(state).ActiveShips);
+        Assert.Equal(1, MeridianDocking.Snapshot(state).QueuedShips);
+    }
+
     [Fact]
     public void AccountStoreRejectsVesselClaimedByAnotherCharacter()
     {
