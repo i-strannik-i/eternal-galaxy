@@ -1,7 +1,7 @@
 # MERIDIAN STATION FOUNDATION 1.0
 
 **Date:** 13 December 2026  
-**Status:** DESIGN FOUNDATION / PHYSICAL LAYOUT AUDIT STARTED — no runtime implementation claimed  
+**Status:** SERVER LOGICAL IMPLEMENTATION IN PROGRESS / BUILD AND RUNTIME VALIDATION PENDING — Unity integration reserved for final stage  
 **Branch:** `design/meridian-station-foundation-1-0`  
 **Scope:** add the approved Meridian station work to the canonical roadmap and define the first station-design stage without changing the existing Helios body catalog or inventing physical dimensions.
 
