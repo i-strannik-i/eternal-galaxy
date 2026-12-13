@@ -119,3 +119,7 @@
 ## Meridian — consolidated baseline
 
 The approved station scope, virtual-berth rule, server-source status, visual-prototype limitations and final Unity gate are consolidated in [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](../02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md). This baseline supersedes conflicting historical descriptions of physical berth geometry or early Unity sequencing. Server implementation and runtime validation remain distinct; no test/build success is implied.
+
+
+### Meridian — EGO station overview API 0.1
+Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpoint. It returns the requested character's registered ships, each ship's active docking order and inspection work orders, plus that character's cargo shipments/work orders. The AccountStore builds the response under one lock/read so the combined view is internally consistent. This is a server contract only; no Unity/EGO client wiring is claimed. Build and tests remain pending.
