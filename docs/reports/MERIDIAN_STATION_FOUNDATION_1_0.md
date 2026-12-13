@@ -386,3 +386,116 @@ The next review should validate the topology itself:
 - Should the central command core connect to the torus through multiple independent service links, rather than one shared choke point?
 
 After topology approval, the next design artifact should be a class-envelope data schema and a station-sector interface specification. Unity implementation remains on hold until the user approves the physical topology.
+
+
+## 14. User approval — internal topology 0.2
+
+**APPROVED by the user on 13 December 2026:**
+1. The four functional neighborhoods are accepted as the starting arrangement: small/medium docking, large-ship halls, heavy-ship halls and cargo/industrial functions.
+2. Large and heavy docking occupy adjacent but independently isolated sectors/routes. No shared traffic corridor that allows one class to block the other.
+3. The central command core connects to the toroidal structure through multiple independent links, avoiding a single structural/service choke point.
+
+This approves the topology direction, not dimensions, angular placement, sector counts, berth counts or engineering implementation. The four neighborhoods are not required to occupy equal portions of the torus. All ship docks remain inside the station envelope.
+
+## 15. Ship-class envelope schema 0.1
+
+This schema defines the data that future ship designs must provide. It is intentionally value-free: no placeholder dimensions or guessed clearances are inserted.
+
+| Field | Meaning | Required for |
+|---|---|---|
+| `class_id` | Stable class identifier | All classes |
+| `variant_id` | Variant/subtype identifier where geometry differs | All classes where applicable |
+| `overall_length`, `overall_width`, `overall_height` | Maximum external dimensions including protrusions | All |
+| `reference_frame` | Origin and axis convention used by the ship model | All |
+| `bounding_envelope` | Conservative static envelope | All |
+| `swept_envelope` | Volume occupied during approach, turning, braking and alignment | All |
+| `mass_profile` | Mass range and handling characteristics | All where station handling depends on it |
+| `clearance_profile` | Required safety clearance around the vessel | All |
+| `approach_profile` | Allowed approach directions, speed/turning constraints and stopping envelope | All |
+| `entry_aperture_profile` | Minimum clear opening envelope and orientation constraints | All |
+| `corridor_profile` | Minimum internal transit cross-section and turning envelope | All |
+| `berth_profile` | Required docking volume and securing interface | All |
+| `service_profile` | Access volume for inspection, repair, refuelling and maintenance | All |
+| `cargo_interface` | Cargo transfer connection and handling envelope | Cargo-capable classes |
+| `embarked_craft_profile` | Internal craft capacity and launch/recovery interface | Carrier |
+| `recovery_profile` | Envelope and attachment points for disabled-vessel recovery | All |
+| `operational_constraints` | Class-specific movement, containment and service restrictions | All |
+
+### 15.1 Class-specific additions
+
+- **Small:** launch/recovery cycle, rapid turnaround and bay grouping constraints.
+- **Medium:** simultaneous service access and independent holding pocket requirements.
+- **Large:** long swept path, braking distance and heavy cargo transfer interface where applicable.
+- **КБТ:** capital-vessel structural load profile, propulsion/handling constraints and emergency extraction envelope.
+- **Carrier:** embarked craft handling, launch/recovery interface and replenishment access.
+- **Dreadnought:** largest-class structural and containment profile, isolated recovery and damage-control requirements.
+
+A class profile is not considered complete until its ship-design owner supplies the geometry and handling data and the station-design owner confirms that the values are internally consistent. Ship models can later provide geometry, but operational and clearance metadata still require explicit specification.
+
+## 16. Station-sector interface contract 0.1
+
+The station topology is decomposed into independently addressable sectors. The contract is functional and does not prescribe software classes or Unity scene hierarchy.
+
+Each sector exposes:
+- stable `sector_id` and `sector_type`;
+- supported ship classes and accepted envelope limits;
+- access aperture(s) and connected route segments;
+- internal holding, maneuvering and berth resources;
+- isolation state and access restrictions;
+- service capabilities and service-resource state;
+- cargo interfaces where applicable;
+- emergency access and recovery capability;
+- local NPC service ownership and operational status.
+
+### 16.1 Required sector types
+
+- `SMALL_MEDIUM_DOCK`
+- `LARGE_DOCK`
+- `HEAVY_DOCK`
+- `CARGO_INDUSTRIAL`
+- `TECHNICAL_SERVICE`
+- `UTILITY`
+- `COMMAND_LINK`
+- `EMERGENCY_ROUTE`
+
+A sector may provide more than one compatible service, but its movement routes, safety boundaries and berth resources must remain explicitly identifiable.
+
+### 16.2 Route-segment contract
+
+Every internal route segment requires:
+- stable identifier and directed connectivity;
+- compatible ship-envelope limits;
+- reserved/occupied/closed/isolated state;
+- conflict rules against crossing or opposing traffic;
+- safe holding or abort behavior;
+- emergency clearance and recovery policy.
+
+A route is reserved as a sequence of segments. Entry authorization is granted only when the complete route and destination berth can be reserved without conflict.
+
+### 16.3 Berth-resource contract
+
+Every berth record requires:
+- stable berth and sector identifiers;
+- accepted class/envelope constraints;
+- operational state (available, reserved, occupied, disabled, isolated);
+- reservation owner and expiry/recovery metadata;
+- ship identity and confirmed docking state;
+- service-access and cargo-interface availability;
+- authoritative transition history.
+
+A berth cannot be assigned solely because it is visually empty. Server state is authoritative.
+
+### 16.4 Command-core redundancy
+
+The central command core uses multiple independent structural/service links to the torus. The links are separately addressable and isolatable. Traffic coordination must continue under a defined degraded mode if one link is unavailable; the exact failover policy and link count remain to be engineered. No single link is assumed to carry every ship, cargo or service flow.
+
+### 16.5 Design gates before implementation
+
+1. Obtain actual ship-class envelope data.
+2. Define sector and route graph from the approved topology.
+3. Verify access, maneuvering, service and emergency envelopes against each ship class.
+4. Calculate berth capacity and traffic throughput separately.
+5. Define server-authoritative state transitions and persistence.
+6. Only then derive Unity geometry and implementation tasks.
+
+No numerical geometry or implementation code is introduced by this specification.
