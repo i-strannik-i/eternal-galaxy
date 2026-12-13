@@ -210,11 +210,37 @@ public sealed class MeridianOperationsTests
             Assert.Equal("SERVICE_HANDOFF", docked.MissionState);
 
             store.AdvanceWorld(Now.AddSeconds(60));
+            Assert.Equal("WAITING_FOR_SERVICES",
+                store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
+            var work = store.MeridianStationServicesFromTrustedSystem().WorkOrders.Single();
+            Assert.Equal("QUEUED", work.Status);
+            Assert.Equal(MeridianNpcOperations.TechnicalServiceId, work.TechnicalServiceNpcId);
+            Assert.Equal(MeridianNpcOperations.SecurityServiceId, work.SecurityServiceNpcId);
+
+            store.AdvanceWorld(Now.AddSeconds(75));
+            Assert.Equal("TECHNICAL_INSPECTION",
+                store.MeridianStationServicesFromTrustedSystem().WorkOrders.Single().Status);
+
+            // Service work order and its assigned NPC roles must survive a process restart.
+            store = new AccountStore(path, null);
+            Assert.Equal("TECHNICAL_INSPECTION",
+                store.MeridianStationServicesFromTrustedSystem().WorkOrders.Single().Status);
+
+            store.AdvanceWorld(Now.AddSeconds(90));
+            Assert.Equal("SECURITY_CLEARANCE",
+                store.MeridianStationServicesFromTrustedSystem().WorkOrders.Single().Status);
+            Assert.Equal("WAITING_FOR_SERVICES",
+                store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
+
+            store.AdvanceWorld(Now.AddSeconds(105));
+            Assert.Equal("READY_FOR_DEPARTURE",
+                store.MeridianStationServicesFromTrustedSystem().WorkOrders.Single().Status);
             Assert.Equal("DEPARTURE_REQUESTED",
                 store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
-            store.AdvanceWorld(Now.AddSeconds(75));
+
+            store.AdvanceWorld(Now.AddSeconds(120));
             Assert.Equal("DEPARTING", store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
-            store.AdvanceWorld(Now.AddSeconds(90));
+            store.AdvanceWorld(Now.AddSeconds(135));
 
             var completed = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
             Assert.Equal("COMPLETE", completed.MissionState);
