@@ -92,6 +92,7 @@ internal sealed class MeridianLogisticsState
     public int StationOreWarehouse { get; set; }
     public int? StationOreWarehouseCapacity { get; set; }
     public List<MeridianCargoShipment> Shipments { get; set; } = [];
+    public List<MeridianCargoWorkOrder> CargoWorkOrders { get; set; } = [];
 }
 
 internal sealed class MeridianCargoShipment
@@ -104,6 +105,7 @@ internal sealed class MeridianCargoShipment
     public int Quantity { get; set; }
     public string Status { get; set; } = "QUEUED";
     public int RouteLeg { get; set; }
+    public Guid? CargoWorkOrderId { get; set; }
     public string DispatcherNpcId { get; set; } = MeridianNpcOperations.CargoDispatcherId;
     public string PlanetaryCarrierNpcId { get; set; } = MeridianNpcOperations.PlanetaryAirCarrierId;
     public string OrbitalCarrierNpcId { get; set; } = MeridianNpcOperations.OrbitalFreightCarrierId;
@@ -111,13 +113,29 @@ internal sealed class MeridianCargoShipment
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+internal sealed class MeridianCargoWorkOrder
+{
+    public Guid Id { get; set; }
+    public Guid ShipmentId { get; set; }
+    public Guid CharacterId { get; set; }
+    public string Operation { get; set; } = "LOAD";
+    public string Status { get; set; } = "QUEUED";
+    public string DispatcherNpcId { get; set; } = MeridianNpcOperations.CargoDispatcherId;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+internal sealed record MeridianCargoWorkOrderSnapshot(Guid Id, Guid ShipmentId,
+    string Operation, string Status, string DispatcherNpcId,
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 internal sealed record MeridianCargoRequest(Guid RequestId, int Quantity);
 internal sealed record MeridianCargoShipmentSnapshot(Guid Id, Guid RequestId, string Direction,
     string Resource, int Quantity, string Status, string CurrentNode, int RouteLeg,
     string DispatcherNpcId, string PlanetaryCarrierNpcId, string OrbitalCarrierNpcId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 internal sealed record MeridianLogisticsSnapshot(int StationOreWarehouse,
-    int? StationOreWarehouseCapacity, IReadOnlyList<MeridianCargoShipmentSnapshot> Shipments);
+    int? StationOreWarehouseCapacity, IReadOnlyList<MeridianCargoShipmentSnapshot> Shipments,
+    IReadOnlyList<MeridianCargoWorkOrderSnapshot> CargoWorkOrders);
 
 internal static class MeridianLogistics
 {
@@ -173,22 +191,32 @@ internal static class MeridianLogistics
         var shipment = new MeridianCargoShipment
         {
             Id = Guid.NewGuid(), RequestId = request.RequestId, CharacterId = characterId,
-            Direction = direction, Quantity = request.Quantity, Status = "RESERVED",
+            Direction = direction, Quantity = request.Quantity,
+            Status = direction == "STATION_TO_PLANET" ? "AWAITING_STATION_LOADING" : "RESERVED",
             RouteLeg = 0, CreatedAt = now, UpdatedAt = now
         };
         station.Shipments.Add(shipment);
+        if (direction == "STATION_TO_PLANET")
+        {
+            var work = CreateCargoWorkOrder(station, shipment, "LOAD", now);
+            shipment.CargoWorkOrderId = work.Id;
+        }
         return (Snapshot(shipment), null);
     }
 
-    // Route legs are logical logistics hand-offs, not fabricated geographic coordinates or
-    // real travel-time claims. Each world tick advances at most one hand-off per shipment.
+    // Route legs and cargo operations are server-side logistics hand-offs.
+    // NPC cargo dispatch is explicit and persistent; no physical carrier speed or
+    // cargo capacity is fabricated by this logical first-stage implementation.
     internal static bool Advance(MeridianLogisticsState station, EdenLogisticsState planet,
         DateTimeOffset now)
     {
         bool changed = false;
+        MeridianCargoWorkOrder[] existingWork = station.CargoWorkOrders.ToArray();
+
         foreach (MeridianCargoShipment shipment in station.Shipments
-            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT" or "ARRIVED_AWAITING_STATION_CAPACITY" or "ARRIVED_AWAITING_PLANET_CAPACITY")
-            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id))
+            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT"
+                or "ARRIVED_AWAITING_STATION_CAPACITY" or "ARRIVED_AWAITING_PLANET_CAPACITY")
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToArray())
         {
             string[] route = shipment.Direction == "PLANET_TO_STATION" ? OutboundRoute : InboundRoute;
             if (shipment.RouteLeg < route.Length - 1)
@@ -216,7 +244,15 @@ internal static class MeridianLogistics
                     }
                     continue;
                 }
-                station.StationOreWarehouse += shipment.Quantity;
+
+                if (shipment.CargoWorkOrderId is null)
+                {
+                    var work = CreateCargoWorkOrder(station, shipment, "UNLOAD", now);
+                    shipment.CargoWorkOrderId = work.Id;
+                    shipment.Status = "AWAITING_STATION_UNLOADING";
+                    shipment.UpdatedAt = now;
+                    changed = true;
+                }
             }
             else
             {
@@ -231,12 +267,96 @@ internal static class MeridianLogistics
                     continue;
                 }
                 planet.WorkshopWarehouseOre += shipment.Quantity;
+                shipment.Status = "DELIVERED";
+                shipment.UpdatedAt = now;
+                changed = true;
             }
-            shipment.Status = "DELIVERED";
-            shipment.UpdatedAt = now;
+        }
+
+        // Advance only work orders that existed at the beginning of this tick.
+        // A newly created load/unload order cannot complete in the same tick.
+        foreach (MeridianCargoWorkOrder work in existingWork
+            .Where(x => x.Status is "QUEUED" or "IN_PROGRESS")
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id))
+        {
+            MeridianCargoShipment? shipment = station.Shipments.FirstOrDefault(x => x.Id == work.ShipmentId);
+            if (shipment is null || shipment.CharacterId != work.CharacterId
+                || shipment.CargoWorkOrderId != work.Id)
+            {
+                work.Status = "BLOCKED";
+                work.UpdatedAt = now;
+                changed = true;
+                continue;
+            }
+
+            if (work.Status == "QUEUED")
+            {
+                work.Status = "IN_PROGRESS";
+                work.UpdatedAt = now;
+                changed = true;
+                continue;
+            }
+
+            if (work.Operation == "LOAD")
+            {
+                work.Status = "COMPLETED";
+                shipment.CargoWorkOrderId = null;
+                shipment.Status = "RESERVED";
+                shipment.UpdatedAt = now;
+                work.UpdatedAt = now;
+                changed = true;
+                continue;
+            }
+
+            if (work.Operation == "UNLOAD")
+            {
+                int? capacity = station.StationOreWarehouseCapacity;
+                if (capacity is null || shipment.Quantity > capacity.Value - station.StationOreWarehouse)
+                {
+                    work.Status = "BLOCKED_CAPACITY";
+                    shipment.CargoWorkOrderId = null;
+                    shipment.Status = "ARRIVED_AWAITING_STATION_CAPACITY";
+                    shipment.UpdatedAt = now;
+                    work.UpdatedAt = now;
+                    changed = true;
+                    continue;
+                }
+
+                station.StationOreWarehouse += shipment.Quantity;
+                work.Status = "COMPLETED";
+                shipment.Status = "DELIVERED";
+                shipment.CargoWorkOrderId = null;
+                shipment.UpdatedAt = now;
+                work.UpdatedAt = now;
+                changed = true;
+                continue;
+            }
+
+            work.Status = "BLOCKED";
+            work.UpdatedAt = now;
             changed = true;
         }
+
         return changed;
+    }
+
+    private static MeridianCargoWorkOrder CreateCargoWorkOrder(
+        MeridianLogisticsState station, MeridianCargoShipment shipment, string operation,
+        DateTimeOffset now)
+    {
+        var work = new MeridianCargoWorkOrder
+        {
+            Id = Guid.NewGuid(),
+            ShipmentId = shipment.Id,
+            CharacterId = shipment.CharacterId,
+            Operation = operation,
+            Status = "QUEUED",
+            DispatcherNpcId = MeridianNpcOperations.CargoDispatcherId,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        station.CargoWorkOrders.Add(work);
+        return work;
     }
 
     internal static bool ConfigureStationWarehouse(MeridianLogisticsState state, int capacity)
@@ -247,10 +367,17 @@ internal static class MeridianLogistics
         return true;
     }
 
-    internal static MeridianLogisticsSnapshot Snapshot(MeridianLogisticsState state, Guid? characterId = null) =>
-        new(state.StationOreWarehouse, state.StationOreWarehouseCapacity,
-            state.Shipments.Where(x => characterId is null || x.CharacterId == characterId.Value)
-                .Select(Snapshot).ToArray());
+    internal static MeridianLogisticsSnapshot Snapshot(MeridianLogisticsState state, Guid? characterId = null)
+    {
+        MeridianCargoShipment[] shipments = state.Shipments
+            .Where(x => characterId is null || x.CharacterId == characterId.Value).ToArray();
+        HashSet<Guid> visibleShipmentIds = shipments.Select(x => x.Id).ToHashSet();
+        return new MeridianLogisticsSnapshot(state.StationOreWarehouse,
+            state.StationOreWarehouseCapacity, shipments.Select(Snapshot).ToArray(),
+            state.CargoWorkOrders.Where(x => visibleShipmentIds.Contains(x.ShipmentId))
+                .Select(x => new MeridianCargoWorkOrderSnapshot(x.Id, x.ShipmentId,
+                    x.Operation, x.Status, x.DispatcherNpcId, x.CreatedAt, x.UpdatedAt)).ToArray());
+    }
 
     private static MeridianCargoShipmentSnapshot Snapshot(MeridianCargoShipment shipment)
     {
