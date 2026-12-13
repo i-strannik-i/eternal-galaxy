@@ -379,6 +379,8 @@ public sealed class MeridianOperationsTests
             var visible = store.GetMeridianShipServices(account, character.Id, shipId);
             Assert.Null(visible.Error);
             Assert.Single(visible.State!.WorkOrders);
+            Assert.Equal("station-service-incomplete",
+                store.RequestMeridianDeparture(account, character.Id, shipId, Now.AddSeconds(34)).Error);
 
             Guid otherAccount = Guid.NewGuid();
             var otherCharacter = store.Create(otherAccount,
