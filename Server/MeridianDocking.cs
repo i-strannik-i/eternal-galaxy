@@ -290,7 +290,8 @@ internal static class MeridianDocking
     private static MeridianDockingOrderSnapshot ToSnapshot(MeridianDockingOrderRecord order, int queuePosition) =>
         new(order.Id, order.RequestId, order.CharacterId, order.ShipId, order.ShipClass,
             order.Status, order.BerthId, queuePosition, order.CreatedAt, order.ReservedAt,
-            order.ApproachStartedAt, order.DockedAt, order.DepartureStartedAt, order.DepartedAt);
+            order.ApproachStartedAt, order.DockedAt, order.DepartureStartedAt, order.DepartedAt,
+            order.DispatcherNpcId, order.DockOperatorNpcId);
 }
 
 internal sealed class MeridianStationState
@@ -342,7 +343,8 @@ internal sealed record MeridianDockingOrderSnapshot(
     Guid Id, Guid RequestId, Guid CharacterId, Guid ShipId, string ShipClass,
     string Status, string? BerthId, int QueuePosition, DateTimeOffset CreatedAt,
     DateTimeOffset? ReservedAt, DateTimeOffset? ApproachStartedAt,
-    DateTimeOffset? DockedAt, DateTimeOffset? DepartureStartedAt, DateTimeOffset? DepartedAt);
+    DateTimeOffset? DockedAt, DateTimeOffset? DepartureStartedAt, DateTimeOffset? DepartedAt,
+    string? DispatcherNpcId, string? DockOperatorNpcId);
 
 
 internal sealed class MeridianShipRegistryState
