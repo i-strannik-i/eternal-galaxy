@@ -609,10 +609,3 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Updated outbound, inbound and warehouse-capacity tests to assert the cargo dispatcher work order. Tests/build remain unexecuted; this is logical server logistics, not physical carrier movement.
 - Unity remains the final integration stage.
 
-## Meridian berth clear-envelope validation 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
-- Berth configuration can now optionally store an explicit clear interior envelope (length × width × height, metres) alongside its accepted canonical ship classes.
-- When an envelope is supplied, configuration rejects non-positive dimensions and any berth whose clear volume is smaller than the derived berth-clear requirement of even one accepted class.
-- Dock requests and automatic queue promotion exclude explicitly dimensioned berths that do not fit the requested ship class in all three axes.
-- Berth snapshots expose the configured envelope. A null envelope is retained only for legacy/logical berth records and means physical geometry is UNVERIFIED; it is not evidence that the ship physically fits.
-- No berth count, class quota, station dimensions or total physical capacity has been assigned. The 1,000-ship value remains a logical station ceiling.
-- Added four tests for undersized heavy berths, exact dreadnought clearance, mixed-class berth validation and explicit unverified legacy geometry. Tests/build remain unexecuted because the .NET SDK is unavailable in this environment.
