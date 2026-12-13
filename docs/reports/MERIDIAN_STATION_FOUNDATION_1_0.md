@@ -164,4 +164,19 @@ Updated design constraints:
 
 The simplification is structural: docking capacity is housed within one integrated station envelope rather than relying on separate external dock structures. It does **not** remove the need to calculate ship envelopes, clearances, internal maneuvering volumes, structural spans, access openings, emergency routes, cargo/service access or actual capacity.
 
-The next design pass must inspect existing ship specifications and the current Meridian mesh, identify the largest supported vessel envelope from repository evidence, and test whether the current toroidal station concept can contain the required internal halls. Do not invent ship dimensions or station dimensions.
+The user clarified on 13 December 2026 that ship models do not exist yet. Therefore, a model-based ship-envelope audit cannot be performed at this stage. The next design pass must establish a **parametric ship-class envelope framework** (small, medium, large, КБТ, carrier, dreadnought) and define which dimensions and clearance values must be supplied when ship design begins. Until those inputs are approved, do not invent numerical ship or station dimensions. The current Meridian mesh may be assessed separately as a visual starting point, but it cannot be validated against nonexistent ship models.
+
+
+## 11. Ship-model availability clarification
+
+**User clarification, 13 December 2026:** ship models are not available yet.
+
+Consequences for Stage 5.1:
+- Do not block station concept design waiting for finished ship meshes.
+- Do not pretend that ship dimensions can be extracted from models.
+- First define a parametric envelope specification for every supported ship class. It should include at minimum overall length, width, height, maneuvering clearance, access-opening envelope, berth envelope, service-access envelope and any class-specific handling constraints.
+- Keep numerical values unset until supported by approved ship design data or an explicit design decision.
+- The station's internal docking halls should be designed to accept later replacement of placeholder envelope values with final ship specifications without changing the station's basic topology.
+- Capacity remains a target ceiling of up to 1,000 ships in aggregate; a credible numeric capacity proof must wait until the class envelopes and internal geometry are defined.
+
+This is a documentation clarification only. No ship model, station mesh or runtime code was created or modified.
