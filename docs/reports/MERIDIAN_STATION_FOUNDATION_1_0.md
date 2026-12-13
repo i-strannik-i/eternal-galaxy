@@ -146,3 +146,22 @@ The 1,000-ship ceiling is an aggregate occupancy constraint across all berth gro
 - Audit whether the current station mesh can be retained as a central-core/visual seed or should be rebuilt around the toroidal body.
 
 This candidate is a starting arrangement for review. It does not change the approved toroidal form, but its exact sector positions and heavy-dock attachment method remain provisional.
+
+## 10. User-approved physical layout decision — all ships dock inside
+
+**APPROVED by the user on 13 December 2026:** all ships, including КБТ, carriers and dreadnoughts, are accommodated **inside the station**. There are no external docking platforms or exposed heavy-vessel berths in the approved concept. This is intended to simplify the station's overall construction.
+
+This decision supersedes the earlier candidate in sections 9.1–9.4 wherever it proposed external heavy-vessel arms/platforms or external docking sectors. Those proposals are not approved and must not be carried forward as the target layout.
+
+Updated design constraints:
+- Keep the stationary toroidal megastation form.
+- Integrate all docking and hangar volumes into the station's enclosed structural envelope.
+- Provide differentiated internal docking halls/berths for small, medium, large and heavy vessels. "Inside" does not mean one universal hangar or equal-sized berths.
+- Heavy ships require internal halls and access openings sized for the largest supported vessel, with dedicated internal maneuvering and service clearances.
+- Separate traffic by vessel class inside the station; prevent heavy-vessel movements from blocking small/medium docking and cargo flows.
+- Approach and entry geometry must allow ships to pass through the station's controlled access interfaces and reach their assigned internal berth. The exact entry arrangement, hangar geometry, dimensions and internal traffic topology remain to be established by the physical-layout audit.
+- Preserve the approved aggregate maximum of up to 1,000 simultaneously docked ships across the whole station. No class quotas or berth counts are implied by this decision.
+
+The simplification is structural: docking capacity is housed within one integrated station envelope rather than relying on separate external dock structures. It does **not** remove the need to calculate ship envelopes, clearances, internal maneuvering volumes, structural spans, access openings, emergency routes, cargo/service access or actual capacity.
+
+The next design pass must inspect existing ship specifications and the current Meridian mesh, identify the largest supported vessel envelope from repository evidence, and test whether the current toroidal station concept can contain the required internal halls. Do not invent ship dimensions or station dimensions.
