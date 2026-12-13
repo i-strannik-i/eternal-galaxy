@@ -644,3 +644,27 @@ This was a static source inspection only. No Unity Editor, scene opening, Play M
 
 **Status:** SOURCE AUDIT COMPLETE; EXISTING MESH DOES NOT MATCH THE APPROVED VISUAL DIRECTION. UNITY VALIDATION NOT PERFORMED.
 
+## 21. Meridian visual blockout 0.1 — implementation
+
+A first placeholder-only Unity blockout was added on the separate branch `prototype/meridian-station-visual-blockout-0-1`.
+
+### Included
+- A continuous stationary toroidal shell divided into four visibly distinct functional neighborhoods: small/medium, large, heavy and cargo/industrial.
+- Large and heavy neighborhoods are adjacent in the ring layout.
+- A central command core with four independent visual structural links.
+- Flush dark access markers and service/emergency markers to communicate intended functional areas.
+- The previous compact `BuildStation()` call is no longer used by `BuildOrbit()`; the original method remains in source as historical code and is not deleted in this prototype.
+
+### Important limitations
+- All numeric values in the blockout are arbitrary relative scene units used only to communicate proportions. They are not engineering dimensions, ship envelopes, berth clearances or a capacity calculation.
+- Access markers are visual indicators only; there are no traversable openings, internal room meshes, collision navigation, docking logic, NPCs or station services.
+- The blockout does not prove that any ship class fits or that 1,000 ships can be accommodated.
+- No external docking platforms or rotating habitat ring are introduced.
+- The station remains a visual prototype; the server-authoritative station systems are not implemented here.
+
+### Validation
+- Static source review confirms the new builder is called from `BuildOrbit()` and the existing station method is bypassed.
+- Unity compilation, scene opening, Play Mode, rendered inspection, Windows Player and Android build were NOT run in this environment.
+- Therefore this change is **NOT YET UNITY-VERIFIED**. The first local validation should check script compilation, torus winding/visible normals, material shader availability and scene teardown/rebuild behavior.
+
+**Status:** IMPLEMENTED AS SOURCE-LEVEL VISUAL BLOCKOUT 0.1; UNITY VALIDATION PENDING.
