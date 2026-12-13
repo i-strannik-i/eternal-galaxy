@@ -221,7 +221,9 @@ app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid s
     if (!store.List(owner).Any(character => character.Id == id))
         return Results.NotFound(new { error = "character-not-found" });
     var (order, error) = store.GetMeridianShipDockingOrder(owner, id, shipId);
-    return order is null ? Results.NotFound(new { error }) : Results.Ok(new { order });
+    if (order is null)
+        return Results.NotFound(new { error = error ?? "no-active-docking-order" });
+    return Results.Ok(new { order });
 });
 
 app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, AccountStore store) =>
