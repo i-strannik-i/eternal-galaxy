@@ -2,11 +2,13 @@ namespace EternalGalaxy.Server;
 
 internal readonly record struct MeridianShipDimensions(int LengthM, int WidthM, int HeightM);
 
+internal readonly record struct MeridianShipAperture(int WidthM, int HeightM);
+
 internal sealed record MeridianShipClassProfile(
     string ClassId,
     string DisplayName,
     MeridianShipDimensions HullEnvelope,
-    MeridianShipDimensions EntranceApertureClear,
+    MeridianShipAperture EntranceApertureClear,
     MeridianShipDimensions BerthClear,
     MeridianShipDimensions ManeuveringReserve,
     string StationZone);
@@ -71,8 +73,7 @@ internal static class MeridianShipClassCatalog
         {
             var hull = new MeridianShipDimensions(
                 definition.Length, definition.Width, definition.Height);
-            var entrance = new MeridianShipDimensions(
-                0,
+            var entrance = new MeridianShipAperture(
                 RoundUpToFive(definition.Width * 1.5),
                 RoundUpToFive(definition.Height * 1.5));
             var berth = new MeridianShipDimensions(
