@@ -764,7 +764,7 @@ NPC arrival and departure automation, flight-path execution, traffic-control NPC
 
 ## 23. Ship class dimensions 0.1 — baseline assigned
 
-A baseline dimensional specification was added at `docs/02_GAMEPLAY/SHIP_CLASS_DIMENSIONS_0_1.md`.
+A baseline dimensional specification was added at `docs/02_GAMEPLAY/SHIP_CLASS_DIMENSIONS_0_1.md`, with a matching machine-readable catalog at `docs/02_GAMEPLAY/SHIP_CLASS_DIMENSIONS_0_1.json`.
 
 ### Covered hull classes
 
@@ -787,4 +787,4 @@ These are assigned standard design envelopes for future ship models; no ship mod
 
 The value-free schema in section 15 remains the metadata contract; this section now supplies its initial class values. It supersedes the earlier statement that class dimensions had not yet been assigned.
 
-**Status:** SHIP CLASS DIMENSIONS 0.1 — BASELINE SPECIFICATION WRITTEN; USER REVIEW AND GEOMETRIC VALIDATION PENDING.
+**Status:** SHIP CLASS DIMENSIONS 0.1 — 18-CLASS BASELINE AND JSON CATALOG WRITTEN; USER REVIEW AND GEOMETRIC VALIDATION PENDING.
