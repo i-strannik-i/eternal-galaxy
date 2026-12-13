@@ -869,7 +869,9 @@ Added a persistent server-side registry in `Server/MeridianDocking.cs` and `Acco
 
 **Status:** AUTHORITATIVE SHIP REGISTRY 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION, SHIPYARD/INVENTORY PROVISIONING AND EGO/API INTEGRATION PENDING.
 
-\n\n## 26. EGO docking API 0.1 — authenticated player command boundary
+
+
+## 26. EGO docking API 0.1 — authenticated player command boundary
 
 ### Implemented in source
 
