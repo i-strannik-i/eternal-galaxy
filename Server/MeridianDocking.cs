@@ -221,7 +221,9 @@ internal static class MeridianDocking
                 .Where(x => x.Status == "QUEUED")
                 .OrderBy(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
-                .FirstOrDefault();
+                .FirstOrDefault(order => state.Berths.Any(berth =>
+                    berth.Operational && berth.DockingOrderId is null
+                    && berth.AcceptedShipClasses.Contains(order.ShipClass)));
             if (next is null)
                 return;
 
