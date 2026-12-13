@@ -108,3 +108,41 @@ Acceptance of the layout is a separate user decision. No code implementation, st
 ## 8. Verification limits
 
 This is a documentation and source-inspection task only. No Unity Editor session, C# compilation, Play Mode, Windows Player build, Android build, server simulation or performance/capacity test was run. The station is **not** claimed to be physically implemented or operational.
+
+
+## 9. Initial physical layout candidate 0.1 — for review, not approved
+
+The first layout candidate uses the approved stationary toroidal form as the main structural and circulation body. It is intentionally expressed as functional adjacency, not as a dimensioned engineering drawing.
+
+### 9.1 Top-level arrangement
+
+- **Central axis / core:** command, station coordination, communications and shared control services. The core is connected to the toroidal body through structural/service connections; it is not a rotating habitat.
+- **Toroidal body:** primary fixed station structure. It carries the general station circulation, common services and the internal docking complex.
+- **Inner-side docking sector:** candidate location for small and medium ships. It should use multiple independently controlled docking groups so arrivals and departures do not block the entire inner circulation path.
+- **Outer-side docking sector:** candidate location for large frigates, cruisers and heavy cargo vessels. Berths are separated into independently controlled groups.
+- **Heavy-vessel extensions:** candidate external arms or dedicated docking platforms outside the main torus envelope for КБТ, carriers and dreadnoughts. These must have isolated approach/departure corridors and must not cross the small-ship approach lanes.
+- **Cargo and industrial sector:** cargo terminals, staging storage, loading/unloading interfaces and freight transfer. Place it adjacent to large-vessel cargo berths and connect it to station storage without routing freight through passenger/small-ship docking flows.
+- **Technical service sector:** repair, refuelling and maintenance interfaces placed near appropriate berth groups. Heavy-vessel service access must be possible without occupying ordinary small-ship berths.
+- **Power and utilities:** distributed service nodes along the toroidal body with protected trunk connections to the central core and high-demand docking/industrial sectors.
+- **NPC service/control locations:** dispatch, berth operations, cargo, technical service and security are assigned to functional station systems and NPC roles. These do not require explorable crew interiors in v1.
+
+### 9.2 Traffic separation
+
+1. Small/medium ship traffic uses its own approach, holding and docking lanes.
+2. Large ship traffic uses a separate outer approach and dedicated berth groups.
+3. КБТ, carriers and dreadnoughts use heavy-vessel corridors and dedicated external berths.
+4. Freight transfer routes connect cargo berths to storage/terminals without crossing passenger transfer flows.
+5. The station traffic service reserves berths before a ship commits to final approach. A ship without a valid reservation remains in a controlled holding state.
+6. Emergency, disabled-ship and security response paths must remain clear of routine traffic.
+
+### 9.3 Capacity principle
+
+The 1,000-ship ceiling is an aggregate occupancy constraint across all berth groups. Capacity must be calculated from actual vessel envelopes, required clearance, berth geometry, safe approach paths, service access and traffic throughput. The layout must not assume 1,000 equal-sized berths. No numerical berth distribution is proposed in this candidate.
+
+### 9.4 Questions for the next design pass
+
+- Confirm whether the heavy-vessel external platforms should be connected by fixed structural arms or be arranged as independent dock modules attached to the torus.
+- Determine reference envelopes for each ship class from existing ship specifications before setting dimensions.
+- Audit whether the current station mesh can be retained as a central-core/visual seed or should be rebuilt around the toroidal body.
+
+This candidate is a starting arrangement for review. It does not change the approved toroidal form, but its exact sector positions and heavy-dock attachment method remain provisional.
