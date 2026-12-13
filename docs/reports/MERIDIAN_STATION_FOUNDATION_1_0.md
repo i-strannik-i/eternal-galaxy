@@ -1,0 +1,110 @@
+# MERIDIAN STATION FOUNDATION 1.0
+
+**Date:** 13 December 2026  
+**Status:** DESIGN FOUNDATION / PHYSICAL LAYOUT AUDIT STARTED — no runtime implementation claimed  
+**Branch:** `design/meridian-station-foundation-1-0`  
+**Scope:** add the approved Meridian station work to the canonical roadmap and define the first station-design stage without changing the existing Helios body catalog or inventing physical dimensions.
+
+## 1. Roadmap update
+
+The New Eden local orbital layer remains the planetary transport gate. Meridian is explicitly recorded as required infrastructure for completing the New Eden transport/economic loop, not as a decorative model or a later optional station expansion.
+
+The roadmap now breaks this work into:
+1. station architecture and physical layout;
+2. functional docking core;
+3. NPC station operations;
+4. station services and logistics;
+5. EGO integration and end-to-end acceptance.
+
+The later expansion of the wider Helios system remains behind the existing roadmap gates. This update does not authorize multiplying stations or implementing full-system orbital mechanics.
+
+## 2. Approved station requirements
+
+The following user-approved requirements are treated as project constraints:
+
+- Meridian is a stationary toroidal megastation. No rotating residential ring.
+- Target maximum capacity: **up to 1,000 ships simultaneously across the entire station**, including all internal and external docking complexes. This is a maximum, not a target occupancy.
+- The station must support small, medium and large vessels, including frigates, cruisers, heavy cargo ships, capital-tonnage ships (КБТ), carriers and dreadnoughts.
+- Large vessels require suitable heavy-duty berths. No berth quotas or per-class slot counts are approved yet.
+- NPC station services perform dispatch, docking operations, cargo handling, technical service and security. NPC vessels must be able to arrive, dock, receive service, load/unload and depart autonomously.
+- Dock assignment, reservations, queues, approach and docking completion must be server-authoritative. Busy, faulty or reserved berths cannot be double-assigned. State must survive reconnect and server restart.
+- The player remains aboard a ship. Changing ships is requested through EGO; no walking through station interiors is required.
+- EGO is the player's primary task interface. It interprets requests, evaluates current world state, plans and reports actions, and requests confirmation where appropriate. Authoritative game services and NPC operations execute the actual transactions.
+- The first implementation should be deliberately simple and extensible. Detailed interior walking, rotating habitats, per-container rigid-body simulation and high-fidelity simulation of every NPC are not first-version requirements.
+- A future social area may be supported by the architecture, but it is not part of the first implementation.
+
+## 3. Existing repository evidence
+
+Source inspected: `Assets/Scripts/PlanetStart.Orbit.cs` on the base design snapshot.
+
+- `OrbitalDestinations[]` already contains Meridian as a transport/trade destination.
+- `BuildOrbit()` invokes `BuildStation()`.
+- `BuildStation()` constructs a visible station from primitive Unity geometry: central modules, panels, structural elements and solar wings.
+- The existing implementation is a visual scene object. The inspected method does not establish a functional berth registry, class-compatible docking, traffic controller, queue, server authority, persistence, station NPC services, cargo operations or a verified 1,000-ship capacity.
+- The current model does not yet demonstrate the approved stationary toroidal megastation layout. It must be treated as an existing visual starting point, not as a proven physical layout or as a final design.
+
+No source code, Unity scene, body catalog, orbital coordinate or runtime behavior was changed in this documentation task.
+
+## 4. Stage 5.1 — physical architecture and layout audit
+
+The first design task is to produce a dimensioned or parametrically dimensionable station layout based on explicit ship-envelope assumptions, safety clearances and traffic separation. Do not select arbitrary dimensions before collecting those inputs.
+
+The layout must account for these functional zones:
+
+1. **Central command core** — station command, traffic control and shared service systems.
+2. **Stationary toroidal structural body** — the primary fixed megastructure; no rotating ring.
+3. **Internal docking complex** — small and medium ships, with controlled arrival/departure flow.
+4. **External docking complexes** — large vessels and heavy cargo ships.
+5. **Dedicated heavy berths** — КБТ, carriers and dreadnoughts, physically separated from small-ship traffic.
+6. **Cargo terminals and storage** — receiving, sorting, temporary holding, loading and unloading.
+7. **Technical service complex** — inspection, repair, refuelling and maintenance.
+8. **Power and utilities** — power generation/distribution and station-wide life-support/service infrastructure at the appropriate abstraction level.
+9. **NPC operational services and security** — work areas and functional service ownership, without requiring fully explorable interiors in v1.
+10. **Future expansion interfaces** — optional social area and additional modules without forcing a redesign of the core.
+
+The design must demonstrate how up to 1,000 ships can be accommodated in aggregate. It must not simply multiply a generic docking-slot count. The capacity study must use vessel classes/envelopes and distinguish physical berth capacity from traffic throughput. No per-class berth allocation is approved; derive candidate allocations only as clearly labeled alternatives for later user review.
+
+## 5. EGO and station service contract
+
+The station should expose authoritative, queryable operations and state to EGO, including:
+- station identity, service availability and access restrictions;
+- current berth availability, compatibility, reservations and queue estimates;
+- ship identity/class/size and docking state;
+- cargo manifests, storage capacity and handling status;
+- service quotes, repair/refuelling status and completion estimates;
+- market quotes, trade restrictions, fees and delivery/route estimates;
+- operation progress, failures and recovery state.
+
+EGO is not the authority for inventory, prices, berth ownership or physical state. It plans and coordinates; server-side services validate and commit; NPC station systems execute operational work. High-value or irreversible operations require player confirmation according to the project's confirmation policy.
+
+## 6. Open design inputs — do not invent
+
+The following remain unresolved and must be obtained from repository evidence, calculations or explicit user approval:
+- reference ship dimensions/envelopes for each supported class;
+- safety clearances and approach corridors;
+- exact torus major/minor radii, structural thickness and station scale;
+- total berth count and per-class allocation;
+- number and geometry of heavy berths;
+- cargo throughput and storage volumes;
+- station population and NPC staffing numbers;
+- power, fuel and maintenance budgets;
+- exact station orbit/keeping model and local approach reference frame.
+
+The 1,000-ship total is approved as a maximum capacity. It does not imply 1,000 berths of one common size or permanent full occupancy.
+
+## 7. First-stage deliverables and acceptance
+
+Stage 5.1 is ready for review when it contains:
+- an audit of the existing Unity station hierarchy and geometry;
+- a proposed top-level physical layout showing all functional zones and traffic separation;
+- a vessel-class envelope matrix with clearly sourced or explicitly provisional assumptions;
+- a capacity calculation demonstrating a plausible aggregate ceiling of up to 1,000 simultaneous ships;
+- a distinction between internal berths, external berths and heavy berths;
+- an expansion strategy that preserves the stationary toroidal form;
+- an explicit list of unresolved values requiring user approval.
+
+Acceptance of the layout is a separate user decision. No code implementation, station dimensions, class quotas or final berth counts are approved by this report.
+
+## 8. Verification limits
+
+This is a documentation and source-inspection task only. No Unity Editor session, C# compilation, Play Mode, Windows Player build, Android build, server simulation or performance/capacity test was run. The station is **not** claimed to be physically implemented or operational.
