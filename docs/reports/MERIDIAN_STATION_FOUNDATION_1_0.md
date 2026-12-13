@@ -828,3 +828,44 @@ The 18-class baseline from section 23 is now represented in server code by `Serv
 
 **Status:** CANONICAL 18-CLASS RUNTIME CATALOG 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION AND OWNED-SHIP REGISTRY INTEGRATION PENDING.
 
+
+
+## 25. Authoritative ship registry 0.1
+
+Added a persistent server-side registry in `Server/MeridianDocking.cs` and `AccountStore.StoreData`, documented in `docs/02_GAMEPLAY/MERIDIAN_SHIP_REGISTRY_0_1.md`.
+
+### Implemented
+
+- Each registered ship has a stable ship ID, owner account ID, owner character ID, canonical class ID, opaque location ID/kind, operational status, station-presence state, active docking order ID and timestamps.
+- Trusted internal registration validates the owning account/character and canonical ship class; duplicate ship IDs are rejected.
+- Trusted internal location/condition updates validate allowed state values and cannot move or mutate a ship while a station flow is active.
+- Owner-scoped ship list and get operations are available inside AccountStore.
+- Player docking requests now accept only account, character, ship ID and idempotency request ID. AccountStore resolves the registered ship, checks ownership, requires SPACE + OPERATIONAL, and obtains class ID from the registry. The caller cannot provide or override ship class, owner or location.
+- Docking lifecycle updates are persisted with the registry: QUEUED, RESERVED, APPROACHING, DOCKED, DEPARTING, then NONE on DEPARTED/CANCELLED.
+- Registry and station docking orders share the same serialized AccountStore snapshot, so their state transitions are written together.
+- Same-request retries remain idempotent. A different request while the ship has an active flow is rejected by the docking core.
+
+### Tests added/updated
+
+- Updated docking persistence and ownership tests to register a ship in the authoritative registry before requesting docking.
+- Added tests for canonical class registration, invalid class rejection, server-side class resolution, operational/in-space gating, full station-presence lifecycle, restart persistence, owner-scoped queries and movement-update protection during station flow.
+- Added a test that a ship cannot open a second active station flow.
+
+### Boundaries
+
+- The registry is a server-side authority foundation, not a complete ship inventory/shipyard workflow. No public ship registration, ownership transfer, corporation custody, rental, insurance recovery or player mutation endpoint is implemented.
+- No public EGO/player docking API is exposed in this step.
+- Location IDs are opaque and are not rewritten during docking; a navigation/movement service must later own precise location and physical movement.
+- No autopilot, approach corridor execution, NPC ship provisioning or NPC traffic simulation is implemented.
+- No physical berth geometry, swept-volume validation, class quotas or demonstrated 1,000-ship physical capacity is claimed.
+
+### Verification status
+
+- Static source review confirms the client-facing internal docking operation no longer accepts a vessel identity/class payload; it resolves the ship by ID from persisted server records.
+- Tests were added but **not executed**. No compile/build or passing test result is claimed.
+- No GitHub Actions workflow was triggered.
+- No Unity Editor, scene, Play Mode, Windows Player or Android build was run.
+- Changes are isolated to `feature/meridian-authoritative-ship-registry-0-1`; no PR or merge was created.
+
+**Status:** AUTHORITATIVE SHIP REGISTRY 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION, SHIPYARD/INVENTORY PROVISIONING AND EGO/API INTEGRATION PENDING.
+
