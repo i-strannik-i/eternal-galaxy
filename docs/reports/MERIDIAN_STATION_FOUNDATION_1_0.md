@@ -988,3 +988,18 @@ Added four tests covering: full NPC logical round-trip and berth release; player
 **Boundaries:** `SERVICE_HANDOFF` currently does not perform repair, refuelling, cargo transfer or security work. No NPC fleet count or class allocation is preconfigured. No Unity transform movement, physical approach corridor, station entry aperture, geometric hull clearance or real-time client/server movement synchronization is implemented. No build, test, HTTP smoke test, Unity Editor, scene, Play Mode, Player build, Android build or CI workflow was run.
 
 **Next gate:** validate server compilation and tests; then establish the actual station entry/berth geometry and movement protocol before implementing a Unity proxy-hull autopilot. The existing `DockPoint` remains an approach reference only.
+
+
+## 30. Persistent NPC station inspection and departure clearance 0.2
+
+**Status:** SERVER SOURCE IMPLEMENTED / BUILD AND RUNTIME VALIDATION PENDING.
+
+Added `Server/MeridianStationServices.cs` and connected it to the persistent AccountStore world tick. When an NPC vessel reaches DOCKED and enters `SERVICE_HANDOFF`, the scheduler creates exactly one service work order bound to that docking order. The service sequence is:
+
+`QUEUED → TECHNICAL_INSPECTION → SECURITY_CLEARANCE → READY_FOR_DEPARTURE`.
+
+The technical service role (`NPC-MERIDIAN-TECH-01`) is assigned to inspection; the security role (`NPC-MERIDIAN-SECURITY-01`) is assigned to departure clearance. Every active work step verifies owner identity, docking-order identity and DOCKED state, exact berth occupancy/ownership, berth operational state and vessel OPERATIONAL state. If any invariant fails, the work order becomes BLOCKED and the NPC vessel does not depart or release the berth. The service work order and role assignments persist across AccountStore restart. The fleet scheduler now waits in `WAITING_FOR_SERVICES` and only moves to `DEPARTURE_REQUESTED` after READY_FOR_DEPARTURE.
+
+The NPC round-trip test was extended to assert the two service stages, role assignments, restart persistence during inspection, final departure clearance and berth release. This test has not been executed.
+
+**Scope boundary:** this implements technical inspection and departure clearance only. It does not repair damaged ships, add fuel, load/unload cargo, change ship inventory or simulate detailed security/law enforcement. No service durations, rates, costs or material quantities were invented. No Unity route, physical entry geometry, proxy hull, or client/server transform synchronization was added. Unity remains the final integration stage per the user's instruction.
