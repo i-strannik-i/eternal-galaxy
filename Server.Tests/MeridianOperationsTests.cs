@@ -107,6 +107,8 @@ public sealed class MeridianOperationsTests
             new MeridianCargoRequest(Guid.NewGuid(), 2), Now).Error);
         Assert.Null(MeridianLogistics.ReserveOutbound(station, planet, secondCharacter,
             new MeridianCargoRequest(Guid.NewGuid(), 3), Now).Error);
+        for (int tick = 1; tick <= 6; tick++)
+            MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
         var firstView = MeridianLogistics.Snapshot(station, firstCharacter);
         var secondView = MeridianLogistics.Snapshot(station, secondCharacter);
@@ -114,6 +116,9 @@ public sealed class MeridianOperationsTests
         Assert.Single(firstView.Shipments);
         Assert.Single(secondView.Shipments);
         Assert.NotEqual(firstView.Shipments.Single().Id, secondView.Shipments.Single().Id);
+        Assert.Single(firstView.CargoWorkOrders);
+        Assert.Single(secondView.CargoWorkOrders);
+        Assert.NotEqual(firstView.CargoWorkOrders.Single().Id, secondView.CargoWorkOrders.Single().Id);
     }
 
     [Fact]
