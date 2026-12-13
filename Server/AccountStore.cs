@@ -280,7 +280,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "ship-not-owned");
 
             var result = MeridianDocking.Request(data.MeridianStation, requestId,
-                characterId, vessel.ShipId, vessel.ShipClass, now);
+                characterId, vessel.ShipId, vessel.ShipClassId, now);
             if (result.Error is null)
                 Write(data);
             return result;
