@@ -74,7 +74,7 @@ public sealed class MeridianDockingTests
         var order = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now).Order!;
 
-        var reconfigure = MeridianDocking.ConfigureBerth(state, "H-01", "LARGE", ["CRUISER"], Now);
+        var reconfigure = MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["KBT"], Now);
         var disable = MeridianDocking.SetBerthOperational(state, "H-01", false, Now);
 
         Assert.Equal("berth-in-use", reconfigure.Error);
