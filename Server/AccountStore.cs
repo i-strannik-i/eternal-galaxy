@@ -230,6 +230,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
+            changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
+            changed |= MeridianLogistics.Advance(data.MeridianLogistics, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
@@ -466,6 +468,79 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (MeridianDockingOrderSnapshot? Order, string? Error) RequestMeridianDeparture(
+        Guid account, Guid characterId, Guid shipId, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+            if (ship.ActiveDockingOrderId is not { } orderId)
+                return (null, "ship-not-docked");
+            MeridianDockingOrderRecord? active = data.MeridianStation.Orders.FirstOrDefault(x => x.Id == orderId);
+            if (active is null)
+                return (null, "docking-order-not-found");
+            if (active.Status == "DEPARTING")
+                return (MeridianDocking.GetActiveOrder(data.MeridianStation, shipId), null);
+            if (active.Status != "DOCKED")
+                return (null, "ship-not-docked");
+
+            var result = MeridianDocking.BeginDeparture(data.MeridianStation, orderId, now);
+            if (result.Order is { } order)
+            {
+                SyncMeridianShipDockingState(data.MeridianShips, order, now);
+                Write(data);
+            }
+            return result;
+        }
+    }
+
+    internal (MeridianLogisticsSnapshot? State, string? Error) GetMeridianLogistics(
+        Guid account, Guid characterId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            return (MeridianLogistics.Snapshot(data.MeridianLogistics), null);
+        }
+    }
+
+    internal (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveMeridianCargo(
+        Guid account, Guid characterId, MeridianCargoRequest request, bool outbound, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            var result = outbound
+                ? MeridianLogistics.ReserveOutbound(data.MeridianLogistics, data.EdenLogistics, characterId, request, now)
+                : MeridianLogistics.ReserveInbound(data.MeridianLogistics, data.EdenLogistics, characterId, request, now);
+            if (result.Shipment is not null)
+                Write(data);
+            return result;
+        }
+    }
+
+    internal bool ConfigureMeridianWarehouse(int capacity)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!MeridianLogistics.ConfigureStationWarehouse(data.MeridianLogistics, capacity))
+                return false;
+            Write(data);
+            return true;
+        }
+    }
+
     internal MeridianDockingSnapshot MeridianDockingState()
     {
         lock (gate)
@@ -584,6 +659,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public EdenLogisticsState EdenLogistics { get; set; } = new();
         public MeridianStationState MeridianStation { get; set; } = new();
         public MeridianShipRegistryState MeridianShips { get; set; } = new();
+        public MeridianLogisticsState MeridianLogistics { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
