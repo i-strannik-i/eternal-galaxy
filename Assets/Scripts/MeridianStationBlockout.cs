@@ -106,12 +106,13 @@ namespace EternalGalaxy
             {
                 int a = i * (ringSegments + 1) + j;
                 int b = a + ringSegments + 1;
+                // Reverse winding so the torus normals face outward.
                 triangles[t++] = a;
-                triangles[t++] = b;
-                triangles[t++] = a + 1;
                 triangles[t++] = a + 1;
                 triangles[t++] = b;
+                triangles[t++] = a + 1;
                 triangles[t++] = b + 1;
+                triangles[t++] = b;
             }
 
             mesh.vertices = vertices;
