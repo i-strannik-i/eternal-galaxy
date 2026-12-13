@@ -188,16 +188,14 @@ public sealed class MeridianOperationsTests
             Assert.Equal(shipId, provisioned.ShipId);
 
             store.AdvanceWorld(Now.AddSeconds(15));
-            var approachingOrder = MeridianDocking.GetActiveOrder(
-                GetStationStateForTest(store), shipId);
-            Assert.NotNull(approachingOrder);
-            Assert.Equal("NPC", approachingOrder!.OwnerKind);
-            Assert.Equal(MeridianNpcOperations.OrbitalFreightCarrierId, approachingOrder.OwnerNpcId);
-            Assert.Equal("RESERVED", approachingOrder.Status);
+            var reserved = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("DOCKING", reserved.MissionState);
+            Assert.Equal("RESERVED", reserved.StationPresence);
 
             store.AdvanceWorld(Now.AddSeconds(30));
-            Assert.Equal("APPROACHING", MeridianDocking.GetActiveOrder(
-                GetStationStateForTest(store), shipId)!.Status);
+            var approaching = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("DOCKING", approaching.MissionState);
+            Assert.Equal("APPROACHING", approaching.StationPresence);
 
             store.AdvanceWorld(Now.AddSeconds(45));
             var docked = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
@@ -306,7 +304,7 @@ public sealed class MeridianOperationsTests
                 "HELIOS_ORBIT", "ROUND_TRIP", Now).Error);
             var restarted = new AccountStore(path, null);
             var vessel = restarted.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
-            Assert.Equal("NPC", vessel.OwnerNpcId.StartsWith("NPC-", StringComparison.Ordinal) ? "NPC" : "INVALID");
+            Assert.Equal(MeridianNpcOperations.OrbitalFreightCarrierId, vessel.OwnerNpcId);
             Assert.Equal("KBT", vessel.ClassId);
             Assert.Equal("ARRIVAL_REQUESTED", vessel.MissionState);
         }
