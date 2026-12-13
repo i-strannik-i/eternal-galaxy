@@ -277,6 +277,17 @@ app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/services", (Guid id,
     };
 });
 
+app.MapGet("/characters/{id:guid}/meridian/overview", (Guid id,
+    HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (overview, error) = store.GetMeridianStationOverview(owner, id);
+    return overview is null
+        ? Results.NotFound(new { error })
+        : Results.Ok(new { overview });
+});
+
 app.MapGet("/characters/{id:guid}/meridian/logistics", (Guid id, HttpContext context, AccountStore store) =>
 {
     if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
