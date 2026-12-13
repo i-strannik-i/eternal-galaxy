@@ -570,3 +570,12 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Added four tests for round-trip lifecycle, player/NPC ownership isolation, shared berth contention and NPC provisioning persistence. Tests/build were not run.
 - Service hand-off currently performs no repair, refuelling, security or cargo operation; it is a lifecycle boundary only. No Unity movement, real approach corridor, station entry geometry or runtime synchronization is implemented.
 - Next: validate/build/test the server slice, then implement a Unity proxy-hull route only after the station entry/berth geometry and client/server movement contract are established.
+
+## Meridian NPC station service workflow 0.2 · SOURCE IMPLEMENTED / RUNTIME PENDING
+- Added persistent per-docking-order station service work orders for NPC vessels.
+- The technical service NPC performs a server-side operational inspection; the security NPC performs departure clearance. Work orders retain both role IDs and their state across AccountStore restart.
+- Each transition verifies NPC owner identity, the same still-DOCKED order, the exact occupied berth reservation and operational berth condition. The vessel must be marked OPERATIONAL.
+- NPC fleet cannot request departure until the service work order reaches READY_FOR_DEPARTURE. Failed ownership, berth or technical checks leave the work order BLOCKED and do not release the berth.
+- This is an inspection and departure-clearance workflow only. It does not repair, refuel, transfer cargo or perform a detailed law/security simulation. Those require separately approved resource/state models.
+- The existing NPC round-trip test now asserts role assignment, inspection/clearance transitions and persistence through restart. Tests/build remain unexecuted.
+- Unity movement remains deliberately deferred until the final stage; no physical station corridor or ship-transform synchronization is claimed.
