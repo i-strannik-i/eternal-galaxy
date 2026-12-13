@@ -114,6 +114,43 @@ public sealed class MeridianDockingTests
         Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == second.Id).Status);
     }
 
+
+    [Fact]
+    public void BlockedHeavyQueueDoesNotBlockIndependentSmallShipBerth()
+    {
+        var state = new MeridianStationState();
+        MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["DREADNOUGHT"], Now);
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL"], Now);
+
+        var firstHeavy = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "DREADNOUGHT", Now).Order!;
+        var secondHeavy = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "DREADNOUGHT", Now.AddMinutes(1)).Order!;
+        var small = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "SMALL", Now.AddMinutes(2)).Order!;
+
+        Assert.Equal("RESERVED", firstHeavy.Status);
+        Assert.Equal("QUEUED", secondHeavy.Status);
+        Assert.Equal("RESERVED", small.Status);
+        Assert.Equal("SM-01", small.BerthId);
+    }
+
+    [Fact]
+    public void ReopeningAnOutOfServiceBerthPromotesWaitingShip()
+    {
+        var state = new MeridianStationState();
+        MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["SMALL"], Now, operational: false);
+        var waiting = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "SMALL", Now).Order!;
+        Assert.Equal("QUEUED", waiting.Status);
+
+        var restored = MeridianDocking.SetBerthOperational(state, "SM-01", true, Now.AddMinutes(1));
+
+        Assert.Null(restored.Error);
+        Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == waiting.Id).Status);
+        Assert.Equal("SM-01", state.Orders.Single(x => x.Id == waiting.Id).BerthId);
+    }
+
     [Fact]
     public void DockingStateAndReservationSurviveAccountStoreRestart()
     {
