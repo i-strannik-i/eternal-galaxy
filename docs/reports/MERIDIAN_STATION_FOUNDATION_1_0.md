@@ -684,3 +684,27 @@ These are **not real cut-outs or traversable openings**: the torus mesh remains 
 No Unity Editor or Play Mode validation was run, as requested; local visual verification remains deferred. No server, NPC, docking, freight or EGO systems were added.
 
 **Status:** SOURCE-LEVEL VISUAL BLOCKOUT 0.2; UNITY VALIDATION DEFERRED.
+
+## 23. Internal dock-hall and traffic-flow blockout 0.3
+
+Extended the visual prototype from portal markers to four representative internal dock-hall frames:
+- small/medium hall;
+- large-ship hall;
+- adjacent but separately framed heavy-ship hall;
+- cargo/industrial hall.
+
+Each hall is represented by an entrance frame, longitudinal structural rails, an intermediate rib and a rear bulkhead frame. The halls extend from the inner-facing side into the toroidal shell. They remain open-frame placeholders: no closed room surfaces, operational openings, collision/navigation, ship models, berth slots or fit validation are claimed.
+
+Added four visually independent traffic-network loops in the station's central void:
+1. approach;
+2. docking;
+3. freight;
+4. service/emergency.
+
+Branch markers connect the conceptual networks to the relevant sector entrances. The freight branch is shown only at the cargo/industrial entrance. These paths are explanatory visual guides, not functional navigation lanes or a traffic simulation. Their relative scene-unit placement is not an engineering specification.
+
+The approved large and heavy halls remain neighboring sectors with separate visual structures and route branches. No external docking structures, ship-class quotas, dimensions or 1,000-ship capacity calculation were introduced.
+
+**Validation:** source-level checks only. Unity compilation, scene rendering, Play Mode, collision, ship clearance and performance were not tested. Unity visual validation remains deferred at the user's request.
+
+**Status:** SOURCE-LEVEL INTERNAL HALL / FLOW BLOCKOUT 0.3; UNITY VALIDATION DEFERRED.
