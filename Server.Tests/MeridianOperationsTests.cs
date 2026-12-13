@@ -345,4 +345,68 @@ public sealed class MeridianOperationsTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void PlayerEgoCanRequestAndTrackDockedShipInspectionWithoutAutomaticUndocking()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-player-inspection-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account,
+                new CharacterDraft("InspectionPilot", false, 0, 0, 0)).Result!;
+            Guid shipId = Guid.NewGuid();
+            Assert.Null(store.ConfigureMeridianBerth("PLAYER-SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now).Error);
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(account, character.Id,
+                shipId, "FIGHTER", "HELIOS_ORBIT", "SPACE", Now).Error);
+            Assert.Null(store.RequestMeridianDocking(account, character.Id, shipId,
+                Guid.NewGuid(), Now).Error);
+
+            store.AdvanceWorld(Now.AddSeconds(15));
+            store.AdvanceWorld(Now.AddSeconds(30));
+            var requestId = Guid.NewGuid();
+            var requested = store.RequestMeridianInspection(account, character.Id, shipId, requestId,
+                Now.AddSeconds(31));
+            Assert.Null(requested.Error);
+            Assert.Equal("QUEUED", requested.WorkOrder!.Status);
+
+            var retry = store.RequestMeridianInspection(account, character.Id, shipId, requestId,
+                Now.AddSeconds(32));
+            Assert.Null(retry.Error);
+            Assert.Equal(requested.WorkOrder.Id, retry.WorkOrder!.Id);
+
+            var visible = store.GetMeridianShipServices(account, character.Id, shipId);
+            Assert.Null(visible.Error);
+            Assert.Single(visible.State!.WorkOrders);
+
+            Guid otherAccount = Guid.NewGuid();
+            var otherCharacter = store.Create(otherAccount,
+                new CharacterDraft("OtherInspectionPilot", false, 0, 0, 0)).Result!;
+            Assert.Equal("ship-not-owned",
+                store.RequestMeridianInspection(otherAccount, otherCharacter.Id, shipId,
+                    Guid.NewGuid(), Now.AddSeconds(33)).Error);
+            Assert.Equal("ship-not-owned",
+                store.GetMeridianShipServices(otherAccount, otherCharacter.Id, shipId).Error);
+
+            store.AdvanceWorld(Now.AddSeconds(45));
+            Assert.Equal("TECHNICAL_INSPECTION",
+                store.GetMeridianShipServices(account, character.Id, shipId).State!.WorkOrders.Single().Status);
+            store.AdvanceWorld(Now.AddSeconds(60));
+            Assert.Equal("SECURITY_CLEARANCE",
+                store.GetMeridianShipServices(account, character.Id, shipId).State!.WorkOrders.Single().Status);
+            store.AdvanceWorld(Now.AddSeconds(75));
+            Assert.Equal("READY_FOR_DEPARTURE",
+                store.GetMeridianShipServices(account, character.Id, shipId).State!.WorkOrders.Single().Status);
+            Assert.Equal("DOCKED", store.GetMeridianShipDockingOrder(account, character.Id, shipId).Order!.Status);
+
+            var departure = store.RequestMeridianDeparture(account, character.Id, shipId, Now.AddSeconds(76));
+            Assert.Null(departure.Error);
+            Assert.Equal("DEPARTING", departure.Order!.Status);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }
