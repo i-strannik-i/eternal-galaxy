@@ -339,6 +339,22 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal (MeridianDockingOrderSnapshot? Order, string? Error) GetMeridianShipDockingOrder(
+        Guid account, Guid characterId, Guid shipId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+            return (MeridianDocking.GetActiveOrder(data.MeridianStation, shipId), null);
+        }
+    }
+
     private static MeridianShipSnapshot ToMeridianShipSnapshot(MeridianShipRecord ship)
     {
         MeridianShipClassProfile profile = MeridianShipClassCatalog.GetRequired(ship.ClassId);
