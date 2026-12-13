@@ -2,6 +2,8 @@ namespace EternalGalaxy.Server;
 
 // Server-authoritative logical docking core. Berth compatibility is categorical only;
 // physical ship envelopes and berth dimensions are intentionally not inferred here.
+internal sealed record MeridianVesselIdentity(Guid ShipId, Guid OwnerCharacterId, string ShipClass);
+
 internal static class MeridianDocking
 {
     internal const int MaximumSimultaneousShips = 1000;
@@ -101,7 +103,7 @@ internal static class MeridianDocking
         };
         state.Orders.Add(order);
 
-        TryAssignNext(state);
+        TryAssignNext(state, now);
         state.Revision++;
         return (ToSnapshot(order, QueuePosition(state, order)), null);
     }
@@ -211,7 +213,7 @@ internal static class MeridianDocking
                 x.DockingOrderId)).ToArray());
     }
 
-    private static void TryAssignNext(MeridianStationState state)
+    private static void TryAssignNext(MeridianStationState state, DateTimeOffset now)
     {
         while (state.Orders.Count(x => IsCapacityOccupying(x.Status)) < MaximumSimultaneousShips)
         {
@@ -235,7 +237,7 @@ internal static class MeridianDocking
             berth.Status = "RESERVED";
             next.BerthId = berth.Id;
             next.Status = "RESERVED";
-            next.ReservedAt = next.ReservedAt ?? next.CreatedAt;
+            next.ReservedAt = now;
         }
     }
 
