@@ -226,6 +226,62 @@ app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid s
     return Results.Ok(new { order });
 });
 
+app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/undocking", (Guid id, Guid shipId,
+    HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (order, error) = store.RequestMeridianDeparture(owner, id, shipId, now);
+    if (order is not null)
+        return Results.Ok(new { order });
+    return error switch
+    {
+        "character-not-found" or "ship-not-found" or "ship-not-owned" =>
+            Results.NotFound(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapGet("/characters/{id:guid}/meridian/logistics", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.GetMeridianLogistics(owner, id);
+    return state is null ? Results.NotFound(new { error }) : Results.Ok(new { state });
+});
+app.MapPost("/characters/{id:guid}/meridian/logistics/outbound", (Guid id,
+    MeridianCargoRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (shipment, error) = store.ReserveMeridianCargo(owner, id, request, true, now);
+    if (shipment is not null)
+        return Results.Ok(new { shipment });
+    return error switch
+    {
+        "character-not-found" => Results.NotFound(new { error }),
+        "invalid-meridian-cargo-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapPost("/characters/{id:guid}/meridian/logistics/inbound", (Guid id,
+    MeridianCargoRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (shipment, error) = store.ReserveMeridianCargo(owner, id, request, false, now);
+    if (shipment is not null)
+        return Results.Ok(new { shipment });
+    return error switch
+    {
+        "character-not-found" => Results.NotFound(new { error }),
+        "invalid-meridian-cargo-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+
 app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, AccountStore store) =>
     EdenResponse(id, context, store, null));
 app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
