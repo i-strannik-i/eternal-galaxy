@@ -588,3 +588,12 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Completion produces READY_FOR_DEPARTURE but does not automatically undock a player ship; the player/EGO must separately request departure.
 - This is an inspection and departure-clearance service only, not repair, refuelling, cargo transfer or detailed security simulation. The EGO natural-language client and Unity UI are deferred to the final integration stage.
 - One additional automated test covers docked-only request, idempotency, ownership isolation, service progress and explicit player-controlled undocking. Total MeridianOperationsTests facts: 11. Tests/build remain unexecuted.
+
+## Meridian player EGO inspection API 0.3 · SOURCE IMPLEMENTED / RUNTIME PENDING
+- Added authenticated `POST /characters/{id}/ships/{shipId}/services/inspection` and `GET /characters/{id}/ships/{shipId}/services` endpoints.
+- The player can request an inspection only for their own ship while its authoritative docking order is DOCKED. Requests require a non-empty idempotency key; a retry returns the existing work order and conflicting reuse is rejected.
+- Player work orders use the same persistent technical-inspection and security-clearance workflow and NPC service-role IDs as NPC-owned vessels.
+- Player service status is filtered by authenticated account, character and ship. Other characters cannot read or create a work order for the ship.
+- Completion produces READY_FOR_DEPARTURE but does not automatically undock a player ship; the player/EGO must separately request departure.
+- This is an inspection and departure-clearance service only, not repair, refuelling, cargo transfer or detailed security simulation. The EGO natural-language client and Unity UI are deferred to the final integration stage.
+- One additional automated test covers docked-only request, idempotency, ownership isolation, service progress and explicit player-controlled undocking. Total MeridianOperationsTests facts: 11. Tests/build remain unexecuted.
