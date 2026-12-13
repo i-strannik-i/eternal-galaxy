@@ -171,4 +171,148 @@ public sealed class MeridianOperationsTests
         Assert.Equal(5, planet.WorkshopWarehouseOre);
         Assert.Equal("DELIVERED", MeridianLogistics.Snapshot(station).Shipments.Single().Status);
     }
+
+    [Fact]
+    public void NpcOwnedVesselAutonomouslyRequestsBerthAndCompletesRoundTrip()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-npc-fleet-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Assert.Null(store.ConfigureMeridianBerth("NPC-SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now).Error);
+            Guid shipId = Guid.NewGuid();
+            var provisioned = store.ProvisionMeridianNpcVesselFromTrustedSystem(
+                MeridianNpcOperations.OrbitalFreightCarrierId, shipId, "FIGHTER",
+                "HELIOS_ORBIT", "ROUND_TRIP", Now);
+            Assert.Null(provisioned.Error);
+            Assert.Equal(shipId, provisioned.ShipId);
+
+            store.AdvanceWorld(Now.AddSeconds(15));
+            var approachingOrder = MeridianDocking.GetActiveOrder(
+                GetStationStateForTest(store), shipId);
+            Assert.NotNull(approachingOrder);
+            Assert.Equal("NPC", approachingOrder!.OwnerKind);
+            Assert.Equal(MeridianNpcOperations.OrbitalFreightCarrierId, approachingOrder.OwnerNpcId);
+            Assert.Equal("RESERVED", approachingOrder.Status);
+
+            store.AdvanceWorld(Now.AddSeconds(30));
+            Assert.Equal("APPROACHING", MeridianDocking.GetActiveOrder(
+                GetStationStateForTest(store), shipId)!.Status);
+
+            store.AdvanceWorld(Now.AddSeconds(45));
+            var docked = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("STATION", docked.LocationKind);
+            Assert.Equal("MERIDIAN", docked.LocationId);
+            Assert.Equal("SERVICE_HANDOFF", docked.MissionState);
+
+            store.AdvanceWorld(Now.AddSeconds(60));
+            Assert.Equal("DEPARTURE_REQUESTED",
+                store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
+            store.AdvanceWorld(Now.AddSeconds(75));
+            Assert.Equal("DEPARTING", store.GetMeridianNpcVesselFromTrustedSystem(shipId)!.MissionState);
+            store.AdvanceWorld(Now.AddSeconds(90));
+
+            var completed = store.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("COMPLETE", completed.MissionState);
+            Assert.Equal("SPACE", completed.LocationKind);
+            Assert.Equal("HELIOS_ORBIT", completed.LocationId);
+            Assert.Equal("NONE", completed.StationPresence);
+            Assert.Null(completed.ActiveDockingOrderId);
+            Assert.Equal("AVAILABLE", store.MeridianDockingState().Berths.Single().Status);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void PlayerEgoCannotListOrCommandNpcOwnedVessel()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-npc-owner-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account,
+                new CharacterDraft("NpcOwnerGuard", false, 0, 0, 0)).Result!;
+            Guid npcShipId = Guid.NewGuid();
+            Assert.Null(store.ProvisionMeridianNpcVesselFromTrustedSystem(
+                MeridianNpcOperations.OrbitalFreightCarrierId, npcShipId, "FIGHTER",
+                "HELIOS_ORBIT", "ROUND_TRIP", Now).Error);
+
+            Assert.Null(store.GetMeridianShip(account, character.Id, npcShipId));
+            Assert.Empty(store.ListMeridianShips(account, character.Id));
+            Assert.Equal("ship-not-owned",
+                store.RequestMeridianDocking(account, character.Id, npcShipId, Guid.NewGuid(), Now).Error);
+            Assert.Equal("ship-not-owned",
+                store.RequestMeridianDeparture(account, character.Id, npcShipId, Now).Error);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void NpcAndPlayerVesselsCompeteForTheSameConfiguredBerth()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-shared-berth-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account,
+                new CharacterDraft("SharedBerthPilot", false, 0, 0, 0)).Result!;
+            Assert.Null(store.ConfigureMeridianBerth("SHARED-SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now).Error);
+
+            Guid npcShipId = Guid.NewGuid();
+            Assert.Null(store.ProvisionMeridianNpcVesselFromTrustedSystem(
+                MeridianNpcOperations.OrbitalFreightCarrierId, npcShipId, "FIGHTER",
+                "HELIOS_ORBIT", "ROUND_TRIP", Now).Error);
+            store.AdvanceWorld(Now.AddSeconds(15));
+
+            Guid playerShipId = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(account, character.Id,
+                playerShipId, "FIGHTER", "NEW_EDEN_ORBIT", "SPACE", Now).Error);
+            var playerRequest = store.RequestMeridianDocking(account, character.Id,
+                playerShipId, Guid.NewGuid(), Now.AddSeconds(16));
+
+            Assert.Null(playerRequest.Error);
+            Assert.Equal("QUEUED", playerRequest.Order!.Status);
+            Assert.Equal(1, store.MeridianDockingState().QueuedShips);
+            Assert.Equal(1, store.MeridianDockingState().ActiveShips);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void NpcVesselProvisioningRejectsUnknownOwnerAndPersistsAcrossRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-npc-persist-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Assert.Equal("unknown-npc-owner", store.ProvisionMeridianNpcVesselFromTrustedSystem(
+                "NPC-UNREGISTERED-999", Guid.NewGuid(), "FIGHTER",
+                "HELIOS_ORBIT", "ROUND_TRIP", Now).Error);
+
+            Guid shipId = Guid.NewGuid();
+            Assert.Null(store.ProvisionMeridianNpcVesselFromTrustedSystem(
+                MeridianNpcOperations.OrbitalFreightCarrierId, shipId, "KBT",
+                "HELIOS_ORBIT", "ROUND_TRIP", Now).Error);
+            var restarted = new AccountStore(path, null);
+            var vessel = restarted.GetMeridianNpcVesselFromTrustedSystem(shipId)!;
+            Assert.Equal("NPC", vessel.OwnerNpcId.StartsWith("NPC-", StringComparison.Ordinal) ? "NPC" : "INVALID");
+            Assert.Equal("KBT", vessel.ClassId);
+            Assert.Equal("ARRIVAL_REQUESTED", vessel.MissionState);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }
