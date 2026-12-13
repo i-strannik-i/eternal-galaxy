@@ -898,3 +898,51 @@ EGO selects a registered ship, generates one requestId for the intent, submits P
 - Source changes were statically inspected. C# tests, build, HTTP integration tests, Unity, Android and CI were not run. No runtime success is claimed.
 
 **Status:** EGO DOCKING API 0.1 — AUTHENTICATED SHIP QUERY + IDEMPOTENT DOCKING REQUEST + ACTIVE ORDER POLLING IMPLEMENTED IN SOURCE; RUNTIME VALIDATION AND NPC/AUTOPILOT EXECUTION PENDING.
+
+
+## 27. Meridian NPC operations and New Eden orbital freight 0.1
+
+### Documentation reconciliation
+Implementation was checked against:
+- `docs/01_PRODUCT/ROADMAP.md`, Meridian stages 5.2–5.5;
+- `docs/03_WORLD/NEW_EDEN/GOVERNMENT_CITIES_HELIOS_LOGISTICS_1_0.md`, sections 5.1–5.4 and 6–8;
+- existing `Server/NewEdenLogistics.cs`, which already owns quarry → workshop cargo, NPC carrier dispatch, warehouse stock and persistent cargo batches.
+
+The planet-to-orbit link therefore extends the existing material ledger rather than replacing it or creating resources.
+
+### NPC-controlled docking
+Added `Server/MeridianOperations.cs` and connected it to `AccountStore.AdvanceWorld`.
+- Logical NPC roles have stable IDs for traffic dispatch, dock operations, cargo dispatch, orbital freight, technical service and security.
+- The trusted world ticker advances a reserved docking request to approach, then to docked. A player EGO undocking request starts departure; the next world tick releases the berth and completes departure.
+- The ship's previous logical orbital location is persisted and restored after departure.
+- NPC dispatcher and dock operator IDs are stored on the docking order and returned in EGO polling snapshots.
+- Added authenticated undocking API: `POST /characters/{id}/ships/{shipId}/undocking`.
+
+**Important boundary:** this implements server-side logical operational progression. It does not execute a physical Unity transform, navigation corridor, braking or berth-alignment controller. NPC-owned autonomous ship arrivals/departures are not yet implemented because an authoritative NPC ship fleet and its vessel provisioning/berth setup are not present. Technical service, refuelling and security workflows remain future work.
+
+### Planet ↔ Meridian freight
+Added persistent `MeridianLogisticsState` and cargo shipment workflow in `Server/MeridianOperations.cs`, stored in the same AccountStore snapshot as New Eden inventories and Meridian docking.
+- Outbound: `NEW_EDEN_WORKSHOP_WAREHOUSE → NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER → NEW_EDEN_MAIN_SPACEPORT → NEW_EDEN_ORBITAL_CARGO_TERMINAL → MERIDIAN_CARGO_TERMINAL`.
+- Inbound: reverse route.
+- The regional air-logistics hub is a logical routing node only. Its exact physical placement is not approved and was not invented.
+- Outbound shipment reservation deducts actual `WorkshopWarehouseOre`; inbound reservation deducts actual Meridian station ore stock. Delivery credits only the destination inventory after route hand-offs. No goods are created.
+- Requests are idempotent by request ID and bind to the character, direction and quantity.
+- Each world tick advances at most one logical route hand-off. This is a deterministic MVP state machine, not a claim about actual planetary or orbital travel duration.
+- Meridian warehouse capacity is a nullable configuration. It intentionally remains unset rather than inventing a capacity; outbound shipments reach the station terminal and wait at `ARRIVED_AWAITING_STATION_CAPACITY` until configured. The existing New Eden workshop warehouse capacity is reused for inbound deliveries.
+
+Added authenticated APIs:
+- `GET /characters/{id}/meridian/logistics`
+- `POST /characters/{id}/meridian/logistics/outbound`
+- `POST /characters/{id}/meridian/logistics/inbound`
+
+### Tests and remaining gates
+Added `Server.Tests/MeridianOperationsTests.cs` for:
+- dispatcher-driven RESERVED → APPROACHING → DOCKED;
+- EGO-requested DEPARTING → DEPARTED and restoration of the previous orbital location;
+- NPC assignment IDs;
+- planet-to-station and station-to-planet cargo;
+- idempotency and waiting for configured station warehouse capacity.
+
+The C# tests, build, HTTP smoke tests and server runtime were not executed. No GitHub Actions workflow was triggered. No Unity Editor/scene/Play Mode/Player or Android build was run.
+
+**Status:** SERVER LOGICAL NPC DISPATCH + EGO UNDOCKING + PERSISTENT PLANET/ORBIT/MERIDIAN ORE ROUTE IMPLEMENTED IN SOURCE; PHYSICAL AUTOPILOT, NPC FLEET, STATION CAPACITY CONFIGURATION AND RUNTIME VALIDATION PENDING.
