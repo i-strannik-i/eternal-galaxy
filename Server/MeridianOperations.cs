@@ -204,9 +204,12 @@ internal static class MeridianLogistics
                 int? capacity = station.StationOreWarehouseCapacity;
                 if (capacity is null || station.StationOreWarehouse + shipment.Quantity > capacity.Value)
                 {
-                    shipment.Status = "ARRIVED_AWAITING_STATION_CAPACITY";
-                    shipment.UpdatedAt = now;
-                    changed = true;
+                    if (shipment.Status != "ARRIVED_AWAITING_STATION_CAPACITY")
+                    {
+                        shipment.Status = "ARRIVED_AWAITING_STATION_CAPACITY";
+                        shipment.UpdatedAt = now;
+                        changed = true;
+                    }
                     continue;
                 }
                 station.StationOreWarehouse += shipment.Quantity;
@@ -215,9 +218,12 @@ internal static class MeridianLogistics
             {
                 if (planet.WorkshopWarehouseOre + shipment.Quantity > planet.WorkshopWarehouseCapacityValue)
                 {
-                    shipment.Status = "ARRIVED_AWAITING_PLANET_CAPACITY";
-                    shipment.UpdatedAt = now;
-                    changed = true;
+                    if (shipment.Status != "ARRIVED_AWAITING_PLANET_CAPACITY")
+                    {
+                        shipment.Status = "ARRIVED_AWAITING_PLANET_CAPACITY";
+                        shipment.UpdatedAt = now;
+                        changed = true;
+                    }
                     continue;
                 }
                 planet.WorkshopWarehouseOre += shipment.Quantity;
