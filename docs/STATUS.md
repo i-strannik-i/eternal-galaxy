@@ -509,7 +509,9 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 ### Уточнение актуальных GitHub Compare snapshots
 - На контрольном integration HEAD `12e77b96ec4e7ecee2c7333ac2f986c46c75ebfd`: integration 584 ahead / 0 behind; PR #46 — 93 ahead / 26 behind; planetary feature — 21 ahead / 26 behind.
 - Финальная контрольная сверка перед этим статусным коммитом: integration HEAD `7c67abccb457168e365196d6c93e6f6db9573bd5`, 587 ahead / 0 behind; PR #46 — 93 ahead / 29 behind; planetary feature — 21 ahead / 29 behind. Следующий коммит меняет только этот статусный документ; обе feature-ветки и `main` остаются неизменными.
-- Предыдущие записи 578/0, 581/0, 584/0 и 587/0 относятся к разным SHA и не должны трактоваться как одно текущее значение.\n\n## Meridian EGO docking API 0.1 · IMPLEMENTED IN SOURCE / RUNTIME VALIDATION PENDING
+- Предыдущие записи 578/0, 581/0, 584/0 и 587/0 относятся к разным SHA и не должны трактоваться как одно текущее значение.
+
+## Meridian EGO docking API 0.1 · IMPLEMENTED IN SOURCE / RUNTIME VALIDATION PENDING
 
 Добавлены авторизованные HTTP-маршруты:
 - `GET /characters/{id}/ships` — список кораблей персонажа;
