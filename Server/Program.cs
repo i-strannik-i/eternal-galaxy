@@ -204,7 +204,7 @@ app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid 
 
     var (order, error) = store.RequestMeridianDocking(owner, id, shipId, request.RequestId, now);
     if (order is not null)
-        return Results.Ok(new { order, idempotentRetry = order.CreatedAt < now.AddSeconds(-1) });
+        return Results.Ok(new { order });
     return error switch
     {
         "ship-not-found" or "character-not-found" or "ship-not-owned" =>
