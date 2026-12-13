@@ -326,6 +326,19 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         }
     }
 
+    internal MeridianNpcVesselSnapshot? GetMeridianNpcVesselFromTrustedSystem(Guid shipId)
+    {
+        lock (gate)
+        {
+            if (!Read().MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship)
+                || ship.OwnerKind != "NPC" || string.IsNullOrWhiteSpace(ship.OwnerNpcId))
+                return null;
+            return new MeridianNpcVesselSnapshot(ship.Id, ship.OwnerNpcId, ship.ClassId,
+                ship.LocationId, ship.LocationKind, ship.OperationalStatus, ship.StationPresence,
+                ship.ActiveDockingOrderId, ship.MissionId, ship.MissionState, ship.LastMissionError);
+        }
+    }
+
     private static bool IsKnownMeridianNpcOwner(string ownerId) =>
         NewEdenNpcRegistry.TryGet(ownerId, out _)
         || ownerId == MeridianNpcOperations.TrafficDispatcherId
