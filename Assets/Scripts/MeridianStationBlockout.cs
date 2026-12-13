@@ -4,7 +4,7 @@ using UnityEngine;
 namespace EternalGalaxy
 {
     /// <summary>
-    /// Placeholder-only visual blockout for Meridian. Values are relative scene units,
+    /// Placeholder-only visual blockout 0.3 for Meridian. Values are relative scene units,
     /// not physical dimensions and must not be used for ship-fit or capacity claims.
     /// </summary>
     public sealed class MeridianStationBlockout : MonoBehaviour
@@ -13,7 +13,7 @@ namespace EternalGalaxy
 
         public static GameObject Create(Transform parent, Vector3 localPosition)
         {
-            var root = new GameObject("Meridian — toroidal station blockout 0.1");
+            var root = new GameObject("Meridian — toroidal station blockout 0.3");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = localPosition;
             root.AddComponent<MeridianStationBlockout>().Build();
@@ -34,6 +34,10 @@ namespace EternalGalaxy
             Material command = MakeMaterial(new Color(0.72f, 0.78f, 0.84f));
             Material link = MakeMaterial(new Color(0.48f, 0.57f, 0.67f));
             Material access = MakeMaterial(new Color(0.08f, 0.13f, 0.18f));
+            Material approachRoute = MakeMaterial(new Color(0.18f, 0.78f, 0.92f));
+            Material dockingRoute = MakeMaterial(new Color(0.92f, 0.76f, 0.24f));
+            Material freightRoute = MakeMaterial(new Color(0.28f, 0.78f, 0.42f));
+            Material serviceRoute = MakeMaterial(new Color(0.72f, 0.76f, 0.82f));
 
             // Continuous structural torus, split into functional visual neighborhoods.
             AddArc("Small and medium internal hangars", majorRadius, tubeRadius, 0f, 78f, 32, smallMedium);
@@ -62,10 +66,22 @@ namespace EternalGalaxy
 
             // Representative portals face the inner central void: all halls remain inside the torus.
             // These are visual placeholders only; they do not cut operational openings through the shell.
-            AddInnerPortal("Small / medium internal hall portal", 38f, majorRadius, tubeRadius, 13f, 7f, smallMedium, access);
-            AddInnerPortal("Large internal hall portal", 112f, majorRadius, tubeRadius, 19f, 9f, large, access);
-            AddInnerPortal("Heavy internal hall portal — isolated", 182f, majorRadius, tubeRadius, 25f, 11f, heavy, access);
-            AddInnerPortal("Cargo / industrial internal portal", 260f, majorRadius, tubeRadius, 21f, 10f, cargo, access);
+            AddInnerPortal("Small / medium internal hall portal", 38f, majorRadius, tubeRadius, 13f, 7f, 20f, smallMedium, access);
+            AddInnerPortal("Large internal hall portal", 112f, majorRadius, tubeRadius, 19f, 9f, 22f, large, access);
+            AddInnerPortal("Heavy internal hall portal — isolated", 182f, majorRadius, tubeRadius, 25f, 11f, 26f, heavy, access);
+            AddInnerPortal("Cargo / industrial internal portal", 260f, majorRadius, tubeRadius, 21f, 10f, 22f, cargo, access);
+
+            // Four visually separate traffic networks in the station's central void.
+            // Their radii and offsets are diagrammatic scene units, not navigable dimensions.
+            AddArc("APPROACH ROUTE — independent traffic loop", 50f, 0.55f, 0f, 360f, 64, approachRoute, new Vector3(0f, 9f, 0f));
+            AddArc("DOCKING ROUTE — independent traffic loop", 44f, 0.55f, 0f, 360f, 64, dockingRoute, new Vector3(0f, 3f, 0f));
+            AddArc("FREIGHT ROUTE — independent cargo loop", 38f, 0.55f, 0f, 360f, 64, freightRoute, new Vector3(0f, -3f, 0f));
+            AddArc("SERVICE / EMERGENCY ROUTE — independent loop", 32f, 0.55f, 0f, 360f, 64, serviceRoute, new Vector3(0f, -9f, 0f));
+
+            AddRouteSpokes("Approach branch", new[] { 38f, 112f, 182f, 260f }, 50f, 9f, majorRadius, tubeRadius, approachRoute, 0.65f);
+            AddRouteSpokes("Docking branch", new[] { 38f, 112f, 182f, 260f }, 44f, 3f, majorRadius, tubeRadius, dockingRoute, 0.65f);
+            AddRouteSpokes("Freight branch", new[] { 260f }, 38f, -3f, majorRadius, tubeRadius, freightRoute, 0.8f);
+            AddRouteSpokes("Service / emergency branch", new[] { 38f, 112f, 182f, 260f }, 32f, -9f, majorRadius, tubeRadius, serviceRoute, 0.65f);
 
             // Simplified service and emergency markers distributed around the shell.
             for (int i = 0; i < 8; i++)
@@ -87,7 +103,8 @@ namespace EternalGalaxy
         }
 
         private void AddArc(string objectName, float majorRadius, float tubeRadius,
-            float startDegrees, float endDegrees, int segments, Material material)
+            float startDegrees, float endDegrees, int segments, Material material,
+            Vector3 offset = default(Vector3))
         {
             var mesh = new Mesh { name = objectName + " mesh" };
             int ringSegments = 20;
@@ -101,7 +118,7 @@ namespace EternalGalaxy
                 {
                     float phi = (float)j / ringSegments * Mathf.PI * 2f;
                     float radial = majorRadius + tubeRadius * Mathf.Cos(phi);
-                    vertices[i * (ringSegments + 1) + j] =
+                    vertices[i * (ringSegments + 1) + j] = offset +
                         new Vector3(radial * Mathf.Cos(theta), tubeRadius * Mathf.Sin(phi),
                             radial * Mathf.Sin(theta));
                 }
@@ -183,7 +200,8 @@ namespace EternalGalaxy
         }
 
         private void AddInnerPortal(string objectName, float angleDegrees, float majorRadius,
-            float tubeRadius, float width, float height, Material frameMaterial, Material doorMaterial)
+            float tubeRadius, float width, float height, float depth,
+            Material frameMaterial, Material doorMaterial)
         {
             float angle = angleDegrees * Mathf.Deg2Rad;
             Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
@@ -210,6 +228,65 @@ namespace EternalGalaxy
                 facing, new Vector3(width + 2f, 1.8f, 2.2f), frameMaterial);
             AddPortalFramePiece(objectName + " lower threshold", center - Vector3.up * (height * 0.5f),
                 facing, new Vector3(width + 2f, 1.2f, 2.2f), frameMaterial);
+
+            // Open-frame hall volume extends outward from the inner face into the toroidal shell.
+            // It is a visual placeholder; no ship fit, collision passage or engineering scale is implied.
+            AddDockHallTunnel(objectName, center, radial, tangent, width, height, depth, frameMaterial);
+        }
+
+        private void AddDockHallTunnel(string objectName, Vector3 entrance, Vector3 radial,
+            Vector3 tangent, float width, float height, float depth, Material frameMaterial)
+        {
+            Vector3 end = entrance + radial * depth;
+            float halfWidth = width * 0.5f;
+            float halfHeight = height * 0.5f;
+
+            Vector3[] corners =
+            {
+                -tangent * halfWidth - Vector3.up * halfHeight,
+                -tangent * halfWidth + Vector3.up * halfHeight,
+                 tangent * halfWidth - Vector3.up * halfHeight,
+                 tangent * halfWidth + Vector3.up * halfHeight
+            };
+
+            for (int i = 0; i < corners.Length; i++)
+            {
+                AddBeam(objectName + " internal hall longitudinal frame " + (i + 1),
+                    entrance + corners[i], end + corners[i], 1.6f, frameMaterial);
+            }
+
+            AddHallCrossFrame(objectName + " intermediate hall rib", entrance + radial * (depth * 0.5f),
+                tangent, width, height, frameMaterial);
+            AddHallCrossFrame(objectName + " inner rear bulkhead frame", end,
+                tangent, width, height, frameMaterial);
+        }
+
+        private void AddHallCrossFrame(string objectName, Vector3 center, Vector3 tangent,
+            float width, float height, Material material)
+        {
+            Vector3 left = center - tangent * (width * 0.5f);
+            Vector3 right = center + tangent * (width * 0.5f);
+            Vector3 up = Vector3.up * (height * 0.5f);
+
+            AddBeam(objectName + " left upright", left - up, left + up, 1.6f, material);
+            AddBeam(objectName + " right upright", right - up, right + up, 1.6f, material);
+            AddBeam(objectName + " upper crossbeam", left + up, right + up, 1.6f, material);
+            AddBeam(objectName + " lower crossbeam", left - up, right - up, 1.6f, material);
+        }
+
+        private void AddRouteSpokes(string prefix, float[] angles, float routeRadius, float routeHeight,
+            float majorRadius, float tubeRadius, Material material, float diameter)
+        {
+            float innerFaceRadius = majorRadius - tubeRadius * 0.88f;
+            foreach (float angleDegrees in angles)
+            {
+                float angle = angleDegrees * Mathf.Deg2Rad;
+                Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector3 from = radial * innerFaceRadius;
+                Vector3 to = radial * routeRadius + Vector3.up * routeHeight;
+                AddBeam(prefix + " " + angleDegrees.ToString("0") + " degrees",
+                    from, to, diameter, material);
+            }
         }
 
         private void AddPortalFramePiece(string objectName, Vector3 position, Quaternion rotation,
