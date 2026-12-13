@@ -532,3 +532,21 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 - Отчёт: `docs/reports/NEW_EDEN_POPULATION_CAP_AND_UNITY_BASELINE_AUDIT_1_0.md`.
 
 Android API был проверен по документации Unity 6000.0, но код не компилировался в Unity. Unity import/compilation, сцены, Play Mode, Windows Player, Android ARM64/IL2CPP и физическое устройство не проверялись. Локальный writable baseline остаётся обязательным gate. ROADMAP не изменялся; PR не создавался; merge и ручной запуск/rerun Actions не выполнялись.
+
+
+## ETERNAL GALAXY Foundation Deep Audit 1.0 · 13 декабря 2026
+
+Проведён статический аудит GitHub-снимка `edc200f6a9a626af94d4895c1c077eb919f999d5` на отдельной ветке `audit/eternal-galaxy-foundation-deep-audit-1-0`. Проверены канонический ROADMAP, журнал решений, пять Unity-сцен и сериализованные GUID, код рельефа/DEM/topology, учёт населения, серверные реестры, Android build entry point и определения CI workflow.
+
+Основные выводы:
+- Все сериализованные MonoBehaviour GUID в пяти проверенных сценах разрешаются в соответствующие `.cs.meta`. Это статическая проверка, не Unity import/compile.
+- Windows validation build по-прежнему включает диагностический `NewEdenPlanetPreview` первой сценой. Android offline build начинает с `ArrivalTitle`. Windows validation Player нельзя считать production startup build.
+- Игровой `PlanetStart` формирует локальный рельеф через процедурную функцию; географической интеграции глобальной DEM в эту поверхность нет. 0.5° topology preview — сфера постоянного радиуса без DEM-рельефа.
+- Решение EG-020 (глобальный предел 1 000 NPC) зафиксировано, но просмотренные `PopulationAccounting` и `PopulationLedger` не реализуют планетарный агрегатор/ограничение; ledger учитывает отдельное поселение.
+- Проект закреплён на Unity 6000.0.77f1; согласованный disposable baseline 6000.7.0f1 ещё не пройден. CI workflow всё ещё запрашивают 6000.0.77f1.
+- Три ранее проверенных CI failures относятся к integration HEAD `11f31ed...`; jobs не содержат доступных steps, job logs возвращают BlobNotFound 404. Причина остаётся UNKNOWN.
+- Серверные economy/logistics компоненты существуют, но данный аудит не запускал .NET tests, live API, Unity, Windows Player или Android.
+
+Полный отчёт: `docs/reports/ETERNAL_GALAXY_FOUNDATION_DEEP_AUDIT_1_0.md`.
+
+Исходники, сцены, ресурсы, workflow, ROADMAP и утверждённые географические решения не изменялись. PR не создавался, merge и ручной запуск/rerun Actions не выполнялись.
