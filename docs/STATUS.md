@@ -522,3 +522,32 @@ GitHub Actions run #77 (48371157824) завершился SUCCESS. На том �
 Все маршруты требуют Bearer-сессию и проверяют принадлежность персонажа аккаунту. Класс, габариты, локация, техническое состояние и владелец не принимаются от клиента: они берутся из авторитетного реестра. Повтор POST с тем же requestId возвращает существующую заявку; повторный GET позволяет EGO отслеживать очередь/резервирование/подход/стыковку. Системные переходы состояния не открыты клиенту.
 
 Границы: нет Unity/EGO natural-language client wiring, физического автопилота, NPC диспетчеризации, автоматического перехода APPROACHING → DOCKED, реального shipyard provisioning или заполненного производственного каталога причалов. Если подходящий причал не сконфигурирован, сервер отклоняет заявку. C# тесты и runtime HTTP smoke tests не запускались; CI не запускался.
+
+
+## Meridian NPC operations + New Eden orbital freight 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
+
+### NPC station operations
+- Added persistent logical station roles: traffic dispatcher, dock operator, cargo dispatcher, orbital freight carrier, technical service and security.
+- The world ticker advances reserved player docking orders through `RESERVED → APPROACHING → DOCKED`; a trusted undocking request advances `DOCKED → DEPARTING`, and the ticker completes `DEPARTING → DEPARTED`.
+- Docking snapshots expose the assigned traffic dispatcher and dock operator IDs.
+- Ship location is changed to logical `MERIDIAN / STATION` on docking and restored to its prior orbital location after departure.
+- This is server-authoritative operational state progression. It does **not** move Unity transforms or execute physical approach corridors. NPC-owned autonomous ship traffic, repair/refuel service cycles, and security workflows are not implemented yet.
+
+### Planet ↔ Meridian logistics
+- Added persistent outbound and inbound ORE shipment records integrated into AccountStore and the existing New Eden logistics state.
+- Outbound route: existing workshop warehouse → logical regional air-logistics hub → main spaceport → orbital cargo terminal → Meridian cargo terminal.
+- Inbound route uses the reverse chain.
+- Only existing warehouse stock is reserved; no resources are generated. Requests are idempotent and delivery respects the existing planetary workshop warehouse capacity.
+- Route nodes are logical identifiers, not approved geographic placements. No route coordinates, aircraft/spacecraft models, cargo container dimensions or real travel times are invented. One world tick advances one logical hand-off.
+- Meridian station ore-warehouse capacity remains unset pending an approved/configured value. Outbound shipments pause at `ARRIVED_AWAITING_STATION_CAPACITY` until capacity is configured. No capacity or berth quota was fabricated.
+
+### API added
+- `POST /characters/{id}/ships/{shipId}/undocking`
+- `GET /characters/{id}/meridian/logistics`
+- `POST /characters/{id}/meridian/logistics/outbound`
+- `POST /characters/{id}/meridian/logistics/inbound`
+
+All routes use the authenticated Bearer account and character ownership checks. Cargo API accepts only request ID and quantity; source, destination, route, dispatcher and carrier are server-controlled.
+
+### Verification
+Added tests for NPC docking/undocking transitions, location restoration, cargo route progression, idempotency, capacity blocking and inbound/outbound stock accounting. Tests and build were **not run**; no CI workflow was triggered. Unity scene, physical movement and Android were not tested.
