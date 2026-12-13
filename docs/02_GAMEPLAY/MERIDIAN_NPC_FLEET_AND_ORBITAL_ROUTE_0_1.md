@@ -141,3 +141,21 @@ At this foundation stage:
 - the station's 1,000-ship value remains a logical upper bound, not proven physical capacity.
 
 **Next implementation slice:** add NPC ownership to the authoritative ship registry and implement trusted NPC-vessel provisioning + autonomous request/service/departure scheduling. Then connect server docking orders to a Unity orbital movement controller using the existing scene references, after validating the station's actual entry geometry.
+
+
+## 9. Server implementation progress 0.1
+
+The following server source changes now implement the first NPC-fleet slice:
+- `MeridianShipRecord` has an explicit `OwnerKind` discriminator (`PLAYER` / `NPC`), NPC owner ID and persistent mission fields. Existing player records retain the `PLAYER` default when deserialized from older store files.
+- Docking orders persist owner kind and NPC owner identity. Idempotency checks include owner identity.
+- `AccountStore.ProvisionMeridianNpcVesselFromTrustedSystem` provisions a trusted NPC-owned vessel only for a known NPC identity, canonical ship class and supported `ROUND_TRIP` mission. It does not expose a public client provisioning endpoint.
+- `MeridianNpcFleet.Advance` creates an NPC docking request through the same `MeridianDocking.Request` and shared berth inventory used by players. It advances the mission through arrival, docking, a service hand-off boundary, departure and completion.
+- The existing station world tick advances the NPC fleet after the shared docking operation tick. NPC vessel location is persisted at Meridian and restored to its previous space location after departure.
+- Player-owned ship list/get/docking/undocking methods explicitly require `OwnerKind == PLAYER`; NPC vessels cannot be treated as player property through EGO endpoints.
+- Four automated tests were added for NPC round-trip, player ownership isolation, shared berth contention and trusted provisioning persistence.
+
+**Important limitation:** `SERVICE_HANDOFF` is a scheduling boundary only. It does not repair, refuel, transfer cargo or execute security checks. The lifecycle is logical server state; it does not move Unity transforms or prove physical approach/entry/berth clearance. Tests and compilation have not been run.
+
+## 10. Validation gate
+
+Before adding physical Unity movement, run the server build and test suite in a supported .NET environment and correct any failures. Then inspect the station blockout and define a real controlled entry aperture, approach corridor and internal berth target. The current `DockPoint` remains only a local scene reference, not a validated physical entrance. A Unity proxy hull can then be driven using the canonical class envelope and server-issued docking order, with the server retaining final authority over the docked state.
