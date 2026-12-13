@@ -179,3 +179,17 @@ This first service implementation is deliberately narrow: it provides operationa
 ## 12. Unity-last sequencing
 
 All server-side lifecycle, ownership, station dispatch, inspection/clearance, persistence, EGO-facing command/API contracts and planetary cargo accounting should be completed and reviewed before Unity route execution. Unity is the final integration stage: validate the actual station entry geometry, create a proxy hull from the canonical class envelope, traverse approach/entry/berth/departure, and reconcile transforms with server-authoritative docking state. No Unity work is started in this server slice.
+
+
+## 13. Player EGO inspection service contract 0.3
+
+The same station inspection and departure-clearance service is available to player-owned ships through authenticated EGO-facing server endpoints:
+
+- `POST /characters/{id}/ships/{shipId}/services/inspection` with `{ "requestId": "<guid>" }` creates or idempotently returns a service work order.
+- `GET /characters/{id}/ships/{shipId}/services` returns only service records belonging to that authenticated character and ship.
+- A request is accepted only when the ship belongs to the authenticated character and its authoritative docking order is already DOCKED.
+- The technical service NPC and security NPC progress the work order through technical inspection and departure clearance. Reusing the same request ID with the same owner/ship returns the existing order; conflicting reuse is rejected.
+- On READY_FOR_DEPARTURE, the player's ship remains docked. EGO/player must issue the separate undocking request; the service system does not autonomously depart a player vessel.
+- NPC and player vessels therefore share the same service roles and work-order state machine, while player data visibility remains ownership-filtered.
+
+This is a narrow inspection workflow, not a repair/fuel/cargo marketplace. Natural-language intent parsing, EGO presentation and Unity interaction remain part of the final client integration stage.
