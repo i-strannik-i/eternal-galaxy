@@ -238,8 +238,137 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     }
 
 
+    // Ship provisioning and movement updates are trusted server operations only.
+    // Client requests identify a ship by ID; owner and class are always resolved from this registry.
+    internal (MeridianShipSnapshot? Ship, string? Error) RegisterMeridianShipFromTrustedSystem(
+        Guid account, Guid characterId, Guid shipId, string classId, string locationId,
+        string locationKind, DateTimeOffset now)
+    {
+        if (account == Guid.Empty || characterId == Guid.Empty || shipId == Guid.Empty
+            || string.IsNullOrWhiteSpace(locationId))
+            return (null, "invalid-ship-registration");
+        if (!MeridianShipClassCatalog.TryGet(classId, out MeridianShipClassProfile profile))
+            return (null, "unsupported-ship-class");
+
+        string normalizedLocationKind = (locationKind ?? "").Trim().ToUpperInvariant();
+        if (normalizedLocationKind is not ("SPACE" or "SURFACE" or "STATION" or "TRANSIT" or "STORED"))
+            return (null, "invalid-ship-location-kind");
+
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (data.MeridianShips.Ships.ContainsKey(shipId))
+                return (null, "ship-already-registered");
+
+            var ship = new MeridianShipRecord
+            {
+                Id = shipId,
+                OwnerAccountId = account,
+                OwnerCharacterId = characterId,
+                ClassId = profile.ClassId,
+                LocationId = locationId.Trim(),
+                LocationKind = normalizedLocationKind,
+                OperationalStatus = "OPERATIONAL",
+                StationPresence = "NONE",
+                RegisteredAt = now,
+                UpdatedAt = now
+            };
+            data.MeridianShips.Ships.Add(shipId, ship);
+            Write(data);
+            return (ToMeridianShipSnapshot(ship), null);
+        }
+    }
+
+    // Navigation, shipyard and recovery services may update location/condition.
+    // This method is not exposed as a player endpoint.
+    internal (MeridianShipSnapshot? Ship, string? Error) UpdateMeridianShipFromTrustedSystem(
+        Guid shipId, string locationId, string locationKind, string operationalStatus, DateTimeOffset now)
+    {
+        if (shipId == Guid.Empty || string.IsNullOrWhiteSpace(locationId))
+            return (null, "invalid-ship-location");
+        string normalizedKind = (locationKind ?? "").Trim().ToUpperInvariant();
+        string normalizedStatus = (operationalStatus ?? "").Trim().ToUpperInvariant();
+        if (normalizedKind is not ("SPACE" or "SURFACE" or "STATION" or "TRANSIT" or "STORED")
+            || normalizedStatus is not ("OPERATIONAL" or "DAMAGED" or "DISABLED" or "DESTROYED"))
+            return (null, "invalid-ship-state");
+
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.StationPresence != "NONE")
+                return (null, "ship-in-station-flow");
+
+            ship.LocationId = locationId.Trim();
+            ship.LocationKind = normalizedKind;
+            ship.OperationalStatus = normalizedStatus;
+            ship.UpdatedAt = now;
+            Write(data);
+            return (ToMeridianShipSnapshot(ship), null);
+        }
+    }
+
+    internal MeridianShipSnapshot[] ListMeridianShips(Guid account, Guid characterId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return [];
+            return data.MeridianShips.Ships.Values
+                .Where(x => x.OwnerAccountId == account && x.OwnerCharacterId == characterId)
+                .OrderBy(x => x.RegisteredAt)
+                .Select(ToMeridianShipSnapshot)
+                .ToArray();
+        }
+    }
+
+    internal MeridianShipSnapshot? GetMeridianShip(Guid account, Guid characterId, Guid shipId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId)
+                || !data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship)
+                || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return null;
+            return ToMeridianShipSnapshot(ship);
+        }
+    }
+
+    private static MeridianShipSnapshot ToMeridianShipSnapshot(MeridianShipRecord ship)
+    {
+        MeridianShipClassProfile profile = MeridianShipClassCatalog.GetRequired(ship.ClassId);
+        return new MeridianShipSnapshot(ship.Id, ship.OwnerCharacterId, profile.ClassId,
+            profile.DisplayName, profile.HullEnvelope, ship.LocationId, ship.LocationKind,
+            ship.OperationalStatus, ship.StationPresence, ship.ActiveDockingOrderId,
+            ship.RegisteredAt, ship.UpdatedAt);
+    }
+
+    private static void SyncMeridianShipDockingState(
+        MeridianShipRegistryState registry, MeridianDockingOrderSnapshot order, DateTimeOffset now)
+    {
+        if (!registry.Ships.TryGetValue(order.ShipId, out MeridianShipRecord? ship))
+            throw new InvalidDataException("Docking order references a ship missing from the authoritative registry.");
+
+        ship.StationPresence = order.Status switch
+        {
+            "QUEUED" => "QUEUED",
+            "RESERVED" => "RESERVED",
+            "APPROACHING" => "APPROACHING",
+            "DOCKED" => "DOCKED",
+            "DEPARTING" => "DEPARTING",
+            "DEPARTED" or "CANCELLED" => "NONE",
+            _ => throw new InvalidDataException($"Unknown Meridian docking state: {order.Status}")
+        };
+        ship.ActiveDockingOrderId = ship.StationPresence == "NONE" ? null : order.Id;
+        ship.UpdatedAt = now;
+    }
+
     // These internal station operations are called only by trusted server systems.
-    // A public player endpoint must first resolve the ship from the authoritative ship-ownership registry.
     internal (MeridianDockingSnapshot? State, string? Error) ConfigureMeridianBerth(
         string berthId, string zone, IEnumerable<string> acceptedShipClasses, DateTimeOffset now,
         bool operational = true)
@@ -269,20 +398,31 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     }
 
     internal (MeridianDockingOrderSnapshot? Order, string? Error) RequestMeridianDocking(
-        Guid account, Guid characterId, MeridianVesselIdentity vessel, Guid requestId, DateTimeOffset now)
+        Guid account, Guid characterId, Guid shipId, Guid requestId, DateTimeOffset now)
     {
         lock (gate)
         {
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
-            if (vessel.OwnerCharacterId != characterId || vessel.ShipId == Guid.Empty)
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out MeridianShipRecord? ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
                 return (null, "ship-not-owned");
+            if (ship.LocationKind != "SPACE")
+                return (null, "ship-not-in-space");
+            if (ship.OperationalStatus != "OPERATIONAL")
+                return (null, "ship-not-operational");
+            if (ship.StationPresence != "NONE")
+                return (null, "ship-already-in-station-flow");
 
             var result = MeridianDocking.Request(data.MeridianStation, requestId,
-                characterId, vessel.ShipId, vessel.ShipClassId, now);
-            if (result.Error is null)
+                characterId, ship.Id, ship.ClassId, now);
+            if (result.Order is { } order)
+            {
+                SyncMeridianShipDockingState(data.MeridianShips, order, now);
                 Write(data);
+            }
             return result;
         }
     }
@@ -302,8 +442,11 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 "CANCEL" => MeridianDocking.Cancel(data.MeridianStation, orderId, now),
                 _ => (null, "invalid-station-operation")
             };
-            if (result.Error is null)
+            if (result.Order is { } order)
+            {
+                SyncMeridianShipDockingState(data.MeridianShips, order, now);
                 Write(data);
+            }
             return result;
         }
     }
@@ -425,6 +568,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public EdenDistrict EdenDistrict { get; set; } = new();
         public EdenLogisticsState EdenLogistics { get; set; } = new();
         public MeridianStationState MeridianStation { get; set; } = new();
+        public MeridianShipRegistryState MeridianShips { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
