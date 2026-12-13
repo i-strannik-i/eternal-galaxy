@@ -989,6 +989,8 @@ Added four tests covering: full NPC logical round-trip and berth release; player
 
 **Next gate:** validate server compilation and tests; then establish the actual station entry/berth geometry and movement protocol before implementing a Unity proxy-hull autopilot. The existing `DockPoint` remains an approach reference only.
 
+**Superseded note:** the generic service hand-off described here was subsequently replaced by the persistent technical-inspection/security-clearance workflow in section 30 and the player EGO inspection API in section 31.
+
 
 ## 30. Persistent NPC station inspection and departure clearance 0.2
 
