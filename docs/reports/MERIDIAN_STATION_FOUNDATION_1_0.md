@@ -1018,3 +1018,8 @@ Added authenticated EGO-facing endpoints:
 The AccountStore verifies character/account ownership, player ownership of the vessel, and an authoritative DOCKED station order before accepting the request. Repeating the same request ID for the same owner/ship returns the existing work order; conflicting reuse is rejected. Player work orders use the same NPC technical inspection and security-clearance service roles as NPC fleet turnarounds. On READY_FOR_DEPARTURE the player ship remains docked; only a separate player/EGO undocking request begins departure. One new automated test covers the docked precondition, idempotency, ownership isolation, service progression and explicit player-controlled departure. It has not been run.
 
 **Boundary:** this does not add natural-language EGO parsing, Unity EGO UI, repair, refuelling, cargo loading/unloading or a detailed security simulation. Those remain later server/client slices; Unity stays the final stage.
+
+
+## 32. EGO departure safety gate 0.3.1
+
+The AccountStore now checks for a service work order associated with the active docking order before accepting a player undocking request. If an inspection was requested, departure is rejected with `station-service-incomplete` until the work order reaches `READY_FOR_DEPARTURE`, or `station-service-blocked` if it failed. A ship with no requested inspection retains the existing direct undocking path. The check is ownership-scoped and bound to the exact active docking order; it does not release a berth on failure. The player EGO inspection test now asserts that departure is rejected before clearance and accepted after clearance. Test/build execution remains pending.
