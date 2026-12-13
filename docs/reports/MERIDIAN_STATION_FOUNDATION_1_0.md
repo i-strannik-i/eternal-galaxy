@@ -1034,3 +1034,16 @@ Extended the existing MeridianLogisticsState with persistent cargo work orders. 
 The existing ORE source and destination ledgers remain authoritative: planetary workshop stock is reserved on outbound request; Meridian stock is reserved on inbound request; delivery is credited only after the station cargo operation and destination capacity check. No resources are created by the new work orders. No ship capacity, container size, carrier class, route time, fuel rate or physical terminal coordinate was invented.
 
 Updated tests cover outbound unload, inbound load, dispatcher assignment, work-order progression and warehouse-capacity waiting. Tests/build were not run. These are server-side logical operations; no physical cargo actors, NPC flight or Unity animation are implemented. Unity remains the final stage.
+
+
+## 34. Meridian berth clear-envelope validation 0.1
+
+**Status:** SERVER SOURCE IMPLEMENTED / BUILD AND RUNTIME VALIDATION PENDING.
+
+Extended trusted berth configuration with an optional explicit clear interior envelope in metres (length × width × height). When supplied, all three dimensions must be positive and the envelope must meet or exceed the derived berth-clear dimensions for every accepted ship class. A berth configured for multiple classes must fit the largest accepted class in every axis. Otherwise configuration is rejected with `berth-clear-envelope-too-small`.
+
+The authoritative docking request and queue-promotion paths now filter explicitly dimensioned berths through the same three-axis fit check. Berth snapshots expose the envelope so dispatch/EGO-facing consumers can distinguish configured geometry. Legacy logical berth records with a null envelope remain compatible for source-level transition, but are explicitly **UNVERIFIED** for physical fit and must not be treated as evidence of safe geometry.
+
+Added four tests covering an undersized dreadnought berth, exact dreadnought clearance, a mixed-class berth that fails its largest accepted hull, and legacy null-envelope visibility. Tests have not been run.
+
+**Limits:** this validates axis-aligned clear envelopes only. It does not validate swept volumes, turning radius, approach corridors, aperture placement, structural thickness, adjacent-berth interference or the station's aggregate 1,000-ship physical capacity. No berth counts, class quotas or station geometry were invented. Unity remains deferred until the final stage.
