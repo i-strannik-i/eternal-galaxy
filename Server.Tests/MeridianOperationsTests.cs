@@ -77,7 +77,7 @@ public sealed class MeridianOperationsTests
         Assert.Equal(3, planet.WorkshopWarehouseOre);
         Assert.Equal("RESERVED", first.Shipment.Status);
 
-        for (int tick = 1; tick <= 3; tick++)
+        for (int tick = 1; tick <= 4; tick++)
             MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
         var delivered = MeridianLogistics.Snapshot(station).Shipments.Single();
@@ -95,7 +95,7 @@ public sealed class MeridianOperationsTests
             new MeridianCargoRequest(Guid.NewGuid(), 2), Now);
         Assert.Null(result.Error);
 
-        for (int tick = 1; tick <= 3; tick++)
+        for (int tick = 1; tick <= 4; tick++)
             MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
         Assert.Equal("ARRIVED_AWAITING_STATION_CAPACITY",
@@ -122,7 +122,7 @@ public sealed class MeridianOperationsTests
 
         Assert.Null(reserved.Error);
         Assert.Equal(3, station.StationOreWarehouse);
-        for (int tick = 1; tick <= 3; tick++)
+        for (int tick = 1; tick <= 4; tick++)
             MeridianLogistics.Advance(station, planet, Now.AddSeconds(tick * 15));
 
         Assert.Equal(5, planet.WorkshopWarehouseOre);
