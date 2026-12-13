@@ -43,12 +43,13 @@ internal static class MeridianDocking
         berth.AcceptedShipClasses = classes.ToList();
         berth.Operational = operational;
         berth.Status = operational ? "AVAILABLE" : "OUT_OF_SERVICE";
+        TryAssignNext(state, now);
         state.Revision++;
         return (Snapshot(state), null);
     }
 
     internal static (MeridianDockingSnapshot? Snapshot, string? Error) SetBerthOperational(
-        MeridianStationState state, string berthId, bool operational)
+        MeridianStationState state, string berthId, bool operational, DateTimeOffset now)
     {
         MeridianBerthRecord? berth = state.Berths.FirstOrDefault(x => x.Id == berthId);
         if (berth is null)
@@ -58,6 +59,7 @@ internal static class MeridianDocking
 
         berth.Operational = operational;
         berth.Status = operational ? "AVAILABLE" : "OUT_OF_SERVICE";
+        TryAssignNext(state, now);
         state.Revision++;
         return (Snapshot(state), null);
     }
