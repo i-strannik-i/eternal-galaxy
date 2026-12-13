@@ -7,6 +7,7 @@ internal static class MeridianNpcOperations
     internal const string DockOperatorId = "NPC-MERIDIAN-DOCK-01";
     internal const string CargoDispatcherId = "NPC-MERIDIAN-CARGO-01";
     internal const string OrbitalFreightCarrierId = "NPC-HELIOS-ORBITAL-FREIGHT-01";
+    internal const string PlanetaryAirCarrierId = "NPC-NE-007";
     internal const string TechnicalServiceId = "NPC-MERIDIAN-TECH-01";
     internal const string SecurityServiceId = "NPC-MERIDIAN-SECURITY-01";
 
@@ -104,7 +105,7 @@ internal sealed class MeridianCargoShipment
     public string Status { get; set; } = "QUEUED";
     public int RouteLeg { get; set; }
     public string DispatcherNpcId { get; set; } = MeridianNpcOperations.CargoDispatcherId;
-    public string PlanetaryCarrierNpcId { get; set; } = NewEdenLogistics.CarrierNpcId;
+    public string PlanetaryCarrierNpcId { get; set; } = MeridianNpcOperations.PlanetaryAirCarrierId;
     public string OrbitalCarrierNpcId { get; set; } = MeridianNpcOperations.OrbitalFreightCarrierId;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -125,10 +126,13 @@ internal static class MeridianLogistics
     internal const string PlanetOrbitalCargoTerminal = "NEW_EDEN_ORBITAL_CARGO_TERMINAL";
     internal const string StationCargoTerminal = "MERIDIAN_CARGO_TERMINAL";
 
+    internal const string PlanetRegionalAirHub = "NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER";
     private static readonly string[] OutboundRoute =
-        [PlanetWorkshopWarehouse, PlanetMainSpaceport, PlanetOrbitalCargoTerminal, StationCargoTerminal];
+        [PlanetWorkshopWarehouse, PlanetRegionalAirHub, PlanetMainSpaceport,
+         PlanetOrbitalCargoTerminal, StationCargoTerminal];
     private static readonly string[] InboundRoute =
-        [StationCargoTerminal, PlanetOrbitalCargoTerminal, PlanetMainSpaceport, PlanetWorkshopWarehouse];
+        [StationCargoTerminal, PlanetOrbitalCargoTerminal, PlanetMainSpaceport,
+         PlanetRegionalAirHub, PlanetWorkshopWarehouse];
 
     internal static (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveOutbound(
         MeridianLogisticsState station, EdenLogisticsState planet, Guid characterId,
