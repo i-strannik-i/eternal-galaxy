@@ -557,3 +557,64 @@ The existing Unity station mesh remains unaudited against this arrangement. No U
 
 **Status:** APPROVED AS FUNCTIONAL ARRANGEMENT 0.3.
 
+## 19. Visual architecture — exterior concept 0.4
+
+This section translates the approved functional arrangement into a readable exterior concept. It is a visual direction, not a dimensioned engineering design and not a claim that the existing Unity mesh already matches it.
+
+### 19.1 Overall silhouette
+
+- A large, stationary toroidal megastation remains the dominant silhouette.
+- The torus reads as one continuous structural body, not a thin decorative ring.
+- The central command core is visibly distinct from the ring and connected to it by several substantial structural links.
+- The ring has a clear outer armored/structural skin and a readable inner opening. Functional sectors are integrated into the body rather than attached as external docking platforms.
+- No rotating habitat ring, external berths or exposed docking arms are introduced.
+
+### 19.2 Visible functional sectors
+
+- **Small/medium sector:** repeated smaller enclosed access bays grouped into a coherent band or cluster. Their scale and repetition communicate frequent traffic.
+- **Large-ship sector:** fewer, visibly larger enclosed access openings integrated into the torus.
+- **Heavy-ship sector:** a neighboring but visually and operationally separate group of the largest access openings. Its own structural framing makes the heavy-duty role legible; it does not share an entrance throat with the large-ship sector.
+- **Cargo/industrial sector:** recognizable cargo transfer interfaces, enclosed logistics passages and storage/industrial modules integrated into the station shell. Cargo handling remains separate from ship maneuvering.
+- **Technical service and utilities:** secondary service hatches, protected conduits, radiator/thermal-control surfaces and maintenance access distributed along the structure. Their exact technology and placement remain open.
+- **Command core:** a clear central landmark with redundant links to the torus; it coordinates the station but is not a traffic bottleneck.
+
+### 19.3 Visual language
+
+The station should look like a functioning industrial megastructure: strong structural ribs, reinforced access frames, layered armor, service panels, controlled lighting and visible separation between civilian traffic, heavy-vessel infrastructure and freight operations. Details should explain function rather than serve as random decoration.
+
+The station is not required to expose every internal room. Exterior openings indicate controlled access to sealed internal halls; the internal dock volumes remain inside the toroidal shell.
+
+### 19.4 Simple schematic — not to scale
+
+```text
+                 [ CENTRAL COMMAND CORE ]
+                    /       |       \
+             redundant structural/service links
+                  /         |         \
+       =================================================
+      /   SMALL + MEDIUM   |  LARGE  | HEAVY | CARGO     \
+     |   enclosed bays    |  hall   | hall  | industry  |
+     |   inside torus     | isolated|isolated| logistics|
+      \=================================================/
+                stationary toroidal body
+
+       All ship halls are internal. No external docking arms.
+```
+
+The diagram is a functional silhouette only. It does not define angular sector positions, proportions, dimensions, deck count, access count or internal geometry.
+
+### 19.5 Visual acceptance boundaries
+
+The concept is acceptable for the next visual review if:
+- the toroidal megastation is immediately recognizable;
+- all ship docking is clearly understood to occur inside the shell;
+- small/medium, large and heavy access areas are visually distinguishable;
+- large and heavy sectors remain adjacent but independently isolatable;
+- cargo/industrial handling reads as a separate flow;
+- the central core has multiple visible structural links;
+- no external docking platforms or rotating ring are shown.
+
+The existing Unity station mesh has not yet been audited against this concept. Before modifying it, inspect its current hierarchy, silhouette and materials and compare them with the approved requirements. Do not silently discard or rebuild it.
+
+**Status:** VISUAL ARCHITECTURE CANDIDATE 0.4 — awaiting user review. No dimensions, ship sizes, berth counts or verified 1,000-ship capacity are claimed. No Unity code or scene has been changed.
+
