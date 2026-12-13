@@ -215,6 +215,16 @@ internal static class MeridianDocking
                 x.DockingOrderId)).ToArray());
     }
 
+    internal static MeridianDockingOrderSnapshot? GetActiveOrder(
+        MeridianStationState state, Guid shipId)
+    {
+        MeridianDockingOrderRecord? order = state.Orders
+            .Where(x => x.ShipId == shipId && IsActive(x.Status))
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefault();
+        return order is null ? null : ToSnapshot(order, QueuePosition(state, order));
+    }
+
     private static void TryAssignNext(MeridianStationState state, DateTimeOffset now)
     {
         while (state.Orders.Count(x => IsCapacityOccupying(x.Status)) < MaximumSimultaneousShips)
