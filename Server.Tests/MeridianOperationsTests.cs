@@ -443,4 +443,48 @@ public sealed class MeridianOperationsTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+    [Fact]
+    public void EgoStationOverviewIsAtomicAndScopedToTheRequestedCharacter()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"meridian-overview-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account,
+                new CharacterDraft("MeridianOverviewPilot", false, 0, 0, 0)).Result!;
+            var otherCharacter = store.Create(account,
+                new CharacterDraft("MeridianOverviewOther", false, 0, 0, 0)).Result!;
+            Assert.Null(store.ConfigureMeridianBerth("SM-OVERVIEW-01", "SMALL_MEDIUM",
+                ["FIGHTER"], Now).Error);
+
+            Guid shipId = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, shipId, "FIGHTER", "NEW_EDEN_ORBIT", "SPACE", Now).Error);
+            Assert.Null(store.RequestMeridianDocking(
+                account, character.Id, shipId, Guid.NewGuid(), Now).Error);
+
+            var overview = store.GetMeridianStationOverview(account, character.Id);
+            Assert.Null(overview.Error);
+            Assert.NotNull(overview.Overview);
+            var ship = Assert.Single(overview.Overview!.Ships);
+            Assert.Equal(shipId, ship.Ship.Id);
+            Assert.Equal("RESERVED", ship.DockingOrder!.Status);
+            Assert.Empty(ship.Services.WorkOrders);
+            Assert.Empty(overview.Overview.Logistics.Shipments);
+
+            var other = store.GetMeridianStationOverview(account, otherCharacter.Id);
+            Assert.Null(other.Error);
+            Assert.Empty(other.Overview!.Ships);
+
+            var unknown = store.GetMeridianStationOverview(Guid.NewGuid(), character.Id);
+            Assert.Equal("character-not-found", unknown.Error);
+            Assert.Null(unknown.Overview);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
 }
