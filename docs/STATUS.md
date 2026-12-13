@@ -599,3 +599,12 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - This is an inspection and departure-clearance service only, not repair, refuelling, cargo transfer or detailed security simulation. The EGO natural-language client and Unity UI are deferred to the final integration stage.
 - One additional automated test covers docked-only request, idempotency, ownership isolation, service progress and explicit player-controlled undocking. Total MeridianOperationsTests facts: 11. Tests/build remain unexecuted.
 - EGO undocking is now blocked while a requested inspection is queued/in progress or blocked; it becomes available only at READY_FOR_DEPARTURE. Ships without a requested inspection retain the existing direct undocking flow.
+
+## Meridian cargo dispatcher workflow 0.4 · SOURCE IMPLEMENTED / RUNTIME PENDING
+- Added persistent cargo work orders to the existing planet ↔ Meridian ORE ledger. The existing workshop warehouse and station warehouse remain the only inventory authorities.
+- Planet → Meridian shipments now arrive at the station terminal and wait for an NPC UNLOAD work order. Station inventory is credited only when the dispatcher work order completes and configured capacity is available.
+- Meridian → planet shipments first receive an NPC LOAD work order at the station. Station stock is deducted at reservation; the route starts only after loading completes. Planet stock is credited only after arrival and available workshop capacity.
+- Every cargo work order is assigned to NPC-MERIDIAN-CARGO-01, persists in AccountStore and is exposed only through the requesting character's logistics snapshot.
+- Work-order transitions are QUEUED → IN_PROGRESS → COMPLETED; capacity/consistency failures remain blocked/waiting without creating stock. No carrier capacity, fuel use, travel time or physical terminal position was invented.
+- Updated outbound, inbound and warehouse-capacity tests to assert the cargo dispatcher work order. Tests/build remain unexecuted; this is logical server logistics, not physical carrier movement.
+- Unity remains the final integration stage.
