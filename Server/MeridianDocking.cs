@@ -8,7 +8,7 @@ internal static class MeridianDocking
 
     internal static (MeridianDockingSnapshot? Snapshot, string? Error) ConfigureBerth(
         MeridianStationState state, string berthId, string zone, IEnumerable<string> acceptedClasses,
-        DateTimeOffset now, bool operational = true)
+        DateTimeOffset now, bool operational = true, MeridianShipDimensions? clearEnvelope = null)
     {
         if (string.IsNullOrWhiteSpace(berthId) || string.IsNullOrWhiteSpace(zone))
             return (null, "invalid-berth-definition");
@@ -26,6 +26,10 @@ internal static class MeridianDocking
         if (classes.Any(classId =>
             MeridianShipClassCatalog.GetRequired(classId).StationZone != normalizedZone))
             return (null, "invalid-berth-zone");
+        if (clearEnvelope is { } envelope &&
+            (envelope.LengthM <= 0 || envelope.WidthM <= 0 || envelope.HeightM <= 0 ||
+             classes.Any(classId => !Fits(envelope, MeridianShipClassCatalog.GetRequired(classId).BerthClear))))
+            return (null, "berth-clear-envelope-too-small");
 
         MeridianBerthRecord? berth = state.Berths.FirstOrDefault(x => x.Id == berthId);
         if (berth is null)
@@ -40,6 +44,7 @@ internal static class MeridianDocking
 
         berth.Zone = normalizedZone;
         berth.AcceptedShipClasses = classes.ToList();
+        berth.ClearEnvelope = clearEnvelope;
         berth.Operational = operational;
         berth.Status = operational ? "AVAILABLE" : "OUT_OF_SERVICE";
         TryAssignNext(state, now);
@@ -95,7 +100,8 @@ internal static class MeridianDocking
         if (activeShipOrder is not null)
             return (null, "ship-already-in-station-flow");
 
-        bool classHasBerth = state.Berths.Any(x => x.AcceptedShipClasses.Contains(normalizedClass));
+        bool classHasBerth = state.Berths.Any(x => x.AcceptedShipClasses.Contains(normalizedClass)
+            && (x.ClearEnvelope is null || Fits(x.ClearEnvelope.Value, profile.BerthClear)));
         if (!classHasBerth)
             return (null, "no-compatible-berth-configured");
 
@@ -220,7 +226,7 @@ internal static class MeridianDocking
             state.Berths.Count(x => !x.Operational),
             state.Berths.Select(x => new MeridianBerthSnapshot(
                 x.Id, x.Zone, x.AcceptedShipClasses.ToArray(), x.Status, x.Operational,
-                x.DockingOrderId)).ToArray());
+                x.ClearEnvelope, x.DockingOrderId)).ToArray());
     }
 
     internal static MeridianDockingOrderSnapshot? GetActiveOrder(
@@ -243,13 +249,15 @@ internal static class MeridianDocking
                 .ThenBy(x => x.Id)
                 .FirstOrDefault(order => state.Berths.Any(berth =>
                     berth.Operational && berth.DockingOrderId is null
-                    && berth.AcceptedShipClasses.Contains(order.ShipClass)));
+                    && berth.AcceptedShipClasses.Contains(order.ShipClass)
+                    && BerthFitsClass(berth, order.ShipClass)));
             if (next is null)
                 return;
 
             MeridianBerthRecord? berth = state.Berths
                 .Where(x => x.Operational && x.DockingOrderId is null
-                    && x.AcceptedShipClasses.Contains(next.ShipClass))
+                    && x.AcceptedShipClasses.Contains(next.ShipClass)
+                    && BerthFitsClass(x, next.ShipClass))
                 .OrderBy(x => x.Id, StringComparer.Ordinal)
                 .FirstOrDefault();
             if (berth is null)
@@ -262,6 +270,14 @@ internal static class MeridianDocking
             next.ReservedAt = now;
         }
     }
+
+    private static bool BerthFitsClass(MeridianBerthRecord berth, string classId) =>
+        MeridianShipClassCatalog.TryGet(classId, out MeridianShipClassProfile profile)
+        && (berth.ClearEnvelope is null || Fits(berth.ClearEnvelope.Value, profile.BerthClear));
+
+    private static bool Fits(MeridianShipDimensions available, MeridianShipDimensions required) =>
+        available.LengthM >= required.LengthM && available.WidthM >= required.WidthM
+        && available.HeightM >= required.HeightM;
 
     private static void ReleaseBerth(MeridianStationState state, MeridianDockingOrderRecord order)
     {
@@ -314,6 +330,8 @@ internal sealed class MeridianBerthRecord
     public string Id { get; set; } = "";
     public string Zone { get; set; } = "";
     public List<string> AcceptedShipClasses { get; set; } = [];
+    // Null means class-compatible logical berth with physical geometry not yet verified.
+    public MeridianShipDimensions? ClearEnvelope { get; set; }
     public bool Operational { get; set; } = true;
     public string Status { get; set; } = "AVAILABLE";
     public Guid? DockingOrderId { get; set; }
@@ -347,7 +365,7 @@ internal sealed record MeridianDockingSnapshot(
 
 internal sealed record MeridianBerthSnapshot(
     string Id, string Zone, IReadOnlyList<string> AcceptedShipClasses,
-    string Status, bool Operational, Guid? DockingOrderId);
+    string Status, bool Operational, MeridianShipDimensions? ClearEnvelope, Guid? DockingOrderId);
 
 internal sealed record MeridianDockingOrderSnapshot(
     Guid Id, Guid RequestId, Guid CharacterId, Guid ShipId, string ShipClass,
