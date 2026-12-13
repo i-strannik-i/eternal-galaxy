@@ -618,3 +618,29 @@ The existing Unity station mesh has not yet been audited against this concept. B
 
 **Status:** VISUAL ARCHITECTURE CANDIDATE 0.4 — awaiting user review. No dimensions, ship sizes, berth counts or verified 1,000-ship capacity are claimed. No Unity code or scene has been changed.
 
+## 20. Existing Unity station mesh — source audit 0.1
+
+Inspected `Assets/Scripts/PlanetStart.Orbit.cs` at blob `7a7782b3277ce5cee1ee2bfb29f69918dd5a537e`, specifically `BuildStation()` and its helper geometry.
+
+### Confirmed in source
+
+- `BuildStation()` creates one station assembly at the existing Meridian orbital destination.
+- The visible model is assembled from primitive cylinders, spheres, panels and beams.
+- The current silhouette is a compact central structure with lateral structures/wings and repeated small surface details.
+- Solar-panel-like wings are built as separate child assemblies.
+- Some small repeated panel details are present, but they are not documented or implemented as functional ship access apertures.
+- The source contains no visible toroidal ring construction, no four internal docking neighborhoods, no large/heavy internal dock halls, no cargo/industrial hall layout and no multiple command-core links corresponding to the approved concept.
+- `BuildStation()` contains no berth registry, docking reservation, ship traffic, NPC operations, freight simulation or station-capacity implementation.
+
+### Result against approved station direction
+
+**NOT MATCHED — substantial redesign is required before this mesh can represent the approved Meridian megastation.**
+
+The current model may be retained as a historical visual reference or mined for reusable surface details/material language. It must not be treated as a compliant base mesh, and the current primitive geometry does not prove that the approved station architecture exists in Unity.
+
+This was a static source inspection only. No Unity Editor, scene opening, Play Mode, compilation, build, rendered screenshot or geometric measurement was performed. No source code or scene was changed.
+
+**Next practical step:** create a new visual blockout of the stationary toroidal shell, central command core and multiple structural links, then place the four approved functional neighborhoods within the shell. Keep all ship halls internal. Use placeholder geometry only; do not claim class fit or 1,000-ship capacity until ship envelopes and dimensions exist.
+
+**Status:** SOURCE AUDIT COMPLETE; EXISTING MESH DOES NOT MATCH THE APPROVED VISUAL DIRECTION. UNITY VALIDATION NOT PERFORMED.
+
