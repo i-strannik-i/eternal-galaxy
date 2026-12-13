@@ -39,6 +39,16 @@ public sealed class MeridianShipRegistryTests
             Assert.Equal("Истребитель", registered.Ship.DisplayName);
             Assert.Equal(new MeridianShipDimensions(24, 18, 7), registered.Ship.HullEnvelope);
             Assert.Equal("NONE", registered.Ship.StationPresence);
+
+            var duplicate = fixture.Store.RegisterMeridianShipFromTrustedSystem(
+                fixture.Account, fixture.Character.Id, shipId,
+                "FIGHTER", "HELIOS_SPACE", "SPACE", Now.AddMinutes(1));
+            Assert.Equal("ship-already-registered", duplicate.Error);
+
+            var wrongOwner = fixture.Store.RegisterMeridianShipFromTrustedSystem(
+                Guid.NewGuid(), fixture.Character.Id, Guid.NewGuid(),
+                "FIGHTER", "HELIOS_SPACE", "SPACE", Now.AddMinutes(1));
+            Assert.Equal("character-not-found", wrongOwner.Error);
         }
         finally
         {
