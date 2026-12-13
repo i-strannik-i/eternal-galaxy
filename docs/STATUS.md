@@ -609,3 +609,8 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 - Updated outbound, inbound and warehouse-capacity tests to assert the cargo dispatcher work order. Tests/build remain unexecuted; this is logical server logistics, not physical carrier movement.
 - Unity remains the final integration stage.
 
+
+
+## Meridian consolidated status — 2026-12-13
+
+Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md) as the current scope reference. Latest decision: berths are virtual slots; do not model or validate physical berth geometry. All ship classes are housed inside the stationary toroidal station; no external docking platforms. Server-side docking, NPC lifecycle, inspection and ORE cargo workflows exist in source on the dedicated feature branch, but build/tests/runtime remain unverified. Unity visual validation is deliberately deferred to the final stage. The separate visual blockout is a source-level prototype only and is not merged into the server branch.
