@@ -130,39 +130,45 @@ The current scene coordinates may be retained as visual layout anchors during a 
 
 No physical unit conversion is currently justified by the repository evidence.
 
-## 7. Recommended staged execution
+## 7. Corrected staged execution and Meridian dependency
 
-### Stage 0 — current task
-Readiness audit and architecture boundary. **Recorded in this document.**
+The ROADMAP's local orbital layer is a required part of completing the New Eden planetary gameplay loop. Meridian is not a later decorative expansion: it is the orbital transport/trade endpoint that the planet's spaceport, cargo flow and player travel must connect to.
 
-### Stage 1 — New Eden local orbital layer (ROADMAP step 5)
-Implement and verify only the approved local gameplay loop:
-- surface departure;
-- local orbit;
-- approach to Meridian;
-- docking/berth state;
-- storage and servicing;
-- return/transfer path as specified by the current New Eden alpha scope.
+The distinction is between **New Eden's local orbital infrastructure**, which is required to complete the planet, and **full Helios system-wide orbital simulation**, which remains a later expansion.
 
-Do not introduce system-wide planetary ephemerides as a hidden dependency for this stage.
+### Stage 0 — readiness and dependency definition
+This document records the current boundary. No runtime implementation is claimed.
 
-### Stage 2 — Helios orbital data specification
-After the ROADMAP gate is met, approve the body hierarchy and all required orbital parameters. Keep Planet IV and Planet V out of the established catalog unless separately approved.
+### Stage 1 — make the New Eden ↔ Meridian route functional
+This is a prerequisite for declaring New Eden's planetary transport loop complete. It must include:
+- a defined and working transition from the surface spaceport to local orbit;
+- a consistent local orbital reference frame and approach corridor;
+- Meridian as an operational destination, not only station geometry;
+- approach, holding, docking, undocking and return/transfer states;
+- berth/slot availability and server-authoritative docking state;
+- station storage, servicing and cargo handoff interfaces;
+- persistence and reconnect recovery for ship/station state;
+- a tested end-to-end passenger or cargo route between New Eden and Meridian.
 
-### Stage 3 — orbital solver prototype
-Implement pure solver and automated tests for:
+The local route can use a deliberately bounded gameplay-scale orbital model. It does not require full N-body simulation or physically accurate motion of every planet in Helios.
+
+### Stage 2 — complete the remaining New Eden planetary gates
+Continue the other ROADMAP requirements (regional development, population/economy, surface logistics and runtime validation) and connect them to the now-functional orbital transport endpoint. The exact sequencing of parallel tasks remains governed by the ROADMAP; this report does not reorder it.
+
+### Stage 3 — approve the full Helios orbital data specification
+Only after the New Eden local orbital route is functional and the ROADMAP's system-expansion gate is satisfied, define and approve the hierarchy and parameters for the full body catalog. Keep Planet IV and Planet V out of the established catalog unless separately approved.
+
+### Stage 4 — full-system orbital solver prototype
+Implement a pure, deterministic solver for the approved star/planet/moon hierarchy and automated tests for:
 - epoch reproducibility;
 - parent-relative moon motion;
 - bounded numerical error;
 - deterministic results;
-- time acceleration and reverse/pause policy;
+- time acceleration and pause policy;
 - coordinate-frame transformations.
 
-### Stage 4 — scene integration
-Replace fixed celestial positions incrementally, preserve the existing visual catalog, and verify navigation targets, sky visuals, ship approach and station keeping.
-
-### Stage 5 — server authority and travel
-Connect orbital state to authoritative server simulation, then implement interplanetary travel and logistics as separate approved stages.
+### Stage 5 — full-system scene integration and server authority
+Replace fixed celestial positions incrementally, preserve the existing visual catalog, and connect ephemerides to navigation, travel and server-authoritative state. Interplanetary travel and logistics remain separate approved stages.
 
 ## 8. Acceptance criteria for a future orbital mechanics implementation
 
