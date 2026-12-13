@@ -725,3 +725,39 @@ The player does not walk through the station. The player asks EGO to request doc
 - No unsupported dimensions, class quotas or 1,000-ship capacity claim is introduced.
 
 **Status:** INTERNAL ARCHITECTURE CONCEPT 0.5 — DESIGN DEFINITION ONLY. It is not a validated engineering layout, Unity implementation or proof of ship clearance/capacity.
+
+## 22. Server docking core 0.1 — first functional slice
+
+A first server-side docking state machine has been added in `Server/MeridianDocking.cs` and persisted through `AccountStore`.
+
+### Implemented in source
+
+- A server-owned berth catalog with stable berth IDs, functional zone labels, accepted ship-class categories and operational/out-of-service state.
+- Supported broad ship categories: `SMALL`, `MEDIUM`, `LARGE`, `CAPITAL`, `CARRIER`, `DREADNOUGHT`. Heavy cargo vessels are represented by the `LARGE` category in this first logical layer; cargo handling itself remains a separate station service.
+- Idempotent docking requests. Repeating the same request ID and payload returns the existing order; reusing the ID with a different payload is rejected.
+- One active station flow per ship ID.
+- Automatic assignment to a free compatible berth. Busy, reserved and out-of-service berths are not assigned.
+- FIFO waiting with class-aware promotion: a blocked heavy-class queue does not prevent an independent small/medium berth from serving its own queue.
+- State transitions: `QUEUED → RESERVED → APPROACHING → DOCKED → DEPARTING → DEPARTED`; queued or reserved requests can be cancelled.
+- Berth release and waiting-queue promotion after departure or cancellation.
+- A station-wide logical active-ship ceiling of 1,000. It is an upper bound, not a berth count or proof of physical capacity.
+- Shared station state is serialized in the existing server store. AccountStore wrappers validate character ownership and require a trusted server-side vessel identity before creating a docking request.
+- Maintenance state can disable an unused berth; restoring it promotes eligible waiting traffic.
+
+### Deliberate integration boundary
+
+The current repository does not yet contain an authoritative owned-ship registry that maps a player's ship ID to its owner and ship class. Therefore this first slice does **not** expose a public HTTP docking endpoint and does not trust a client-supplied ship class. The internal request accepts a trusted server-side vessel identity only. The public EGO/player command path must wait until ship ownership and inventory are authoritative.
+
+The code records logical berth compatibility by class category only. It does not claim geometric fit, dimensions, swept envelopes, berth counts by class or validated 1,000-ship physical capacity. No actual berth catalog has been populated because the approved design does not yet define the number or class distribution of berths.
+
+NPC arrival and departure automation, flight-path execution, traffic-control NPC roles, station services, EGO command parsing and client presentation remain later integration stages.
+
+### Verification status
+
+- Source files and tests were added; tests cover compatibility, idempotency, queueing, class-independent queue promotion, berth maintenance/recovery, state transitions, duplicate ship protection, account/character ownership boundary and persistence across AccountStore restart.
+- Tests were **not executed** in this environment. No passing test result is claimed.
+- No GitHub Actions workflow was triggered.
+- No Unity Editor, scene, Play Mode, Windows Player or Android build was run.
+- This is a server-side logical foundation, not a complete player-facing docking feature.
+
+**Status:** SERVER DOCKING CORE 0.1 — IMPLEMENTED IN SOURCE; AUTOMATED TEST EXECUTION AND SHIP-REGISTRY/EGO INTEGRATION PENDING.
