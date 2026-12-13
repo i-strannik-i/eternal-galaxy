@@ -241,3 +241,148 @@ Capacity must be reported separately as (a) physical berth occupancy and (b) sus
 2. Create a topological plan of the torus: sectors, internal halls, corridors, access apertures, service and emergency routes.
 3. Check whether the existing visual station-building function can serve as a visual seed or whether the station silhouette must be rebuilt. Its current geometry is not evidence of internal volume or capacity.
 4. Present the plan for user approval before any Unity implementation.
+
+
+## 13. Meridian internal topology plan — concept 0.2
+
+**Status: design proposal for user review; not a dimensioned engineering drawing.** This plan resolves the relationships between station functions and movement paths while deliberately leaving dimensions, sector count and berth allocation unset.
+
+### 13.1 Top view — toroidal sector logic
+
+Schematic only; the ring is shown as a circle for readability. It does not specify orientation, angular spans or the number of physical sectors.
+
+```text
+                         EXTERNAL SPACE
+                  controlled access apertures
+                              ↓
+             ┌─────────────────────────────────┐
+          ┌──┘   A. SMALL / MEDIUM SHIP ARC    └──┐
+        ┌─┘   small bays · medium halls          └─┐
+       │   independent approach / holding lanes    │
+       │                                             │
+       │  B. LARGE-SHIP ARC          C. HEAVY ARC    │
+       │  frigates / cruisers        КБТ / carriers  │
+       │  heavy cargo                dreadnoughts    │
+       │  large internal halls       large enclosed │
+       │  isolated movement          halls + routes │
+       │                                             │
+       │        ┌─────────────────────────┐          │
+       │        │ CENTRAL COMMAND CORE   │          │
+       │        │ traffic / NPC control  │          │
+       │        │ EGO service interface  │          │
+       │        └─────────────────────────┘          │
+       │                                             │
+       │  D. CARGO + INDUSTRIAL ARC                  │
+       │  terminals · staging · storage · freight   │
+        └─┐  connected to large/heavy service halls ┌─┘
+          └────────────────────────────────────────┘
+
+        Technical service and utility trunks are distributed
+        along the ring and branch into each docking sector.
+        Emergency/isolation routes are independent of routine traffic.
+```
+
+**Important interpretation:** A–D are functional neighborhoods, not four approved equal-sized quadrants. Their final positions and boundaries must follow structural analysis and traffic demand. Cargo/industrial functions may share boundaries with large/heavy docking sectors, but freight movement must use its own controlled corridors. Small/medium traffic must not pass through heavy-ship halls.
+
+### 13.2 Radial section — how a ship gets inside
+
+```text
+             OUTSIDE / OPEN SPACE
+                     │
+          controlled outer access aperture
+                     │
+          ┌──────────▼───────────┐
+          │ isolation / safety   │  boundary technology TBD
+          ├──────────────────────┤
+          │ internal entry lane  │
+          │ and clearance volume │
+          ├──────────────────────┤
+          │ holding / maneuver   │
+          │ volume               │
+          ├─────────────┬────────┤
+          │ enclosed    │ berth  │
+          │ docking hall│ group  │
+          ├─────────────┴────────┤
+          │ service access       │
+          │ repair / refuel      │
+          ├──────────────────────┤
+          │ utility / freight    │  separated routes
+          │ trunks as required   │
+          └──────────────────────┘
+             INNER TORUS STRUCTURE
+                     │
+              CENTRAL VOID
+```
+
+This is a functional sequence, not a claim that every class uses identical stacked layers. Heavy-vessel halls may require a larger continuous cross-section and dedicated adjacent service volumes. Small-ship bays may be grouped more densely. No deck count or radial depth is assigned.
+
+### 13.3 Internal circulation model
+
+The station has four distinct movement networks:
+
+1. **Ship approach network:** from external space to a controlled class-compatible access aperture, then into a class-specific internal route.
+2. **Docking network:** holding volume → maneuvering corridor → assigned berth. A ship does not traverse another class's occupied hall as a shortcut.
+3. **Freight network:** cargo berth interfaces ↔ cargo handling ↔ staging/storage ↔ industrial/service interfaces. It is physically or operationally segregated from ship maneuvering corridors.
+4. **Service/emergency network:** maintenance access, rescue/tow response, utilities and emergency egress. It must remain available when an individual hangar sector is isolated.
+
+The traffic controller reserves both the destination berth and the route segment sequence before granting entry. A reservation is released only after confirmed departure or an authoritative recovery action. A closed or isolated sector is excluded from new routing.
+
+### 13.4 Class-envelope matrix — no numerical values assigned
+
+| Ship class | Envelope profile required | Internal facility topology | Special checks |
+|---|---|---|---|
+| Small — fighters, scouts, interceptors | max L/W/H; swept turning volume; entry and service clearance | grouped enclosed bays; short independent lanes | launch/recovery flow; rapid turnaround; prevent bay-to-bay conflicts |
+| Medium | max L/W/H; swept turning volume; berth and service envelope | dedicated medium halls and holding pockets | simultaneous arrivals; service access without blocking adjacent berths |
+| Large — frigates, cruisers, heavy cargo | max L/W/H; mass/handling profile; turning and stopping envelope | large enclosed halls with dedicated corridors | long swept path; cargo handling; tug/assist access if later required |
+| КБТ | class-specific max envelope; mass/handling and propulsion constraints | dedicated capital-vessel hall(s) fully inside the torus | structural loads; very large entry aperture; emergency extraction |
+| Carrier | carrier envelope plus embarked craft / launch-recovery interface | dedicated enclosed carrier hall and protected internal support zone | aircraft/craft handling separated from main ship route; servicing and replenishment |
+| Dreadnought | dreadnought-specific envelope and handling profile | dedicated largest-scale enclosed hall and isolated route | structural reinforcement; turning feasibility; damaged-ship containment |
+
+Each class profile must ultimately include:
+- overall maximum length, width and height, including protrusions;
+- bounding envelope and swept volume during entry, turning, braking and berth alignment;
+- mass and center-of-mass range where relevant to handling;
+- minimum safe clearances and movement tolerances;
+- entry aperture and internal corridor envelope;
+- berth envelope and restraint/anchoring interface;
+- service-access envelope for repair, refuelling and inspection;
+- cargo or embarked-craft interface where applicable;
+- disabled-vessel recovery envelope.
+
+КБТ, carrier and dreadnought remain distinct profiles. They must not be collapsed into one generic “large ship” envelope.
+
+### 13.5 Operational sequence through EGO and NPC services
+
+1. Player tells EGO the intended action (for example, request docking at Meridian).
+2. EGO queries the authoritative station service for access, ship-class compatibility, service availability and current restrictions.
+3. NPC traffic control offers a compatible internal route and berth, or returns queue/hold status.
+4. Server reserves berth and route resources atomically; duplicate reservations are rejected.
+5. The ship follows the assigned approach and enters through the cleared access aperture.
+6. NPC docking operators / automated station systems guide the ship through the internal corridor and berth alignment.
+7. Server confirms docking and persists berth occupancy. Cargo, repair, refuelling and trade become available only when their preconditions are met.
+8. For departure, NPC traffic control reserves a clear route outward, service operations are safely closed, and the berth is released only after confirmed exit.
+
+The player stays aboard. EGO remains the command and status interface; station NPCs and authoritative services execute and validate operations.
+
+### 13.6 Structural and safety rules
+
+- Every docking hall is a contained, independently isolatable operational volume.
+- Access apertures are normally controlled; opening/closure and pressure or field containment technology remain engineering choices, not assumptions in this concept.
+- Heavy-vessel structural loads and support requirements are handled in reinforced station sectors.
+- No ship route may require passage through an occupied berth or through a closed/isolated sector.
+- A disabled ship must be recoverable or isolatable without making the whole station unavailable.
+- Freight handling must not obstruct emergency routes or ship maneuvering volumes.
+- Central command coordinates the station but is not a physical bottleneck through which all ships or cargo must pass.
+
+### 13.7 Decisions intentionally left open
+
+No numeric dimensions, ring radii, structural thickness, deck count, access-aperture count, berth count, class quotas, staffing numbers or energy budgets are assigned. No specific propulsion, force-field or pressure-door technology is assumed. The existing Unity station mesh remains a visual reference only until its hierarchy and silhouette are audited against this topology.
+
+### 13.8 Acceptance questions for the next review
+
+The next review should validate the topology itself:
+- Are the four functional neighborhoods (small/medium, large, heavy, cargo/industrial) acceptable as a starting arrangement?
+- Should large and heavy docking occupy adjacent but independently isolated arcs, as shown, or be separated by a buffer/service sector?
+- Should the central command core connect to the torus through multiple independent service links, rather than one shared choke point?
+
+After topology approval, the next design artifact should be a class-envelope data schema and a station-sector interface specification. Unity implementation remains on hold until the user approves the physical topology.
