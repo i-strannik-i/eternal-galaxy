@@ -183,7 +183,7 @@ internal static class MeridianLogistics
     {
         bool changed = false;
         foreach (MeridianCargoShipment shipment in station.Shipments
-            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT")
+            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT" or "ARRIVED_AWAITING_STATION_CAPACITY" or "ARRIVED_AWAITING_PLANET_CAPACITY")
             .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id))
         {
             string[] route = shipment.Direction == "PLANET_TO_STATION" ? OutboundRoute : InboundRoute;
