@@ -614,3 +614,12 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 ## Meridian consolidated status — 2026-12-13
 
 Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md) as the current scope reference. Latest decision: berths are virtual slots; do not model or validate physical berth geometry. All ship classes are housed inside the stationary toroidal station; no external docking platforms. Server-side docking, NPC lifecycle, inspection and ORE cargo workflows exist in source on the dedicated feature branch, but build/tests/runtime remain unverified. Unity visual validation is deliberately deferred to the final stage. The separate visual blockout is a source-level prototype only and is not merged into the server branch.
+
+
+## Meridian EGO station overview API 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+- Added authenticated read-only `GET /characters/{id}/meridian/overview`.
+- Returns only the authenticated character's ships, active docking orders, per-ship inspection work orders and cargo shipment/work-order snapshot.
+- The combined response is assembled from one AccountStore read under one lock; no mixed-tick partial dashboard is returned.
+- Unknown/non-owned character context returns not found. The endpoint does not expose NPC fleet records or other characters' shipments/services.
+- Added a server test for atomic response content and character scoping.
+- .NET build/tests and HTTP runtime smoke tests have not been run. No CI or Unity work was started.
