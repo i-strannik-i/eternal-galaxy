@@ -164,8 +164,12 @@ public sealed class MeridianDockingTests
 
             Guid requestId = Guid.NewGuid();
             Guid shipId = Guid.NewGuid();
-            var vessel = new MeridianVesselIdentity(shipId, character.Id, "FIGHTER");
-            var reserved = store.RequestMeridianDocking(account, character.Id, vessel, requestId, Now);
+            var registered = store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, shipId, "FIGHTER", "HELIOS_SPACE", "SPACE", Now);
+            Assert.Null(registered.Error);
+            Assert.Equal("FIGHTER", registered.Ship!.ClassId);
+
+            var reserved = store.RequestMeridianDocking(account, character.Id, shipId, requestId, Now);
             Assert.Null(reserved.Error);
             Assert.Equal("RESERVED", reserved.Order!.Status);
 
@@ -174,8 +178,11 @@ public sealed class MeridianDockingTests
             Assert.Equal(1, snapshot.ActiveShips);
             Assert.Equal("RESERVED", snapshot.Berths.Single().Status);
             Assert.Equal(reserved.Order.Id, snapshot.Berths.Single().DockingOrderId);
+            var savedShip = restarted.GetMeridianShip(account, character.Id, shipId);
+            Assert.Equal("RESERVED", savedShip!.StationPresence);
+            Assert.Equal(reserved.Order.Id, savedShip.ActiveDockingOrderId);
 
-            var retry = restarted.RequestMeridianDocking(account, character.Id, vessel, requestId, Now.AddMinutes(2));
+            var retry = restarted.RequestMeridianDocking(account, character.Id, shipId, requestId, Now.AddMinutes(2));
             Assert.Null(retry.Error);
             Assert.Equal(reserved.Order.Id, retry.Order!.Id);
             Assert.Equal(1, restarted.MeridianDockingState().ActiveShips);
@@ -241,11 +248,16 @@ public sealed class MeridianDockingTests
         {
             var store = new AccountStore(path, null);
             Guid account = Guid.NewGuid();
+            Guid otherAccount = Guid.NewGuid();
             var character = store.Create(account, new CharacterDraft("PilotOne", false, 0, 0, 0)).Result!;
+            var otherCharacter = store.Create(otherAccount, new CharacterDraft("PilotTwo", false, 0, 0, 0)).Result!;
             store.ConfigureMeridianBerth("SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now);
-            var vessel = new MeridianVesselIdentity(Guid.NewGuid(), Guid.NewGuid(), "FIGHTER");
+            Guid shipId = Guid.NewGuid();
+            var registered = store.RegisterMeridianShipFromTrustedSystem(
+                otherAccount, otherCharacter.Id, shipId, "FIGHTER", "HELIOS_SPACE", "SPACE", Now);
+            Assert.Null(registered.Error);
 
-            var result = store.RequestMeridianDocking(account, character.Id, vessel, Guid.NewGuid(), Now);
+            var result = store.RequestMeridianDocking(account, character.Id, shipId, Guid.NewGuid(), Now);
 
             Assert.Equal("ship-not-owned", result.Error);
             Assert.Equal(0, store.MeridianDockingState().ActiveShips);
