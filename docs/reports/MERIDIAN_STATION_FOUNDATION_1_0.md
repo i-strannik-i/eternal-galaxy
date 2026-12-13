@@ -1023,3 +1023,14 @@ The AccountStore verifies character/account ownership, player ownership of the v
 ## 32. EGO departure safety gate 0.3.1
 
 The AccountStore now checks for a service work order associated with the active docking order before accepting a player undocking request. If an inspection was requested, departure is rejected with `station-service-incomplete` until the work order reaches `READY_FOR_DEPARTURE`, or `station-service-blocked` if it failed. A ship with no requested inspection retains the existing direct undocking path. The check is ownership-scoped and bound to the exact active docking order; it does not release a berth on failure. The player EGO inspection test now asserts that departure is rejected before clearance and accepted after clearance. Test/build execution remains pending.
+
+
+## 33. Persistent Meridian cargo dispatcher work orders 0.4
+
+**Status:** SERVER SOURCE IMPLEMENTED / BUILD AND RUNTIME VALIDATION PENDING.
+
+Extended the existing MeridianLogisticsState with persistent cargo work orders. Planet → Meridian shipments now require a station UNLOAD operation before station warehouse stock is credited. Meridian → planet shipments require a station LOAD operation before the route starts. Work orders are assigned to NPC-MERIDIAN-CARGO-01, bound to shipment and character, and exposed only in that character's logistics snapshot. State progression is QUEUED → IN_PROGRESS → COMPLETED; a capacity failure does not create inventory and returns the shipment to a capacity-wait state for a later retry.
+
+The existing ORE source and destination ledgers remain authoritative: planetary workshop stock is reserved on outbound request; Meridian stock is reserved on inbound request; delivery is credited only after the station cargo operation and destination capacity check. No resources are created by the new work orders. No ship capacity, container size, carrier class, route time, fuel rate or physical terminal coordinate was invented.
+
+Updated tests cover outbound unload, inbound load, dispatcher assignment, work-order progression and warehouse-capacity waiting. Tests/build were not run. These are server-side logical operations; no physical cargo actors, NPC flight or Unity animation are implemented. Unity remains the final stage.
