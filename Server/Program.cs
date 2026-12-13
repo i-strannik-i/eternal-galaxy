@@ -355,7 +355,8 @@ static string? Bearer(HttpContext context)
     return value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? value[7..] : null;
 }
 
-internal sealed record FinishLogin(string? State, string? PollSecret);\ninternal sealed record MeridianDockingRequest(Guid RequestId);
+internal sealed record FinishLogin(string? State, string? PollSecret);
+internal sealed record MeridianDockingRequest(Guid RequestId);
 
 public partial class Program { }
 
