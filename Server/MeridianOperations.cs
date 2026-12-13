@@ -206,7 +206,7 @@ internal static class MeridianLogistics
             if (shipment.Direction == "PLANET_TO_STATION")
             {
                 int? capacity = station.StationOreWarehouseCapacity;
-                if (capacity is null || station.StationOreWarehouse + shipment.Quantity > capacity.Value)
+                if (capacity is null || shipment.Quantity > capacity.Value - station.StationOreWarehouse)
                 {
                     if (shipment.Status != "ARRIVED_AWAITING_STATION_CAPACITY")
                     {
@@ -220,7 +220,7 @@ internal static class MeridianLogistics
             }
             else
             {
-                if (planet.WorkshopWarehouseOre + shipment.Quantity > planet.WorkshopWarehouseCapacityValue)
+                if (shipment.Quantity > planet.WorkshopWarehouseCapacityValue - planet.WorkshopWarehouseOre)
                 {
                     if (shipment.Status != "ARRIVED_AWAITING_PLANET_CAPACITY")
                     {
