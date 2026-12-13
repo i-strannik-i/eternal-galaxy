@@ -536,3 +536,24 @@ The existing Unity station mesh has not been audited against this arrangement. N
 
 **Status:** CANDIDATE 0.3 — ready for user review; not yet approved.
 
+## 18. User approval — internal room arrangement 0.3
+
+The user approved the simple internal room arrangement candidate 0.3.
+
+Approved as the station's functional arrangement:
+- grouped internal hangars for small and medium ships;
+- a separate large-ship docking hall;
+- a neighboring but independently isolated heavy-ship hall for КБТ, carriers and dreadnoughts;
+- a grouped cargo and industrial area;
+- technical service access;
+- a central command core coordinating all areas;
+- independent emergency access/routes.
+
+All ship berths and hangars remain inside the toroidal station shell. Ship, freight, service and emergency movement remain separated. Player interaction continues through EGO; the player does not leave their ship to walk around the station.
+
+This approval confirms the functional arrangement only. It does not approve numerical dimensions, deck count, exact angular placement, entrance count, berth count, class quotas, or a verified 1,000-ship capacity. Those remain open until ship-class envelopes and engineering checks are available.
+
+The existing Unity station mesh remains unaudited against this arrangement. No Unity implementation is implied by this design approval.
+
+**Status:** APPROVED AS FUNCTIONAL ARRANGEMENT 0.3.
+
