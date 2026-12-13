@@ -85,6 +85,13 @@ public sealed class MeridianOperationsTests
         Assert.Equal("QUEUED", arrived.CargoWorkOrders.Single().Status);
         Assert.Equal(MeridianNpcOperations.CargoDispatcherId,
             arrived.CargoWorkOrders.Single().DispatcherNpcId);
+
+        // AccountStore uses System.Text.Json for persistence; round-trip the station ledger
+        // here to verify the pending NPC cargo work order is recoverable after restart.
+        string persisted = System.Text.Json.JsonSerializer.Serialize(station);
+        station = System.Text.Json.JsonSerializer.Deserialize<MeridianLogisticsState>(persisted)!;
+        Assert.Equal("QUEUED", MeridianLogistics.Snapshot(station).CargoWorkOrders.Single().Status);
+
         MeridianLogistics.Advance(station, planet, Now.AddSeconds(75));
         Assert.Equal("IN_PROGRESS", MeridianLogistics.Snapshot(station).CargoWorkOrders.Single().Status);
         MeridianLogistics.Advance(station, planet, Now.AddSeconds(90));
