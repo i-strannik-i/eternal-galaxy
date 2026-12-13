@@ -371,6 +371,7 @@ internal sealed class MeridianShipRecord
     public Guid OwnerCharacterId { get; set; }
     public string MissionId { get; set; } = "";
     public string MissionState { get; set; } = "";
+    public string? LastMissionError { get; set; }
     public string ClassId { get; set; } = "";
     public string LocationId { get; set; } = "";
     public string LocationKind { get; set; } = "SPACE";
