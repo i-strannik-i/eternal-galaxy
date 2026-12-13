@@ -946,3 +946,25 @@ Added `Server.Tests/MeridianOperationsTests.cs` for:
 The C# tests, build, HTTP smoke tests and server runtime were not executed. No GitHub Actions workflow was triggered. No Unity Editor/scene/Play Mode/Player or Android build was run.
 
 **Status:** SERVER LOGICAL NPC DISPATCH + EGO UNDOCKING + PERSISTENT PLANET/ORBIT/MERIDIAN ORE ROUTE IMPLEMENTED IN SOURCE; PHYSICAL AUTOPILOT, NPC FLEET, STATION CAPACITY CONFIGURATION AND RUNTIME VALIDATION PENDING.
+
+
+## 28. Meridian NPC fleet and physical orbital route foundation 0.1
+
+**Status:** DESIGN FOUNDATION / IMPLEMENTATION PENDING. This section does not claim that NPC ships or physical Unity movement have been implemented.
+
+Created `docs/02_GAMEPLAY/MERIDIAN_NPC_FLEET_AND_ORBITAL_ROUTE_0_1.md` after reconciling the current server state, the approved planetary logistics direction and the existing `PlanetStart.Orbit.cs` references.
+
+The specification establishes:
+- NPC vessels must have an explicit NPC ownership identity; they must not be represented by fabricated player accounts or character IDs.
+- NPC and player vessels must share the same authoritative berth inventory, compatibility rules, queue and station-wide logical ceiling.
+- NPC vessel registration/state changes remain trusted server operations; player EGO endpoints must remain owner-scoped.
+- The NPC lifecycle is scheduler → route validation → berth request → dispatcher assignment/queue → physical approach → server docking confirmation → service/cargo work → cleared departure → server release.
+- The first physical orbital route must use the existing local scene references in `Assets/Scripts/PlanetStart.Orbit.cs`: New Eden approach `(70, 5, 392)`, Meridian station reference `(0, 9, 305)`, current docking approach reference `(0, 9, 281)`, freight buoy M-02 `(55, 11, 236)`, and existing orbit gates. These are local Unity coordinates, not physical orbital elements or real-world distances.
+- The current `DockPoint` is only an approach reference until an actual station aperture and internal berth are identified and validated.
+- The existing planet-to-Meridian ORE shipment ledger remains authoritative. Regional air hub, main spaceport and orbital cargo terminal remain logical nodes until physical positions are approved and built.
+
+No fleet population, ship-class allocation, service duration, route duration, fuel use, cargo capacity or warehouse capacity was invented. The existing orbital freight NPC role is not treated as proof that a vessel is already provisioned.
+
+**Not implemented in this slice:** NPC ship registry ownership discriminator, NPC ship provisioning, autonomous NPC docking/departure, Unity autopilot, physical station entry/berth geometry, collision/swept-volume validation, or physical planetary terminal placement. No C# tests, build, Unity Editor, scene, Play Mode, Windows Player, Android build or CI run was performed.
+
+**Next implementation slice:** add explicit NPC ownership and trusted vessel provisioning to the authoritative registry, then schedule NPC arrivals/service/departures through the shared docking core. After that, connect server-approved orders to Unity movement using the existing orbital references and a validated station entry path.
