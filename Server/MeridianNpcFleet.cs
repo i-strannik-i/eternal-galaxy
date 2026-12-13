@@ -115,5 +115,6 @@ internal static class MeridianNpcFleet
     private static MeridianDockingOrderRecord? FindOrder(MeridianStationState station, MeridianShipRecord ship) =>
         ship.ActiveDockingOrderId is { } id
             ? station.Orders.FirstOrDefault(x => x.Id == id)
-            : null;
+            : station.Orders.Where(x => x.ShipId == ship.Id)
+                .OrderByDescending(x => x.CreatedAt).FirstOrDefault();
 }
