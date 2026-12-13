@@ -54,7 +54,7 @@ The layout must account for these functional zones:
 1. **Central command core** — station command, traffic control and shared service systems.
 2. **Stationary toroidal structural body** — the primary fixed megastructure; no rotating ring.
 3. **Internal docking complex** — small and medium ships, with controlled arrival/departure flow.
-4. **External docking complexes** — large vessels and heavy cargo ships.
+4. **Internal large-vessel docking halls** — large vessels and heavy cargo ships, fully enclosed within the station's structural envelope.
 5. **Dedicated heavy berths** — КБТ, carriers and dreadnoughts, physically separated from small-ship traffic.
 6. **Cargo terminals and storage** — receiving, sorting, temporary holding, loading and unloading.
 7. **Technical service complex** — inspection, repair, refuelling and maintenance.
@@ -180,3 +180,64 @@ Consequences for Stage 5.1:
 - Capacity remains a target ceiling of up to 1,000 ships in aggregate; a credible numeric capacity proof must wait until the class envelopes and internal geometry are defined.
 
 This is a documentation clarification only. No ship model, station mesh or runtime code was created or modified.
+
+
+## 12. Internal station structure — approved design direction, parametric concept 0.1
+
+The user approved proceeding with the internal station structure before ship models exist. The design must therefore be based on class-level parametric envelopes, not mesh measurements.
+
+### 12.1 Structural principle
+
+The station remains one stationary toroidal megastructure. All ships dock **inside its enclosed structure**. No external docking platforms, exposed heavy berths or detached dock modules are part of the target design.
+
+The torus is treated as a multi-level enclosed structure divided into independently controlled sectors. Docking halls are built into the toroidal body; the central void is not itself counted as a berth area. The central command core remains a separate coordination element connected to the torus through protected structural/service links.
+
+### 12.2 Functional zoning concept
+
+The following is a parametric layout direction, not a dimensioned or finally approved engineering drawing:
+
+- **Small-ship hangar sectors:** enclosed bays for fighters, scouts, interceptors and other small vessels. Multiple bays can be grouped around internal service corridors.
+- **Medium-ship docking sectors:** enclosed halls with their own approach/holding volumes, berth assignment and service access.
+- **Large-ship halls:** larger enclosed chambers for frigates, cruisers and heavy cargo ships. Their movement paths must not cross small-ship hangar traffic.
+- **Capital/heavy-ship halls:** dedicated, fully enclosed internal volumes for КБТ, carriers and dreadnoughts. These are integrated into reinforced/thickened station sectors rather than attached as external platforms.
+- **Internal approach and transfer corridors:** controlled passages from external space through station access apertures into the relevant hangar/docking sector. Access apertures and corridors must be sized from the eventual maximum vessel envelope; no numerical dimensions are assigned yet.
+- **Cargo and industrial zone:** internal cargo terminals, staging/storage and handling systems connected to relevant docking sectors through freight corridors.
+- **Technical service zone:** repair, refuelling, inspection and maintenance access adjacent to the berth groups they serve.
+- **Command, traffic and NPC operations:** dispatch and traffic control in the command core, with local operational services in the corresponding docking/cargo/technical sectors.
+- **Utilities and emergency infrastructure:** distributed power, life-support/service trunks, isolation boundaries, fire/pressure containment abstraction and emergency access routes.
+
+### 12.3 Traffic and containment principles
+
+1. A vessel receives a compatible berth reservation before entering its final station approach.
+2. External-space approach is separated from internal movement. A ship crosses a controlled access aperture only after clearance and route assignment.
+3. Each class group has an internal holding and maneuvering area appropriate to its envelope.
+4. Heavy-vessel routes are isolated from small/medium traffic and do not pass through occupied berth volumes.
+5. Hangar access boundaries can close independently to isolate a damaged, depressurized or restricted sector.
+6. Cargo transfer routes do not cross passenger/small-ship movement corridors.
+7. Disabled-vessel handling and emergency egress remain possible without closing the entire station.
+8. The player remains aboard the ship; ship changes and station services continue to be requested through EGO.
+
+### 12.4 Parametric design inputs
+
+For each class, the future ship specification must supply: maximum length, width and height; mass/handling category where relevant; maneuvering envelope; minimum clearance; entry-aperture envelope; berth envelope; service-access envelope; and cargo-handling interface where applicable.
+
+These values remain unset. No arbitrary dimensions, berth counts, class quotas, deck counts or station radii are introduced by this concept.
+
+### 12.5 Capacity and scale gate
+
+The approved ceiling remains up to 1,000 simultaneously docked ships across the whole station. This concept does not yet prove that capacity. A valid capacity calculation requires:
+- approved class envelopes;
+- internal hall and corridor geometry;
+- structural volume and access-aperture constraints;
+- berth and service clearances;
+- maneuvering/holding volumes;
+- traffic throughput and emergency isolation constraints.
+
+Capacity must be reported separately as (a) physical berth occupancy and (b) sustainable arrival/departure and service throughput. The station must not be designed around a permanently full 1,000-ship population.
+
+### 12.6 Next design work
+
+1. Define the class-envelope schema and placeholder parameters without numerical assumptions.
+2. Create a topological plan of the torus: sectors, internal halls, corridors, access apertures, service and emergency routes.
+3. Check whether the existing visual station-building function can serve as a visual seed or whether the station silhouette must be rebuilt. Its current geometry is not evidence of internal volume or capacity.
+4. Present the plan for user approval before any Unity implementation.
