@@ -33,7 +33,7 @@ Connected player ship acquisition and server-side logical navigation to the auth
 
 ## Tests
 
-Added `Server.Tests/MeridianAcquisitionNavigationTests.cs` covering purchase persistence/idempotency, stock/funds constraints, ownership, route execution, restart persistence and invalid navigation configuration.
+Added `Server.Tests/MeridianAcquisitionNavigationTests.cs` covering purchase persistence/idempotency, stock/funds constraints, ownership, route execution, restart persistence and invalid navigation configuration. Extended the EGO overview integration test to verify navigation state is included without exposing another character's ships.
 
 Tests have not been run. .NET restore/build, HTTP/runtime smoke tests and GitHub Actions were not run. Unity was not touched.
 
