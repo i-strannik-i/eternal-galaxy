@@ -41,9 +41,9 @@ Aegis remained at 250.039–267.976 AU from the system barycentre and completed 
 
 - Added `Server/Data/helios_triad_v4_1.json` as the canonical versioned data source.
 - Added `Server/HeliosSystemEphemeris.cs`: data-driven barycentric ephemeris; one relative orbit for A/B and one for AB–C; planets and Selena-II; comet and notable-belt tracers; massless Meridian geosynchronous position. J0.0 is mapped to 2026-12-14T00:00:00Z, the system clock runs 1:1 with UTC, the existing 15-second `NewEdenWorldTicker` refreshes the snapshot, and authenticated `GET /system/helios` exposes it read-only to EGO/client.
-- Added `HeliosSystemEphemerisTests.cs` for entity counts, Selena period, shared barycentric periods, Meridian zero-mass orbit, finite positions at 3,000 years and Aegis Hill radius.
+- Added `HeliosSystemEphemerisTests.cs` for entity counts, mass-weighted barycentric offsets for both stellar pairs, common pair periods, Selena period, Meridian zero-mass/geosynchronous orbit, UTC epoch refresh, finite positions at 3,000 years and Aegis Hill radius.
 - Updated Meridian class-zone mapping and validation to include CARGO_INDUSTRIAL.
-- Updated docking service to allocate a temporary virtual berth when no compatible configured berth is free. Dynamic berths are removed on cancellation/departure. Existing named berths remain supported. The 1,000 active-ship ceiling is unchanged.
+- Updated docking service to allocate a temporary virtual berth when no compatible configured berth is free. Dynamic berths are removed on cancellation/departure and persist across AccountStore restart. Existing named berths remain supported. Tests were added for all 18 classes, dynamic allocation/release/restart, and the 1,000 active-ship ceiling.
 
 The runtime ephemeris is a deterministic hierarchical Kepler model using correct barycentric relative orbits. The independent N-body calculation is the stability validator; it is not integrated per frame. The station is a kinematic zero-mass child of Elysium and never enters the massive-body set.
 
