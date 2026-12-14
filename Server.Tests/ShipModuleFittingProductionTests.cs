@@ -124,12 +124,12 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             "CHARACTER", character.ToString("N"), Input));
 
         var moduleBp = ShipModuleCatalog.FindBlueprint("BP_MODULE_WEAPON_S", "0.1")!;
-        var moduleInstance = Open().GrantBlueprintFromTrustedSystem(account, character,
+        var moduleInstance = Open(options).GrantBlueprintFromTrustedSystem(account, character,
             new(Guid.NewGuid(), moduleBp.BlueprintId, moduleBp.Version, null,
                 new("CONTRACT", "weapon-module", Guid.NewGuid().ToString("N"))), Now.AddSeconds(13)).Blueprint!;
         foreach (var input in moduleBp.Inputs.Where(x => x.ItemId != "COMP_WEAPON_ASSEMBLY"))
             Credit(input.ItemId, input.Category, input.Unit, input.Quantity);
-        var moduleOrder = Open().RequestModuleProduction(account, character,
+        var moduleOrder = Open(options).RequestModuleProduction(account, character,
             new(Guid.NewGuid(), moduleInstance.BlueprintInstanceId, "MERIDIAN"), Now.AddSeconds(13)).ModuleOrder!;
         store = Open(options);
         store.AdvanceModuleProduction(Now.AddSeconds(14));
