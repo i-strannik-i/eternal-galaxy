@@ -57,7 +57,7 @@
 - Added runtime catalogs for 34 module/apparatus items, 19 component blueprints and 34 module blueprints (53 total). The 16 pre-existing component recipes are referenced from the existing ship BOM catalog; three new typed component recipes were added.
 - Added component/module manufacturing orders, shared blueprint-market acceptance, Ledger reservation/consumption and output credit.
 - Added fitting profiles for all 18 canonical classes, install/remove operations and hangar load/unload with HCU checks.
-- Added tests in `Server.Tests/ShipModuleFittingProductionTests.cs` for catalog coverage, module production, pre-start cancellation, blueprint market transfer, fitting conservation and hangar capacity.
+- Added tests in `Server.Tests/ShipModuleFittingProductionTests.cs` for catalog coverage, module production, pre-start cancellation, blueprint market transfer, fitting conservation and hangar capacity. Report: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
 - Source is not compiled/tested in this branch yet. No PASS is claimed. Baseline Issue #50 tests do not validate this branch's new code.
 - Production migration remains DISABLED. No GitHub Actions, Unity, PR, merge, main or integration changes.
 
