@@ -152,19 +152,48 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "character-not-found");
 
             EdenCitizen citizen = data.EdenCitizens.TryGetValue(character, out var saved) ? saved : new();
+            bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
+            ResourceLedgerLegacyAdapter.EconomyProjection? projection = ledgerMode
+                ? ResourceLedgerLegacyAdapter.ProjectEconomy(data, character, citizen) : null;
+
             bool advanced = NewEdenEconomy.Advance(data.EdenDistrict, citizen, now);
             if (order is null)
             {
+                EdenSnapshot snapshot = NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now);
+                if (ledgerMode)
+                {
+                    string? adapterError = ResourceLedgerLegacyAdapter.CommitEconomy(
+                        data, character, projection!, citizen, now);
+                    if (adapterError is not null)
+                        return (snapshot, "resource-ledger-adapter-failed:" + adapterError);
+                }
                 if (advanced) Write(data);
-                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), null);
+                return (snapshot, null);
             }
             if (order.Revision != citizen.Revision)
             {
+                EdenSnapshot snapshot = NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now);
+                if (ledgerMode)
+                {
+                    string? adapterError = ResourceLedgerLegacyAdapter.CommitEconomy(
+                        data, character, projection!, citizen, now);
+                    if (adapterError is not null)
+                        return (snapshot, "resource-ledger-adapter-failed:" + adapterError);
+                }
                 if (advanced) Write(data);
-                return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), "state-changed");
+                return (snapshot, "state-changed");
             }
 
             string? error = NewEdenEconomy.Apply(data.EdenDistrict, citizen, order);
+            EdenSnapshot resultSnapshot = NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now);
+            if (ledgerMode)
+            {
+                string? adapterError = ResourceLedgerLegacyAdapter.CommitEconomy(
+                    data, character, projection!, citizen, now);
+                if (adapterError is not null)
+                    return (resultSnapshot, "resource-ledger-adapter-failed:" + adapterError);
+            }
+
             if (error is null)
             {
                 citizen.Revision++;
@@ -173,7 +202,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             }
             else if (advanced)
                 Write(data);
-            return (NewEdenEconomy.Snapshot(data.EdenDistrict, citizen, now), error);
+            return (resultSnapshot, error);
         }
     }
 
@@ -184,6 +213,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
                 return (null, "character-not-found");
+            if (data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion)
+                ResourceLedgerLegacyAdapter.ProjectLogistics(data);
             return (NewEdenLogistics.Snapshot(data.EdenDistrict, data.EdenLogistics, now), null);
         }
     }
