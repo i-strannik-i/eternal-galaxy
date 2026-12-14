@@ -60,7 +60,7 @@ internal static class MeridianBootstrap
                 return "duplicate-berth-id";
 
             string zone = berth.Zone.Trim().ToUpperInvariant();
-            if (zone is not ("SMALL_MEDIUM" or "LARGE" or "HEAVY" or "CARGO_INDUSTRIAL"))
+            if (zone is not ("SMALL_MEDIUM" or "LARGE" or "HEAVY"))
                 return "invalid-berth-zone";
 
             if (berth.AcceptedShipClasses is null || berth.AcceptedShipClasses.Count == 0)
@@ -82,24 +82,19 @@ internal static class MeridianBootstrap
         return null;
     }
 
-    internal static string Fingerprint(MeridianBootstrapOptions options)
+    internal static string BerthFingerprint(IEnumerable<MeridianBerthBootstrapOptions> berths)
     {
-        var canonical = new
-        {
-            SchemaVersion = CurrentSchemaVersion,
-            Berths = options.Berths
-                .Select(x => new
-                {
-                    Id = x.Id.Trim(),
-                    Zone = x.Zone.Trim().ToUpperInvariant(),
-                    AcceptedShipClasses = x.AcceptedShipClasses
-                        .Select(c => c.Trim().ToUpperInvariant())
-                        .OrderBy(c => c, StringComparer.Ordinal).ToArray(),
-                    x.Operational
-                })
-                .OrderBy(x => x.Id, StringComparer.Ordinal).ToArray(),
-            OreCapacity = options.Warehouse.OreCapacity
-        };
+        var canonical = berths
+            .Select(x => new
+            {
+                Id = x.Id.Trim(),
+                Zone = x.Zone.Trim().ToUpperInvariant(),
+                AcceptedShipClasses = x.AcceptedShipClasses
+                    .Select(c => c.Trim().ToUpperInvariant())
+                    .OrderBy(c => c, StringComparer.Ordinal).ToArray(),
+                x.Operational
+            })
+            .OrderBy(x => x.Id, StringComparer.Ordinal).ToArray();
         return Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonical))));
     }
@@ -108,7 +103,7 @@ internal static class MeridianBootstrap
 internal sealed class MeridianBootstrapState
 {
     public int SchemaVersion { get; set; }
-    public string? ManifestFingerprint { get; set; }
+    public string? BerthManifestFingerprint { get; set; }
     public int? ConfiguredOreWarehouseCapacity { get; set; }
     public DateTimeOffset? LastAppliedAt { get; set; }
 }
