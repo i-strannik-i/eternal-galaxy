@@ -195,3 +195,10 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 Производство остаётся следующим серверным этапом. Оно не считается доступным, пока не реализованы общий Resource Ledger, безопасная миграция старых запасов, экземпляры чертежей и авторитетный жизненный цикл заказа верфи. Запрещено создавать корабль или списывать материалы через отдельный временный склад только для «Керна». См. [спецификацию](../02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) и [отчёт](../reports/INDUSTRIAL_KERN_1_0_REPORT.md).
 
+
+
+## Resource Ledger logistics — Meridian outbound/inbound · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+На ветке `feature/resource-ledger-meridian-logistics-write-path-0-1` существующий Meridian cargo workflow подключён к общему Resource Ledger. Сохранены утверждённые маршруты workshop → regional air logistics → main spaceport → orbital cargo terminal → Meridian и обратный маршрут, а также существующие NPC LOAD/UNLOAD work orders. Резервирование атомарно перемещает ресурс со склада-источника в баланс shipment; route legs перемещают тот же баланс между существующими узлами; завершённая приёмка переводит ресурс на склад назначения. При нехватке складской вместимости груз остаётся на терминальном балансе Ledger. Migration preflight/apply теперь включает склад «Меридиана» и активные shipments, без повторного учёта уже доставленных партий.
+
+Добавлены тесты исходников для migration, outbound/inbound, retries, NPC work orders, capacity wait и регресса маршрута. Это **SOURCE IMPLEMENTED, NOT VERIFIED**: Release build и Server.Tests ещё должны быть выполнены через Codex на .NET 10. Миграция выключена; Unity остаётся последним этапом; производство «Керна» заблокировано. Подробности — в [отчёте Resource Ledger logistics write-path](../reports/RESOURCE_LEDGER_LOGISTICS_WRITE_PATH_0_1_TASK.md) и [PROJECT_DEVELOPMENT_STATE](../PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md).
