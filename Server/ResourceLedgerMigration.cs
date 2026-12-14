@@ -20,8 +20,15 @@ internal static class ResourceLedgerMigration
         AccountStore.StoreData data)
     {
         if (data.ResourceLedgerMigrationVersion >= CurrentVersion)
-            return (ResourceLedger.ValidateInvariants(data.ResourceLedger), data.ResourceLedgerMigrationChecksum,
-                data.ResourceLedger.Balances.Count, 0);
+        {
+            string? invariantError = ResourceLedger.ValidateInvariants(data.ResourceLedger);
+            if (invariantError is not null)
+                return (invariantError, data.ResourceLedgerMigrationChecksum, 0, 0);
+            string actualLedgerChecksum = ComputeLedgerChecksum(data.ResourceLedger);
+            if (!string.Equals(actualLedgerChecksum, data.ResourceLedgerMigrationLedgerChecksum, StringComparison.Ordinal))
+                return ("migration-ledger-checksum-mismatch", data.ResourceLedgerMigrationChecksum, 0, 0);
+            return (null, data.ResourceLedgerMigrationChecksum, data.ResourceLedger.Balances.Count, 0);
+        }
 
         if (data.ResourceLedger is null || data.ResourceLedger.SchemaVersion != ResourceLedgerState.CurrentSchemaVersion)
             return ("unsupported-ledger-schema", "", 0, 0);
@@ -133,6 +140,7 @@ internal static class ResourceLedgerMigration
         }
         data.ResourceLedgerMigrationVersion = CurrentVersion;
         data.ResourceLedgerMigrationChecksum = checksum;
+        data.ResourceLedgerMigrationLedgerChecksum = ComputeLedgerChecksum(candidate);
         return new(true, false, null, checksum, migratedBalances,
             batches.Count(x => x.Batch.Status != "ACCEPTED"));
     }
@@ -192,6 +200,15 @@ internal static class ResourceLedgerMigration
                 return $"cargo:{b.Id:N}|{b.RequestId:N}|{b.CreatedByCharacterId:N}|{b.Resource}|{b.Quantity}|{x.LocationId}|{b.Status}|{b.CreatedAt:O}|{b.DispatchRequestId:N}|{b.DispatcherNpcId}|{b.CarrierNpcId}|{b.AssignedAt:O}|{b.LoadedAt:O}|{b.InTransitAt:O}|{b.DeliveredAt:O}|{b.AcceptedAt:O}";
             }));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", lines))));
+    }
+
+    private static string ComputeLedgerChecksum(ResourceLedgerState ledger)
+    {
+        var lines = ledger.Balances.OrderBy(x => x.Key, StringComparer.Ordinal)
+            .Select(x => $"{x.Key}|{x.Value.Category}|{x.Value.Quantity}|{x.Value.Reserved}|{x.Value.Unit}|{x.Value.Revision}")
+            .Concat(ledger.Transactions.OrderBy(x => x.Key)
+                .Select(x => $"{x.Key:N}|{x.Value.PayloadHash}|{x.Value.Operation}|{x.Value.Result}"));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\\n", lines))));
     }
 
     private static Guid StableRequestId(string key)
