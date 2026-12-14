@@ -1190,7 +1190,14 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             ?? throw new InvalidDataException("Player store contains no data.")
         : new StoreData();
 
-    private void Write(StoreData data)
+    private void Write(StoreData data) => WriteSnapshot(path, data, overwrite: true);
+
+    internal static void WriteSnapshot(string path, StoreData data, bool overwrite,
+        Action? beforeCommit = null) =>
+        WriteAtomically(path, stream => JsonSerializer.Serialize(stream, data, Json), overwrite, beforeCommit);
+
+    internal static void WriteAtomically(string path, Action<FileStream> write, bool overwrite,
+        Action? beforeCommit = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -1198,16 +1205,18 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, data, Json);
+                write(stream);
                 stream.Flush(flushToDisk: true);
             }
+
+            beforeCommit?.Invoke();
 
             // Windows can briefly deny replacement while another reader releases the old snapshot.
             for (int attempt = 0; ; attempt++)
             {
                 try
                 {
-                    File.Move(temporary, path, overwrite: true);
+                    File.Move(temporary, path, overwrite);
                     break;
                 }
                 catch (Exception ex) when (attempt < 4 &&
@@ -1246,6 +1255,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }
         public string ResourceLedgerMigrationChecksum { get; set; } = "";
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? ResourceLedgerMigrationSourceSha256 { get; set; }
         public string ResourceLedgerMigrationLedgerChecksum { get; set; } = "";
         public long ResourceLedgerMigrationLedgerRevision { get; set; }
         public List<OrganizationRecord> Organizations { get; set; } = [];

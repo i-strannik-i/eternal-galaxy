@@ -19,11 +19,21 @@ internal static class ResourceLedgerMigration
     internal static (string? Error, string Checksum, int BalanceCount, int CargoCount) Preflight(
         AccountStore.StoreData data)
     {
-        if (data.ResourceLedgerMigrationVersion >= CurrentVersion)
+        if (data.ResourceLedgerMigrationVersion is < 0 or > CurrentVersion)
+            return ("unsupported-migration-version", "", 0, 0);
+        if (data.ResourceLedger is null || data.ResourceLedger.SchemaVersion != ResourceLedgerState.CurrentSchemaVersion)
+            return ("unsupported-ledger-schema", "", 0, 0);
+        if (data.ResourceLedger.Balances.Values.Any(balance => balance is null || !Enum.IsDefined(balance.Category)
+                || string.IsNullOrWhiteSpace(balance.OwnerType))
+            || data.ResourceLedger.Transactions.Values.Any(transaction => transaction?.PayloadHash is null))
+            return ("invalid-migration-ledger-record", "", 0, 0);
+
+        string? invariantError = ResourceLedger.ValidateInvariants(data.ResourceLedger);
+        if (invariantError is not null)
+            return (invariantError, data.ResourceLedgerMigrationChecksum, 0, 0);
+
+        if (data.ResourceLedgerMigrationVersion == CurrentVersion)
         {
-            string? invariantError = ResourceLedger.ValidateInvariants(data.ResourceLedger);
-            if (invariantError is not null)
-                return (invariantError, data.ResourceLedgerMigrationChecksum, 0, 0);
             if (data.ResourceLedger.Revision < data.ResourceLedgerMigrationLedgerRevision)
                 return ("migration-ledger-revision-regressed", data.ResourceLedgerMigrationChecksum, 0, 0);
             // The migration checksum is a one-time baseline. Normal post-migration ledger
@@ -38,9 +48,6 @@ internal static class ResourceLedgerMigration
             return (null, data.ResourceLedgerMigrationChecksum, data.ResourceLedger.Balances.Count, 0);
         }
 
-        if (data.ResourceLedger is null || data.ResourceLedger.SchemaVersion != ResourceLedgerState.CurrentSchemaVersion)
-            return ("unsupported-ledger-schema", "", 0, 0);
-
         foreach (EdenCitizen citizen in data.EdenCitizens.Values)
             if (citizen.Ore < 0 || citizen.Alloy < 0)
                 return ("negative-legacy-citizen-balance", "", 0, 0);
@@ -51,6 +58,8 @@ internal static class ResourceLedgerMigration
             || data.MeridianCargo.StationOreWarehouse < 0)
             return ("negative-legacy-stock", "", 0, 0);
 
+        var batchIds = new HashSet<Guid>();
+        var batchRequests = new HashSet<Guid>();
         foreach (EdenCargoBatch batch in data.EdenLogistics.CargoBatches)
         {
             if (batch.Resource != "ORE" || batch.Quantity <= 0)
@@ -60,8 +69,16 @@ internal static class ResourceLedgerMigration
                 return ("unknown-legacy-cargo-status", "", 0, 0);
             if (batch.Status != "ACCEPTED" && batch.Id == Guid.Empty)
                 return ("legacy-cargo-missing-id", "", 0, 0);
+            if ((batch.Id != Guid.Empty && !batchIds.Add(batch.Id))
+                || (batch.RequestId != Guid.Empty && !batchRequests.Add(batch.RequestId)))
+                return ("duplicate-legacy-cargo", "", 0, 0);
+            if (batch.Source != "NEW_EDEN_QUARRY_BUFFER" || batch.Destination != "WORKSHOP_WAREHOUSE")
+                return ("invalid-legacy-cargo-location", "", 0, 0);
+            if (batch.LedgerManaged || batch.TransferredToWorkshop < 0
+                || batch.TransferredToWorkshop > batch.Quantity
+                || (batch.Status != "ACCEPTED" && batch.TransferredToWorkshop != 0))
+                return ("invalid-legacy-cargo-reservation", "", 0, 0);
         }
-
 
         var shipmentIds = new HashSet<Guid>();
         var requestIds = new HashSet<Guid>();
@@ -70,18 +87,41 @@ internal static class ResourceLedgerMigration
             if (shipment.Id == Guid.Empty || !shipmentIds.Add(shipment.Id)
                 || shipment.RequestId == Guid.Empty || !requestIds.Add(shipment.RequestId)
                 || shipment.CharacterId == Guid.Empty || shipment.Resource != "ORE"
-                || shipment.Quantity <= 0
+                || shipment.LedgerManaged || shipment.Quantity <= 0
                 || !MeridianLogistics.IsCargoStatusAtLeg(shipment.Direction, shipment.Status, shipment.RouteLeg))
                 return ("invalid-legacy-meridian-shipment", "", 0, 0);
         }
 
         List<SourceBalance> balances = BuildBalances(data);
         List<SourceBatch> batches = BuildBatches(data);
+        foreach (SourceBalance balance in balances)
+        {
+            if (HasExistingCredit(data.ResourceLedger, balance.SourceKey, balance.ItemId,
+                balance.OwnerType, balance.OwnerId, balance.LocationId))
+                return ("migration-ledger-source-overlap", "", 0, 0);
+        }
+        foreach (SourceBatch source in batches.Where(x => x.Batch.Status != "ACCEPTED"))
+        {
+            var batch = source.Batch;
+            string ownerType = batch.CreatedByCharacterId == Guid.Empty ? "SYSTEM" : "CHARACTER";
+            string ownerId = batch.CreatedByCharacterId == Guid.Empty
+                ? "NEW_EDEN_LOGISTICS" : batch.CreatedByCharacterId.ToString("N");
+            if (HasExistingCredit(data.ResourceLedger, $"cargo:{batch.Id:N}", "LEGACY_ORE_MIX",
+                ownerType, ownerId, source.LocationId))
+                return ("migration-ledger-source-overlap", "", 0, 0);
+        }
+
         string checksum = ComputeChecksum(balances, batches);
         return (null, checksum, balances.Count(x => x.Quantity > 0m), batches.Count);
     }
 
-    // Caller must create and verify a byte-for-byte backup before invoking this method.
+    private static bool HasExistingCredit(ResourceLedgerState ledger, string sourceKey, string itemId,
+        string ownerType, string ownerId, string locationId) =>
+        ledger.Transactions.ContainsKey(StableRequestId(sourceKey))
+        || (ledger.Balances.TryGetValue(ResourceLedgerState.Key(itemId, ownerType, ownerId, locationId),
+            out var existing) && existing.Quantity > 0m);
+
+    // In-memory transformation. The file-level gate verifies the backup before calling it.
     // The compatibility adapter must also be installed before legacy API writes are redirected.
     internal static ResourceLedgerMigrationResult Apply(AccountStore.StoreData data,
         bool backupCreatedAndVerified, bool compatibilityAdapterInstalled, DateTimeOffset now)
