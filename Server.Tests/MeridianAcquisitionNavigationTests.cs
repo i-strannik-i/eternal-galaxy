@@ -139,6 +139,7 @@ public sealed class MeridianAcquisitionNavigationTests
             Assert.Equal(1, halfway.RemainingTicks);
 
             var restarted = new AccountStore(fixture.Path, null);
+            restarted.InitializeMeridianAcquisitionNavigation(new());
             restarted.AdvanceWorld(Now.AddSeconds(3));
             var arrived = restarted.GetMeridianNavigation(
                 fixture.Account, fixture.Character.Id, purchase.ShipId).Order!;
