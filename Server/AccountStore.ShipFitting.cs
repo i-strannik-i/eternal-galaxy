@@ -209,7 +209,7 @@ internal sealed partial class AccountStore
             var candidate = ResourceLedger.Clone(data.ResourceLedger);
             string? error = ResourceLedger.Credit(candidate,
                 FittingLedgerRequest(request.RequestId, "UNLOAD", ship.Id, module.ItemId),
-                module.ItemId, ResourceCategory.Module, "CHARACTER", ownerId, ship.LocationId,
+                module.ItemId, ResourceCategory.Module, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal,
                 request.Quantity, "EA", now, "SHIP_HANGAR_UNLOAD");
             if (error is not null)
                 return new(error);
