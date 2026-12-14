@@ -18,6 +18,29 @@ public sealed class HeliosSystemEphemerisTests
         Assert.Contains(snapshot.Tracers, x => x.Id == "Belt_4_NOTABLE");
     }
 
+
+    [Fact]
+    public void BarycentricPairsDistributeRelativeVectorsByComponentMass()
+    {
+        HeliosSystemSnapshot snapshot = HeliosSystemEphemeris.LoadDefault().At(0);
+        HeliosBodySnapshot a = snapshot.MassiveBodies.Single(x => x.Id == "Star_A");
+        HeliosBodySnapshot b = snapshot.MassiveBodies.Single(x => x.Id == "Star_B");
+        HeliosBodySnapshot starC = snapshot.MassiveBodies.Single(x => x.Id == "Star_C");
+
+        double massAB = a.MassSolar + b.MassSolar;
+        HeliosVector3 abCenter = (a.PositionAu * a.MassSolar + b.PositionAu * b.MassSolar) / massAB;
+        HeliosVector3 starCenter = (abCenter * massAB + starC.PositionAu * starC.MassSolar)
+            / (massAB + starC.MassSolar);
+
+        double aToAb = Math.Sqrt((a.PositionAu - abCenter).LengthSquared);
+        double bToAb = Math.Sqrt((b.PositionAu - abCenter).LengthSquared);
+        double abToSystem = Math.Sqrt((abCenter - starCenter).LengthSquared);
+        double cToSystem = Math.Sqrt((starC.PositionAu - starCenter).LengthSquared);
+
+        Assert.Equal(b.MassSolar / a.MassSolar, aToAb / bToAb, 10);
+        Assert.Equal(starC.MassSolar / massAB, abToSystem / cToSystem, 10);
+    }
+
     [Fact]
     public void ApprovedSelenaOrbitMatchesTheProjectPeriod()
     {
