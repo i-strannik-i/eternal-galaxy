@@ -102,6 +102,7 @@ internal sealed class MeridianCargoShipment
     public Guid CharacterId { get; set; }
     public string Direction { get; set; } = "PLANET_TO_STATION";
     public string Resource { get; set; } = "ORE";
+    public bool LedgerManaged { get; set; }
     public int Quantity { get; set; }
     public string Status { get; set; } = "QUEUED";
     public int RouteLeg { get; set; }
