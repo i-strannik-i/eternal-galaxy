@@ -8,12 +8,14 @@ namespace EternalGalaxy.Server;
 // assign no warehouse capacity until the operator supplies approved values.
 internal sealed class MeridianBootstrapOptions
 {
+    public MeridianBootstrapOptions() { }
     public List<MeridianBerthBootstrapOptions> Berths { get; set; } = [];
     public MeridianWarehouseBootstrapOptions Warehouse { get; set; } = new();
 }
 
 internal sealed class MeridianBerthBootstrapOptions
 {
+    public MeridianBerthBootstrapOptions() { }
     public string Id { get; set; } = "";
     public string Zone { get; set; } = "";
     public List<string> AcceptedShipClasses { get; set; } = [];
@@ -22,6 +24,7 @@ internal sealed class MeridianBerthBootstrapOptions
 
 internal sealed class MeridianWarehouseBootstrapOptions
 {
+    public MeridianWarehouseBootstrapOptions() { }
     public int? OreCapacity { get; set; }
 }
 
