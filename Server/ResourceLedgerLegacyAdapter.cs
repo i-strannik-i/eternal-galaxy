@@ -230,6 +230,8 @@ internal static class ResourceLedgerLegacyAdapter
                 }
                 if (currentStage < 0 && batch.Quantity > 0)
                     return "cargo-ledger-balance-not-found:" + batch.Id.ToString("N");
+                if (currentStage > targetStage)
+                    return "cargo-ledger-state-regression:" + batch.Id.ToString("N");
                 for (int i = currentStage; i < targetStage; i++)
                 {
                     string? moveError = ResourceLedger.Transfer(candidate,
