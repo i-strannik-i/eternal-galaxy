@@ -107,11 +107,11 @@ public sealed class MeridianDockingTests
 
         Assert.Equal("RESERVED", second.Status);
         string dynamicBerthId = second.BerthId!;
-        Assert.Null(MeridianDocking.Cancel(state, first.Id, Now.AddMinutes(2)).Error);
-        Assert.Equal("CANCELLED", state.Orders.Single(x => x.Id == first.Id).Status);
-        Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == second.Id).Status);
-        Assert.Contains(state.Berths, x => x.Id == dynamicBerthId);
-        Assert.Equal("AVAILABLE", state.Berths.Single(x => x.Id == first.BerthId).Status);
+        Assert.Null(MeridianDocking.Cancel(state, second.Id, Now.AddMinutes(2)).Error);
+        Assert.Equal("CANCELLED", state.Orders.Single(x => x.Id == second.Id).Status);
+        Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == first.Id).Status);
+        Assert.DoesNotContain(state.Berths, x => x.Id == dynamicBerthId);
+        Assert.Equal("RESERVED", state.Berths.Single(x => x.Id == "SM-01").Status);
     }
 
 
