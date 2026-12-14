@@ -39,7 +39,7 @@ Each route contains:
 - `ToLocationId`: exact destination location ID;
 - `TravelTicks`: positive number of server world-tick invocations for that edge.
 
-Routes are directed. A reverse edge must be configured separately. No default routes or travel tick values are supplied. The route planner uses deterministic breadth-first search, selecting a path with the fewest edges and ordering equal choices by route ID.
+Routes are directed. A reverse edge must be configured separately. No default routes or travel tick values are supplied. An omitted/empty route list preserves the previously persisted graph; set `ClearNavigationRoutes=true` to explicitly clear it. A non-empty configured list replaces the graph for future navigation requests; active orders retain their route snapshots. The route planner uses deterministic breadth-first search, selecting a path with the fewest edges and ordering equal choices by route ID.
 
 A navigation request is accepted only for an operational player-owned ship in SPACE with no active station flow or active trip. The server snapshots the route, sets the ship's location kind to TRANSIT and advances the current edge through the configured number of world-tick invocations. On each completed edge, the authoritative location ID is updated. On final arrival, the ship returns to SPACE. Navigation state and ship registry are persisted together.
 
