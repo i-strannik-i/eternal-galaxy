@@ -139,4 +139,21 @@ public sealed class ResourceLedgerMigrationTests
         Assert.Equal(ResourceLedgerMigration.CurrentVersion, data.ResourceLedgerMigrationVersion);
     }
 
+
+    [Fact]
+    public void RepeatedMigrationAllowsNormalLedgerTransactionsAfterBaseline()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenDistrict.OreStock = 8;
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "ORE_IRON",
+            ResourceCategory.Ore, "CHARACTER", "pilot-1", "CARGO", 2m, "EA", Now));
+
+        var retry = ResourceLedgerMigration.Apply(data, true, true, Now.AddMinutes(1));
+
+        Assert.True(retry.AlreadyApplied);
+        Assert.Null(retry.Error);
+        Assert.Equal(10m, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+    }
+
 }
