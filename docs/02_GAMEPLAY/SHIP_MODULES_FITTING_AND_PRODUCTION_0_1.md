@@ -25,19 +25,24 @@
 | `MODULE_WEAPON_S` | WEAPON | S | 10 | 4 | 8 | Универсальное орудие |
 | `MODULE_WEAPON_M` | WEAPON | M | 18 | 7 | 14 | Универсальное орудие |
 | `MODULE_WEAPON_L` | WEAPON | L | 30 | 11 | 23 | Тяжёлое орудие |
-| `MODULE_SHIELD_M` | MEDIUM | M | 16 | 6 | 12 | Генератор щита |
-| `MODULE_ARMOR_M` | MEDIUM | M | 2 | 2 | 1 | Усиленная бронеплита |
-| `MODULE_REPAIR_M` | MEDIUM | M | 12 | 7 | 10 | Ремонтный комплекс |
-| `MODULE_SCANNER_M` | MEDIUM | M | 8 | 9 | 5 | Поисковый сканер |
+| `MODULE_SHIELD_S` | MEDIUM | S | 8 | 3 | 6 | 12 | Генератор щита |
+| `MODULE_SHIELD_M` | MEDIUM | M | 16 | 6 | 12 | 24 | Генератор щита |
+| `MODULE_ARMOR_S` | MEDIUM | S | 1 | 1 | 1 | 1 | Усиленная бронеплита |
+| `MODULE_ARMOR_M` | MEDIUM | M | 2 | 2 | 1 | 2 | Усиленная бронеплита |
+| `MODULE_REPAIR_S` | MEDIUM | S | 6 | 4 | 5 | 10 | Ремонтный комплекс |
+| `MODULE_REPAIR_M` | MEDIUM | M | 12 | 7 | 10 | 20 | Ремонтный комплекс |
+| `MODULE_SCANNER_S` | MEDIUM | S | 4 | 5 | 3 | 8 | Поисковый сканер |
+| `MODULE_SCANNER_M` | MEDIUM | M | 8 | 9 | 5 | 14 | Поисковый сканер |
 | `MODULE_MINING_LASER_S` | WEAPON | S | 9 | 4 | 7 | Буровой лазер |
 | `MODULE_MINING_LASER_M` | WEAPON | M | 15 | 6 | 12 | Усиленный буровой лазер |
-| `MODULE_GAS_EXTRACTOR_M` | WEAPON | M | 13 | 7 | 11 | Газовый экстрактор |
-| `MODULE_CARGO_S` | SMALL | S | 1 | 2 | 1 | Универсальная грузовая секция |
-| `MODULE_CARGO_M` | MEDIUM | M | 2 | 3 | 2 | Универсальная грузовая секция |
-| `MODULE_CARGO_L` | MEDIUM | L | 3 | 4 | 3 | Универсальная грузовая секция |
-| `MODULE_CARGO_GOODS_M` | MEDIUM | M | 2 | 3 | 2 | Секция обычных товаров |
-| `MODULE_CARGO_ORE_M` | MEDIUM | M | 1 | 2 | 1 | Рудный контейнер |
-| `MODULE_CARGO_GAS_M` | MEDIUM | M | 2 | 3 | 3 | Герметичный газовый резервуар |
+| `MODULE_GAS_EXTRACTOR_S` | WEAPON | S | 7 | 4 | 6 | 10 | Газовый экстрактор |
+| `MODULE_GAS_EXTRACTOR_M` | WEAPON | M | 13 | 7 | 11 | 20 | Газовый экстрактор |
+| `MODULE_CARGO_S` | SMALL | S | 1 | 2 | 1 | 1 | Универсальная грузовая секция |
+| `MODULE_CARGO_M` | MEDIUM | M | 2 | 3 | 2 | 2 | Универсальная грузовая секция |
+| `MODULE_CARGO_L` | MEDIUM | L | 3 | 4 | 3 | 3 | Универсальная грузовая секция |
+| `MODULE_CARGO_GOODS_M` | MEDIUM | M | 2 | 3 | 2 | 2 | Секция обычных товаров |
+| `MODULE_CARGO_ORE_M` | MEDIUM | M | 1 | 2 | 1 | 1 | Рудный контейнер |
+| `MODULE_CARGO_GAS_M` | MEDIUM | M | 2 | 3 | 3 | 4 | Герметичный газовый резервуар |
 | `MODULE_POWER_CORE_S` | ENGINEERING_RIG | S | 0 | 2 | 3 | 0 | Вспомогательное энергоядро; +10 PWR бюджета |
 | `MODULE_POWER_CORE_M` | ENGINEERING_RIG | M | 0 | 5 | 6 | 0 | Вспомогательное энергоядро; +20 PWR бюджета |
 | `MODULE_MINING_RIG_S` | ENGINEERING_RIG | S | 2 | 3 | 4 | 4 | Инженерный буровой такелаж |
