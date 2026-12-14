@@ -351,6 +351,12 @@ internal static class ResourceLedgerLegacyAdapter
             if (prior.Direction != shipment.Direction || shipment.CharacterId == Guid.Empty
                 || shipment.Quantity <= 0 || shipment.Resource != "ORE")
                 return "meridian-ledger-shipment-identity-changed:" + shipment.Id.ToString("N");
+            if (shipment.Status is not ("AWAITING_STATION_LOADING" or "RESERVED" or "IN_TRANSIT"
+                or "ARRIVED" or "ARRIVED_AWAITING_STATION_CAPACITY"
+                or "ARRIVED_AWAITING_PLANET_CAPACITY" or "AWAITING_STATION_UNLOADING" or "DELIVERED"))
+                return "meridian-ledger-unknown-shipment-status:" + shipment.Id.ToString("N");
+            if (prior.Status == "DELIVERED" && shipment.Status != "DELIVERED")
+                return "meridian-ledger-state-regression:" + shipment.Id.ToString("N");
 
             string[] route = shipment.Direction switch
             {
