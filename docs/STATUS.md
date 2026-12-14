@@ -667,3 +667,16 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - TRANSPORTER remains the single universal cargo hull for goods, ore and gas.
 - No new class IDs, server code, item inventory, production recipes, market endpoints or Unity assets were added. No build/tests/runtime were run because this slice changes design documentation only.
 - Next: define module catalogue and manufacturing blueprints/materials, followed by server inventory/fitting and market. Unity remains last.
+
+
+## Ship module catalogue and production blueprints 0.1 · DESIGN ONLY
+
+- Separate branch: `design/ship-module-catalog-blueprints-0-1`, based on `design/unified-ship-fitting-0-1` at `f8effe83a08cd7c55a28fba2608588a0a8afbb1f`.
+- Added 24 module/apparatus specifications, five intermediate component recipes and 29 consumable blueprint definitions (five component blueprints + 24 module/apparatus blueprints).
+- Added separate goods/ore/gas cargo-section variants for the single universal TRANSPORTER hull; no new ship class IDs.
+- Blueprint lifecycle: reserve on order creation; return on cancellation before start; consume on actual production start; idempotent start/completion required.
+- Acquisition sources: NPC, player/corporation trade, research/prototype trials, contracts/missions and expeditions.
+- New component IDs are proposed design items only. ORE/ALLOY and the 2 ORE → 1 ALLOY recipe require verification in the active server source before runtime integration.
+- No server code, inventory, production endpoints, market, Unity, builds or tests were changed/run. The module statistics and BOMs are provisional design values.
+- Documents: `docs/02_GAMEPLAY/SHIP_MODULE_CATALOG_AND_BLUEPRINTS_0_1.md`; report: `docs/reports/SHIP_MODULE_CATALOG_AND_BLUEPRINTS_0_1.md`.
+- Next: audit the active Item Registry and Resource Ledger, then implement actual stock-backed component production and atomic consumable blueprint orders.
