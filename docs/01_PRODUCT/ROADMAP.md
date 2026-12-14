@@ -221,4 +221,4 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - `TRANSPORTER` остаётся одним универсальным корпусом; товарные/рудные/газовые секции — сменные модули, не новые ship class IDs.
 - Добавлены тестовые исходники для каталога, производства, рынка, fitting и hangar capacity. **Эта ветка ещё не собиралась и тесты не запускались.** Не переносить статус Issue #50 (187/187) на новые изменения.
 - Production migration остаётся DISABLED. GitHub Actions не запускались. `main` и `integration` не менялись; PR/merge не создавался.
-- Документ: [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md). Следующий этап — локальная Release-сборка и полный Server.Tests, затем исправление всех найденных ошибок.
+- Документ: [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md) · [отчёт реализации](../reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md). Следующий этап — локальная Release-сборка и полный Server.Tests, затем исправление всех найденных ошибок.
