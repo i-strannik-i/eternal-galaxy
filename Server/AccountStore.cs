@@ -235,6 +235,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
                 data.MeridianServices, now);
+            changed |= MeridianAcquisitionNavigation.Advance(data.MeridianNavigation, data.MeridianShips, now);
             changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
@@ -369,6 +370,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 return (null, "ship-not-found");
             if (ship.StationPresence != "NONE")
                 return (null, "ship-in-station-flow");
+            if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
+                return (null, "ship-in-navigation");
 
             ship.LocationId = locationId.Trim();
             ship.LocationKind = normalizedKind;
@@ -420,6 +423,202 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
                 return (null, "ship-not-owned");
             return (MeridianDocking.GetActiveOrder(data.MeridianStation, shipId), null);
+        }
+    }
+
+    internal void InitializeMeridianAcquisitionNavigation(MeridianAcquisitionNavigationOptions options)
+    {
+        MeridianAcquisitionNavigation.Validate(options);
+        lock (gate)
+        {
+            var data = Read();
+            bool changed = false;
+            foreach (var configured in options.ShipyardOffers ?? [])
+            {
+                string offerId = configured.OfferId.Trim();
+                string classId = MeridianShipClassCatalog.GetRequired(configured.ClassId).ClassId;
+                string locationId = configured.DeliveryLocationId.Trim();
+                if (data.MeridianShipyard.Offers.TryGetValue(offerId, out var existing))
+                {
+                    if (existing.ClassId != classId || existing.PriceCredits != configured.PriceCredits
+                        || existing.DeliveryLocationId != locationId)
+                        throw new InvalidOperationException($"Shipyard offer {offerId} conflicts with its persisted definition.");
+                    continue;
+                }
+                data.MeridianShipyard.Offers.Add(offerId, new MeridianShipyardOfferRecord
+                {
+                    OfferId = offerId, ClassId = classId, PriceCredits = configured.PriceCredits,
+                    RemainingStock = configured.InitialStock, DeliveryLocationId = locationId
+                });
+                changed = true;
+            }
+
+            var routes = (options.NavigationRoutes ?? []).Select(x => new MeridianNavigationRouteRecord
+            {
+                RouteId = x.RouteId.Trim(), FromLocationId = x.FromLocationId.Trim(),
+                ToLocationId = x.ToLocationId.Trim(), TravelTicks = x.TravelTicks
+            }).OrderBy(x => x.RouteId, StringComparer.Ordinal).ToList();
+            if (JsonSerializer.Serialize(data.MeridianNavigation.Routes, Json)
+                != JsonSerializer.Serialize(routes, Json))
+            {
+                data.MeridianNavigation.Routes = routes;
+                changed = true;
+            }
+            if (changed)
+                Write(data);
+        }
+    }
+
+    internal (MeridianShipyardOfferSnapshot[]? Offers, string? Error) GetMeridianShipyardOffers(
+        Guid account, Guid characterId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            var offers = data.MeridianShipyard.Offers.Values.OrderBy(x => x.OfferId, StringComparer.Ordinal)
+                .Select(x =>
+                {
+                    var profile = MeridianShipClassCatalog.GetRequired(x.ClassId);
+                    return new MeridianShipyardOfferSnapshot(x.OfferId, profile.ClassId,
+                        profile.DisplayName, x.PriceCredits, x.RemainingStock, x.DeliveryLocationId);
+                }).ToArray();
+            return (offers, null);
+        }
+    }
+
+    internal (MeridianShipyardPurchaseSnapshot? Purchase, string? Error) PurchaseMeridianShip(
+        Guid account, Guid characterId, MeridianShipyardPurchaseRequest request, DateTimeOffset now)
+    {
+        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.OfferId))
+            return (null, "invalid-shipyard-purchase");
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (data.MeridianShipyard.Purchases.TryGetValue(request.RequestId, out var previous))
+            {
+                if (previous.AccountId != account || previous.CharacterId != characterId
+                    || previous.OfferId != request.OfferId.Trim())
+                    return (null, "request-id-conflict");
+                if (!data.MeridianShips.Ships.TryGetValue(previous.ShipId, out var priorShip))
+                    throw new InvalidDataException("A persisted shipyard purchase references a missing ship.");
+                EdenCitizen priorCitizen = data.EdenCitizens.TryGetValue(characterId, out var savedPrior)
+                    ? savedPrior : new();
+                return (new MeridianShipyardPurchaseSnapshot(previous.RequestId, previous.ShipId,
+                    previous.OfferId, previous.PriceCredits, priorCitizen.Credits,
+                    ToMeridianShipSnapshot(priorShip), previous.PurchasedAt), null);
+            }
+
+            if (!data.MeridianShipyard.Offers.TryGetValue(request.OfferId.Trim(), out var offer))
+                return (null, "shipyard-offer-not-found");
+            if (offer.RemainingStock <= 0)
+                return (null, "shipyard-out-of-stock");
+            EdenCitizen citizen = data.EdenCitizens.TryGetValue(characterId, out var saved)
+                ? saved : new();
+            NewEdenEconomy.AdvanceCitizen(citizen, now);
+            if (citizen.Credits < offer.PriceCredits)
+                return (null, "insufficient-credits");
+
+            Guid shipId = Guid.NewGuid();
+            var ship = new MeridianShipRecord
+            {
+                Id = shipId, OwnerKind = "PLAYER", OwnerAccountId = account,
+                OwnerCharacterId = characterId, ClassId = offer.ClassId,
+                LocationId = offer.DeliveryLocationId, LocationKind = "SPACE",
+                OperationalStatus = "OPERATIONAL", StationPresence = "NONE",
+                RegisteredAt = now, UpdatedAt = now
+            };
+            citizen.Credits -= offer.PriceCredits;
+            data.EdenCitizens[characterId] = citizen;
+            offer.RemainingStock--;
+            data.MeridianShips.Ships.Add(shipId, ship);
+            var purchase = new MeridianShipPurchaseRecord
+            {
+                RequestId = request.RequestId, AccountId = account, CharacterId = characterId,
+                OfferId = offer.OfferId, ShipId = shipId, PriceCredits = offer.PriceCredits,
+                PurchasedAt = now
+            };
+            data.MeridianShipyard.Purchases.Add(request.RequestId, purchase);
+            Write(data);
+            return (new MeridianShipyardPurchaseSnapshot(request.RequestId, shipId, offer.OfferId,
+                offer.PriceCredits, citizen.Credits, ToMeridianShipSnapshot(ship), now), null);
+        }
+    }
+
+    internal (MeridianNavigationSnapshot? Order, string? Error) RequestMeridianNavigation(
+        Guid account, Guid characterId, Guid shipId, MeridianNavigationRequest request, DateTimeOffset now)
+    {
+        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.DestinationLocationId))
+            return (null, "invalid-navigation-request");
+        string destination = request.DestinationLocationId.Trim();
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+
+            var previous = data.MeridianNavigation.Orders.Values.FirstOrDefault(x => x.RequestId == request.RequestId);
+            if (previous is not null)
+            {
+                if (previous.AccountId != account || previous.CharacterId != characterId
+                    || previous.ShipId != shipId || previous.DestinationLocationId != destination)
+                    return (null, "request-id-conflict");
+                return (MeridianAcquisitionNavigation.Snapshot(previous), null);
+            }
+            if (ship.StationPresence != "NONE")
+                return (null, "ship-in-station-flow");
+            if (ship.LocationKind != "SPACE")
+                return (null, "ship-not-in-space");
+            if (ship.OperationalStatus != "OPERATIONAL")
+                return (null, "ship-not-operational");
+            if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
+                return (null, "ship-already-in-navigation");
+
+            var legs = MeridianAcquisitionNavigation.FindRoute(
+                data.MeridianNavigation.Routes, ship.LocationId, destination);
+            if (legs is null)
+                return (null, "no-navigation-route");
+
+            var order = new MeridianNavigationOrderRecord
+            {
+                Id = Guid.NewGuid(), RequestId = request.RequestId, ShipId = shipId,
+                AccountId = account, CharacterId = characterId,
+                OriginLocationId = ship.LocationId, DestinationLocationId = destination,
+                Legs = legs.ToList(), CurrentLegIndex = 0, RemainingTicks = legs[0].TravelTicks,
+                Status = "IN_TRANSIT", CreatedAt = now, UpdatedAt = now
+            };
+            ship.LocationKind = "TRANSIT";
+            ship.UpdatedAt = now;
+            data.MeridianNavigation.Orders.Add(order.Id, order);
+            Write(data);
+            return (MeridianAcquisitionNavigation.Snapshot(order), null);
+        }
+    }
+
+    internal (MeridianNavigationSnapshot? Order, string? Error) GetMeridianNavigation(
+        Guid account, Guid characterId, Guid shipId)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship))
+                return (null, "ship-not-found");
+            if (ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+            var order = data.MeridianNavigation.Orders.Values
+                .Where(x => x.ShipId == shipId && x.AccountId == account && x.CharacterId == characterId)
+                .OrderByDescending(x => x.CreatedAt).FirstOrDefault();
+            return order is null ? (null, "navigation-order-not-found")
+                : (MeridianAcquisitionNavigation.Snapshot(order), null);
         }
     }
 
@@ -911,6 +1110,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public MeridianLogisticsState MeridianCargo { get; set; } = new();
         public MeridianStationServiceState MeridianServices { get; set; } = new();
         public MeridianBootstrapState MeridianBootstrap { get; set; } = new();
+        public MeridianShipyardState MeridianShipyard { get; set; } = new();
+        public MeridianNavigationState MeridianNavigation { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
