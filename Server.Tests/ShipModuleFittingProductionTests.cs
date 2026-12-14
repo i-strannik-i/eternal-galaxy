@@ -24,7 +24,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     {
         Assert.Equal(MeridianShipClassCatalog.ClassIds.OrderBy(x => x, StringComparer.Ordinal),
             ShipFittingCatalog.AllProfiles.Select(x => x.ClassId).OrderBy(x => x, StringComparer.Ordinal));
-        Assert.Equal(24, ShipModuleCatalog.All.Count);
+        Assert.Equal(26, ShipModuleCatalog.All.Count);
         foreach (var profile in ShipFittingCatalog.AllProfiles)
         {
             Assert.True(profile.PwrBudget > 0);
@@ -46,7 +46,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     [Fact]
     public void ModuleAndComponentBlueprintsUseTypedExistingBomInputs()
     {
-        Assert.Equal(24, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Module));
+        Assert.Equal(26, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Module));
         Assert.Equal(19, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Component));
         var componentIds = ShipProductionCatalog.ComponentIds
             .Concat(["COMP_WEAPON_ASSEMBLY", "COMP_SHIELD_EMITTER", "COMP_REPAIR_ASSEMBLY"])
@@ -157,6 +157,47 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Null(removed.Error);
         Assert.Null(removed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
+            "CHARACTER", character.ToString("N"), Delivery));
+    }
+
+
+    [Fact]
+    public void HangarLoadAndUnloadRespectHcuAndConserveInventory()
+    {
+        var store = Open();
+        Guid shipId = Guid.NewGuid();
+        Assert.Null(store.RegisterMeridianShipFromTrustedSystem(account, character, shipId,
+            "KBT", Delivery, "SPACE", Now).Error);
+        var data = Read();
+        data.MeridianShips.Ships[shipId].StationPresence = "DOCKED";
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_FIGHTER_LIGHT",
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 3, "EA", Now));
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_MINING_DRONE_S",
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 4, "EA", Now));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        var loaded = Open().LoadShipHangarUnit(account, character, shipId,
+            new(Guid.NewGuid(), "MODULE_FIGHTER_LIGHT", 2), Now);
+        Assert.Null(loaded.Error);
+        Assert.Equal(20, loaded.Fitting!.FighterHangarHcuUsed);
+        Assert.Equal(20, loaded.Fitting.FighterHangarHcu);
+
+        var overflow = Open().LoadShipHangarUnit(account, character, shipId,
+            new(Guid.NewGuid(), "MODULE_FIGHTER_LIGHT", 1), Now.AddSeconds(1));
+        Assert.Equal("hangar-capacity-exceeded", overflow.Error);
+
+        var drones = Open().LoadShipHangarUnit(account, character, shipId,
+            new(Guid.NewGuid(), "MODULE_MINING_DRONE_S", 3), Now.AddSeconds(2));
+        Assert.Null(drones.Error);
+        Assert.Equal(3, drones.Fitting!.DroneHangarHcuUsed);
+
+        var unloaded = Open().UnloadShipHangarUnit(account, character, shipId,
+            new(Guid.NewGuid(), "MODULE_FIGHTER_LIGHT", 1), Now.AddSeconds(3));
+        Assert.Null(unloaded.Error);
+        Assert.Equal(10, unloaded.Fitting!.FighterHangarHcuUsed);
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_FIGHTER_LIGHT",
+            "CHARACTER", character.ToString("N"), Delivery));
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_MINING_DRONE_S",
             "CHARACTER", character.ToString("N"), Delivery));
     }
 
