@@ -38,6 +38,15 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Equal(0, citizen.Alloy);
         Assert.Equal(0, data.EdenDistrict.OreStock);
         Assert.Equal(0, data.EdenDistrict.AlloyStock);
+
+        var afterPurchase = ResourceLedgerLegacyAdapter.ProjectEconomy(data, characterId, citizen);
+        Assert.Null(NewEdenEconomy.Apply(data.EdenDistrict, citizen,
+            new EdenOrder("market", "sell-ore", Price: 7)));
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitEconomy(data, characterId, afterPurchase, citizen, Now.AddMinutes(1)));
+        Assert.Equal(3m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
+        Assert.Equal(12m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "DISTRICT", "NEW_EDEN_DISTRICT_01", "NEW_EDEN_MARKET"));
         Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
     }
 
