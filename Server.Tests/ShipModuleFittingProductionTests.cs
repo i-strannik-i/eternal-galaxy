@@ -104,7 +104,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         var completed = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
         Assert.Equal("COMPLETED", completed.State);
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_CARGO_ORE_M",
-            "CHARACTER", character.ToString("N"), Delivery));
+            "CHARACTER", character.ToString("N"), Input));
         AssertInputs(blueprintDefinition, reserved: false, consumed: true);
         Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
     }
@@ -142,7 +142,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         var data = Read();
         data.MeridianShips.Ships[shipId].StationPresence = "DOCKED";
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_ENGINE_S",
-            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 1, "EA", Now));
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Input, 1, "EA", Now));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
 
         var request = new ShipModuleInstallRequest(Guid.NewGuid(), "SMALL-01", "MODULE_ENGINE_S");
@@ -150,7 +150,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Null(installed.Error);
         Assert.Equal("MODULE_ENGINE_S", installed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
         Assert.Equal(0m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
-            "CHARACTER", character.ToString("N"), Delivery));
+            "CHARACTER", character.ToString("N"), Input));
 
         var replay = Open().InstallShipModule(account, character, shipId, request, Now.AddSeconds(1));
         Assert.Null(replay.Error);
@@ -161,7 +161,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Null(removed.Error);
         Assert.Null(removed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
-            "CHARACTER", character.ToString("N"), Delivery));
+            "CHARACTER", character.ToString("N"), Input));
     }
 
 
@@ -200,9 +200,9 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Null(unloaded.Error);
         Assert.Equal(10, unloaded.Fitting!.FighterHangarHcuUsed);
         Assert.Equal(2m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_FIGHTER_LIGHT",
-            "CHARACTER", character.ToString("N"), Delivery));
+            "CHARACTER", character.ToString("N"), Input));
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_MINING_DRONE_S",
-            "CHARACTER", character.ToString("N"), Delivery));
+            "CHARACTER", character.ToString("N"), Input));
     }
 
 
