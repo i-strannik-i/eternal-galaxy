@@ -24,9 +24,17 @@ internal static class ResourceLedgerMigration
             string? invariantError = ResourceLedger.ValidateInvariants(data.ResourceLedger);
             if (invariantError is not null)
                 return (invariantError, data.ResourceLedgerMigrationChecksum, 0, 0);
-            string actualLedgerChecksum = ComputeLedgerChecksum(data.ResourceLedger);
-            if (!string.Equals(actualLedgerChecksum, data.ResourceLedgerMigrationLedgerChecksum, StringComparison.Ordinal))
-                return ("migration-ledger-checksum-mismatch", data.ResourceLedgerMigrationChecksum, 0, 0);
+            if (data.ResourceLedger.Revision < data.ResourceLedgerMigrationLedgerRevision)
+                return ("migration-ledger-revision-regressed", data.ResourceLedgerMigrationChecksum, 0, 0);
+            // The migration checksum is a one-time baseline. Normal post-migration ledger
+            // transactions legitimately change balances and revisions, so compare the snapshot
+            // checksum only while the ledger is still at the exact migration revision.
+            if (data.ResourceLedger.Revision == data.ResourceLedgerMigrationLedgerRevision)
+            {
+                string actualLedgerChecksum = ComputeLedgerChecksum(data.ResourceLedger);
+                if (!string.Equals(actualLedgerChecksum, data.ResourceLedgerMigrationLedgerChecksum, StringComparison.Ordinal))
+                    return ("migration-ledger-checksum-mismatch", data.ResourceLedgerMigrationChecksum, 0, 0);
+            }
             return (null, data.ResourceLedgerMigrationChecksum, data.ResourceLedger.Balances.Count, 0);
         }
 
@@ -141,6 +149,7 @@ internal static class ResourceLedgerMigration
         data.ResourceLedgerMigrationVersion = CurrentVersion;
         data.ResourceLedgerMigrationChecksum = checksum;
         data.ResourceLedgerMigrationLedgerChecksum = ComputeLedgerChecksum(candidate);
+        data.ResourceLedgerMigrationLedgerRevision = candidate.Revision;
         return new(true, false, null, checksum, migratedBalances,
             batches.Count(x => x.Batch.Status != "ACCEPTED"));
     }
