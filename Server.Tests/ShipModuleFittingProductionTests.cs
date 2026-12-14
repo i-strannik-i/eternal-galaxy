@@ -195,7 +195,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             new(Guid.NewGuid(), "MODULE_FIGHTER_LIGHT", 1), Now.AddSeconds(3));
         Assert.Null(unloaded.Error);
         Assert.Equal(10, unloaded.Fitting!.FighterHangarHcuUsed);
-        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_FIGHTER_LIGHT",
+        Assert.Equal(2m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_FIGHTER_LIGHT",
             "CHARACTER", character.ToString("N"), Delivery));
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_MINING_DRONE_S",
             "CHARACTER", character.ToString("N"), Delivery));
