@@ -144,3 +144,8 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - No offers, prices, initial stock, route edges or travel tick values are populated by default; no unapproved economic or travel values were invented. An omitted route list preserves the persisted graph; clearing it requires an explicit configuration flag. The current character Credits ledger is reused; no second wallet or exchange rate is introduced.
 - These are logical server systems, not Unity ship movement or validated orbital mechanics. NPC fleet navigation is not yet routed through this player navigation order service.
 - Automated tests added; build/tests/runtime remain unverified. Unity remains the final stage.
+
+
+## Транспортные и добывающие корабли — каталог 0.1
+
+Подготовлен проектный каталог специализаций на основе существующих 18 canonical hull classes: универсальные грузовые корабли, рудовозы, газовозы, тяжёлый промышленный транспорт, разведочно-буровые, добывающие, газодобывающие, геологоразведочные, инженерно-сервисные и командно-снабженческие варианты. Новые canonical корпуса не добавлены: специализация оформляется как variant/loadout существующего класса. Чертежи проектируются как отдельные торгуемые активы; производство должно списывать реальные ресурсы и комплектующие и регистрировать готовый корабль в общем реестре. Количества материалов, цены, грузовые объёмы, топливо и сроки не придуманы — перед рецептами требуется сверка с Mining & Industry resource/component IDs. См. [каталог 0.1](../02_GAMEPLAY/TRANSPORT_AND_MINING_SHIP_CATALOG_0_1.md) и [отчёт](../reports/TRANSPORT_AND_MINING_SHIP_CATALOG_0_1.md).
