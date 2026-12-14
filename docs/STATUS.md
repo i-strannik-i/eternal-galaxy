@@ -640,3 +640,19 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Added tests for empty config, restart/idempotency, duplicate IDs, identity conflicts, unknown NPC owner and invalid class. Tests are added but not run.
 - Existing ship registry trusted methods remain the integration boundary. No shipyard purchase/inventory workflow or authoritative navigation service currently exists in the repository; therefore no nonexistent acquisition/navigation system is claimed as connected. No public client mutation endpoint was added.
 - .NET build, tests, HTTP startup/runtime and CI were not run. No Unity work was started.
+
+
+## Meridian shipyard + navigation 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+- New startup section: `Meridian:AcquisitionNavigation`.
+- Shipyard offer config defines offer ID, canonical class, price in existing character Credits, initial stock and delivery location. No offers are configured by default. Existing offer stock is not reset on restart; immutable offer identity/class/price/location conflicts fail startup.
+- Authenticated APIs:
+  - `GET /characters/{id}/shipyard/offers`
+  - `POST /characters/{id}/shipyard/purchases`
+  - `POST /characters/{id}/ships/{shipId}/navigation`
+  - `GET /characters/{id}/ships/{shipId}/navigation`
+- Purchase is atomic and idempotent: balance debit, stock decrement, server-generated ship registration and receipt are persisted together.
+- Navigation uses configured directed edges and explicit `TravelTicks`. A deterministic breadth-first route is stored on the order; each server world-tick invocation advances its active leg. Ship location is TRANSIT until final arrival at the configured destination.
+- Ownership, operational state, station presence and one-active-trip constraints are checked server-side. Clients cannot supply class, owner or location.
+- No offers, prices, stock, route edges or travel tick values are seeded by default. No separate wallet, exchange rate, physical movement, fuel model or orbital mechanics were invented.
+- Added automated test source for purchase/idempotency/stock/payment/ownership and navigation/routing/persistence/rejection. Tests/build/runtime not run. Unity untouched.
