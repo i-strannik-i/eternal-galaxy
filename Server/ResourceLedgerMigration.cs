@@ -103,7 +103,7 @@ internal static class ResourceLedgerMigration
             string sourceKey = $"cargo:{batch.Id:N}";
             string? error = ResourceLedger.Credit(candidate, StableRequestId(sourceKey),
                 "LEGACY_ORE_MIX", ResourceCategory.Legacy, ownerType, ownerId, source.LocationId,
-                batch.Quantity, "PU", now, "LEGACY_CARGO_MIGRATION");
+                batch.Quantity, "EA", now, "LEGACY_CARGO_MIGRATION");
             if (error is not null)
                 return new(false, false, error, checksum, 0, 0);
         }
@@ -179,7 +179,7 @@ internal static class ResourceLedgerMigration
         ResourceCategory category, string ownerType, string ownerId, string location, int quantity)
     {
         if (quantity > 0)
-            target.Add(new SourceBalance(sourceKey, itemId, category, ownerType, ownerId, location, quantity, "PU"));
+            target.Add(new SourceBalance(sourceKey, itemId, category, ownerType, ownerId, location, quantity, "EA"));
     }
 
     private static string ComputeChecksum(IEnumerable<SourceBalance> balances, IEnumerable<SourceBatch> batches)
