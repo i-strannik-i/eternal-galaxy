@@ -1124,6 +1124,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }
         public string ResourceLedgerMigrationChecksum { get; set; } = "";
+        public string ResourceLedgerMigrationLedgerChecksum { get; set; } = "";
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
