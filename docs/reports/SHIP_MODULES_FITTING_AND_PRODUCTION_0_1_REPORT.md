@@ -47,10 +47,11 @@
 
 ## Тесты
 
-Добавлен `Server.Tests/ShipModuleFittingProductionTests.cs` с 8 тестами:
+Добавлен `Server.Tests/ShipModuleFittingProductionTests.cs` с 9 тестами:
 - покрытие всех 18 hull profiles и точное совпадение slot counts;
 - целостность 34 модулей и 53 blueprint definitions;
 - typed BOM references и проверка известных материалов/компонентов;
+- сквозная цепочка typed material → component → module;
 - производство модуля через резерв, старт, расход чертежа и выпуск;
 - возврат чертежа и резервов при отмене до старта;
 - escrow и передача модульного чертежа между персонажами;
