@@ -131,6 +131,19 @@ internal static class ShipModuleCatalog
         AddModule(result, "MODULE_FIGHTER_LIGHT", Component("WEAPON_ASSEMBLY", 1), Component("THRUSTER", 1), Component("AVIONICS", 1));
         AddModule(result, "MODULE_FIGHTER_HEAVY", Component("WEAPON_ASSEMBLY", 2), Component("THRUSTER", 2), Component("AVIONICS", 1), Component("ARMOR_PANEL", 1));
 
+        var knownComponents = ShipProductionCatalog.ComponentIds
+            .Concat(["COMP_WEAPON_ASSEMBLY", "COMP_SHIELD_EMITTER", "COMP_REPAIR_ASSEMBLY"])
+            .ToHashSet(StringComparer.Ordinal);
+        var knownMaterials = ShipProductionCatalog.MaterialIds.ToHashSet(StringComparer.Ordinal);
+        foreach (var blueprint in result)
+        foreach (var input in blueprint.Inputs)
+        {
+            bool known = input.Category == ResourceCategory.Component
+                ? knownComponents.Contains(input.ItemId)
+                : knownMaterials.Contains(input.ItemId);
+            if (!known)
+                throw new InvalidDataException($"Unknown typed manufacturing input: {input.ItemId}.");
+        }
         if (result.Select(x => (x.BlueprintId, x.Version)).Distinct().Count() != result.Count)
             throw new InvalidDataException("Duplicate module/component blueprint definition.");
         if (result.Select(x => x.ProductItemId).Distinct(StringComparer.Ordinal).Count() != result.Count)
