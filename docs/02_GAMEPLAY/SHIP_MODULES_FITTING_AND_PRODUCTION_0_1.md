@@ -224,3 +224,6 @@ PWR/CPU/THR — внутренние игровые единицы, не физ�
 - Развёртывание дронов/истребителей, DC/FC runtime, боевые циклы, повреждение/ремонт модулей, EGO planner и Unity UI — последующие этапы.
 - PWR/CPU/THR и рецепты являются начальными игровыми параметрами; требуется балансировка после тестов.
 - Никаких GitHub Actions не запускалось. `main` и `integration` не изменялись; PR/merge не создавался.
+
+
+**Отчёт реализации:** [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md](../reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md).
