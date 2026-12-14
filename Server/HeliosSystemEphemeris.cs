@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 
@@ -67,11 +68,14 @@ internal sealed class HeliosSystemEphemeris
     private readonly BeltDefinition[] belts;
     private readonly StationDefinition[] stations;
     private readonly OrbitDefinition abBarycenterOrbit;
+    private readonly DateTimeOffset epochUtc;
+
+    internal DateTimeOffset EpochUtc => epochUtc;
 
     private HeliosSystemEphemeris(
         BodyDefinition[] stars, BodyDefinition[] planets, BodyDefinition[] moons,
         BodyDefinition[] comets, BeltDefinition[] belts, StationDefinition[] stations,
-        OrbitDefinition abBarycenterOrbit)
+        OrbitDefinition abBarycenterOrbit, DateTimeOffset epochUtc)
     {
         this.stars = stars;
         this.planets = planets;
@@ -80,6 +84,7 @@ internal sealed class HeliosSystemEphemeris
         this.belts = belts;
         this.stations = stations;
         this.abBarycenterOrbit = abBarycenterOrbit;
+        this.epochUtc = epochUtc;
     }
 
     internal static HeliosSystemEphemeris LoadDefault()
@@ -90,6 +95,8 @@ internal sealed class HeliosSystemEphemeris
         using JsonDocument document = JsonDocument.Parse(stream);
         JsonElement root = document.RootElement;
         JsonElement units = root.GetProperty("units");
+        DateTimeOffset epochUtc = DateTimeOffset.Parse(Text(root, "epoch_utc"),
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         ValidateUnit(Number(units, "G"), GravitationalConstantAu, 1e-12, "G");
         ValidateUnit(Number(units, "au_in_km"), AstronomicalUnitKm, 1e-9, "AU");
         ValidateUnit(Number(units, "earth_mass_to_solar"), EarthMassToSolar, 1e-15, "Earth-mass conversion");
@@ -170,7 +177,7 @@ internal sealed class HeliosSystemEphemeris
         JsonElement ab = root.GetProperty("barycenters").EnumerateArray()
             .First(x => Text(x, "id") == "AB");
         return new HeliosSystemEphemeris(stars, planets, moons, comets, belts, stations,
-            ReadOrbit(ab.GetProperty("orbit")));
+            ReadOrbit(ab.GetProperty("orbit")), epochUtc);
     }
 
     internal HeliosSystemSnapshot At(double julianYearsFromEpoch)
@@ -408,4 +415,24 @@ internal sealed class HeliosSystemEphemeris
         double RadiusKm, double AltitudeKm, double PeriodHours, double ParentRotationHours,
         double InclinationToEquatorDegrees, double SpinAxisObliquityDegrees,
         double SpinAxisNodeDegrees, double PhaseDegrees);
+}
+
+
+/// <summary>
+/// Thread-safe, UTC-driven current Helios snapshot. The world clock is 1:1 with UTC,
+/// matching the existing NewEdenWorldTicker and requiring no persisted orbital state.
+/// </summary>
+internal sealed class HeliosSystemState(HeliosSystemEphemeris ephemeris)
+{
+    private HeliosSystemSnapshot? current;
+
+    internal HeliosSystemSnapshot Current =>
+        Volatile.Read(ref current) ?? ephemeris.At(0);
+
+    internal void Refresh(DateTimeOffset now)
+    {
+        double julianYears = (now - ephemeris.EpochUtc).TotalDays
+            / HeliosSystemEphemeris.JulianYearDays;
+        Volatile.Write(ref current, ephemeris.At(julianYears));
+    }
 }

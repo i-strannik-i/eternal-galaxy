@@ -603,7 +603,8 @@
       "velocity": "AU per Julian year",
       "mass": "solar masses",
       "time": "Julian years of 365.25636 days"
-    }
+    },
+    "world_time": "1:1 with UTC. J0.0 maps to epoch_utc; the authoritative server refreshes the ephemeris on the existing 15-second NewEdenWorldTicker."
   },
   "validation": {
     "method": "Independent Newtonian N-body point-mass integration; kick-drift-kick leapfrog",
@@ -614,5 +615,6 @@
     "max_absolute_relative_energy_error": 0.0000152723,
     "convergence_check": "A 534.4526-year run at 0.0005 and 0.00025 Julian-year steps gave convergent Selena-II osculating ranges.",
     "limitations": "This validates the ten massive bodies and representative Aegis Trojan/Chiron tracers over 3000 years; it does not prove stability over million-year secular timescales or every particle in the high-eccentricity Chiron belt."
-  }
+  },
+  "epoch_utc": "2026-12-14T00:00:00Z"
 }

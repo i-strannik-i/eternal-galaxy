@@ -40,7 +40,12 @@ accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigati
 var shipProductionOptions = builder.Configuration.GetSection("ShipProduction")
     .Get<ShipProductionOptions>() ?? new ShipProductionOptions();
 accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
+var heliosEphemeris = HeliosSystemEphemeris.LoadDefault();
+var heliosSystem = new HeliosSystemState(heliosEphemeris);
+heliosSystem.Refresh(DateTimeOffset.UtcNow);
 builder.Services.AddSingleton(accountStore);
+builder.Services.AddSingleton(heliosEphemeris);
+builder.Services.AddSingleton(heliosSystem);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<NewEdenWorldTicker>();
 builder.Services.AddRateLimiter(options =>
@@ -90,6 +95,13 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseRateLimiter();
+
+app.MapGet("/system/helios", (HttpContext context, AccountStore store, HeliosSystemState system) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is null)
+        return Results.Unauthorized();
+    return Results.Ok(new { system = system.Current });
+});
 
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new
 {
@@ -471,13 +483,23 @@ internal sealed record MeridianServiceRequest(Guid RequestId);
 
 public partial class Program { }
 
-internal sealed class NewEdenWorldTicker(AccountStore store, TimeProvider clock, ILogger<NewEdenWorldTicker> logger) : BackgroundService
+internal sealed class NewEdenWorldTicker(AccountStore store, HeliosSystemState helios,
+    TimeProvider clock, ILogger<NewEdenWorldTicker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
         while (!stoppingToken.IsCancellationRequested)
         {
+            try
+            {
+                helios.Refresh(clock.GetUtcNow());
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentOutOfRangeException)
+            {
+                logger.LogError(error, "Could not refresh the Helios/Triad ephemeris snapshot.");
+            }
+
             try
             {
                 store.AdvanceWorld(clock.GetUtcNow());

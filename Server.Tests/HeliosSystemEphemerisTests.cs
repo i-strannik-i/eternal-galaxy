@@ -63,6 +63,20 @@ public sealed class HeliosSystemEphemerisTests
         Assert.True(Assert.Single(snapshot.Stations).PositionAu.IsFinite);
     }
 
+
+    [Fact]
+    public void UtcWorldClockRefreshesTheEphemerisFromCanonicalEpoch()
+    {
+        HeliosSystemEphemeris ephemeris = HeliosSystemEphemeris.LoadDefault();
+        var state = new HeliosSystemState(ephemeris);
+
+        state.Refresh(ephemeris.EpochUtc);
+        Assert.Equal(0, state.Current.JulianYearsFromEpoch, 10);
+
+        state.Refresh(ephemeris.EpochUtc.AddDays(HeliosSystemEphemeris.JulianYearDays));
+        Assert.Equal(1, state.Current.JulianYearsFromEpoch, 10);
+    }
+
     [Fact]
     public void AegisHillRadiusUsesThePericentreConvention()
     {
