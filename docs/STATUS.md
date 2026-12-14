@@ -654,5 +654,5 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Purchase is atomic and idempotent: balance debit, stock decrement, server-generated ship registration and receipt are persisted together.
 - Navigation uses configured directed edges and explicit `TravelTicks`. A deterministic breadth-first route is stored on the order; each server world-tick invocation advances its active leg. Ship location is TRANSIT until final arrival at the configured destination.
 - Ownership, operational state, station presence and one-active-trip constraints are checked server-side. Clients cannot supply class, owner or location.
-- No offers, prices, stock, route edges or travel tick values are seeded by default. No separate wallet, exchange rate, physical movement, fuel model or orbital mechanics were invented.
+- No offers, prices, stock, route edges or travel tick values are seeded by default. Omitting route config preserves the persisted graph; explicit clearing requires `ClearNavigationRoutes=true`. No separate wallet, exchange rate, physical movement, fuel model or orbital mechanics were invented.
 - Added automated test source for purchase/idempotency/stock/payment/ownership and navigation/routing/persistence/rejection. Tests/build/runtime not run. Unity untouched.
