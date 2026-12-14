@@ -143,7 +143,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Navigation and shipyard operations enforce account/character/ship ownership. A ship cannot be navigated while docked/in a station flow, already in transit, damaged or disabled. Trusted location updates are blocked during navigation.
 - No offers, prices, initial stock, route edges or travel tick values are populated by default; no unapproved economic or travel values were invented. An omitted route list preserves the persisted graph; clearing it requires an explicit configuration flag. The current character Credits ledger is reused; no second wallet or exchange rate is introduced.
 - These are logical server systems, not Unity ship movement or validated orbital mechanics. NPC fleet navigation is not yet routed through this player navigation order service.
-- The Issue #50 Release suite includes acquisition, navigation and registry tests. Unity remains the final stage. [Release report](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
+- The Issue #50 Release suite includes acquisition, navigation and registry tests. Unity remains the final stage. [Release report](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 
 ## Транспортные и добывающие корабли — каталог 0.1
@@ -165,7 +165,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 Старые `Ore` и `Alloy` не переименовываются в конкретные новые материалы. Зафиксирована миграция 1:1 в `LEGACY_ORE_MIX` и `LEGACY_ALLOY_MIX`, включая персональные запасы, районный рынок, входы мастерской, склады и незавершённые партии. Принцип — единый ledger, идемпотентная миграция, резервная копия, сверка контрольных сумм и запрет двойного учёта. Спецификация: [переработка и миграция 1.0](../02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md).
 
-Серверное ядро Resource Ledger, compatibility adapter и Meridian outbound/inbound логистика реализованы и прошли локальную Release-проверку. Отдельный gate безопасного backup/restore и runtime migration на контролируемых копиях сохранений пройден (Issue #49): backup, restore, изолированная миграция, rollback и runtime guard VERIFIED; Release build — 0 предупреждений и 0 ошибок; Meridian/Resource Ledger — 111 passed; полный Server.Tests — 168 passed, 0 failed, 0 skipped. Production migration остаётся DISABLED: пользовательские и production-сохранения не мигрировались. На этой базе выполнена [серверная реализация производства и рынка](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
+Серверное ядро Resource Ledger, compatibility adapter и Meridian outbound/inbound логистика реализованы и прошли локальную Release-проверку. Отдельный gate безопасного backup/restore и runtime migration на контролируемых копиях сохранений пройден (Issue #49): backup, restore, изолированная миграция, rollback и runtime guard VERIFIED; Release build — 0 предупреждений и 0 ошибок; Meridian/Resource Ledger — 111 passed; полный Server.Tests — 168 passed, 0 failed, 0 skipped. Production migration остаётся DISABLED: пользовательские и production-сохранения не мигрировались. На этой базе выполнена [серверная реализация производства и рынка](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 ### Resource Ledger 0.1 — серверное ядро, compatibility adapter и логистика
 
@@ -182,14 +182,14 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 Утверждено: один экземпляр чертежа позволяет запустить строительство одного корабля и расходуется при атомарном переходе заказа в `IN_PROGRESS`. До старта он резервируется; отмена до старта возвращает тот же экземпляр. Новые стандартные экземпляры доступны через настраиваемые предложения NPC-верфей/торговых станций; дополнительные источники — рынок игроков, исследовательские центры, контракты/миссии и редкие экспедиционные находки. Исследования выпускают новые расходные экземпляры, а не многоразовые лицензии. Цены, запасы, сроки и награды остаются на отдельную балансировку. См. [спецификацию производства и рынка чертежей](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) и [отчёт 0.2](../reports/CONSUMABLE_SHIP_BLUEPRINTS_0_2_REPORT.md).
 
-В Issue #50 добавлены конфигурируемый NPC-каталог, покупка и escrow игроков, доверенные точки выдачи с provenance, резерв и расход экземпляра. [Серверная приёмка](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
+В Issue #50 добавлены конфигурируемый NPC-каталог, покупка и escrow игроков, доверенные точки выдачи с provenance, резерв и расход экземпляра. [Серверная приёмка](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 
 ## Первый промышленный корабль — «Керн» 1.0
 
 Проектирование первого промышленного корабля завершено: вариант `INDUSTRIAL_KERN` использует существующий корпус `INDUSTRIAL`, отдельный обычный отсек 100 м³ и промышленную ёмкость 4 000 м³. Подготовлены BOM `BP_INDUSTRIAL_KERN` v1, исходник Blender, экспорт GLB, материалы и обзорные изображения. Ассеты пока не импортированы в Unity.
 
-На синтетических сохранениях проверены сборка «Керна» на Новой Эдем и выдача ровно одного корабля через действующий реестр. Для запуска игровой верфи требуются согласованные конфигурация площадки и снабжение. [Спецификация](../02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) · [Серверная приёмка](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
+На синтетических сохранениях проверены сборка «Керна» на Новой Эдем и выдача ровно одного корабля через действующий реестр. Для запуска игровой верфи требуются согласованные конфигурация площадки и снабжение. [Спецификация](../02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) · [Серверная приёмка](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 
 
@@ -205,6 +205,6 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 **SOURCE IMPLEMENTED / BUILD VERIFIED / TESTS VERIFIED.** Каталог содержит 12 BOM «Меридиана» версии `0.2` и `BP_INDUSTRIAL_KERN` версии `1` для Новой Эдем. Сервер сохраняет экземпляр, escrow, заказы, ответы RequestId и все изменения Ledger, Credits и реестра кораблей в AccountStore.
 
-В Release прошли 186/186 тестов, из них 129 в целевой выборке по производству, Ledger и Meridian. Сквозная сборка проверена на «Керне» и `TRANSPORTER_GENERAL` с перезапусками. **RUNTIME VERIFIED** в Production TestServer на синтетическом состоянии для авторизации, API, фонового перехода заказа в очередь и startup migration guard.
+В Release прошли 187/187 тестов, из них 130 в целевой выборке по производству, Ledger и Meridian. Сквозная сборка проверена на «Керне» и `TRANSPORTER_GENERAL` с перезапусками. **RUNTIME VERIFIED** в Production TestServer на синтетическом состоянии для авторизации, API, фонового перехода в очередь, возобновления сборки «Керна» после пересоздания хоста и startup migration guard.
 
-Следующий этап — согласовать конфигурацию площадок на тестовом окружении и авторитетный путь поступления типизированных партий с правилами сопоставления PU/GU/EA и м³. Production migration остаётся DISABLED. [Серверная спецификация](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) · [Отчёт Issue #50](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
+Следующий этап — согласовать конфигурацию площадок на тестовом окружении и авторитетный путь поступления типизированных партий с правилами сопоставления PU/GU/EA и м³. Production migration остаётся DISABLED. [Серверная спецификация](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) · [Отчёт Issue #50](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
