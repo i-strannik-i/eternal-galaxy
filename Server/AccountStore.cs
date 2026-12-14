@@ -909,7 +909,11 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                     ToMeridianShipSnapshot(ship),
                     MeridianDocking.GetActiveOrder(data.MeridianStation, ship.Id),
                     MeridianStationServices.SnapshotForPlayer(
-                        data.MeridianServices, characterId, ship.Id)))
+                        data.MeridianServices, characterId, ship.Id),
+                    data.MeridianNavigation.Orders.Values
+                        .Where(x => x.ShipId == ship.Id && x.AccountId == account && x.CharacterId == characterId)
+                        .OrderByDescending(x => x.CreatedAt).Select(MeridianAcquisitionNavigation.Snapshot)
+                        .FirstOrDefault()))
                 .ToArray();
 
             return (new MeridianEgoStationOverview(
