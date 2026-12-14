@@ -41,6 +41,7 @@
 ## 02 — Gameplay
 
 - [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.
+- [«Керн» — промышленный корабль 1.0](02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) — комплектация, грузовые отсеки, 3D-модель и блокеры запуска верфи.
 - [Ship Blueprint BOM 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md) — пять марок сплавов, 16 компонентных рецептов и BOM 12 корабельных вариантов; проектный балансировочный baseline.
 - [Ship Blueprint BOM Audit 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md) — внутренние проверки и блокеры единого ресурсного ledger, миграции и переработки.
 - [Mining & Industry Processing and Legacy Migration 1.0](02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md) — рецепты получения 15 видов рудных продуктов, пяти сплавов и семи газов; миграция старых Ore/Alloy 1:1 без потери запасов.

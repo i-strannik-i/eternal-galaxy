@@ -159,7 +159,7 @@ public sealed class MeridianAcquisitionNavigationTests
         {
             fixture.Store.InitializeMeridianAcquisitionNavigation(Options());
             var purchase = fixture.Store.PurchaseMeridianShip(fixture.Account, fixture.Character.Id,
-                new MeridianShipyardPurchaseRequest(Guid.NewGuid(), "STARTER_FIGHTER")).Purchase!;
+                new MeridianShipyardPurchaseRequest(Guid.NewGuid(), "STARTER_FIGHTER"), Now).Purchase!;
             var request = new MeridianNavigationRequest(Guid.NewGuid(), "UNCONFIGURED_DESTINATION");
             var noRoute = fixture.Store.RequestMeridianNavigation(
                 fixture.Account, fixture.Character.Id, purchase.ShipId, request, Now.AddSeconds(1));
