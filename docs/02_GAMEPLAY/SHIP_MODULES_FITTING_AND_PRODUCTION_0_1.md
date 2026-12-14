@@ -20,11 +20,11 @@
 | ItemId | Группа | Размер | PWR | CPU | THR | Пиковая PWR | Назначение |
 |---|---|---:|---:|---:|---:|---:|---|
 | `MODULE_ENGINE_S` | SMALL | S | 8 | 3 | 5 | 12 | Маневровый двигатель |
-| `MODULE_ENGINE_M` | SMALL | M | 14 | 5 | 9 | Двигатель среднего корпуса |
-| `MODULE_ENGINE_L` | SMALL | L | 24 | 8 | 15 | Главный двигатель |
-| `MODULE_WEAPON_S` | WEAPON | S | 10 | 4 | 8 | Универсальное орудие |
-| `MODULE_WEAPON_M` | WEAPON | M | 18 | 7 | 14 | Универсальное орудие |
-| `MODULE_WEAPON_L` | WEAPON | L | 30 | 11 | 23 | Тяжёлое орудие |
+| `MODULE_ENGINE_M` | SMALL | M | 14 | 5 | 9 | 18 | Двигатель среднего корпуса |
+| `MODULE_ENGINE_L` | SMALL | L | 24 | 8 | 15 | 30 | Главный двигатель |
+| `MODULE_WEAPON_S` | WEAPON | S | 10 | 4 | 8 | 14 | Универсальное орудие |
+| `MODULE_WEAPON_M` | WEAPON | M | 18 | 7 | 14 | 25 | Универсальное орудие |
+| `MODULE_WEAPON_L` | WEAPON | L | 30 | 11 | 23 | 42 | Тяжёлое орудие |
 | `MODULE_SHIELD_S` | MEDIUM | S | 8 | 3 | 6 | 12 | Генератор щита |
 | `MODULE_SHIELD_M` | MEDIUM | M | 16 | 6 | 12 | 24 | Генератор щита |
 | `MODULE_ARMOR_S` | MEDIUM | S | 1 | 1 | 1 | 1 | Усиленная бронеплита |
@@ -33,8 +33,8 @@
 | `MODULE_REPAIR_M` | MEDIUM | M | 12 | 7 | 10 | 20 | Ремонтный комплекс |
 | `MODULE_SCANNER_S` | MEDIUM | S | 4 | 5 | 3 | 8 | Поисковый сканер |
 | `MODULE_SCANNER_M` | MEDIUM | M | 8 | 9 | 5 | 14 | Поисковый сканер |
-| `MODULE_MINING_LASER_S` | WEAPON | S | 9 | 4 | 7 | Буровой лазер |
-| `MODULE_MINING_LASER_M` | WEAPON | M | 15 | 6 | 12 | Усиленный буровой лазер |
+| `MODULE_MINING_LASER_S` | WEAPON | S | 9 | 4 | 7 | 13 | Буровой лазер |
+| `MODULE_MINING_LASER_M` | WEAPON | M | 15 | 6 | 12 | 22 | Усиленный буровой лазер |
 | `MODULE_GAS_EXTRACTOR_S` | WEAPON | S | 7 | 4 | 6 | 10 | Газовый экстрактор |
 | `MODULE_GAS_EXTRACTOR_M` | WEAPON | M | 13 | 7 | 11 | 20 | Газовый экстрактор |
 | `MODULE_CARGO_S` | SMALL | S | 1 | 2 | 1 | 1 | Универсальная грузовая секция |
