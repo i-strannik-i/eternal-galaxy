@@ -27,7 +27,7 @@
 - Negative balances, unknown cargo states, unsupported cargo resource IDs and invalid batch records stop preflight before source mutation.
 - Migration builds a detached ledger candidate and validates it before replacing the in-memory ledger and zeroing migrated legacy balances.
 - Migration is guarded: it refuses to run unless the caller confirms a verified backup and an installed compatibility adapter.
-- Migration version and source checksum are persisted in StoreData; repeat invocation is idempotent.
+- Migration version, source checksum and resulting-ledger checksum are persisted in StoreData; repeat invocation is idempotent and detects later ledger tampering.
 
 ## Deliberately not activated
 
@@ -39,7 +39,7 @@ No ship production, blueprint market runtime, processing runtime, EGO handlers o
 
 Added:
 - `Server.Tests/ResourceLedgerTests.cs` — idempotency, conflicting RequestIds, reservations, consumption, release, transfer atomicity, invariant rejection and JSON persistence.
-- `Server.Tests/ResourceLedgerMigrationTests.cs` — owner/location preservation, ACCEPTED-batch exclusion, repeat migration, backup/adapter gates, unknown status and negative-balance rejection.
+- `Server.Tests/ResourceLedgerMigrationTests.cs` — owner/location preservation, ACCEPTED-batch exclusion, repeat migration, backup/adapter gates, unknown status, negative-balance rejection and post-migration ledger checksum verification.
 
 **Execution status:** tests and build were not run. The available environment has no `.NET SDK` (`dotnet --version` returned command not found). No test pass is claimed. No GitHub Actions workflow was triggered.
 
