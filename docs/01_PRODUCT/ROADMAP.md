@@ -144,3 +144,13 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - No offers, prices, initial stock, route edges or travel tick values are populated by default; no unapproved economic or travel values were invented. An omitted route list preserves the persisted graph; clearing it requires an explicit configuration flag. The current character Credits ledger is reused; no second wallet or exchange rate is introduced.
 - These are logical server systems, not Unity ship movement or validated orbital mechanics. NPC fleet navigation is not yet routed through this player navigation order service.
 - Automated tests added; build/tests/runtime remain unverified. Unity remains the final stage.
+
+
+## Unified ship fitting 0.1 · DESIGN PROPOSAL / PENDING APPROVAL
+
+- Added [UNIFIED_SHIP_FITTING_0_1.md](../02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md) with one fitting framework for the existing 18 canonical ship classes.
+- Defines five groups: weapon, medium, small, engineering rig and combat rig; module sizes S/M/L; separate drone and fighter hangar classes.
+- Includes a first-pass slot-count matrix for all 18 existing hulls. Exact counts and hangar tiers are proposals only and require explicit user approval; they are not runtime balance values.
+- Preserves the universal TRANSPORTER hull for ordinary goods, ore and gas. Cargo specialization is provided by internal compartments/modules, not separate ore/gas ship classes.
+- Does not add class IDs, change the authoritative registry, implement fitting code or start Unity work.
+- Next gate: approve/correct the slot matrix; then specify module-size compatibility, power/CPU/heat constraints, hangar capacities, module/rig blueprints, materials and market contracts.
