@@ -1,6 +1,6 @@
 # Meridian Authoritative Ship Registry 0.1
 
-**Status:** server-side registry foundation implemented; integration with a real shipyard/inventory provisioning service and public EGO API remains pending.
+**Status:** server-side registry foundation and trusted NPC fleet bootstrap implemented; integration with a real player shipyard/inventory provisioning service and authoritative navigation service remains pending.
 
 ## Purpose
 
@@ -56,8 +56,12 @@ The docking core remains authoritative for request idempotency and prevention of
 - No ownership transfer, corporation custody, rental/lease or insurance recovery workflow is implemented.
 - No physical ship movement, autopilot, approach corridor execution or dynamic orbital position is implemented.
 - LocationId is not rewritten during docking because the navigation service has not yet been integrated; StationPresence separately records station occupancy.
-- NPC ship provisioning/traffic is not implemented here.
+- NPC vessels can be provisioned through the trusted server bootstrap manifest and enter the existing persistent NPC traffic/service lifecycle. The bootstrap does not choose a default fleet population.
 - Automated tests are added but have not been executed in this environment.
+
+## NPC fleet bootstrap
+
+The server accepts an optional `Meridian:NpcFleet:Vessels` configuration array. Each vessel has a stable GUID, known NPC owner ID, canonical class ID and initial logical location ID. The manifest is preflighted before provisioning; duplicate IDs, unknown owners, unsupported classes and conflicts with existing registry identity fail startup. Reapplying the same manifest after restart is idempotent and does not reset a vessel's runtime mission progress. An empty manifest creates no NPC ships. No fleet count or class quota is assigned by default. See [NPC fleet bootstrap configuration](MERIDIAN_NPC_FLEET_BOOTSTRAP_CONFIGURATION_0_1.md).
 
 ## Acceptance tests added
 
