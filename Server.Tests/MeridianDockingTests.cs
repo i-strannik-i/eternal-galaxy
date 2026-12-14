@@ -59,7 +59,7 @@ public sealed class MeridianDockingTests
         var virtualBerth = state.Berths.Single(x => x.Id == result.Order.BerthId);
         Assert.True(virtualBerth.IsDynamic);
         Assert.Equal("HEAVY", virtualBerth.Zone);
-        Assert.Equal(["DREADNOUGHT"], virtualBerth.AcceptedShipClasses);
+        Assert.Equal("DREADNOUGHT", Assert.Single(virtualBerth.AcceptedShipClasses));
     }
 
     [Fact]
