@@ -22,6 +22,7 @@ internal sealed class EdenCargoBatch
     public Guid RequestId { get; set; }
     public Guid CreatedByCharacterId { get; set; }
     public string Resource { get; set; } = "ORE";
+    public bool LedgerManaged { get; set; }
     public int Quantity { get; set; }
     public int TransferredToWorkshop { get; set; }
     public string Source { get; set; } = "NEW_EDEN_QUARRY_BUFFER";
