@@ -617,9 +617,9 @@ Added tests for NPC docking/undocking transitions, location restoration, cargo r
 
 
 
-## Meridian consolidated status — 2026-12-13
+## Meridian consolidated status — 2026-12-14
 
-Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md) as the current scope reference. Latest decision: berths are virtual slots; do not model or validate physical berth geometry. All ship classes are housed inside the stationary toroidal station; no external docking platforms. Server-side docking, NPC lifecycle, inspection and ORE cargo workflows exist in source on the dedicated feature branch, but build/tests/runtime remain unverified. Unity visual validation is deliberately deferred to the final stage. The separate visual blockout is a source-level prototype only and is not merged into the server branch.
+Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md) as the current scope reference. Latest decision: berths are virtual slots; do not model or validate physical berth geometry. All ship classes are housed inside the stationary toroidal station; no external docking platforms. Server-side docking, NPC lifecycle, inspection, ORE cargo workflows and read-only EGO overview exist in source. A startup bootstrap/configuration path is now implemented, but no production berth manifest or warehouse capacity has been populated because their values have not been approved; a fresh store deliberately starts with zero slots and no warehouse capacity. NPC fleet population and production shipyard/navigation registry integration remain pending. Build/tests/runtime remain unverified. Unity visual validation is deliberately deferred to the final stage. The separate visual blockout is a source-level prototype only and is not merged into the server branch. See [bootstrap configuration guide](02_GAMEPLAY/MERIDIAN_SERVER_BOOTSTRAP_CONFIGURATION_0_1.md) and [implementation report](reports/MERIDIAN_SERVER_BOOTSTRAP_IMPLEMENTATION_0_1.md).
 
 
 ## Meridian EGO station overview API 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
