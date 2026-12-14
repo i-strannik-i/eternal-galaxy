@@ -214,7 +214,7 @@ internal static class ResourceLedgerLegacyAdapter
                 _ => -1
             };
 
-            if (targetStage >= 0)
+            if (targetStage >= 0 && (batch.Status != "ACCEPTED" || prior.Status != "ACCEPTED"))
             {
                 int currentStage = -1;
                 for (int i = 0; i < route.Length; i++)
