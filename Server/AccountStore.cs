@@ -577,12 +577,14 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             }
             if (ship.StationPresence != "NONE")
                 return (null, "ship-in-station-flow");
+            // An active navigation order is the most specific state: report it before
+            // the derived TRANSIT location kind, which is set when that order starts.
+            if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
+                return (null, "ship-already-in-navigation");
             if (ship.LocationKind != "SPACE")
                 return (null, "ship-not-in-space");
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "ship-not-operational");
-            if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
-                return (null, "ship-already-in-navigation");
 
             var legs = MeridianAcquisitionNavigation.FindRoute(
                 data.MeridianNavigation.Routes, ship.LocationId, destination);
