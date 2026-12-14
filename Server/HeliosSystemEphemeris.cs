@@ -438,7 +438,7 @@ internal sealed class HeliosSystemEphemeris
     private static void ValidateUnit(double actual, double expected, double tolerance, string label)
     {
         if (Math.Abs(actual - expected) > tolerance)
-            throw new InvalidDataException($"Helios v4.1 {label} constant does not match the server ephemeris.");
+            throw new InvalidDataException($"Helios v4.1 {label} value does not match the server ephemeris.");
     }
 
     private static void ValidateOppositeOrbitPair(
