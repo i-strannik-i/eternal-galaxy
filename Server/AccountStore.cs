@@ -764,8 +764,9 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         ship.UpdatedAt = now;
     }
 
-    // Applies server-owned Meridian startup configuration. Empty configuration is a no-op:
-    // it never invents berth slots or warehouse capacity.
+    // Applies server-owned Meridian startup configuration. Empty configuration does not
+    // preallocate named berths or warehouse capacity. Docking allocates temporary virtual
+    // slots on demand, up to the station-wide 1,000-ship ceiling.
     internal MeridianBootstrapSnapshot InitializeMeridian(
         MeridianBootstrapOptions options, DateTimeOffset now)
     {

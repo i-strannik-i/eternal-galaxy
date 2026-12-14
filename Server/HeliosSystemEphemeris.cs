@@ -47,6 +47,11 @@ internal sealed record HeliosSystemSnapshot(
     IReadOnlyList<HeliosStationSnapshot> Stations,
     IReadOnlyList<HeliosBeltSnapshot> Belts);
 
+/// <summary>
+/// Deterministic hierarchical Kepler ephemeris backed by the canonical Triad v4.1 data.
+/// The independent N-body integrator is used for stability validation, not per-frame runtime motion.
+/// Stations are returned separately and never enter the massive-body set.
+/// </summary>
 internal sealed class HeliosSystemEphemeris
 {
     internal const double GravitationalConstantAu = 39.47841760435743;
