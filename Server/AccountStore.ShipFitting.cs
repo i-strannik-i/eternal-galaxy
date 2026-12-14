@@ -166,10 +166,10 @@ internal sealed partial class AccountStore
             ClassId = ship.ClassId
         };
         int capacity = hangarUse.HangarType == "DRONE" ? profile.DroneHangarHcu : profile.FighterHangarHcu;
-        int used = fitting.HangarUnits.Sum(x =>
+        long used = fitting.HangarUnits.Sum(x =>
         {
             var itemUse = ShipModuleCatalog.HangarUse(x.ItemId);
-            return itemUse?.HangarType == hangarUse.HangarType ? itemUse.Value.Hcu * x.Quantity : 0;
+            return itemUse?.HangarType == hangarUse.HangarType ? (long)itemUse.Value.Hcu * x.Quantity : 0L;
         });
         string ownerId = ship.OwnerCharacterId.ToString("N");
         var existing = fitting.HangarUnits.FirstOrDefault(x => x.ItemId == module.ItemId);
@@ -178,7 +178,8 @@ internal sealed partial class AccountStore
         {
             if (capacity <= 0)
                 return new("hangar-not-available", CreateFittingSnapshot(data, ship));
-            if (used + hangarUse.Hcu * request.Quantity > capacity)
+            long requestedHcu = (long)hangarUse.Hcu * request.Quantity;
+            if (used + requestedHcu > capacity)
                 return new("hangar-capacity-exceeded", CreateFittingSnapshot(data, ship));
             string key = ResourceLedgerState.Key(module.ItemId, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal);
             if (!data.ResourceLedger.Balances.TryGetValue(key, out var balance)
