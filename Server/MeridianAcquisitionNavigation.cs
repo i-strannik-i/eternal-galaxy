@@ -4,6 +4,7 @@ internal sealed class MeridianAcquisitionNavigationOptions
 {
     public List<MeridianShipyardOfferOptions> ShipyardOffers { get; set; } = [];
     public List<MeridianNavigationRouteOptions> NavigationRoutes { get; set; } = [];
+    public bool ClearNavigationRoutes { get; set; }
 }
 
 internal sealed class MeridianShipyardOfferOptions
