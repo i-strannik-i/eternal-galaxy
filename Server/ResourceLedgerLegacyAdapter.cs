@@ -281,16 +281,8 @@ internal static class ResourceLedgerLegacyAdapter
 
     private const string MeridianStationOwner = "MERIDIAN";
     private const string MeridianStationWarehouse = "MERIDIAN_STATION_ORE_WAREHOUSE";
-    private static readonly string[] MeridianOutboundRoute =
-        [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
-         MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
-         MeridianLogistics.StationCargoTerminal];
-    private static readonly string[] MeridianInboundRoute =
-        [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
-         MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
-         MeridianLogistics.PlanetWorkshopWarehouse];
-
-    internal sealed record MeridianCargoTransportState(string Direction, string Status, int RouteLeg);
+    internal sealed record MeridianCargoTransportState(Guid RequestId, Guid CharacterId, string Direction,
+        int Quantity, string Status, int RouteLeg);
 
     internal static void ProjectMeridianWarehouse(AccountStore.StoreData data)
     {
@@ -307,9 +299,13 @@ internal static class ResourceLedgerLegacyAdapter
             || shipment.Direction != (outbound ? "PLANET_TO_STATION" : "STATION_TO_PLANET"))
             return "invalid-meridian-ledger-shipment";
 
-        string[] route = outbound ? MeridianOutboundRoute : MeridianInboundRoute;
-        if (shipment.RouteLeg < 0 || shipment.RouteLeg >= route.Length)
-            return "invalid-meridian-ledger-route-leg";
+        // An existing reservation (including a migrated shipment) already owns its cargo.
+        if (shipment.LedgerManaged)
+            return null;
+        if (shipment.RouteLeg != 0
+            || shipment.Status != (outbound ? "RESERVED" : "AWAITING_STATION_LOADING"))
+            return "invalid-meridian-ledger-reservation-state";
+        string origin = MeridianLogistics.CargoRoute(shipment.Direction)[0];
 
         ResourceLedgerState candidate = Clone(data.ResourceLedger);
         string characterOwner = shipment.CharacterId.ToString("N");
@@ -321,7 +317,7 @@ internal static class ResourceLedgerLegacyAdapter
             sourceOwnerType, sourceOwnerId, sourceLocation, shipment.Quantity, now)
             ?? ResourceLedger.Credit(candidate,
                 StableRequestId(shipment.Id, "MERIDIAN_RESERVE_SHIPMENT"), "LEGACY_ORE_MIX",
-                ResourceCategory.Legacy, "CHARACTER", characterOwner, route[shipment.RouteLeg],
+                ResourceCategory.Legacy, "CHARACTER", characterOwner, origin,
                 shipment.Quantity, "EA", now, "MERIDIAN_CARGO_RESERVATION");
         if (error is not null) return error;
 
@@ -336,7 +332,8 @@ internal static class ResourceLedgerLegacyAdapter
 
     internal static Dictionary<Guid, MeridianCargoTransportState> CaptureMeridianCargo(
         MeridianLogisticsState station) => station.Shipments.ToDictionary(x => x.Id,
-            x => new MeridianCargoTransportState(x.Direction, x.Status, x.RouteLeg));
+            x => new MeridianCargoTransportState(x.RequestId, x.CharacterId, x.Direction,
+                x.Quantity, x.Status, x.RouteLeg));
 
     internal static string? CommitMeridianCargoTransitions(AccountStore.StoreData data,
         IReadOnlyDictionary<Guid, MeridianCargoTransportState> before, DateTimeOffset now)
@@ -348,25 +345,19 @@ internal static class ResourceLedgerLegacyAdapter
                 continue;
             if (!before.TryGetValue(shipment.Id, out MeridianCargoTransportState? prior))
                 return "meridian-ledger-shipment-snapshot-missing:" + shipment.Id.ToString("N");
-            if (prior.Direction != shipment.Direction || shipment.CharacterId == Guid.Empty
-                || shipment.Quantity <= 0 || shipment.Resource != "ORE")
+            if (prior.Direction != shipment.Direction || prior.RequestId != shipment.RequestId
+                || prior.CharacterId != shipment.CharacterId || shipment.CharacterId == Guid.Empty
+                || prior.Quantity != shipment.Quantity || shipment.Quantity <= 0 || shipment.Resource != "ORE")
                 return "meridian-ledger-shipment-identity-changed:" + shipment.Id.ToString("N");
-            if (shipment.Status is not ("AWAITING_STATION_LOADING" or "RESERVED" or "IN_TRANSIT"
-                or "ARRIVED" or "ARRIVED_AWAITING_STATION_CAPACITY"
-                or "ARRIVED_AWAITING_PLANET_CAPACITY" or "AWAITING_STATION_UNLOADING" or "DELIVERED"))
-                return "meridian-ledger-unknown-shipment-status:" + shipment.Id.ToString("N");
-            if (prior.Status == "DELIVERED" && shipment.Status != "DELIVERED")
-                return "meridian-ledger-state-regression:" + shipment.Id.ToString("N");
-
-            string[] route = shipment.Direction switch
-            {
-                "PLANET_TO_STATION" => MeridianOutboundRoute,
-                "STATION_TO_PLANET" => MeridianInboundRoute,
-                _ => []
-            };
-            if (route.Length == 0 || prior.RouteLeg < 0 || prior.RouteLeg >= route.Length
-                || shipment.RouteLeg < prior.RouteLeg || shipment.RouteLeg >= route.Length)
+            IReadOnlyList<string> route = MeridianLogistics.CargoRoute(shipment.Direction);
+            if (prior.RouteLeg < 0 || prior.RouteLeg >= route.Count
+                || shipment.RouteLeg < prior.RouteLeg || shipment.RouteLeg >= route.Count)
                 return "meridian-ledger-route-regression-or-invalid-leg:" + shipment.Id.ToString("N");
+
+            if (!MeridianLogistics.IsCargoStatusAtLeg(prior.Direction, prior.Status, prior.RouteLeg)
+                || !MeridianLogistics.IsCargoStatusAtLeg(shipment.Direction, shipment.Status, shipment.RouteLeg)
+                || !AllowsMeridianStatusTransition(shipment.Direction, prior.Status, shipment.Status))
+                return "meridian-ledger-state-regression:" + shipment.Id.ToString("N");
 
             string owner = shipment.CharacterId.ToString("N");
             for (int leg = prior.RouteLeg; leg < shipment.RouteLeg; leg++)
@@ -402,6 +393,28 @@ internal static class ResourceLedgerLegacyAdapter
         ProjectLogistics(data);
         ProjectMeridianWarehouse(data);
         return null;
+    }
+
+    private static bool AllowsMeridianStatusTransition(string direction, string before, string after)
+    {
+        if (before == after)
+            return true;
+        if (after == "DELIVERED" && direction == "PLANET_TO_STATION")
+            return before == "AWAITING_STATION_UNLOADING";
+
+        return before switch
+        {
+            "AWAITING_STATION_LOADING" => after == "RESERVED",
+            "RESERVED" or "IN_TRANSIT" => after is "IN_TRANSIT" or "ARRIVED"
+                or "ARRIVED_AWAITING_STATION_CAPACITY" or "ARRIVED_AWAITING_PLANET_CAPACITY"
+                or "AWAITING_STATION_UNLOADING" or "DELIVERED",
+            "ARRIVED" => after is "ARRIVED_AWAITING_STATION_CAPACITY"
+                or "ARRIVED_AWAITING_PLANET_CAPACITY" or "AWAITING_STATION_UNLOADING" or "DELIVERED",
+            "ARRIVED_AWAITING_STATION_CAPACITY" => after == "AWAITING_STATION_UNLOADING",
+            "AWAITING_STATION_UNLOADING" => after is "DELIVERED" or "ARRIVED_AWAITING_STATION_CAPACITY",
+            "ARRIVED_AWAITING_PLANET_CAPACITY" => after == "DELIVERED",
+            _ => false
+        };
     }
 
     private static int ToLegacyInt(decimal value) =>

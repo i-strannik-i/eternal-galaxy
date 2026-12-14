@@ -58,6 +58,8 @@ public sealed class ResourceLedgerMigrationTests
     public void RepeatedMigrationDoesNotCreditBalancesAgain()
     {
         var data = new AccountStore.StoreData();
+        data.EdenDistrict.OreStock = 0;
+        data.EdenDistrict.AlloyStock = 0;
         Guid character = Guid.NewGuid();
         data.EdenCitizens[character] = new EdenCitizen { Ore = 9 };
 
@@ -126,6 +128,7 @@ public sealed class ResourceLedgerMigrationTests
     public void RepeatedMigrationDetectsLedgerTamperingByChecksum()
     {
         var data = new AccountStore.StoreData();
+        data.EdenDistrict.AlloyStock = 0;
         data.EdenDistrict.OreStock = 8;
         var first = ResourceLedgerMigration.Apply(data, true, true, Now);
         Assert.True(first.Applied);
@@ -144,6 +147,7 @@ public sealed class ResourceLedgerMigrationTests
     public void RepeatedMigrationAllowsNormalLedgerTransactionsAfterBaseline()
     {
         var data = new AccountStore.StoreData();
+        data.EdenDistrict.AlloyStock = 0;
         data.EdenDistrict.OreStock = 8;
         Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "ORE_IRON",

@@ -1044,6 +1044,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 {
                     MeridianCargoShipment shipment = data.MeridianCargo.Shipments
                         .Single(x => x.Id == result.Shipment.Id);
+                    if (shipment.LedgerManaged)
+                        return result;
                     string? ledgerError = ResourceLedgerLegacyAdapter.CommitMeridianReservation(
                         data, shipment, outbound, now);
                     if (ledgerError is not null)

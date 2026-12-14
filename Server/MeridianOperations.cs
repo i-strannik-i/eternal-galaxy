@@ -91,6 +91,7 @@ internal sealed class MeridianLogisticsState
 {
     public int StationOreWarehouse { get; set; }
     public int? StationOreWarehouseCapacity { get; set; }
+    public DateTimeOffset? LastCargoAdvanceAt { get; set; }
     public List<MeridianCargoShipment> Shipments { get; set; } = [];
     public List<MeridianCargoWorkOrder> CargoWorkOrders { get; set; } = [];
 }
@@ -153,6 +154,32 @@ internal static class MeridianLogistics
         [StationCargoTerminal, PlanetOrbitalCargoTerminal, PlanetMainSpaceport,
          PlanetRegionalAirHub, PlanetWorkshopWarehouse];
 
+    internal static IReadOnlyList<string> CargoRoute(string direction) => direction switch
+    {
+        "PLANET_TO_STATION" => OutboundRoute,
+        "STATION_TO_PLANET" => InboundRoute,
+        _ => []
+    };
+
+    internal static bool IsCargoStatusAtLeg(string direction, string status, int leg)
+    {
+        int terminalLeg = CargoRoute(direction).Count - 1;
+        if (leg < 0 || leg > terminalLeg)
+            return false;
+
+        return status switch
+        {
+            "RESERVED" => leg == 0,
+            "AWAITING_STATION_LOADING" => direction == "STATION_TO_PLANET" && leg == 0,
+            "IN_TRANSIT" => leg > 0 && leg < terminalLeg,
+            "ARRIVED" or "DELIVERED" => leg == terminalLeg,
+            "ARRIVED_AWAITING_STATION_CAPACITY" or "AWAITING_STATION_UNLOADING" =>
+                direction == "PLANET_TO_STATION" && leg == terminalLeg,
+            "ARRIVED_AWAITING_PLANET_CAPACITY" => direction == "STATION_TO_PLANET" && leg == terminalLeg,
+            _ => false
+        };
+    }
+
     internal static (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveOutbound(
         MeridianLogisticsState station, EdenLogisticsState planet, Guid characterId,
         MeridianCargoRequest request, DateTimeOffset now) =>
@@ -211,11 +238,14 @@ internal static class MeridianLogistics
     internal static bool Advance(MeridianLogisticsState station, EdenLogisticsState planet,
         DateTimeOffset now)
     {
+        if (station.LastCargoAdvanceAt is DateTimeOffset previous && now <= previous)
+            return false;
+
         bool changed = false;
         MeridianCargoWorkOrder[] existingWork = station.CargoWorkOrders.ToArray();
 
         foreach (MeridianCargoShipment shipment in station.Shipments
-            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT"
+            .Where(x => x.Status is "RESERVED" or "IN_TRANSIT" or "ARRIVED"
                 or "ARRIVED_AWAITING_STATION_CAPACITY" or "ARRIVED_AWAITING_PLANET_CAPACITY")
             .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToArray())
         {
@@ -338,6 +368,8 @@ internal static class MeridianLogistics
             changed = true;
         }
 
+        if (changed)
+            station.LastCargoAdvanceAt = now;
         return changed;
     }
 

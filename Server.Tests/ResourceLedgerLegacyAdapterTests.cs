@@ -213,6 +213,8 @@ public sealed class ResourceLedgerLegacyAdapterTests
     public void CargoCarrierTransitionsMoveTheSameBatchBalanceBetweenLocations()
     {
         var data = new AccountStore.StoreData();
+        data.EdenDistrict.OreStock = 0;
+        data.EdenDistrict.AlloyStock = 0;
         data.EdenLogistics.QuarryBufferOre = 3;
         Guid characterId = Guid.NewGuid();
         Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
@@ -242,7 +244,10 @@ public sealed class ResourceLedgerLegacyAdapterTests
     public void MigrationPreservesMeridianWarehouseAndInFlightShipments()
     {
         var data = new AccountStore.StoreData();
+        data.EdenDistrict.OreStock = 0;
+        data.EdenDistrict.AlloyStock = 0;
         data.MeridianCargo.StationOreWarehouse = 7;
+        data.EdenLogistics.WorkshopWarehouseOre = 2;
         Guid outboundCharacter = Guid.NewGuid();
         Guid inboundCharacter = Guid.NewGuid();
         data.MeridianCargo.Shipments.Add(new MeridianCargoShipment
@@ -261,6 +266,12 @@ public sealed class ResourceLedgerLegacyAdapterTests
             Direction = "PLANET_TO_STATION", Quantity = 5, Status = "DELIVERED", RouteLeg = 4
         });
 
+        data.MeridianCargo.Shipments.Add(new MeridianCargoShipment
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CharacterId = Guid.NewGuid(),
+            Direction = "STATION_TO_PLANET", Quantity = 2, Status = "DELIVERED", RouteLeg = 4
+        });
+
         var migration = ResourceLedgerMigration.Apply(data, true, true, Now);
 
         Assert.True(migration.Applied, migration.Error);
@@ -270,7 +281,9 @@ public sealed class ResourceLedgerLegacyAdapterTests
             "CHARACTER", outboundCharacter.ToString("N"), MeridianLogistics.PlanetMainSpaceport));
         Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
             "CHARACTER", inboundCharacter.ToString("N"), MeridianLogistics.StationCargoTerminal));
-        Assert.Equal(12m, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", MeridianLogistics.PlanetWorkshopWarehouse));
+        Assert.Equal(14m, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
         Assert.All(data.MeridianCargo.Shipments, x => Assert.True(x.LedgerManaged));
         Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
     }
@@ -458,4 +471,108 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
     }
 
+    [Fact]
+    public void MeridianTransitionBatchRollsBackWhenALaterShipmentCannotAdvance()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenLogistics.WorkshopWarehouseOre = 6;
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+
+        Guid fundedOwner = Guid.NewGuid();
+        Guid unfundedOwner = Guid.NewGuid();
+        Assert.Null(MeridianLogistics.ReserveOutbound(data.MeridianCargo, data.EdenLogistics,
+            fundedOwner, new MeridianCargoRequest(Guid.NewGuid(), 2), Now).Error);
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitMeridianReservation(
+            data, Assert.Single(data.MeridianCargo.Shipments), true, Now));
+        Assert.Null(MeridianLogistics.ReserveOutbound(data.MeridianCargo, data.EdenLogistics,
+            unfundedOwner, new MeridianCargoRequest(Guid.NewGuid(), 2), Now).Error);
+        // Model a persisted shipment with no corresponding ledger balance.
+        data.MeridianCargo.Shipments[1].LedgerManaged = true;
+
+        var ledger = data.ResourceLedger;
+        long revision = ledger.Revision;
+        var before = ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo);
+        MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, Now.AddSeconds(15));
+
+        Assert.NotNull(ResourceLedgerLegacyAdapter.CommitMeridianCargoTransitions(
+            data, before, Now.AddSeconds(15)));
+        Assert.Same(ledger, data.ResourceLedger);
+        Assert.Equal(revision, ledger.Revision);
+        Assert.Equal(2m, ResourceLedger.Available(ledger, "LEGACY_ORE_MIX", "CHARACTER",
+            fundedOwner.ToString("N"), MeridianLogistics.PlanetWorkshopWarehouse));
+        Assert.Equal(0m, ResourceLedger.Available(ledger, "LEGACY_ORE_MIX", "CHARACTER",
+            fundedOwner.ToString("N"), MeridianLogistics.PlanetRegionalAirHub));
+    }
+
+    [Fact]
+    public void MeridianLedgerRejectsSameLegStatusRegression()
+    {
+        var data = new AccountStore.StoreData();
+        var shipment = new MeridianCargoShipment
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CharacterId = Guid.NewGuid(),
+            Direction = "STATION_TO_PLANET", Quantity = 2, Status = "RESERVED"
+        };
+        data.MeridianCargo.Shipments.Add(shipment);
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        var ledger = data.ResourceLedger;
+        var before = ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo);
+        shipment.Status = "AWAITING_STATION_LOADING";
+
+        Assert.StartsWith("meridian-ledger-state-regression:",
+            ResourceLedgerLegacyAdapter.CommitMeridianCargoTransitions(data, before, Now.AddSeconds(15)));
+        Assert.Same(ledger, data.ResourceLedger);
+    }
+
+    [Theory]
+    [InlineData("PLANET_TO_STATION", "DELIVERED", 2)]
+    [InlineData("PLANET_TO_STATION", "AWAITING_STATION_LOADING", 0)]
+    [InlineData("STATION_TO_PLANET", "ARRIVED_AWAITING_STATION_CAPACITY", 4)]
+    public void MigrationRejectsInconsistentMeridianShipmentBeforeWritingBalances(
+        string direction, string status, int leg)
+    {
+        var data = new AccountStore.StoreData();
+        data.MeridianCargo.StationOreWarehouse = 7;
+        data.MeridianCargo.Shipments.Add(new MeridianCargoShipment
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CharacterId = Guid.NewGuid(),
+            Direction = direction, Quantity = 2, Status = status, RouteLeg = leg
+        });
+
+        var result = ResourceLedgerMigration.Apply(data, true, true, Now);
+
+        Assert.Equal("invalid-legacy-meridian-shipment", result.Error);
+        Assert.Equal(7, data.MeridianCargo.StationOreWarehouse);
+        Assert.Empty(data.ResourceLedger.Balances);
+        Assert.Equal(0, data.ResourceLedgerMigrationVersion);
+    }
+
+    [Fact]
+    public void MigratedArrivalStartsNpcUnloadBeforeCreditingStationWarehouse()
+    {
+        var data = new AccountStore.StoreData();
+        data.MeridianCargo.StationOreWarehouse = 4;
+        data.MeridianCargo.StationOreWarehouseCapacity = 8;
+        var shipment = new MeridianCargoShipment
+        {
+            Id = Guid.NewGuid(), RequestId = Guid.NewGuid(), CharacterId = Guid.NewGuid(),
+            Direction = "PLANET_TO_STATION", Quantity = 2, Status = "ARRIVED", RouteLeg = 4
+        };
+        data.MeridianCargo.Shipments.Add(shipment);
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
+
+        for (int tick = 1; tick <= 3; tick++)
+        {
+            DateTimeOffset now = Now.AddSeconds(tick * 15);
+            var before = ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo);
+            Assert.True(MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now));
+            Assert.Null(ResourceLedgerLegacyAdapter.CommitMeridianCargoTransitions(data, before, now));
+            Assert.Equal(tick == 3 ? 6 : 4, data.MeridianCargo.StationOreWarehouse);
+        }
+
+        Assert.Equal("DELIVERED", shipment.Status);
+        Assert.Equal("COMPLETED", Assert.Single(data.MeridianCargo.CargoWorkOrders).Status);
+    }
 }

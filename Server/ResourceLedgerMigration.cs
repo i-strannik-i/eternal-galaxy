@@ -63,27 +63,15 @@ internal static class ResourceLedgerMigration
         }
 
 
+        var shipmentIds = new HashSet<Guid>();
+        var requestIds = new HashSet<Guid>();
         foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
         {
-            string[] route = shipment.Direction switch
-            {
-                "PLANET_TO_STATION" =>
-                    [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
-                     MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
-                     MeridianLogistics.StationCargoTerminal],
-                "STATION_TO_PLANET" =>
-                    [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
-                     MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
-                     MeridianLogistics.PlanetWorkshopWarehouse],
-                _ => []
-            };
-            if (shipment.Id == Guid.Empty || shipment.RequestId == Guid.Empty
+            if (shipment.Id == Guid.Empty || !shipmentIds.Add(shipment.Id)
+                || shipment.RequestId == Guid.Empty || !requestIds.Add(shipment.RequestId)
                 || shipment.CharacterId == Guid.Empty || shipment.Resource != "ORE"
-                || shipment.Quantity <= 0 || route.Length == 0
-                || shipment.RouteLeg < 0 || shipment.RouteLeg >= route.Length
-                || shipment.Status is not ("AWAITING_STATION_LOADING" or "RESERVED" or "IN_TRANSIT"
-                    or "ARRIVED" or "ARRIVED_AWAITING_STATION_CAPACITY"
-                    or "ARRIVED_AWAITING_PLANET_CAPACITY" or "AWAITING_STATION_UNLOADING" or "DELIVERED"))
+                || shipment.Quantity <= 0
+                || !MeridianLogistics.IsCargoStatusAtLeg(shipment.Direction, shipment.Status, shipment.RouteLeg))
                 return ("invalid-legacy-meridian-shipment", "", 0, 0);
         }
 
@@ -210,13 +198,7 @@ internal static class ResourceLedgerMigration
         foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments
             .Where(x => x.Status != "DELIVERED"))
         {
-            string[] route = shipment.Direction == "PLANET_TO_STATION"
-                ? [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
-                   MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
-                   MeridianLogistics.StationCargoTerminal]
-                : [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
-                   MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
-                   MeridianLogistics.PlanetWorkshopWarehouse];
+            IReadOnlyList<string> route = MeridianLogistics.CargoRoute(shipment.Direction);
             string sourceKey = $"meridian-shipment:{shipment.Id:N}:{shipment.RequestId:N}:{shipment.CharacterId:N}:{shipment.Direction}:{shipment.RouteLeg}:{shipment.Status}";
             Add(result, sourceKey, "LEGACY_ORE_MIX", ResourceCategory.Legacy,
                 "CHARACTER", shipment.CharacterId.ToString("N"), route[shipment.RouteLeg],
