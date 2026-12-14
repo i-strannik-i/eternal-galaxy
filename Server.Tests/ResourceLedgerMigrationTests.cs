@@ -121,4 +121,22 @@ public sealed class ResourceLedgerMigrationTests
         Assert.Equal(5, data.EdenDistrict.OreStock);
         Assert.Empty(data.ResourceLedger.Balances);
     }
+
+    [Fact]
+    public void RepeatedMigrationDetectsLedgerTamperingByChecksum()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenDistrict.OreStock = 8;
+        var first = ResourceLedgerMigration.Apply(data, true, true, Now);
+        Assert.True(first.Applied);
+
+        ResourceBalance balance = data.ResourceLedger.Balances.Values.Single();
+        balance.Quantity += 1m;
+
+        var retry = ResourceLedgerMigration.Apply(data, true, true, Now.AddMinutes(1));
+
+        Assert.Equal("migration-ledger-checksum-mismatch", retry.Error);
+        Assert.Equal(ResourceLedgerMigration.CurrentVersion, data.ResourceLedgerMigrationVersion);
+    }
+
 }
