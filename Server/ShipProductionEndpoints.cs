@@ -53,7 +53,12 @@ internal static class ShipProductionEndpoints
         routes.MapGet("/module-catalog", (Guid id, HttpContext ctx, AccountStore store, TimeProvider clock) =>
             WithCharacter(ctx, store, clock, (account, _) => !store.List(account).Any(character => character.Id == id)
                 ? Results.NotFound(new { error = "character-not-found" })
-                : Results.Ok(store.GetModuleProductionCatalog())));
+                : Results.Ok(new
+                {
+                    modules = ShipModuleCatalog.All,
+                    fittingProfiles = ShipFittingCatalog.AllProfiles,
+                    blueprints = store.GetModuleProductionCatalog()
+                })));
         routes.MapPost("/module-orders", (Guid id, ModuleBuildRequest request, HttpContext ctx,
             AccountStore store, TimeProvider clock) =>
             WithCharacter(ctx, store, clock, (account, now) => Result(store.RequestModuleProduction(account, id, request, now))));
