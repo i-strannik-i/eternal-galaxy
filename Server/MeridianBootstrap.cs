@@ -6,14 +6,14 @@ namespace EternalGalaxy.Server;
 
 // Startup-owned configuration. Empty defaults deliberately create no berth slots and
 // assign no warehouse capacity until the operator supplies approved values.
-internal sealed class MeridianBootstrapOptions
+public sealed class MeridianBootstrapOptions
 {
     public MeridianBootstrapOptions() { }
     public List<MeridianBerthBootstrapOptions> Berths { get; set; } = [];
     public MeridianWarehouseBootstrapOptions Warehouse { get; set; } = new();
 }
 
-internal sealed class MeridianBerthBootstrapOptions
+public sealed class MeridianBerthBootstrapOptions
 {
     public MeridianBerthBootstrapOptions() { }
     public string Id { get; set; } = "";
@@ -22,7 +22,7 @@ internal sealed class MeridianBerthBootstrapOptions
     public bool Operational { get; set; } = true;
 }
 
-internal sealed class MeridianWarehouseBootstrapOptions
+public sealed class MeridianWarehouseBootstrapOptions
 {
     public MeridianWarehouseBootstrapOptions() { }
     public int? OreCapacity { get; set; }
