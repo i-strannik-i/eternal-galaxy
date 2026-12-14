@@ -629,3 +629,14 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Unknown/non-owned character context returns not found. The endpoint does not expose NPC fleet records or other characters' shipments/services.
 - Added a server test for atomic response content and character scoping.
 - .NET build/tests and HTTP runtime smoke tests have not been run. No CI or Unity work was started.
+
+
+## Meridian NPC fleet bootstrap 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+- Added `Meridian:NpcFleet:Vessels` startup manifest with stable ship GUID, known NPC owner ID, canonical ship class and initial logical location ID.
+- Empty manifest creates no NPC ships. No default fleet population or class distribution has been invented.
+- Startup validates the full manifest and preflights existing vessel identities before writes. Same manifest/restart is idempotent; runtime mission state is preserved; conflicting existing owner/class/mission fails startup.
+- Configured vessels are provisioned into the existing authoritative NPC ship registry and enter the existing `ROUND_TRIP` arrival → shared virtual berth → station services → departure lifecycle.
+- Added tests for empty config, restart/idempotency, duplicate IDs, identity conflicts, unknown NPC owner and invalid class. Tests are added but not run.
+- Existing ship registry trusted methods remain the integration boundary. No shipyard purchase/inventory workflow or authoritative navigation service currently exists in the repository; therefore no nonexistent acquisition/navigation system is claimed as connected. No public client mutation endpoint was added.
+- .NET build, tests, HTTP startup/runtime and CI were not run. No Unity work was started.
