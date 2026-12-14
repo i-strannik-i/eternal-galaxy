@@ -798,7 +798,7 @@ Release build прошёл без предупреждений и ошибок. 
 ## Ship modules, component production and fitting 0.1 · SOURCE IMPLEMENTED / NOT VERIFIED
 
 - Ветка: `feature/ship-modules-fitting-production-0-1`, база `feature/ship-production-blueprint-market-0-1` HEAD `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
-- Добавлены 26 предметов модулей/аппаратов, 19 компонентных blueprint definitions и 26 модульных blueprint definitions.
+- Добавлены 34 предметов модулей/аппаратов, 19 компонентных blueprint definitions и 34 модульных blueprint definitions.
 - 16 существующих компонентных рецептов переиспользуются напрямую из `ShipProductionCatalog`; добавлены 3 typed component recipes. Новые модульные BOM используют `COMP_*` в EA, typed materials в PU. Нет общего `ORE`/`ALLOY` в новых рецептах.
 - Component/module orders используют общий Blueprint Registry/market, escrow, расходный blueprint lifecycle и Resource Ledger. На завершении output зачисляется на configured delivery location.
 - Добавлены серверные fitting-профили для 18 корпусов; install/remove проверяют ownership, DOCKED/OPERATIONAL, группу/размер/роль слота, PWR/CPU/THR и атомарно списывают/возвращают модуль в Ledger.
