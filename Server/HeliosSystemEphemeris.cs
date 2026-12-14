@@ -89,6 +89,11 @@ internal sealed class HeliosSystemEphemeris
             ?? throw new InvalidOperationException($"Missing embedded Helios system data: {ResourceName}");
         using JsonDocument document = JsonDocument.Parse(stream);
         JsonElement root = document.RootElement;
+        JsonElement units = root.GetProperty("units");
+        ValidateUnit(Number(units, "G"), GravitationalConstantAu, 1e-12, "G");
+        ValidateUnit(Number(units, "au_in_km"), AstronomicalUnitKm, 1e-9, "AU");
+        ValidateUnit(Number(units, "earth_mass_to_solar"), EarthMassToSolar, 1e-15, "Earth-mass conversion");
+        ValidateUnit(Number(units, "julian_year_days"), JulianYearDays, 1e-9, "Julian year");
 
         BodyDefinition[] stars = root.GetProperty("stars").EnumerateArray()
             .Select(x => new BodyDefinition(
@@ -146,14 +151,18 @@ internal sealed class HeliosSystemEphemeris
                     notable);
             }).ToArray();
 
+        JsonElement[] planetElements = root.GetProperty("planets").EnumerateArray().ToArray();
         StationDefinition[] stations = root.GetProperty("stations").EnumerateArray()
             .Select(x =>
             {
                 JsonElement orbit = x.GetProperty("orbit");
+                string parentId = Text(x, "parent");
+                JsonElement parentPlanet = planetElements.Single(p => Text(p, "id") == parentId);
                 return new StationDefinition(
-                    Text(x, "id"), Text(x, "name"), Text(x, "parent"), Number(x, "mass_msun"),
+                    Text(x, "id"), Text(x, "name"), parentId, Number(x, "mass_msun"),
                     Number(orbit, "radius_km"), Number(orbit, "altitude_km"),
-                    Number(orbit, "period_hours"), Number(orbit, "inclination_to_equator_deg"),
+                    Number(orbit, "period_hours"), Number(parentPlanet, "sidereal_rotation_hours"),
+                    Number(orbit, "inclination_to_equator_deg"),
                     Number(orbit, "spin_axis_obliquity_deg"), Number(orbit, "spin_axis_node_deg"),
                     Number(orbit, "phase_deg"));
             }).ToArray();
@@ -274,9 +283,12 @@ internal sealed class HeliosSystemEphemeris
             OrbitState relative = EvaluateOrbit(stationOrbit,
                 GravitationalConstantAu * parent.MassSolar, julianYearsFromEpoch);
             double calculatedPeriodHours = CalculatePeriodDays(radiusAu, parent.MassSolar) * 24;
+            if (Math.Abs(station.PeriodHours - station.ParentRotationHours) > 0.001)
+                throw new InvalidOperationException(
+                    $"Station {station.Id} period does not match its parent planet rotation.");
             if (Math.Abs(calculatedPeriodHours - station.PeriodHours) > 0.001)
                 throw new InvalidOperationException(
-                    $"Station {station.Id} orbital period does not match its declared rotation period.");
+                    $"Station {station.Id} orbital period does not match its declared period.");
             stationSnapshots.Add(new HeliosStationSnapshot(
                 station.Id, station.Name, station.Parent, 0, false,
                 station.RadiusKm, station.AltitudeKm, calculatedPeriodHours,
@@ -357,6 +369,12 @@ internal sealed class HeliosSystemEphemeris
         return new OrbitState(p * x + q * y, p * vx + q * vy);
     }
 
+    private static void ValidateUnit(double actual, double expected, double tolerance, string label)
+    {
+        if (Math.Abs(actual - expected) > tolerance)
+            throw new InvalidDataException($"Helios v4.1 {label} constant does not match the server ephemeris.");
+    }
+
     private static double NormalizeRadians(double angle)
     {
         double full = 2 * Math.PI;
@@ -387,7 +405,7 @@ internal sealed class HeliosSystemEphemeris
         string? DynamicalStatus, string? ValidationNote, BodyDefinition? NotableBody);
     private sealed record StationDefinition(
         string Id, string Name, string Parent, double MassSolar,
-        double RadiusKm, double AltitudeKm, double PeriodHours,
+        double RadiusKm, double AltitudeKm, double PeriodHours, double ParentRotationHours,
         double InclinationToEquatorDegrees, double SpinAxisObliquityDegrees,
         double SpinAxisNodeDegrees, double PhaseDegrees);
 }
