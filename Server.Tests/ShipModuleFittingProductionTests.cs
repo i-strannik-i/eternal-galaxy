@@ -28,7 +28,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     {
         Assert.Equal(MeridianShipClassCatalog.ClassIds.OrderBy(x => x, StringComparer.Ordinal),
             ShipFittingCatalog.AllProfiles.Select(x => x.ClassId).OrderBy(x => x, StringComparer.Ordinal));
-        Assert.Equal(26, ShipModuleCatalog.All.Count);
+        Assert.Equal(34, ShipModuleCatalog.All.Count);
         foreach (var profile in ShipFittingCatalog.AllProfiles)
         {
             Assert.True(profile.PwrBudget > 0);
@@ -50,7 +50,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     [Fact]
     public void ModuleAndComponentBlueprintsUseTypedExistingBomInputs()
     {
-        Assert.Equal(26, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Module));
+        Assert.Equal(34, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Module));
         Assert.Equal(19, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Component));
         var componentIds = ShipProductionCatalog.ComponentIds
             .Concat(["COMP_WEAPON_ASSEMBLY", "COMP_SHIELD_EMITTER", "COMP_REPAIR_ASSEMBLY"])
