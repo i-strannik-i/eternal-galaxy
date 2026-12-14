@@ -52,7 +52,7 @@ A navigation request is accepted only for an operational player-owned ship in SP
 - `POST /characters/{id}/ships/{shipId}/navigation` with `{ "requestId": "<guid>", "destinationLocationId": "<location-id>" }`
 - `GET /characters/{id}/ships/{shipId}/navigation`
 
-All routes require the existing Bearer account session. Character and ship ownership are resolved server-side. Request IDs are idempotent; reuse with a different payload/owner is rejected.
+All routes require the existing Bearer account session. Character and ship ownership are resolved server-side. Request IDs are idempotent; reuse with a different payload/owner is rejected. The existing atomic `GET /characters/{id}/meridian/overview` read model now includes the latest navigation order alongside each owned ship's docking and service state.
 
 ## Boundaries and pending work
 
