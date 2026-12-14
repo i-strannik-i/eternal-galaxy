@@ -310,6 +310,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 if (ledgerError is not null)
                     throw new InvalidOperationException("Resource Ledger transport commit failed: " + ledgerError);
             }
+            changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianStationServices.Advance(data.MeridianServices,
                 data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
