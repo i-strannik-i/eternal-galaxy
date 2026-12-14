@@ -75,12 +75,14 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
 
         var before = ResourceLedgerLegacyAdapter.ProjectEconomy(data, characterId, citizen);
-        citizen.Ore = 5; // Legacy code attempts to credit a projected quantity without a source operation.
-        data.EdenDistrict.OreStock = 0;
+        citizen.Ore = 3; // First delta is valid and changes only the detached candidate.
+        data.EdenDistrict.OreStock = 11; // Second delta attempts to consume one unit.
+        data.ResourceLedger.Balances.Remove(ResourceLedgerState.Key("LEGACY_ORE_MIX",
+            "DISTRICT", "NEW_EDEN_DISTRICT_01", "NEW_EDEN_MARKET"));
         var ledgerBefore = data.ResourceLedger;
         string? error = ResourceLedgerLegacyAdapter.CommitEconomy(data, characterId, before, citizen, Now);
 
-        Assert.Equal("resource-definition-conflict", error is null ? "unexpected-success" : error);
+        Assert.Equal("insufficient-resource", error);
         Assert.Same(ledgerBefore, data.ResourceLedger);
         Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
             "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
