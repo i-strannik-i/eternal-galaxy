@@ -288,7 +288,10 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
             if (ledgerMode)
+            {
                 ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+                ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
+            }
             var transportBefore = ledgerMode
                 ? ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics)
                 : null;
@@ -316,7 +319,17 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
                 data.MeridianServices, now);
             changed |= MeridianAcquisitionNavigation.Advance(data.MeridianNavigation, data.MeridianShips, now);
+            var meridianCargoBefore = ledgerMode
+                ? ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo)
+                : null;
             changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
+            if (ledgerMode)
+            {
+                string? meridianLedgerError = ResourceLedgerLegacyAdapter.CommitMeridianCargoTransitions(
+                    data, meridianCargoBefore!, now);
+                if (meridianLedgerError is not null)
+                    throw new InvalidOperationException("Resource Ledger Meridian cargo commit failed: " + meridianLedgerError);
+            }
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
             if (changed)
@@ -969,6 +982,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
+            if (data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion)
+                ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
             return (MeridianLogistics.Snapshot(data.MeridianCargo, characterId), null);
         }
     }
@@ -982,6 +997,9 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
+
+            if (data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion)
+                ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
 
             MeridianEgoShipStationStatus[] ships = data.MeridianShips.Ships.Values
                 .Where(x => x.OwnerKind == "PLAYER" && x.OwnerAccountId == account
@@ -1011,11 +1029,28 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
+            bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
+            if (ledgerMode)
+            {
+                ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+                ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
+            }
             var result = outbound
                 ? MeridianLogistics.ReserveOutbound(data.MeridianCargo, data.EdenLogistics, characterId, request, now)
                 : MeridianLogistics.ReserveInbound(data.MeridianCargo, data.EdenLogistics, characterId, request, now);
             if (result.Shipment is not null)
+            {
+                if (ledgerMode)
+                {
+                    MeridianCargoShipment shipment = data.MeridianCargo.Shipments
+                        .Single(x => x.Id == result.Shipment.Id);
+                    string? ledgerError = ResourceLedgerLegacyAdapter.CommitMeridianReservation(
+                        data, shipment, outbound, now);
+                    if (ledgerError is not null)
+                        return (null, "resource-ledger-adapter-failed:" + ledgerError);
+                }
                 Write(data);
+            }
             return result;
         }
     }
@@ -1025,6 +1060,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         lock (gate)
         {
             var data = Read();
+            if (data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion)
+                ResourceLedgerLegacyAdapter.ProjectMeridianWarehouse(data);
             if (!MeridianLogistics.ConfigureStationWarehouse(data.MeridianCargo, capacity))
                 return false;
             Write(data);
