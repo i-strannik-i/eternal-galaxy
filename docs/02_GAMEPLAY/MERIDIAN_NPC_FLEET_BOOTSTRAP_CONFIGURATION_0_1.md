@@ -40,9 +40,9 @@ No default fleet count, ship-class mix, arrival schedule, NPC-owned ship names, 
 
 The station's 1,000-ship ceiling remains a logical maximum for all simultaneous station occupants; it is not an NPC fleet target.
 
-## Player shipyard/navigation integration status
+## Subsequent player shipyard/navigation integration
 
-The authoritative player ship registry exposes trusted internal registration and location-update seams. The repository does not yet contain a complete player shipyard purchase/inventory workflow or an authoritative navigation service. This change does not invent either subsystem and does not claim that they are connected. The future integration must call the trusted registry operations from those server-owned systems; clients must continue to submit only ship IDs for docking and must not be allowed to self-assign ship class, ownership or location.
+A later server branch, `feature/meridian-shipyard-navigation-0-1`, now connects player acquisition and logical navigation to the registry. See [MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md](MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md). Shipyard offers and directed route edges remain unconfigured by default; no prices, stock or travel tick values are invented. The NPC bootstrap described in this document remains separate: configured NPC vessels use the existing NPC round-trip lifecycle and have not yet been routed through the player navigation service.
 
 ## Verification
 
