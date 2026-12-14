@@ -208,3 +208,17 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 В Release прошли 187/187 тестов, из них 130 в целевой выборке по производству, Ledger и Meridian. Сквозная сборка проверена на «Керне» и `TRANSPORTER_GENERAL` с перезапусками. **RUNTIME VERIFIED** в Production TestServer на синтетическом состоянии для авторизации, API, фонового перехода в очередь, возобновления сборки «Керна» после пересоздания хоста и startup migration guard.
 
 Следующий этап — согласовать конфигурацию площадок на тестовом окружении и авторитетный путь поступления типизированных партий с правилами сопоставления PU/GU/EA и м³. Production migration остаётся DISABLED. [Серверная спецификация](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) · [Отчёт Issue #50](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
+
+
+## Ship modules, component blueprints and fitting 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+- Новая ветка `feature/ship-modules-fitting-production-0-1` основана на завершённой серверной ветке Issue #50. Она не объединяет и не переписывает ранее реализованные ship production / Resource Ledger системы.
+- Добавлены 26 предметов модулей/аппаратов и 45 чертежей: 19 компонентных (16 существующих BOM recipes + 3 новых typed components) и 26 модульных.
+- Входы используют существующие typed `ALLOY_*`, `METAL_*`, `MAT_*` и `COMP_*` из BOM 0.2. Новые модули не используют общий `ORE`/`ALLOY` или legacy mix как замену.
+- Компонентное и модульное производство использует общий Blueprint Registry/market и Resource Ledger; выпуск компонента/модуля зачисляется на настроенный delivery location.
+- Реализованы fitting-профили для всех 18 классов, серверные install/remove, проверка slot group/size/role/PWR/CPU/THR и Ledger movement.
+- Реализованы загрузка/выгрузка дронов и истребителей с проверкой типа ангара и HCU. Развёртывание/боевое управление DC/FC остаётся отдельным этапом.
+- `TRANSPORTER` остаётся одним универсальным корпусом; товарные/рудные/газовые секции — сменные модули, не новые ship class IDs.
+- Добавлены тестовые исходники для каталога, производства, рынка, fitting и hangar capacity. **Эта ветка ещё не собиралась и тесты не запускались.** Не переносить статус Issue #50 (187/187) на новые изменения.
+- Production migration остаётся DISABLED. GitHub Actions не запускались. `main` и `integration` не менялись; PR/merge не создавался.
+- Документ: [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md). Следующий этап — локальная Release-сборка и полный Server.Tests, затем исправление всех найденных ошибок.
