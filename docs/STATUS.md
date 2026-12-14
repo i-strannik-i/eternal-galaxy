@@ -778,3 +778,9 @@ Migration preflight/apply дополнены складом руды «Мери�
 На ветке `fix/new-eden-economy-server-regressions-0-1` исправлен общий дефект трёх падений Issue #48. Успешный ответ возвращает сохранённую ревизию. Устаревший заказ и несовпадающая котировка по-прежнему отклоняются. Release build прошёл без предупреждений и ошибок. Полный Server.Tests — 141 passed, 0 failed, 0 skipped. Meridian / Resource Ledger — 84 из 84.
 
 Production migration остаётся выключенной, производство «Керна» заблокировано. [Отчёт Issue #48](reports/NEW_EDEN_ECONOMY_SERVER_REGRESSIONS_0_1_REPORT.md).
+
+### Resource Ledger — backup, restore и миграция на копии 0.1
+
+Проверка Issue #49 завершена на синтетических сохранениях. Подтверждены побайтный backup с SHA-256, восстановление в отдельный файл, атомарная публикация мигрированной копии, rollback до публикации и идемпотентный повтор. Обычный запуск Production host сохранил legacy migration version 0 и исходные балансы.
+
+Release build прошёл без предупреждений и ошибок. Новый набор — 27/27, Meridian / Resource Ledger — 111/111, весь Server.Tests — 168 passed, 0 failed, 0 skipped. Production migration остаётся DISABLED. Производство «Керна» заблокировано. [Отчёт Issue #49](reports/RESOURCE_LEDGER_BACKUP_RESTORE_MIGRATION_GATE_0_1_REPORT.md).

@@ -1,13 +1,13 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 - Обновлено 14 декабря 2026 года.
-- Рабочая ветка `fix/new-eden-economy-server-regressions-0-1`.
-- Исходная ветка `test/resource-ledger-meridian-logistics-validation-0-1`, SHA `b020071706ae267db824b9e10ded455ae5282bd2`.
-- Проверенный код `f8727aea751d2944d4be4a2db09b7979d4cf5b63`.
+- Рабочая ветка `test/resource-ledger-backup-restore-migration-gate-0-1`.
+- Базовый roadmap-sync SHA `967c3f987275cd0daa60396ec592717bd6e4547f`.
+- Проверенный код `370fd9b875088b2482e7befaaa508ceac1e89459`.
 
 ## Активная задача
 
-[Issue #48](https://github.com/i-strannik-i/eternal-galaxy/issues/48) завершена. Успешный ответ экономики возвращает сохранённую ревизию заказа. Release-сборка и полный Server.Tests VERIFIED локально.
+[Issue #49](https://github.com/i-strannik-i/eternal-galaxy/issues/49) завершена. Backup, restore, миграция и rollback VERIFIED на синтетических копиях. Runtime guard VERIFIED обычным запуском хоста в среде Production. Production migration остаётся DISABLED.
 
 ## Состояние этапов
 
@@ -21,8 +21,8 @@
 | Meridian NPC LOAD / UNLOAD | VERIFIED локально | Существующие work orders сохранены; Ledger commit привязан к фактическому завершению операции. |
 | Capacity wait | VERIFIED для обоих направлений на тестовых данных | Груз остаётся на терминальном узле Ledger до доступности вместимости. |
 | Migration preflight/apply | VERIFIED на тестовых данных | Включает Meridian warehouse и активные shipments; миграция всё ещё выключена. |
-| Release build / Server.Tests | VERIFIED локально | 141 passed, 0 failed, 0 skipped. Отдельно Meridian / Resource Ledger — 84 из 84. |
-| Backup/restore + runtime migration | NOT DONE | Отдельный обязательный gate перед активацией migration. |
+| Release build / Server.Tests | VERIFIED локально | 168 passed, 0 failed, 0 skipped. Meridian / Resource Ledger — 111 из 111, в том числе 27 новых тестов. |
+| Backup/restore + runtime migration | VERIFIED на синтетических копиях | Backup SHA-256, восстановление в новый файл, миграция и rollback проверены. Миграция при startup выключена. |
 | Unity / Android | DEFERRED | Unity — последний этап после серверной приёмки. |
 | Производство «Керна» | BLOCKED | Не разблокировать до прохождения серверных тестов и безопасной миграции. |
 
@@ -36,7 +36,7 @@
 
 ## Следующий шаг
 
-Пройти backup/restore и runtime migration на контролируемых копиях сохранений перед решением об активации.
+Отдельно согласовать протокол остановки записи, независимого хранения backup и восстановления перед любым решением об активации. [Отчёт Issue #49](../reports/RESOURCE_LEDGER_BACKUP_RESTORE_MIGRATION_GATE_0_1_REPORT.md).
 
 ## Ограничения
 
