@@ -1,7 +1,7 @@
 # Meridian — consolidated approved baseline 0.1
 
 Date: 2026-12-13  
-Status: DOCUMENTATION RECONCILIATION; NOT A RUNTIME ACCEPTANCE.
+Status: DESIGN BASELINE; server acquisition/navigation addendum dated 2026-12-14; NOT A RUNTIME ACCEPTANCE.
 
 This document is the current concise source of truth for the Meridian station scope. It reconciles the station foundation, server implementation notes, current roadmap and the user's latest decisions. Older sections remain historical evidence and must not override this baseline.
 
@@ -38,7 +38,7 @@ NPC roles already represented in server source include traffic dispatch, dock op
 
 ## 4. Current server-source implementation
 
-The branch `feature/meridian-npc-fleet-lifecycle-0-1` contains source for:
+The successive server branches `feature/meridian-npc-fleet-lifecycle-0-1`, `feature/meridian-bootstrap-config-0-1`, `feature/meridian-npc-fleet-bootstrap-0-1` and `feature/meridian-shipyard-navigation-0-1` contain source for:
 - authoritative ship registry and canonical 18-class catalog;
 - virtual berth slots, reservations, queues and docking/departure lifecycle;
 - a station-wide logical ceiling of 1,000 active ships;
@@ -72,3 +72,14 @@ The visual prototype is on a divergent branch and is not included in the server 
 ## 8. Branch and integration safety
 
 This documentation update is isolated on `docs/meridian-consolidated-baseline-0-1`. It does not merge or rebase the server or visual branches, create a PR, alter `main`/ `integration`, or run CI. The server feature branch remains the working implementation line; the visual prototype remains separate pending final-stage reconciliation.
+
+
+## 9. Server acquisition and navigation addendum — 2026-12-14
+
+The latest server feature branch is `feature/meridian-shipyard-navigation-0-1`, based on `feature/meridian-npc-fleet-bootstrap-0-1`.
+
+- Player shipyard offers and purchases are now connected to the authoritative registry. A purchase atomically debits the existing character Credits balance, consumes configured stock, creates a server-generated ship ID and registers the vessel. No default offer, price or stock is populated.
+- Player navigation is now a server-authoritative logical route service. It plans directed routes from configured edges, persists navigation orders and advances each route leg by configured server world-tick counts. No default route or travel tick value is populated.
+- These are not physical Unity flight, orbital ephemerides, fuel use or 3D navigation. NPC round trips have not yet been routed through the player navigation service.
+- Automated test source exists, but build/tests/runtime remain unverified. Unity remains the final integration stage.
+- Configuration and API details: [MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md](MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md).
