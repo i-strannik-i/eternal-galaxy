@@ -1,13 +1,13 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 - Обновлено 14 декабря 2026 года.
-- Рабочая ветка `feature/ship-production-blueprint-market-0-1`.
-- Базовый SHA `b7e41b7605cc2f24ade7592fffa190c1d6025c14`.
-- Проверенный снимок `ae4043049deb4300408535e230655abfb1d4dd28`.
+- Рабочая ветка `feature/new-eden-kern-planetary-bootstrap-0-1`.
+- База: `feature/ship-production-blueprint-market-0-1` · `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
+- Изменения этого этапа — документационный аудит и расчёт; код не менялся.
 
 ## Активная задача
 
-Серверная реализация [Issue #50](https://github.com/i-strannik-i/eternal-galaxy/issues/50) и локальная Release-приёмка завершены. Production migration остаётся DISABLED. [Подробный отчёт](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
+[Issue #50](https://github.com/i-strannik-i/eternal-galaxy/issues/50) завершена: серверный lifecycle заказа и регистрация «Керна» проверены на синтетическом Ledger. Новый активный этап — [Issue #51](https://github.com/i-strannik-i/eternal-galaxy/issues/51): реальная типизированная добыча, переработка и изготовление компонентов на Новой Эдем. Аудит выявил, что текущий тест напрямую зачисляет готовые `COMP_*`, а планетарный runtime пока не производит их из местного сырья. Production migration остаётся DISABLED. [Отчёт Issue #50](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md) · [аудит Issue #51](../reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md).
 
 ## Состояние этапов
 
@@ -24,7 +24,7 @@
 | Release build / Server.Tests | VERIFIED локально | 187 passed, 0 failed, 0 skipped. Целевая выборка Meridian / Resource Ledger / Ship Production — 130 из 130. |
 | Backup/restore + runtime migration | VERIFIED на синтетических копиях | Backup SHA-256, восстановление в новый файл, миграция и rollback проверены. Миграция при startup выключена. |
 | Unity / Android | DEFERRED | Unity — последний этап после серверной приёмки. |
-| Рынок чертежей и производство | SOURCE IMPLEMENTED / TESTS VERIFIED | Сквозная сборка «Керна» на Новой Эдем и `TRANSPORTER_GENERAL` на «Меридиане». Эксплуатационная конфигурация и типизированное снабжение открыты. |
+| Рынок чертежей и производство | SOURCE IMPLEMENTED / TESTS VERIFIED | Issue #50 закрыла lifecycle заказа и регистрацию корабля на синтетических готовых `COMP_*`. Реальная типизированная добыча, processing runtime, component manufacturing и эксплуатационная конфигурация Новой Эдем остаются открытыми (Issue #51). |
 | HTTP API и рабочий тик | RUNTIME VERIFIED локально | Production TestServer, синтетическое состояние, авторизация, просмотр, принятие заказа, фоновый переход в очередь и возобновление «Керна» после пересоздания хоста. |
 
 ## Последние изменения
@@ -38,7 +38,7 @@
 
 ## Следующий шаг
 
-Согласовать складские адреса, выдачу, оборудование, смены, цены и пополнение для изолированного окружения. Для типизированного снабжения зафиксировать свойства партий, сопоставление PU/GU/EA и м³ и допуски грузовых операций. [Ограничения Issue #50](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
+Issue #51: географически закрепить 14 необходимых типизированных руд Новой Эдем; реализовать добычу с конечными запасами, переработку, сплавы и 16 компонентных рецептов; затем настроить площадку `NEW_EDEN`. Для одного «Керна» расчётный минимум — 1 660 PU сырья, 86 EA выпуска компонентных мастерских (76 EA в финальном корабельном BOM), после чего использовать существующий production order. Не начинать доставку с «Меридиана» до появления первого корабля. [Спецификация bootstrap](../02_GAMEPLAY/KERN_PLANETARY_BOOTSTRAP_0_1.md) · [Отчёт Issue #51](../reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md).
 
 ## Ограничения
 
