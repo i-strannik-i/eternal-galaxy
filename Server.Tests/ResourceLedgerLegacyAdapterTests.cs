@@ -115,4 +115,38 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Equal(revision, data.ResourceLedger.Revision);
     }
 
+
+    [Fact]
+    public void MigratedCargoReservationMovesBufferIntoCharacterBatchExactlyOnce()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenLogistics.QuarryBufferOre = 5;
+        Guid characterId = Guid.NewGuid();
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+
+        var request = new EdenCargoLoadRequest(Guid.NewGuid(), 3);
+        var first = NewEdenLogistics.ReserveCargo(data.EdenLogistics, characterId, request, Now);
+        Assert.Null(first.Error);
+        EdenCargoBatch batch = data.EdenLogistics.CargoBatches.Single();
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitCargoReservation(data, batch, Now));
+
+        decimal afterFirst = data.ResourceLedger.Balances.Values.Sum(x => x.Quantity);
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_QUARRY_BUFFER"));
+        Assert.Equal(3m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CARGO_READY"));
+        Assert.True(batch.LedgerManaged);
+
+        var retry = NewEdenLogistics.ReserveCargo(data.EdenLogistics, characterId, request, Now.AddMinutes(1));
+        Assert.Null(retry.Error);
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitCargoReservation(data, batch, Now.AddMinutes(1)));
+        Assert.Equal(afterFirst, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_QUARRY_BUFFER"));
+        Assert.Equal(3m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CARGO_READY"));
+        Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
+    }
+
 }
