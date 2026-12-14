@@ -66,7 +66,7 @@ The visual prototype is on a divergent branch and is not included in the server 
    - EGO station overview read endpoint is implemented in source; client wiring remains deferred.
 2. Define only the missing gameplay rules needed for the production manifest; do not invent capacities, prices, durations or NPC populations.
 3. Release build and automated tests are already reported at SHA fcbbf89 (130/130 targeted, 187/187 full). Rerun only if server source changes; fresh-host/live configuration acceptance remains pending.
-4. Fill only approved production configuration for virtual berth IDs/classes/zones, warehouse capacity, NPC fleet and navigation route edges; empty configuration must continue to create no slots or capacity.
+4. Define the approved Meridian orbital placement (currently open in HELIOS_SYSTEM.md), then fill only approved production configuration for virtual berth IDs/classes/zones, warehouse capacity, NPC fleet and navigation route edges; empty configuration must continue to create no slots or capacity.
 5. Run fresh-host startup/docking/restart/LOAD/UNLOAD/EGO overview acceptance with the real configuration.
 6. After the working Helios/Meridian layer, resume New Eden typed geology/industry (Issue #51), build the first Kern locally, then enable its real cargo trip to Meridian.
 7. Unity is the final integration stage after server-side Helios/Triad, Meridian, New Eden production and typed cargo are accepted: reconcile the separate visual blockout, finish the station/ship visuals and physical movement, then validate Android/Windows. Virtual berths remain logical.
