@@ -13,6 +13,8 @@ internal readonly record struct HeliosVector3(double X, double Y, double Z)
         new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
     public static HeliosVector3 operator -(HeliosVector3 a, HeliosVector3 b) =>
         new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+    public static HeliosVector3 operator -(HeliosVector3 value) =>
+        new(-value.X, -value.Y, -value.Z);
     public static HeliosVector3 operator *(HeliosVector3 a, double scale) =>
         new(a.X * scale, a.Y * scale, a.Z * scale);
     public static HeliosVector3 operator *(double scale, HeliosVector3 a) => a * scale;
@@ -308,14 +310,22 @@ internal sealed class HeliosSystemEphemeris
         double meanMotion = Math.Sqrt(mu / Math.Pow(orbit.SemiMajorAxisAu, 3));
         double meanAnomaly = NormalizeRadians(
             orbit.MeanAnomalyDegrees * Math.PI / 180 + meanMotion * julianYearsFromEpoch);
+        double low = 0;
+        double high = 2 * Math.PI;
         double eccentricAnomaly = meanAnomaly;
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 64; i++)
         {
-            double correction = (eccentricAnomaly - e * Math.Sin(eccentricAnomaly) - meanAnomaly)
-                / (1 - e * Math.Cos(eccentricAnomaly));
-            eccentricAnomaly -= correction;
-            if (Math.Abs(correction) < 1e-13)
+            double residual = eccentricAnomaly - e * Math.Sin(eccentricAnomaly) - meanAnomaly;
+            if (Math.Abs(residual) < 1e-13)
                 break;
+            if (residual > 0) high = eccentricAnomaly;
+            else low = eccentricAnomaly;
+
+            double candidate = eccentricAnomaly
+                - residual / (1 - e * Math.Cos(eccentricAnomaly));
+            if (!double.IsFinite(candidate) || candidate <= low || candidate >= high)
+                candidate = (low + high) * 0.5;
+            eccentricAnomaly = candidate;
         }
 
         double cosE = Math.Cos(eccentricAnomaly);
