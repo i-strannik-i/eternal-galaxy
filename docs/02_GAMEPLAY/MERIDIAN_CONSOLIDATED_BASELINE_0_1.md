@@ -62,10 +62,10 @@ The visual prototype is on a divergent branch and is not included in the server 
 
 ## 7. Remaining work and gates
 
-1. Continue server-side station behavior and authoritative service contracts without adding physical berth geometry.
-   - EGO station overview read endpoint is now implemented in source; client wiring remains deferred.
-2. Define only the missing gameplay rules needed by the next server slice; do not invent capacities, prices, durations or NPC populations.
-3. Execute .NET build and automated tests when a suitable local environment is available; until then mark validation pending.
+1. The server-side docking/NPC/EGO/navigation contracts are implemented in source; do not redesign them or add physical berth geometry.
+   - EGO station overview read endpoint is implemented in source; client wiring remains deferred.
+2. Define only the missing gameplay rules needed for the production manifest; do not invent capacities, prices, durations or NPC populations.
+3. Release build and automated tests are already reported at SHA fcbbf89 (130/130 targeted, 187/187 full). Rerun only if server source changes; fresh-host/live configuration acceptance remains pending.
 4. Fill only approved production configuration for virtual berth IDs/classes/zones, warehouse capacity, NPC fleet and navigation route edges; empty configuration must continue to create no slots or capacity.
 5. Run fresh-host startup/docking/restart/LOAD/UNLOAD/EGO overview acceptance with the real configuration.
 6. Only after server acceptance, reconcile the separate visual blockout with this baseline and finish Unity station/ship movement validation. Virtual berths remain logical.
@@ -78,7 +78,7 @@ This documentation update is isolated on `docs/meridian-consolidated-baseline-0-
 
 ## 9. Server acquisition and navigation addendum — 2026-12-14
 
-The latest server feature branch is `feature/meridian-shipyard-navigation-0-1`, based on `feature/meridian-npc-fleet-bootstrap-0-1`.
+The latest audited server line is `feature/ship-production-blueprint-market-0-1` at `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`; it contains the earlier Meridian docking/NPC/shipyard/navigation work.
 
 - Player shipyard offers and purchases are now connected to the authoritative registry. A purchase atomically debits the existing character Credits balance, consumes configured stock, creates a server-generated ship ID and registers the vessel. No default offer, price or stock is populated.
 - Player navigation is now a server-authoritative logical route service. It plans directed routes from configured edges, persists navigation orders and advances each route leg by configured server world-tick counts. No default route or travel tick value is populated.
