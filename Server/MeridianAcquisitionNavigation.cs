@@ -50,6 +50,7 @@ internal sealed class MeridianShipPurchaseRecord
     public string OfferId { get; set; } = "";
     public Guid ShipId { get; set; }
     public long PriceCredits { get; set; }
+    public long RemainingCredits { get; set; }
     public DateTimeOffset PurchasedAt { get; set; }
 }
 
