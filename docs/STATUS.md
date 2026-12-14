@@ -656,3 +656,8 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Ownership, operational state, station presence and one-active-trip constraints are checked server-side. Clients cannot supply class, owner or location.
 - No offers, prices, stock, route edges or travel tick values are seeded by default. Omitting route config preserves the persisted graph; explicit clearing requires `ClearNavigationRoutes=true`. No separate wallet, exchange rate, physical movement, fuel model or orbital mechanics were invented.
 - Added automated test source for purchase/idempotency/stock/payment/ownership and navigation/routing/persistence/rejection. Tests/build/runtime not run. Unity untouched.
+
+
+## Transport & Mining Ship Catalog 0.1 — DESIGN DOCUMENTED
+
+На ветке `design/transport-mining-fleet-blueprints-0-1` создан каталог транспортных и добывающих специализаций на базе существующих 18 canonical hull classes. Новые корпуса не добавлялись; специализации задаются variant/loadout. Описаны универсальный грузовой корабль, рудовоз, газовоз, тяжёлый промышленный транспорт, КБТ, разведочно-буровой фрегат, шахтёр, буровая баржа, газодобывающий комплекс, геологоразведчик, инженерно-сервисный и командно-снабженческий варианты. Заложены правила чертежей, производства и рынка чертежей. Точные рецепты и количества материалов пока не утверждены: следующий шаг — сверка Mining & Industry resource/component IDs. Это документация, не серверная реализация; build/tests/runtime/Unity не запускались.
