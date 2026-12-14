@@ -49,7 +49,6 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
                 profile.WeaponSlots, profile.MediumSlots, profile.SmallSlots,
                 profile.EngineeringRigSlots, profile.CombatRigSlots
             });
-        {
             Assert.True(profile.PwrBudget > 0);
             Assert.True(profile.CpuBudget > 0);
             Assert.True(profile.HeatBudget > 0);
