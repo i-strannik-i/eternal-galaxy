@@ -148,3 +148,32 @@
 - PR и merge не создавались.
 
 **Статус этапа:** PARTIAL. Этот коммит закрывает только транзакцию резервирования партии после миграции; весь write-path ещё не готов, производство «Керна» по-прежнему заблокировано.
+
+
+## 8. Следующий участок: outbound-маршрут до «Меридиана» · аудит 14 декабря 2026
+
+### Подтверждено по текущей ветке
+
+- Каноническая дорожная карта находится в `docs/01_PRODUCT/ROADMAP.md`; переходный `docs/ROADMAP.md` прямо запрещает использовать себя как источник требований.
+- В `AccountStore.AdvanceWorld` после New Eden transport уже вызывается `MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now)`.
+- `AccountStore.ReserveMeridianCargo` вызывает `MeridianLogistics.ReserveOutbound` или `ReserveInbound` под тем же AccountStore lock и сохраняет shipment в snapshot.
+- В проектном обзоре уже описан логический маршрут ORE: `NEW_EDEN_WORKSHOP_WAREHOUSE → NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER → NEW_EDEN_MAIN_SPACEPORT → NEW_EDEN_ORBITAL_CARGO_TERMINAL → MERIDIAN_CARGO_TERMINAL`, с обратным маршрутом. Узлы логические; физические координаты, перевозчики, вместимости и времена рейсов не утверждены.
+- Текущий Ledger adapter интегрирует только добычу, карьерный буфер, New Eden cargo batch, склад мастерской и workshop input. Вызовы Meridian logistics пока не обёрнуты ledger-транзакциями.
+- Миграция по-прежнему выключена. Производство «Керна» не разблокировано.
+
+### Что не сделано в этом аудиторском проходе
+
+Исходники Meridian cargo workflow и его DTO/state не были изменены. В текущем API просмотра файлов не удалось надёжно разрешить путь файла, содержащего реализацию `MeridianLogistics`; найденные вызовы из `AccountStore.cs` недостаточны, чтобы безопасно изменить семантику outbound/inbound shipment без полного чтения этой реализации. Поэтому не добавлялись предположительные статусы, адреса, поля или вместимости и не выполнялись частичные ledger-записи.
+
+### Следующее действие
+
+Перед реализацией получить полный список исходников каталога `Server/` либо открыть файл, в котором объявлен `MeridianLogistics`, и проверить:
+1. модель shipment, owner, quantity, source/destination и все статусы;
+2. фактический момент списания из New Eden warehouse и зачисления на Meridian warehouse;
+3. LOAD/UNLOAD work orders, NPC executor и capacity wait state;
+4. reverse/inbound flow и идемпотентность повторных world ticks;
+5. сохранение snapshot под AccountStore lock.
+
+После этого одним вертикальным срезом подключить ledger transfer к существующим переходам, не меняя маршрут и не придумывая физические параметры. Добавить тесты полного outbound/inbound маршрута, повторов, частичных партий, недостаточной вместимости, rollback и сохранения общего количества ресурса.
+
+**Статус этого следующего участка:** AUDIT PARTIAL / CODE NOT CHANGED. Это не означает, что Meridian logistics отсутствует: её вызовы и проектный маршрут существуют; не завершена именно Ledger-интеграция.
