@@ -508,7 +508,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 EdenCitizen priorCitizen = data.EdenCitizens.TryGetValue(characterId, out var savedPrior)
                     ? savedPrior : new();
                 return (new MeridianShipyardPurchaseSnapshot(previous.RequestId, previous.ShipId,
-                    previous.OfferId, previous.PriceCredits, priorCitizen.Credits,
+                    previous.OfferId, previous.PriceCredits, previous.RemainingCredits,
                     ToMeridianShipSnapshot(priorShip), previous.PurchasedAt), null);
             }
 
@@ -539,7 +539,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             {
                 RequestId = request.RequestId, AccountId = account, CharacterId = characterId,
                 OfferId = offer.OfferId, ShipId = shipId, PriceCredits = offer.PriceCredits,
-                PurchasedAt = now
+                RemainingCredits = citizen.Credits, PurchasedAt = now
             };
             data.MeridianShipyard.Purchases.Add(request.RequestId, purchase);
             Write(data);
