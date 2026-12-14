@@ -1,0 +1,216 @@
+using System.Text.Json;
+using EternalGalaxy.Server;
+using Xunit;
+
+namespace EternalGalaxy.Server.Tests;
+
+public sealed class ShipModuleFittingProductionTests : IDisposable
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+    private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-module-fit-{Guid.NewGuid():N}.json");
+    private readonly Guid account = Guid.NewGuid();
+    private readonly Guid character;
+    private const string Delivery = "MERIDIAN_ORBIT_TEST";
+    private const string Input = MeridianLogistics.StationCargoTerminal;
+
+    public ShipModuleFittingProductionTests()
+    {
+        character = CreatePilot(new AccountStore(path, null), account);
+    }
+
+    [Fact]
+    public void FittingProfilesCoverEveryCanonicalHullAndMatchAcceptedSlotMatrix()
+    {
+        Assert.Equal(MeridianShipClassCatalog.ClassIds.OrderBy(x => x, StringComparer.Ordinal),
+            ShipFittingCatalog.AllProfiles.Select(x => x.ClassId).OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(24, ShipModuleCatalog.All.Count);
+        foreach (var profile in ShipFittingCatalog.AllProfiles)
+        {
+            Assert.True(profile.PwrBudget > 0);
+            Assert.True(profile.CpuBudget > 0);
+            Assert.True(profile.HeatBudget > 0);
+            Assert.Equal(profile.WeaponSlots + profile.MediumSlots + profile.SmallSlots
+                + profile.EngineeringRigSlots + profile.CombatRigSlots,
+                ShipFittingCatalog.Slots(profile).Count);
+        }
+
+        var transporter = ShipFittingCatalog.FindProfile("TRANSPORTER")!;
+        Assert.Equal(1, transporter.WeaponSlots);
+        Assert.Equal(3, transporter.MediumSlots);
+        Assert.Equal(5, transporter.SmallSlots);
+        Assert.Equal(4, transporter.EngineeringRigSlots);
+        Assert.Equal(0, transporter.CombatRigSlots);
+    }
+
+    [Fact]
+    public void ModuleAndComponentBlueprintsUseTypedExistingBomInputs()
+    {
+        Assert.Equal(24, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Module));
+        Assert.Equal(19, ShipModuleCatalog.Blueprints.Count(x => x.ProductCategory == ResourceCategory.Component));
+        var componentIds = ShipProductionCatalog.ComponentIds
+            .Concat(["COMP_WEAPON_ASSEMBLY", "COMP_SHIELD_EMITTER", "COMP_REPAIR_ASSEMBLY"])
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var blueprint in ShipModuleCatalog.Blueprints)
+        {
+            Assert.Equal("0.1", blueprint.Version);
+            Assert.Equal("MERIDIAN", blueprint.SiteId);
+            Assert.Equal("EA", blueprint.ProductUnit);
+            Assert.Equal(1, blueprint.ProductQuantity);
+            Assert.NotEmpty(blueprint.Inputs);
+            foreach (var input in blueprint.Inputs)
+            {
+                Assert.Contains(input.Unit, new[] { "EA", "PU", "GU" });
+                Assert.True(input.Quantity > 0);
+                if (input.Category == ResourceCategory.Component)
+                    Assert.Contains(input.ItemId, componentIds);
+                else
+                    Assert.Contains(input.Category, new[]
+                    {
+                        ResourceCategory.Metal, ResourceCategory.Alloy, ResourceCategory.Material
+                    });
+            }
+        }
+    }
+
+    [Fact]
+    public void ModuleProductionReservesConsumesBlueprintAndCreditsOneItemToLedger()
+    {
+        var blueprintDefinition = ShipModuleCatalog.FindBlueprint("BP_MODULE_CARGO_ORE_M", "0.1")!;
+        var store = Open();
+        var instance = store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), blueprintDefinition.BlueprintId, blueprintDefinition.Version, null,
+                new("CONTRACT", "module-test", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+        Supply(blueprintDefinition);
+
+        var request = new ModuleBuildRequest(Guid.NewGuid(), instance.BlueprintInstanceId, "MERIDIAN");
+        var order = store.RequestModuleProduction(account, character, request, Now).ModuleOrder!;
+        Assert.Equal("MATERIALS_RESERVED", order.State);
+        AssertInputs(blueprintDefinition, reserved: true, consumed: false);
+
+        store.AdvanceModuleProduction(Now.AddSeconds(1));
+        Assert.Equal("IN_PROGRESS", Open().GetModuleProductionOrder(account, character, order.OrderId)!.State);
+        Assert.Equal("CONSUMED", Read().ShipProduction.Blueprints[instance.BlueprintInstanceId].State);
+        AssertInputs(blueprintDefinition, reserved: false, consumed: true);
+
+        store.AdvanceModuleProduction(Now.AddSeconds(6));
+        Assert.Equal(1, Open().GetModuleProductionOrder(account, character, order.OrderId)!.CompletedTicks);
+        store.AdvanceModuleProduction(Now.AddSeconds(12));
+        var completed = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("COMPLETED", completed.State);
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_CARGO_ORE_M",
+            "CHARACTER", character.ToString("N"), Delivery));
+        AssertInputs(blueprintDefinition, reserved: false, consumed: true);
+        Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
+    }
+
+    [Fact]
+    public void ModuleBlueprintOfferUsesTheExistingConsumableBlueprintMarket()
+    {
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var options = Options();
+        options.Offers =
+        [
+            new BlueprintOfferOptions
+            {
+                OfferId = "engine-s", BlueprintId = definition.BlueprintId,
+                Version = definition.Version, PriceCredits = 1, InitialStock = 1
+            }
+        ];
+        var store = Open(options);
+        var offer = Assert.Single(store.GetBlueprintOffers(account, character, Now)!);
+        Assert.Equal(definition.BlueprintId, offer.BlueprintId);
+        var purchase = store.PurchaseNpcBlueprint(account, character,
+            new(Guid.NewGuid(), offer.OfferId), Now);
+        Assert.Equal(definition.BlueprintId, purchase.Blueprint!.BlueprintId);
+        Assert.Equal("AVAILABLE", purchase.Blueprint.State);
+    }
+
+    [Fact]
+    public void FittingInstallAndRemovalMoveTheSameModuleThroughResourceLedger()
+    {
+        var store = Open();
+        Guid shipId = Guid.NewGuid();
+        Assert.Null(store.RegisterMeridianShipFromTrustedSystem(account, character, shipId,
+            "TRANSPORTER", Delivery, "SPACE", Now).Error);
+
+        var data = Read();
+        data.MeridianShips.Ships[shipId].StationPresence = "DOCKED";
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_ENGINE_S",
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 1, "EA", Now));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        var request = new ShipModuleInstallRequest(Guid.NewGuid(), "SMALL-01", "MODULE_ENGINE_S");
+        var installed = Open().InstallShipModule(account, character, shipId, request, Now);
+        Assert.Null(installed.Error);
+        Assert.Equal("MODULE_ENGINE_S", installed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
+        Assert.Equal(0m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
+            "CHARACTER", character.ToString("N"), Delivery));
+
+        var replay = Open().InstallShipModule(account, character, shipId, request, Now.AddSeconds(1));
+        Assert.Null(replay.Error);
+        Assert.Equal(installed.Fitting!.Revision, replay.Fitting!.Revision);
+
+        var removed = Open().RemoveShipModule(account, character, shipId,
+            new(Guid.NewGuid(), "SMALL-01"), Now.AddSeconds(2));
+        Assert.Null(removed.Error);
+        Assert.Null(removed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
+            "CHARACTER", character.ToString("N"), Delivery));
+    }
+
+    private AccountStore Open(ShipProductionOptions? options = null)
+    {
+        var store = new AccountStore(path, null);
+        store.InitializeShipProduction(options ?? Options(), Now);
+        return store;
+    }
+
+    private static ShipProductionOptions Options() => new()
+    {
+        Sites =
+        [
+            new ProductionSiteOptions
+            {
+                SiteId = "MERIDIAN", InputLocationId = Input, DeliveryLocationId = Delivery,
+                EquipmentOperational = true, ConcurrentOrders = 1, TickSeconds = 5, WorkTicks = 2,
+                StaffedShiftsUtc = [new() { StartMinute = 0, EndMinute = 1440 }]
+            }
+        ]
+    };
+
+    private void Supply(ModuleProductionBlueprint blueprint)
+    {
+        var data = Read();
+        foreach (var input in blueprint.Inputs)
+            Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), input.ItemId,
+                input.Category, "CHARACTER", character.ToString("N"), Input,
+                input.Quantity, input.Unit, Now, "SYNTHETIC_MODULE_INPUT"));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+    }
+
+    private void AssertInputs(ModuleProductionBlueprint blueprint, bool reserved, bool consumed)
+    {
+        var ledger = Read().ResourceLedger;
+        Assert.Null(ResourceLedger.ValidateInvariants(ledger));
+        foreach (var input in blueprint.Inputs)
+        {
+            var balance = ledger.Balances[ResourceLedgerState.Key(input.ItemId, "CHARACTER",
+                character.ToString("N"), Input)];
+            Assert.Equal(consumed ? 0m : input.Quantity, balance.Quantity);
+            Assert.Equal(reserved ? input.Quantity : 0m, balance.Reserved);
+        }
+    }
+
+    private AccountStore.StoreData Read() =>
+        JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path))!;
+
+    private static Guid CreatePilot(AccountStore store, Guid account) =>
+        store.Create(account, new("Module Builder", false, 0, 0, 0)).Result!.Id;
+
+    public void Dispose()
+    {
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+}
