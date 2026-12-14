@@ -46,7 +46,7 @@
 - [Ship Blueprint BOM Audit 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md) — внутренние проверки и блокеры единого ресурсного ledger, миграции и переработки.
 - [Mining & Industry Processing and Legacy Migration 1.0](02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md) — рецепты получения 15 видов рудных продуктов, пяти сплавов и семи газов; миграция старых Ore/Alloy 1:1 без потери запасов.
 - [Mining & Industry Processing and Migration Audit 1.0](02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_MIGRATION_AUDIT_1_0.md) — документная сверка рецептов, единиц, ресурсов и legacy migration.
-- [Ship Production and Blueprint Market 0.1](02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) — серверный жизненный цикл 12 чертежей, рынок, резервирование ресурсов, производство и регистрация корабля.
+- [Ship Production and Blueprint Market 0.1](02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) — серверный жизненный цикл 12 чертежей «Меридиана» и «Керна», рынок, резервирование ресурсов, производство и регистрация корабля. [Отчёт Issue #50](reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
 - [Аудит ресурсов корабельных чертежей 0.1](02_GAMEPLAY/SHIP_BLUEPRINT_RESOURCE_AUDIT_0_1.md) — проверка существующего New Eden Ore/Alloy ledger и подготовка к точным BOM.
 
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.

@@ -1,13 +1,13 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 - Обновлено 14 декабря 2026 года.
-- Рабочая ветка `test/resource-ledger-backup-restore-migration-gate-0-1`.
-- Базовый roadmap-sync SHA `967c3f987275cd0daa60396ec592717bd6e4547f`.
-- Проверенный код `370fd9b875088b2482e7befaaa508ceac1e89459`.
+- Рабочая ветка `feature/issue-50-ship-production`.
+- Базовый SHA `b7e41b7605cc2f24ade7592fffa190c1d6025c14`.
+- Проверенный код `f43cfab2c2db99da0f124d0fd3fde70667a54f1c`.
 
 ## Активная задача
 
-[Issue #49](https://github.com/i-strannik-i/eternal-galaxy/issues/49) завершена. Backup, restore, миграция и rollback VERIFIED на синтетических копиях. Runtime guard VERIFIED обычным запуском хоста в среде Production. Production migration остаётся DISABLED.
+Серверная реализация [Issue #50](https://github.com/i-strannik-i/eternal-galaxy/issues/50) и локальная Release-приёмка завершены. Production migration остаётся DISABLED. [Подробный отчёт](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
 
 ## Состояние этапов
 
@@ -21,13 +21,15 @@
 | Meridian NPC LOAD / UNLOAD | VERIFIED локально | Существующие work orders сохранены; Ledger commit привязан к фактическому завершению операции. |
 | Capacity wait | VERIFIED для обоих направлений на тестовых данных | Груз остаётся на терминальном узле Ledger до доступности вместимости. |
 | Migration preflight/apply | VERIFIED на тестовых данных | Включает Meridian warehouse и активные shipments; миграция всё ещё выключена. |
-| Release build / Server.Tests | VERIFIED локально | 168 passed, 0 failed, 0 skipped. Meridian / Resource Ledger — 111 из 111, в том числе 27 новых тестов. |
+| Release build / Server.Tests | VERIFIED локально | 186 passed, 0 failed, 0 skipped. Целевая выборка Meridian / Resource Ledger / Ship Production — 129 из 129. |
 | Backup/restore + runtime migration | VERIFIED на синтетических копиях | Backup SHA-256, восстановление в новый файл, миграция и rollback проверены. Миграция при startup выключена. |
 | Unity / Android | DEFERRED | Unity — последний этап после серверной приёмки. |
-| Производство «Керна» | BLOCKED | Не разблокировать до прохождения серверных тестов и безопасной миграции. |
+| Рынок чертежей и производство | SOURCE IMPLEMENTED / TESTS VERIFIED | Сквозная сборка «Керна» на Новой Эдем и `TRANSPORTER_GENERAL` на «Меридиане». Эксплуатационная конфигурация и типизированное снабжение открыты. |
+| HTTP API и рабочий тик | RUNTIME VERIFIED локально | Production TestServer, синтетическое состояние, авторизация, просмотр, принятие заказа и фоновый переход в очередь. |
 
 ## Последние изменения
 
+- Добавлены серверные команды рынка чертежей, транзакции верфи и привязка BuildOrder к записи существующего реестра. Повторы и конкурентные запросы проверены локально.
 - Подтверждён цикл outbound/inbound с записью, перезапуском и сохранением количества ресурса.
 - Повтор запроса резерва возвращает существующую партию. Повторный или более старый тик не продвигает Meridian cargo.
 - Проверены оба terminal capacity wait, откат detached commit, запрет регресса, миграция складов и активных партий.
@@ -36,7 +38,7 @@
 
 ## Следующий шаг
 
-Отдельно согласовать протокол остановки записи, независимого хранения backup и восстановления перед любым решением об активации. [Отчёт Issue #49](../reports/RESOURCE_LEDGER_BACKUP_RESTORE_MIGRATION_GATE_0_1_REPORT.md).
+Согласовать складские адреса, выдачу, оборудование, смены, цены и пополнение для изолированного окружения. Для типизированного снабжения зафиксировать свойства партий, сопоставление PU/GU/EA и м³ и допуски грузовых операций. [Ограничения Issue #50](../reports/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1_REPORT.md).
 
 ## Ограничения
 
