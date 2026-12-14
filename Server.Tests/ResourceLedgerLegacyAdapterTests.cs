@@ -1,0 +1,88 @@
+using EternalGalaxy.Server;
+using Xunit;
+
+namespace EternalGalaxy.Server.Tests;
+
+public sealed class ResourceLedgerLegacyAdapterTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void EconomyMarketOperationsProjectAndCommitLegacyBalancesToLedger()
+    {
+        var data = new AccountStore.StoreData();
+        Guid characterId = Guid.NewGuid();
+        var citizen = new EdenCitizen { Ore = 3, Alloy = 1 };
+        data.EdenCitizens[characterId] = citizen;
+        data.EdenDistrict.OreStock = 12;
+        data.EdenDistrict.AlloyStock = 6;
+
+        var migration = ResourceLedgerMigration.Apply(data, true, true, Now);
+        Assert.True(migration.Applied);
+
+        var before = ResourceLedgerLegacyAdapter.ProjectEconomy(data, characterId, citizen);
+        Assert.Equal(3, citizen.Ore);
+        Assert.Equal(1, citizen.Alloy);
+        Assert.Equal(12, data.EdenDistrict.OreStock);
+
+        Assert.Null(NewEdenEconomy.Apply(data.EdenDistrict, citizen,
+            new EdenOrder("market", "buy-ore", Price: 11)));
+        Assert.Null(NewEdenEconomy.Apply(data.EdenDistrict, citizen,
+            new EdenOrder("market", "sell-ore", Price: 7)));
+
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitEconomy(data, characterId, before, citizen, Now));
+
+        Assert.Equal(3m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
+        Assert.Equal(12m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "DISTRICT", "NEW_EDEN_DISTRICT_01", "NEW_EDEN_MARKET"));
+        Assert.Equal(0, citizen.Ore);
+        Assert.Equal(0, citizen.Alloy);
+        Assert.Equal(0, data.EdenDistrict.OreStock);
+        Assert.Equal(0, data.EdenDistrict.AlloyStock);
+        Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
+    }
+
+    [Fact]
+    public void FailedEconomyActionDoesNotChangeLedgerBalances()
+    {
+        var data = new AccountStore.StoreData();
+        Guid characterId = Guid.NewGuid();
+        var citizen = new EdenCitizen { Credits = 0, Ore = 1 };
+        data.EdenCitizens[characterId] = citizen;
+        data.EdenDistrict.OreStock = 12;
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+
+        var before = ResourceLedgerLegacyAdapter.ProjectEconomy(data, characterId, citizen);
+        string? error = NewEdenEconomy.Apply(data.EdenDistrict, citizen,
+            new EdenOrder("market", "buy-ore", Price: 11));
+        Assert.Equal("insufficient-credits", error);
+
+        decimal totalBefore = data.ResourceLedger.Balances.Values.Sum(x => x.Quantity);
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitEconomy(data, characterId, before, citizen, Now));
+        Assert.Equal(totalBefore, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        Assert.Equal(1m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
+    }
+
+    [Fact]
+    public void AdapterRejectsOverspendingWithoutPartiallyReplacingLedger()
+    {
+        var data = new AccountStore.StoreData();
+        Guid characterId = Guid.NewGuid();
+        var citizen = new EdenCitizen { Ore = 2 };
+        data.EdenCitizens[characterId] = citizen;
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+
+        var before = ResourceLedgerLegacyAdapter.ProjectEconomy(data, characterId, citizen);
+        citizen.Ore = 5; // Legacy code attempts to credit a projected quantity without a source operation.
+        data.EdenDistrict.OreStock = 0;
+        var ledgerBefore = data.ResourceLedger;
+        string? error = ResourceLedgerLegacyAdapter.CommitEconomy(data, characterId, before, citizen, Now);
+
+        Assert.Equal("resource-definition-conflict", error is null ? "unexpected-success" : error);
+        Assert.Same(ledgerBefore, data.ResourceLedger);
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
+    }
+}
