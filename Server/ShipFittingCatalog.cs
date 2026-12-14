@@ -12,6 +12,9 @@ internal sealed record ShipFittingProfile(
 
 internal sealed record ShipFittingSlotDefinition(string SlotId, string SlotGroup, string MaximumSize);
 internal sealed record InstalledShipModule(string SlotId, string ItemId, DateTimeOffset InstalledAt);
+internal sealed record ShipHangarUnit(string ItemId, int Quantity, DateTimeOffset StoredAt);
+internal sealed record ShipHangarUnitSnapshot(string ItemId, string DisplayName, string HangarType,
+    int Quantity, int HcuEach, int TotalHcu);
 
 internal sealed class ShipFittingRecord
 {
@@ -19,6 +22,7 @@ internal sealed class ShipFittingRecord
     public Guid OwnerCharacterId { get; set; }
     public string ClassId { get; set; } = "";
     public List<InstalledShipModule> InstalledModules { get; set; } = [];
+    public List<ShipHangarUnit> HangarUnits { get; set; } = [];
     public long Revision { get; set; }
 }
 
@@ -32,7 +36,8 @@ internal sealed record ShipFittingSnapshot(
     Guid ShipId, string ClassId, IReadOnlyList<ShipFittingSlotSnapshot> Slots,
     int PwrUsed, int PwrBudget, int CpuUsed, int CpuBudget, int HeatUsed, int HeatBudget,
     int DroneHangarHcu, int FighterHangarHcu, int DroneControl, int FighterCommand,
-    long Revision);
+    IReadOnlyList<ShipHangarUnitSnapshot> HangarUnits, int DroneHangarHcuUsed,
+    int FighterHangarHcuUsed, long Revision);
 
 internal sealed record ShipFittingSlotSnapshot(
     string SlotId, string SlotGroup, string MaximumSize, string? ItemId, string? ModuleName);
@@ -40,6 +45,7 @@ internal sealed record ShipFittingSlotSnapshot(
 internal sealed record ShipFittingResult(string? Error = null, ShipFittingSnapshot? Fitting = null);
 internal sealed record ShipModuleInstallRequest(Guid RequestId, string SlotId, string ModuleItemId);
 internal sealed record ShipModuleRemoveRequest(Guid RequestId, string SlotId);
+internal sealed record ShipHangarRequest(Guid RequestId, string ItemId, int Quantity);
 internal sealed record ShipFittingReceipt(string Fingerprint, ShipFittingResult Result, DateTimeOffset CreatedAt);
 
 internal static class ShipFittingCatalog
