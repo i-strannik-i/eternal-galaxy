@@ -44,7 +44,10 @@ PWR/CPU/THR указаны как постоянная нагрузка. Для 
 | `EG-MOD-GAS-EXTRACTOR-M` | Газовый экстрактор M | WEAPON | M | 13 | 7 | 11 | Сбор газа; требует газового контейнера |
 | `EG-MOD-CARGO-S` | Грузовая секция S | SMALL | S | 1 | 2 | 1 | Увеличение товарного объёма |
 | `EG-MOD-CARGO-M` | Грузовая секция M | MEDIUM | M | 2 | 3 | 2 | Универсальная грузовая секция |
-| `EG-MOD-CARGO-L` | Грузовая секция L | MEDIUM | L | 3 | 4 | 3 | Увеличенная грузовая секция |
+| `EG-MOD-CARGO-L` | Грузовая секция L | MEDIUM | L | 3 | 4 | 3 | Универсальная товарная секция увеличенного объёма |
+| `EG-MOD-CARGO-GOODS-M` | Товарная секция M | MEDIUM | M | 2 | 3 | 2 | Изолированное хранение обычных товаров |
+| `EG-MOD-CARGO-ORE-M` | Рудный контейнер M | MEDIUM | M | 1 | 2 | 1 | Хранение сыпучей руды; не принимает газ |
+| `EG-MOD-CARGO-GAS-M` | Газовый резервуар M | MEDIUM | M | 2 | 3 | 3 | Герметичный резервуар; принимает только разрешённые газовые грузы |
 | `EG-MOD-POWER-CORE-M` | Вспомогательное энергоядро M | ENGINEERING RIG | M | -4 | 5 | 6 | Добавляет корпусу +20 PWR; занимает rig |
 | `EG-MOD-MINING-RIG-M` | Инженерный буровой такелаж M | ENGINEERING RIG | M | 3 | 5 | 8 | Повышает эффективность бурения; не создаёт руду |
 | `EG-MOD-COMBAT-RIG-M` | Боевой такелаж M | COMBAT RIG | M | 4 | 6 | 9 | Улучшает боевые параметры в пределах баланса |
@@ -103,6 +106,9 @@ PWR/CPU/THR указаны как постоянная нагрузка. Для 
 | `EG-BP-CARGO-S-01` | CARGO-S | 3 FRAME-KIT + 1 SEAL-KIT |
 | `EG-BP-CARGO-M-01` | CARGO-M | 5 FRAME-KIT + 2 SEAL-KIT |
 | `EG-BP-CARGO-L-01` | CARGO-L | 8 FRAME-KIT + 3 SEAL-KIT |
+| `EG-BP-CARGO-GOODS-M-01` | CARGO-GOODS-M | 5 FRAME-KIT + 2 SEAL-KIT |
+| `EG-BP-CARGO-ORE-M-01` | CARGO-ORE-M | 4 FRAME-KIT + 1 SEAL-KIT |
+| `EG-BP-CARGO-GAS-M-01` | CARGO-GAS-M | 4 FRAME-KIT + 2 SEAL-KIT + 1 CONTROL-PACK |
 | `EG-BP-POWER-CORE-M-01` | POWER-CORE-M | 5 FRAME-KIT + 4 POWER-CELL + 2 CONTROL-PACK |
 | `EG-BP-MINING-RIG-M-01` | MINING-RIG-M | 4 FRAME-KIT + 2 POWER-CELL + 2 CONTROL-PACK |
 | `EG-BP-COMBAT-RIG-M-01` | COMBAT-RIG-M | 4 FRAME-KIT + 3 POWER-CELL + 2 CONTROL-PACK |
