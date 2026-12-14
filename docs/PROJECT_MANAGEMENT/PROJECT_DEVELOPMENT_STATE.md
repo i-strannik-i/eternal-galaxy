@@ -54,7 +54,7 @@
 
 - Active feature branch: `feature/ship-modules-fitting-production-0-1`.
 - Base branch: `feature/ship-production-blueprint-market-0-1`, base SHA: `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
-- Added runtime catalogs for 26 module/apparatus items, 19 component blueprints and 26 module blueprints. The 16 pre-existing component recipes are referenced from the existing ship BOM catalog; three new typed component recipes were added.
+- Added runtime catalogs for 34 module/apparatus items, 19 component blueprints and 34 module blueprints (53 total). The 16 pre-existing component recipes are referenced from the existing ship BOM catalog; three new typed component recipes were added.
 - Added component/module manufacturing orders, shared blueprint-market acceptance, Ledger reservation/consumption and output credit.
 - Added fitting profiles for all 18 canonical classes, install/remove operations and hangar load/unload with HCU checks.
 - Added tests in `Server.Tests/ShipModuleFittingProductionTests.cs` for catalog coverage, module production, pre-start cancellation, blueprint market transfer, fitting conservation and hangar capacity.
