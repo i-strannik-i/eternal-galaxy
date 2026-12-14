@@ -1,7 +1,7 @@
 # Mining & Industry 1.0 — переработка ресурсов и миграция старых запасов
 
 **Дата:** 14 декабря 2026  
-**Статус:** проектная спецификация; серверное ядро Resource Ledger и guarded migration добавлены в ветке `feature/resource-ledger-core-0-1`, но compatibility adapter и подключение миграции к AccountStore ещё не завершены. Миграция игровых сохранений не запускалась.  
+**Статус:** серверное ядро Resource Ledger и guarded migration добавлены в `feature/resource-ledger-core-0-1`; частичный adapter экономики — в `feature/resource-ledger-compat-adapter-0-1`. Логистика, cargo batches, Meridian cargo и подключение миграции к startup ещё не завершены. Миграция игровых сохранений не запускалась.  
 **База:** `design/mining-industry-ship-bom-0-2`  
 **Назначение:** замкнуть стандартные цепочки получения материалов для корабельных BOM и определить безопасный переход старых запасов New Eden без потери имущества и без ложного назначения состава.
 
