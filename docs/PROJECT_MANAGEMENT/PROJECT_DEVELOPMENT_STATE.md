@@ -12,7 +12,7 @@
 
 Issue #50 — серверный lifecycle расходуемых чертежей и заказов корабельного производства — завершена и закрыта после Release-проверки. Issue #51 остаётся открытой: типизированная геология, добыча, переработка и изготовление компонентов Новой Эдем ещё не реализованы.
 
-По последнему решению EG-022 следующий критический путь начинается с проверки существующих орбитальных данных Helios/Triad и доведения Meridian до рабочего конфигурируемого состояния. После этого выполняется Issue #51 и производится первый «Керн» на планете. Никакие грузы не планируются к доставке с Meridian на New Eden до появления этого корабля.
+По EG-023–EG-027 канонические параметры Helios/Triad v4.1 и орбита Meridian уже зафиксированы; независимая N-body проверка выполнена на 3 000 лет. В текущей ветке добавлены серверная эфемерида и динамические виртуальные причалы. Активный gate теперь — Release build/Server.Tests и fresh-server acceptance Meridian, затем подключение эфемериды к мировому времени/EGO. После этого выполняется Issue #51 и производится первый «Керн» на планете. Никакие грузы не планируются к доставке с Meridian на New Eden до появления этого корабля.
 
 [Полный аудит и согласование](../reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md) · [Issue #50 report](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md) · [Issue #51 audit](../reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md).
 
@@ -28,9 +28,9 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 | Resource Ledger typed validation | GAP FOR ISSUE #51 | Quantity/Reserved хранятся как decimal; ValidateInvariants не запрещает дробные значения, а глобального ItemId → Category → Unit registry нет. Shipyard проверяет определения локально; typed mining/processing обязаны получить строгую целочисленную и каталожную валидацию. |
 | Release build / Server.Tests | VERIFIED LOCALLY at fcbbf89 | 187 passed, 0 failed, 0 skipped; целевая выборка Meridian / Resource Ledger / Ship Production — 130/130. Результат из Issue #50 report, не повторялся в этом аудите. |
 | Ship blueprints / ship production | SOURCE IMPLEMENTED / TESTS VERIFIED | 13 каталоговых записей: 12 Meridian-вариантов + Kern на New Eden. Верфь принимает готовые компоненты EA; добыча/переработка/компонентные мастерские не входят в Issue #50. |
-| Meridian docking/NPC/EGO/navigation | SOURCE IMPLEMENTED / TESTS VERIFIED LOCALLY | Логическая серверная модель; пустая production-конфигурация не создаёт причалы/ёмкость. Live-host и Unity не подтверждены. |
+| Meridian docking/NPC/EGO/navigation | BASELINE VERIFIED / CURRENT BRANCH UPDATED — TESTS NOT RUN | Четыре зоны и динамические виртуальные слоты до 1 000 добавлены; складская вместимость и route edges не заданы. Fresh-server acceptance pending. |
 | Meridian visual station | BLOCKOUT ONLY / UNITY NOT VERIFIED | Отдельная ветка; законченная модель и физическое перемещение кораблей не приняты. |
-| Helios/Triad orbital model | DESIGN DATA / PENDING VALIDATION | v4 файлы есть в Library, отсутствуют в Git; Selena-II/Aegis имеют численные расхождения. TriadSystemController неверно рассчитывает периоды барицентрических пар A/B и AB/C и не готов к интеграции. |
+| Helios/Triad orbital model | DATA FIXED / 3,000-YEAR N-BODY CHECK PASSED; C# TESTS PENDING | v4.1 JSON и серверная эфемерида добавлены; Selena-II и Aegis исправлены; общий barycentric relative vector для AB и AB–C. Старый Unity controller не интегрировать. |
 | New Eden typed deposits | NOT IMPLEMENTED | Нет утверждённых геологических координат/запасов для 14 руд Kern. |
 | Typed mining / processing / alloys / component workshops | NOT IMPLEMENTED | Следующая планетарная промышленная задача Issue #51 после системно-станционного gate. |
 | New Eden shipyard live configuration | NOT CONFIGURED | Тестовые адреса не являются production-конфигурацией. |
@@ -39,12 +39,13 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 
 ## Следующий шаг
 
-1. Согласовать численные данные существующей Helios/Triad v4: прежде всего Селена-II (34,44 суток или 409 898 км) и единицу времени; исправить ошибочную запись Aegis Hill radius в Markdown.
-2. Включить v4 исходники в Git отдельным версионированным этапом и не импортировать текущий controller без исправления перечисленных в аудите дефектов.
-3. Согласовать орбиту Meridian (в паспорте Helios она пока открыта), затем завершить конфигурацию и acceptance станции на свежем сервере: berth manifest, складская ёмкость, NPC fleet, route edges, docking/restart/LOAD/UNLOAD/EGO overview.
-4. После server-side system/station acceptance выполнить Issue #51: геология → добыча → переработка → компоненты → настройка планетарной верфи → первый реальный «Керн».
-5. После появления «Керна» подключить его рейс на Meridian и типизированную грузовую логистику.
-6. Unity-визуализация станции, кораблей, физического движения и EGO UI — последний этап после серверной приёмки всех этих контуров.
+1. Выполнить Release build и целевые/полные Server.Tests на текущей ветке; исправить все ошибки компиляции и тестов.
+2. Провести fresh-server acceptance Meridian: все 18 классов, виртуальные слоты, отмена/отстыковка, restart/persistence и глобальный лимит 1 000.
+3. Подключить `HeliosSystemEphemeris` к authoritative world clock и EGO overview; проверить позиции всех массивных тел, Selena-II и massless Meridian.
+4. Утвердить typed item catalog с `volume_m3_per_unit`, настроить склад и route edges/travel durations без изменения существующих LOAD/UNLOAD semantics.
+5. Выполнить Issue #51: геология → добыча → переработка → компоненты → настройка планетарной верфи → первый реальный «Керн».
+6. После появления «Керна» подключить его рейс на Meridian и типизированную грузовую логистику.
+7. Unity-визуализация станции, кораблей, физического движения и EGO UI — последний этап после серверной приёмки всех этих контуров.
 
 ## Ограничения
 
