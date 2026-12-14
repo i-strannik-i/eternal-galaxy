@@ -274,6 +274,9 @@ internal sealed class HeliosSystemEphemeris
             OrbitState relative = EvaluateOrbit(stationOrbit,
                 GravitationalConstantAu * parent.MassSolar, julianYearsFromEpoch);
             double calculatedPeriodHours = CalculatePeriodDays(radiusAu, parent.MassSolar) * 24;
+            if (Math.Abs(calculatedPeriodHours - station.PeriodHours) > 0.001)
+                throw new InvalidOperationException(
+                    $"Station {station.Id} orbital period does not match its declared rotation period.");
             stationSnapshots.Add(new HeliosStationSnapshot(
                 station.Id, station.Name, station.Parent, 0, false,
                 station.RadiusKm, station.AltitudeKm, calculatedPeriodHours,
