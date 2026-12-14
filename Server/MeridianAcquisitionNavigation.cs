@@ -116,7 +116,8 @@ internal static class MeridianAcquisitionNavigation
             if (offer is null || string.IsNullOrWhiteSpace(offer.OfferId)
                 || offer.OfferId.Length > 64 || !offerIds.Add(offer.OfferId.Trim()))
                 throw new InvalidOperationException("Meridian shipyard contains an empty or duplicate offer ID.");
-            if (!MeridianShipClassCatalog.TryGet(offer.ClassId, out _))
+            if (string.IsNullOrWhiteSpace(offer.ClassId)
+                || !MeridianShipClassCatalog.TryGet(offer.ClassId, out _))
                 throw new InvalidOperationException($"Shipyard offer {offer.OfferId} has an unsupported ship class.");
             if (offer.PriceCredits <= 0 || offer.InitialStock < 0
                 || string.IsNullOrWhiteSpace(offer.DeliveryLocationId)
