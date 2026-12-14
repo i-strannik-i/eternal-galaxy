@@ -213,7 +213,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 ## Ship modules, component blueprints and fitting 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
 
 - Новая ветка `feature/ship-modules-fitting-production-0-1` основана на завершённой серверной ветке Issue #50. Она не объединяет и не переписывает ранее реализованные ship production / Resource Ledger системы.
-- Добавлены 34 предметов модулей/аппаратов и 53 чертежей: 19 компонентных (16 существующих BOM recipes + 3 новых typed components) и 34 модульных.
+- Добавлены 34 позиции модулей/аппаратов и 53 чертежа: 19 компонентных (16 существующих BOM recipes + 3 новых typed components) и 34 модульных.
 - Входы используют существующие typed `ALLOY_*`, `METAL_*`, `MAT_*` и `COMP_*` из BOM 0.2. Новые модули не используют общий `ORE`/`ALLOY` или legacy mix как замену.
 - Компонентное и модульное производство использует общий Blueprint Registry/market и Resource Ledger; выпуск компонента/модуля зачисляется на настроенный delivery location.
 - Реализованы fitting-профили для всех 18 классов, серверные install/remove, проверка slot group/size/role/PWR/CPU/THR и Ledger movement.
