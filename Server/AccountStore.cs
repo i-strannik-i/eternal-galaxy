@@ -228,9 +228,24 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
                 return (null, "character-not-found");
 
+            bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
+            if (ledgerMode)
+                ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+
             var result = NewEdenLogistics.ReserveCargo(data.EdenLogistics, character, request, now);
-            if (result.Error is null)
-                Write(data);
+            if (result.Error is not null)
+                return result;
+
+            if (ledgerMode)
+            {
+                EdenCargoBatch batch = data.EdenLogistics.CargoBatches
+                    .Single(x => x.RequestId == request.RequestId);
+                string? ledgerError = ResourceLedgerLegacyAdapter.CommitCargoReservation(data, batch, now);
+                if (ledgerError is not null)
+                    return (null, "resource-ledger-adapter-failed:" + ledgerError);
+            }
+
+            Write(data);
             return result;
         }
     }
