@@ -132,7 +132,7 @@ The physical route must preserve the existing reservation/deduction/delivery rul
 ## 8. Explicit non-claims
 
 At this foundation stage:
-- no production NPC fleet population is configured; test fixtures provision NPC vessels through the trusted server path;
+- no production NPC fleet population is configured; the trusted startup manifest can provision explicitly configured NPC vessels, but no default fleet size or class mix is selected;
 - autonomous NPC docking/undocking is implemented as logical server state transitions, not yet validated in a running server;
 - no Unity autopilot or physical orbital corridor has been implemented;
 - no internal station entrance/berth has passed geometric clearance validation;
@@ -140,7 +140,7 @@ At this foundation stage:
 - no fleet population, per-class fleet quotas, route times, fuel rates or cargo capacities are approved;
 - the station's 1,000-ship value remains a logical upper bound, not proven physical capacity.
 
-**Next implementation slice:** add NPC ownership to the authoritative ship registry and implement trusted NPC-vessel provisioning + autonomous request/service/departure scheduling. Then connect server docking orders to a Unity orbital movement controller using the existing scene references, after validating the station's actual entry geometry.
+**Completed server slices:** NPC ownership, trusted NPC-vessel provisioning and autonomous logical request/service/departure scheduling are implemented. Player shipyard acquisition and a configurable server-side logical navigation service are also connected to the authoritative registry. **Next server integration slice:** route NPC round-trip missions through the same configured navigation graph. After server validation, Unity remains the final integration stage for physical ship movement and station approach.
 
 
 ## 9. Server implementation progress 0.1
