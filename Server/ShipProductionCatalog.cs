@@ -72,6 +72,10 @@ internal static class ShipProductionCatalog
 
     internal static IReadOnlyList<string> ComponentIds => Recipes.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
+    internal static IReadOnlyList<string> MaterialIds => Recipes.Values.SelectMany(x => x)
+        .Where(x => x.Category is ResourceCategory.Alloy or ResourceCategory.Metal or ResourceCategory.Material)
+        .Select(x => x.ItemId).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+
     internal static ProductionInput[]? FindComponentRecipe(string componentId) =>
         Recipes.TryGetValue(componentId, out ProductionInput[]? recipe) ? recipe.ToArray() : null;
 
