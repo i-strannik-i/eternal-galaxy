@@ -174,10 +174,10 @@ internal sealed class HeliosSystemEphemeris
         double massABC = massAB + massC;
 
         OrbitState relativeAB = EvaluateOrbit(
-            starA.Orbit with { A = starA.Orbit.A + starB.Orbit.A },
+            starA.Orbit with { SemiMajorAxisAu = starA.Orbit.SemiMajorAxisAu + starB.Orbit.SemiMajorAxisAu },
             GravitationalConstantAu * massAB, julianYearsFromEpoch);
         OrbitState relativeOuter = EvaluateOrbit(
-            starC.Orbit with { A = abBarycenterOrbit.A + starC.Orbit.A },
+            starC.Orbit with { SemiMajorAxisAu = abBarycenterOrbit.SemiMajorAxisAu + starC.Orbit.SemiMajorAxisAu },
             GravitationalConstantAu * massABC, julianYearsFromEpoch);
 
         HeliosVector3 abPosition = relativeOuter.Position * (-massC / massABC);
