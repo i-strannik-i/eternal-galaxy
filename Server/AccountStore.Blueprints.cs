@@ -25,7 +25,7 @@ internal sealed partial class AccountStore
         foreach (var offer in offers.Values)
         {
             bool replenishes = offer.RestockSeconds.HasValue || offer.RestockAmount.HasValue || offer.MaximumStock.HasValue;
-            if (!ProductionKey(offer.OfferId) || ShipProductionCatalog.Find(offer.BlueprintId, offer.Version) is null
+            if (!ProductionKey(offer.OfferId) || !ProductionBlueprintCatalog.IsKnown(offer.BlueprintId, offer.Version)
                 || offer.PriceCredits <= 0 || offer.InitialStock is null or < 0
                 || (replenishes && (offer.RestockSeconds is null or <= 0 || offer.RestockAmount is null or <= 0
                     || offer.MaximumStock is null or <= 0 || offer.MaximumStock < offer.InitialStock)))
@@ -92,7 +92,7 @@ internal sealed partial class AccountStore
         if (source is null || source.Kind is not ("RESEARCH" or "CONTRACT" or "MISSION" or "EXPEDITION")
             || !ProductionKey(source.SourceId) || !ProductionKey(source.EventId))
             return new("invalid-blueprint-provenance");
-        if (ShipProductionCatalog.Find(request.BlueprintId, request.Version) is null)
+        if (!ProductionBlueprintCatalog.IsKnown(request.BlueprintId, request.Version))
             return new("blueprint-version-not-found");
         if (!CanUseOrganization(data, account, request.OrganizationId))
             return new("organization-forbidden");
