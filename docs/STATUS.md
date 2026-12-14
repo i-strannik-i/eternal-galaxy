@@ -658,12 +658,12 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Added automated test source for purchase/idempotency/stock/payment/ownership and navigation/routing/persistence/rejection. Tests/build/runtime not run. Unity untouched.
 
 
-## Unified ship fitting 0.1 · DESIGN PROPOSAL / PENDING APPROVAL
+## Unified ship fitting 0.1 · BASELINE DESIGN ACCEPTED / RUNTIME NOT IMPLEMENTED
 
-- Created `docs/02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md` and implementation/design note `docs/reports/UNIFIED_SHIP_FITTING_DESIGN_0_1.md`.
-- Covers the existing 18 canonical ship classes; no new hull classes were introduced.
-- Defines WEAPON, MEDIUM, SMALL, ENGINEERING RIG and COMBAT RIG slots, S/M/L module size classes, and separate drone/fighter hangar classes.
-- A provisional slot-count matrix and hangar tier proposal are documented. Exact values are not approved and are not wired into server runtime.
-- Universal TRANSPORTER remains one hull for goods, ore and gas, configured through cargo compartments/modules.
-- No server code, economy, blueprint recipes, market behavior or Unity assets were changed. No build/tests/runtime were run because this is a design-only document change.
-- Next: user review of slot/hangar matrix. After approval, specify module compatibility and power/CPU/thermal constraints, then blueprints/materials/market.
+- User accepted the five slot groups and the first-pass 18-class matrix as the baseline for detailed design.
+- `docs/02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md` contains the slot-count and hangar profile matrix.
+- `docs/02_GAMEPLAY/SHIP_FITTING_LIMITS_AND_HANGARS_0_1.md` defines module-size compatibility, normalized PWR/CPU/THR budgets, hangar capacity units, drone/fighter control budgets and server validation rules.
+- Values are provisional internal game-balance units; no claim of physical measurement or final balance.
+- TRANSPORTER remains the single universal cargo hull for goods, ore and gas.
+- No new class IDs, server code, item inventory, production recipes, market endpoints or Unity assets were added. No build/tests/runtime were run because this slice changes design documentation only.
+- Next: define module catalogue and manufacturing blueprints/materials, followed by server inventory/fitting and market. Unity remains last.
