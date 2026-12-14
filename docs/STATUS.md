@@ -730,3 +730,18 @@ Source audit подтвердил, что сервер пока использу
 **Миграция намеренно НЕ подключена к загрузке/сохранению AccountStore.** Сначала требуется перевести старые New Eden economy/logistics API на compatibility adapter; иначе старые обработчики продолжат изменять legacy-поля и нарушат единственный источник истины. Guarded migration требует backup и установленный adapter. Ни одно существующее сохранение не мигрировалось.
 
 **Проверки:** исходники и тесты опубликованы; .NET SDK в среде отсутствует, поэтому dotnet test/build не запускались. Runtime, backup/restore на реальном save и интеграция adapter не проверены. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались. Отчёт: [Resource Ledger Core 0.1](reports/RESOURCE_LEDGER_CORE_0_1_REPORT.md).
+
+
+## Resource Ledger compatibility adapter 0.1 — PARTIAL, MIGRATION STILL DISABLED
+
+Ветка: `feature/resource-ledger-compat-adapter-0-1`, база: `f9d6ea62735bdcd1c9076d03e9a5f56dc7fbe583`.
+
+Сделано:
+- `Server/ResourceLedgerLegacyAdapter.cs`: проекции персональных Ore/Alloy, районного рынка и входа мастерской из Ledger; атомарное применение разниц через detached-копию ledger; проекции карьерного буфера и склада для logistics snapshot.
+- `AccountStore.Eden` использует adapter при уже выполненной версии миграции: snapshot строится из ledger, старые economy-правила выполняются на временных полях, изменения записываются обратно в Ledger, проекции очищаются до сохранения.
+- Повторный запуск миграции теперь сверяет checksum на baseline revision; после штатных ledger-транзакций более поздняя revision не принимается за tampering.
+- Добавлены adapter-тесты рынка, отклонённой операции, атомарного отказа и чтения складских остатков.
+
+Не завершено: записи логистики, жизненный цикл cargo batches, переходы между транспортными статусами, приёмка на склад, подача в workshop input, world tick и Meridian cargo. До их подключения миграция должна оставаться выключенной. Backup/restore и runtime migration не выполнялись.
+
+Проверки не запускались: `.NET SDK` отсутствует в среде. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались. Отчёт: [Resource Ledger Compatibility Adapter 0.1](reports/RESOURCE_LEDGER_COMPAT_ADAPTER_0_1_REPORT.md).
