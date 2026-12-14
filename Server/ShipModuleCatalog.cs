@@ -39,7 +39,9 @@ internal static class ShipModuleCatalog
         new("MODULE_MINING_RIG_M", "Инженерный буровой такелаж M", "ENGINEERING_RIG", "M", 3, 5, 8, 6),
         new("MODULE_COMBAT_RIG_M", "Боевой такелаж M", "COMBAT_RIG", "M", 4, 6, 9, 8),
         new("MODULE_MINING_DRONE_S", "Добывающий дрон S", "DRONE_HANGAR", "S", 2, 2, 2, 2),
-        new("MODULE_COMBAT_DRONE_S", "Боевой дрон S", "DRONE_HANGAR", "S", 3, 3, 3, 4)
+        new("MODULE_COMBAT_DRONE_S", "Боевой дрон S", "DRONE_HANGAR", "S", 3, 3, 3, 4),
+        new("MODULE_FIGHTER_LIGHT", "Истребитель лёгкого звена", "FIGHTER_HANGAR", "S", 0, 0, 0, 0),
+        new("MODULE_FIGHTER_HEAVY", "Истребитель тяжёлого звена", "FIGHTER_HANGAR", "M", 0, 0, 0, 0)
     ];
 
     private static readonly IReadOnlyDictionary<string, ShipModuleSpec> ByItem =
@@ -63,8 +65,20 @@ internal static class ShipModuleCatalog
                 ["TRANSPORTER", "ENGINEERING", "INDUSTRIAL", "KBT", "CARRIER"],
             _ => null
         };
+        if (module.SlotGroup == "DRONE_HANGAR")
+            return ShipFittingCatalog.FindProfile(classId)?.DroneHangarHcu > 0;
+        if (module.SlotGroup == "FIGHTER_HANGAR")
+            return ShipFittingCatalog.FindProfile(classId)?.FighterHangarHcu > 0;
         return allowed is null || allowed.Contains(classId, StringComparer.Ordinal);
     }
+
+    internal static (string HangarType, int Hcu)? HangarUse(string itemId) => itemId switch
+    {
+        "MODULE_MINING_DRONE_S" or "MODULE_COMBAT_DRONE_S" => ("DRONE", 1),
+        "MODULE_FIGHTER_LIGHT" => ("FIGHTER", 10),
+        "MODULE_FIGHTER_HEAVY" => ("FIGHTER", 20),
+        _ => null
+    };
 
     internal static IReadOnlyList<ModuleProductionBlueprint> Blueprints { get; } = BuildBlueprints();
 
@@ -114,6 +128,8 @@ internal static class ShipModuleCatalog
         AddModule(result, "MODULE_COMBAT_RIG_M", Component("WEAPON_ASSEMBLY", 1), Component("ARMOR_PANEL", 1), Component("AVIONICS", 1));
         AddModule(result, "MODULE_MINING_DRONE_S", Component("SENSOR_ARRAY", 1), Component("MINING_HEAD", 1), Component("AVIONICS", 1));
         AddModule(result, "MODULE_COMBAT_DRONE_S", Component("WEAPON_ASSEMBLY", 1), Component("AVIONICS", 1), Component("POWER_CORE", 1));
+        AddModule(result, "MODULE_FIGHTER_LIGHT", Component("WEAPON_ASSEMBLY", 1), Component("THRUSTER", 1), Component("AVIONICS", 1));
+        AddModule(result, "MODULE_FIGHTER_HEAVY", Component("WEAPON_ASSEMBLY", 2), Component("THRUSTER", 2), Component("AVIONICS", 1), Component("ARMOR_PANEL", 1));
 
         if (result.Select(x => (x.BlueprintId, x.Version)).Distinct().Count() != result.Count)
             throw new InvalidDataException("Duplicate module/component blueprint definition.");
