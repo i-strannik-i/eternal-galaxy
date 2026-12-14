@@ -7,6 +7,7 @@ namespace EternalGalaxy.Server.Tests;
 public sealed class ShipModuleFittingProductionTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-module-fit-{Guid.NewGuid():N}.json");
     private readonly Guid account = Guid.NewGuid();
     private readonly Guid character;
@@ -203,7 +204,7 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     }
 
     private AccountStore.StoreData Read() =>
-        JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path))!;
+        JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path), Json)!;
 
     private static Guid CreatePilot(AccountStore store, Guid account) =>
         store.Create(account, new("Module Builder", false, 0, 0, 0)).Result!.Id;
