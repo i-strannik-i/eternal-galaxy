@@ -3,7 +3,7 @@
 **Обновлено:** 14 декабря 2026 года  
 **Рабочая ветка:** `feature/resource-ledger-meridian-logistics-write-path-0-1`  
 **Исходная ветка:** `feature/resource-ledger-logistics-write-path-0-1`  
-**Кодовый HEAD до обновления документации:** `5c34995f1f92e116c24ebc0087eba4b7def696db`
+**Кодовый HEAD до обновления документации:** `2bfaad04faf524bc1e359f71d8e61a512a2ea96d`
 
 ## Активная задача
 
@@ -36,7 +36,7 @@
 
 ## Следующий шаг
 
-Codex должен выполнить чистую .NET 10 Release-сборку Server и полный набор Server.Tests на ветке `test/resource-ledger-meridian-logistics-validation-0-1`, созданной от текущей рабочей ветки. Исправлять только найденные ошибки в рамках этой логистики. В отчёте указать точные команды, SDK/runtime версии, результаты сборки и тестов, количество passed/failed/skipped, SHA и все ограничения. Не запускать GitHub Actions.
+Codex должен выполнить чистую .NET 10 Release-сборку Server и полный набор Server.Tests по [Issue #47](https://github.com/i-strannik-i/eternal-galaxy/issues/47) на ветке `test/resource-ledger-meridian-logistics-validation-0-1`, созданной от кодового HEAD `2bfaad04faf524bc1e359f71d8e61a512a2ea96d`. Исправлять только найденные ошибки в рамках этой логистики. В отчёте указать точные команды, SDK/runtime версии, результаты сборки и тестов, количество passed/failed/skipped, SHA и все ограничения. Не запускать GitHub Actions.
 
 ## Ограничения
 
