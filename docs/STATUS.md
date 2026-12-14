@@ -2,6 +2,8 @@
 
 **Обновлено 14 декабря 2026 года.** Актуальная серверная ветка для производства — `feature/ship-production-blueprint-market-0-1`. Результаты приведены в [отчёте Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
+Ниже сохранена хронология отдельных этапов: старые записи о незапущенных тестах, отсутствующем Ledger или незавершённых интеграциях являются снимками на дату соответствующей ветки. При конфликте применяются более поздние записи Issue #49/#50, текущий ROADMAP и полный аудит от 14 декабря 2026 года.
+
 Исторический исходниковый аудит выполнен на снимке `ff07d1163e730aed5fa6a1865742b7ffec0f8877` (на тот момент 565 ahead / 0 behind относительно `main`). Последующие коммиты до контрольного HEAD `fa0962f6097bb65c4e585f89e90624351aa6d9f2` и более поздние коммиты меняли только аудиторские документы; код, сцены и ресурсы не менялись. `main` на текущем снимке — `f8669af1fd81ae91f4a0236c918a31b2ae2f5480`; `c688fccb56e6476d94784d0bd896ff5b001ebf0f` — исторический общий предок расходящихся линий. Текущая integration-линия — `11f31edb706f27e01f460fdd9008d75b41007b4d`. PR #45 слит в integration (`61d5e9a4f5f114cb9311d25dd1fef528cc48a579`). PR #36 остаётся Draft → `main`, PR #46 остаётся Draft и заблокирован.
 
 | Подсистема | Текущее состояние | Проверка и границы |
@@ -31,7 +33,7 @@
 - Вместимость склада не может быть уменьшена ниже уже хранящегося количества ORE.
 - Пустая конфигурация не создаёт виртуальные слоты и не назначает складскую вместимость. Это намеренно: утверждённые количество слотов и capacity отсутствуют.
 
-Добавлены тесты на пустую конфигурацию, сохранение/повторный запуск, сохранение out-of-service, расширение манифеста, запрет изменения занятого слота и отклонение неверных значений. Тесты и сборка не запускались. [Руководство по конфигурации](02_GAMEPLAY/MERIDIAN_SERVER_BOOTSTRAP_CONFIGURATION_0_1.md) · [Отчёт реализации](reports/MERIDIAN_SERVER_BOOTSTRAP_IMPLEMENTATION_0_1.md). NPC fleet population remains unconfigured. Player shipyard acquisition and logical navigation are implemented in source; their configuration has no default offers, prices, stock or route timings. Automated tests are added but not run. Unity по-прежнему последний этап.
+В исходной ветке конфигурационного этапа тесты были добавлены, но тогда не запускались. Позднее Issue #50 выполнила Release build и целевой набор Meridian/Resource Ledger/Ship Production 130/130, полный Server.Tests 187/187 на SHA fcbbf89. Это подтверждает локальную серверную регрессию, но не live-host с заполненным манифестом и не Unity. [Руководство по конфигурации](02_GAMEPLAY/MERIDIAN_SERVER_BOOTSTRAP_CONFIGURATION_0_1.md) · [Отчёт реализации](reports/MERIDIAN_SERVER_BOOTSTRAP_IMPLEMENTATION_0_1.md). NPC fleet population remains unconfigured. Player shipyard acquisition and logical navigation are implemented in source; their configuration has no default offers, prices, stock or route timings. Automated tests are added but not run. Unity по-прежнему последний этап.
 
 [Матрица проверок и границы интеграции](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md). Дальнейшие шаги описаны в [канонической дорожной карте](01_PRODUCT/ROADMAP.md).
 
