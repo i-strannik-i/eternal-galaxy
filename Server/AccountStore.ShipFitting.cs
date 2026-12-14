@@ -89,7 +89,7 @@ internal sealed partial class AccountStore
                 string? error = ResourceLedger.Credit(candidate,
                     FittingLedgerRequest(request.RequestId, "REMOVE", shipId, installed.ItemId),
                     installed.ItemId, ResourceCategory.Module, "CHARACTER", character.ToString("N"),
-                    ship.LocationId, 1, "EA", now, "SHIP_MODULE_UNINSTALL");
+                    MeridianLogistics.StationCargoTerminal, 1, "EA", now, "SHIP_MODULE_UNINSTALL");
                 if (error is not null)
                     result = new(error);
                 else if (ResourceLedger.ValidateInvariants(candidate) is { } invalid)
@@ -180,7 +180,7 @@ internal sealed partial class AccountStore
                 return new("hangar-not-available", CreateFittingSnapshot(data, ship));
             if (used + hangarUse.Hcu * request.Quantity > capacity)
                 return new("hangar-capacity-exceeded", CreateFittingSnapshot(data, ship));
-            string key = ResourceLedgerState.Key(module.ItemId, "CHARACTER", ownerId, ship.LocationId);
+            string key = ResourceLedgerState.Key(module.ItemId, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal);
             if (!data.ResourceLedger.Balances.TryGetValue(key, out var balance)
                 || balance.Category != ResourceCategory.Module || balance.Unit != "EA")
                 return new("hangar-inventory-definition-conflict", CreateFittingSnapshot(data, ship));
@@ -190,7 +190,7 @@ internal sealed partial class AccountStore
             var candidate = ResourceLedger.Clone(data.ResourceLedger);
             string? error = ResourceLedger.Consume(candidate,
                 FittingLedgerRequest(request.RequestId, "LOAD", ship.Id, module.ItemId),
-                module.ItemId, "CHARACTER", ownerId, ship.LocationId, request.Quantity, now);
+                module.ItemId, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal, request.Quantity, now);
             if (error is not null)
                 return new(error);
             if (ResourceLedger.ValidateInvariants(candidate) is { } invalid)
@@ -247,7 +247,7 @@ internal sealed partial class AccountStore
             return new("fitting-slot-occupied", CreateFittingSnapshot(data, ship));
 
         string ownerId = ship.OwnerCharacterId.ToString("N");
-        string ledgerKey = ResourceLedgerState.Key(module.ItemId, "CHARACTER", ownerId, ship.LocationId);
+        string ledgerKey = ResourceLedgerState.Key(module.ItemId, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal);
         if (!data.ResourceLedger.Balances.TryGetValue(ledgerKey, out var balance)
             || balance.Category != ResourceCategory.Module || balance.Unit != "EA")
             return new("module-inventory-definition-conflict", CreateFittingSnapshot(data, ship));
@@ -277,7 +277,7 @@ internal sealed partial class AccountStore
         var candidate = ResourceLedger.Clone(data.ResourceLedger);
         string? error = ResourceLedger.Consume(candidate,
             FittingLedgerRequest(request.RequestId, "INSTALL", ship.Id, module.ItemId),
-            module.ItemId, "CHARACTER", ownerId, ship.LocationId, 1, now);
+            module.ItemId, "CHARACTER", ownerId, MeridianLogistics.StationCargoTerminal, 1, now);
         if (error is not null)
             return new(error);
         if (ResourceLedger.ValidateInvariants(candidate) is { } invalid)
