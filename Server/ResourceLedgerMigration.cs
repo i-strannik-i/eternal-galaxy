@@ -47,7 +47,8 @@ internal static class ResourceLedgerMigration
 
         EdenDistrict district = data.EdenDistrict;
         if (district.OreStock < 0 || district.AlloyStock < 0 || district.WorkshopInputOre < 0
-            || data.EdenLogistics.QuarryBufferOre < 0 || data.EdenLogistics.WorkshopWarehouseOre < 0)
+            || data.EdenLogistics.QuarryBufferOre < 0 || data.EdenLogistics.WorkshopWarehouseOre < 0
+            || data.MeridianCargo.StationOreWarehouse < 0)
             return ("negative-legacy-stock", "", 0, 0);
 
         foreach (EdenCargoBatch batch in data.EdenLogistics.CargoBatches)
@@ -59,6 +60,31 @@ internal static class ResourceLedgerMigration
                 return ("unknown-legacy-cargo-status", "", 0, 0);
             if (batch.Status != "ACCEPTED" && batch.Id == Guid.Empty)
                 return ("legacy-cargo-missing-id", "", 0, 0);
+        }
+
+
+        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
+        {
+            string[] route = shipment.Direction switch
+            {
+                "PLANET_TO_STATION" =>
+                    [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
+                     MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
+                     MeridianLogistics.StationCargoTerminal],
+                "STATION_TO_PLANET" =>
+                    [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
+                     MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
+                     MeridianLogistics.PlanetWorkshopWarehouse],
+                _ => []
+            };
+            if (shipment.Id == Guid.Empty || shipment.RequestId == Guid.Empty
+                || shipment.CharacterId == Guid.Empty || shipment.Resource != "ORE"
+                || shipment.Quantity <= 0 || route.Length == 0
+                || shipment.RouteLeg < 0 || shipment.RouteLeg >= route.Length
+                || shipment.Status is not ("AWAITING_STATION_LOADING" or "RESERVED" or "IN_TRANSIT"
+                    or "ARRIVED" or "ARRIVED_AWAITING_STATION_CAPACITY"
+                    or "ARRIVED_AWAITING_PLANET_CAPACITY" or "AWAITING_STATION_UNLOADING" or "DELIVERED"))
+                return ("invalid-legacy-meridian-shipment", "", 0, 0);
         }
 
         List<SourceBalance> balances = BuildBalances(data);
@@ -146,6 +172,8 @@ internal static class ResourceLedgerMigration
             source.Batch.Resource = "LEGACY_ORE_MIX";
             source.Batch.LedgerManaged = true;
         }
+        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
+            shipment.LedgerManaged = true;
         data.ResourceLedgerMigrationVersion = CurrentVersion;
         data.ResourceLedgerMigrationChecksum = checksum;
         data.ResourceLedgerMigrationLedgerChecksum = ComputeLedgerChecksum(candidate);
@@ -175,6 +203,24 @@ internal static class ResourceLedgerMigration
             "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_WORKSHOP_WAREHOUSE", data.EdenLogistics.WorkshopWarehouseOre);
         Add(result, "district:workshop-input", "LEGACY_ORE_MIX", ResourceCategory.Legacy,
             "WORKSHOP", DistrictOwner, "NEW_EDEN_WORKSHOP_INPUT", data.EdenDistrict.WorkshopInputOre);
+        Add(result, "meridian:station-ore-warehouse", "LEGACY_ORE_MIX", ResourceCategory.Legacy,
+            "STATION", "MERIDIAN", "MERIDIAN_STATION_ORE_WAREHOUSE",
+            data.MeridianCargo.StationOreWarehouse);
+        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments
+            .Where(x => x.Status != "DELIVERED"))
+        {
+            string[] route = shipment.Direction == "PLANET_TO_STATION"
+                ? [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
+                   MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
+                   MeridianLogistics.StationCargoTerminal]
+                : [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
+                   MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
+                   MeridianLogistics.PlanetWorkshopWarehouse];
+            string sourceKey = $"meridian-shipment:{shipment.Id:N}:{shipment.RequestId:N}:{shipment.CharacterId:N}:{shipment.Direction}:{shipment.RouteLeg}:{shipment.Status}";
+            Add(result, sourceKey, "LEGACY_ORE_MIX", ResourceCategory.Legacy,
+                "CHARACTER", shipment.CharacterId.ToString("N"), route[shipment.RouteLeg],
+                shipment.Quantity);
+        }
         return result;
     }
 
