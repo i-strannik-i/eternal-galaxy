@@ -167,6 +167,12 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 Следующий этап — серверная реализация Resource Ledger и migration adapter; затем производство кораблей и рынок чертежей по [Ship Production and Blueprint Market 0.1](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md). Ни миграция сохранений, ни производственный runtime пока не реализованы. Unity остаётся последним этапом.
 
+### Resource Ledger 0.1 — серверное ядро и guarded migration
+
+На ветке `feature/resource-ledger-core-0-1` добавлены общая модель балансов с типом ресурса, владельцем, локацией, количеством и резервом; идемпотентные операции CREDIT/RESERVE/RELEASE/CONSUME/TRANSFER; контроль инвариантов; сохранение ledger в корневом StoreData. Добавлен read-only preflight старых запасов и миграционный исполнитель на изолированной копии ledger. Исполнитель не допускает миграцию без подтверждённой резервной копии и установленного compatibility adapter, сохраняет старые партии и не зачисляет `ACCEPTED` batches повторно.
+
+**Ограничение этапа:** миграция не подключена к startup/AccountStore и не запускалась на игровых сохранениях. Compatibility adapter ещё не интегрирован в действующие economy/logistics API; поэтому миграционный исполнитель намеренно закрыт до завершения следующего этапа. Существующие старые балансы пока остаются источником истины. Тесты добавлены, но не запускались: в доступной среде отсутствует .NET SDK. Производство кораблей не включено.
+
 
 ## Ship Blueprints 0.2 — расходуемые экземпляры
 
