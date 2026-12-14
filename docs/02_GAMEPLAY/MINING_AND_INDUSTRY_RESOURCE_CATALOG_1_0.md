@@ -160,7 +160,7 @@ Legacy-позиции не принимаются в новые типизиро
 
 ## 8. Связанные спецификации
 
-Первый проектный набор конкретных марок сплавов, компонентных рецептов и корабельных BOM вынесен в [Mining & Industry Ship Blueprint BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md). Базовые рецепты получения рудных продуктов, сплавов и газов, а также миграция прежних запасов описаны в [Mining & Industry Processing and Legacy Migration 1.0](MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md). Все новые ID и количества остаются проектной версией до серверной реализации и тестирования.
+Первый набор марок сплавов, компонентных рецептов и корабельных BOM вынесен в [Mining & Industry Ship Blueprint BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md); рецептуры рудных продуктов, сплавов и газов, а также правила legacy migration — в [Mining & Industry Processing and Legacy Migration 1.0](MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md). Часть ComponentId/ItemId и BOM уже используется серверной верфью; остальные кандидатные ItemId и все геологические координаты/запасы не становятся canonical автоматически. Целочисленность PU/GU/EA и соответствие ItemId → Category → Unit должны быть строго проверены в Ledger и будущих mining/processing services.
 
 ## 9. Текущее состояние и следующий этап
 
