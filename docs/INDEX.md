@@ -122,6 +122,7 @@
 
 - [Ветки и PR](PROJECT_MANAGEMENT/REPOSITORY_BRANCH_AUDIT_1_0.md)
 - [Фактическая интеграция и матрица проверок](PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md)
+- [PROJECT_DEVELOPMENT_STATE](PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md) — обязательная контрольная точка: активная ветка, SHA, статус этапов, проверки и следующий шаг.
 - [Итоговый отчёт ревизии](PROJECT_MANAGEMENT/REPOSITORY_CLEANUP_REPORT_1_0.md)
 - [Unity Validation & Scene Repair 1.0](PROJECT_MANAGEMENT/UNITY_VALIDATION_FINAL_REPORT_1_0.md)
 
