@@ -10,7 +10,7 @@ public sealed class NewEdenNpcRegistryTests
     {
         var all = NewEdenNpcRegistry.All;
 
-        Assert.Equal(6, all.Count);
+        Assert.Equal(7, all.Count);
         Assert.Equal(all.Count, all.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal("DISPATCHER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.MiraId, out var mira) ? mira.Role : null);
         Assert.Equal("WORKSHOP_MASTER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.LevId, out var lev) ? lev.Role : null);
@@ -18,6 +18,7 @@ public sealed class NewEdenNpcRegistryTests
         Assert.Equal("LAND_BUREAU_INSPECTOR", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.NayaId, out var naya) ? naya.Role : null);
         Assert.Equal("QUARRY_OPERATOR", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.RomanId, out var roman) ? roman.Role : null);
         Assert.Equal("LOGISTICS_CARRIER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.BackgroundCarrierId, out var carrier) ? carrier.Role : null);
+        Assert.Equal("REGIONAL_AIR_LOGISTICS_CARRIER", NewEdenNpcRegistry.TryGet(NewEdenNpcRegistry.RegionalAirCarrierId, out var regionalCarrier) ? regionalCarrier.Role : null);
     }
 
     [Fact]
