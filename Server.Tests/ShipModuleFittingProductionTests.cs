@@ -101,6 +101,45 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         }
     }
 
+
+    [Fact]
+    public void TypedMaterialsCanProduceAComponentThenThatComponentCanProduceAModule()
+    {
+        var options = Options();
+        options.Sites[0].DeliveryLocationId = Input;
+        var store = Open(options);
+
+        var componentBp = ShipModuleCatalog.FindBlueprint("BP_COMP_WEAPON_ASSEMBLY", "0.1")!;
+        var componentInstance = store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), componentBp.BlueprintId, componentBp.Version, null,
+                new("RESEARCH", "component-lab", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+        Supply(componentBp);
+        var componentOrder = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), componentInstance.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        store.AdvanceModuleProduction(Now.AddSeconds(1));
+        store.AdvanceModuleProduction(Now.AddSeconds(6));
+        store.AdvanceModuleProduction(Now.AddSeconds(12));
+        Assert.Equal("COMPLETED", Open().GetModuleProductionOrder(account, character, componentOrder.OrderId)!.State);
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "COMP_WEAPON_ASSEMBLY",
+            "CHARACTER", character.ToString("N"), Input));
+
+        var moduleBp = ShipModuleCatalog.FindBlueprint("BP_MODULE_WEAPON_S", "0.1")!;
+        var moduleInstance = Open().GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), moduleBp.BlueprintId, moduleBp.Version, null,
+                new("CONTRACT", "weapon-module", Guid.NewGuid().ToString("N"))), Now.AddSeconds(13)).Blueprint!;
+        foreach (var input in moduleBp.Inputs.Where(x => x.ItemId != "COMP_WEAPON_ASSEMBLY"))
+            Credit(input.ItemId, input.Category, input.Unit, input.Quantity);
+        var moduleOrder = Open().RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), moduleInstance.BlueprintInstanceId, "MERIDIAN"), Now.AddSeconds(13)).ModuleOrder!;
+        store = Open(options);
+        store.AdvanceModuleProduction(Now.AddSeconds(14));
+        store.AdvanceModuleProduction(Now.AddSeconds(19));
+        store.AdvanceModuleProduction(Now.AddSeconds(25));
+        Assert.Equal("COMPLETED", Open(options).GetModuleProductionOrder(account, character, moduleOrder.OrderId)!.State);
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_WEAPON_S",
+            "CHARACTER", character.ToString("N"), Input));
+    }
+
     [Fact]
     public void ModuleProductionReservesConsumesBlueprintAndCreditsOneItemToLedger()
     {
@@ -298,6 +337,14 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), input.ItemId,
                 input.Category, "CHARACTER", character.ToString("N"), Input,
                 input.Quantity, input.Unit, Now, "SYNTHETIC_MODULE_INPUT"));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+    }
+
+    private void Credit(string itemId, ResourceCategory category, string unit, int quantity)
+    {
+        var data = Read();
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), itemId, category,
+            "CHARACTER", character.ToString("N"), Input, quantity, unit, Now, "SYNTHETIC_MODULE_INPUT"));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
     }
 
