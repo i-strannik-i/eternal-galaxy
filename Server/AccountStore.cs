@@ -453,16 +453,20 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 changed = true;
             }
 
-            var routes = (options.NavigationRoutes ?? []).Select(x => new MeridianNavigationRouteRecord
+            var configuredRoutes = options.NavigationRoutes ?? [];
+            if (configuredRoutes.Count > 0 || options.ClearNavigationRoutes)
             {
-                RouteId = x.RouteId.Trim(), FromLocationId = x.FromLocationId.Trim(),
-                ToLocationId = x.ToLocationId.Trim(), TravelTicks = x.TravelTicks
-            }).OrderBy(x => x.RouteId, StringComparer.Ordinal).ToList();
-            if (JsonSerializer.Serialize(data.MeridianNavigation.Routes, Json)
-                != JsonSerializer.Serialize(routes, Json))
-            {
-                data.MeridianNavigation.Routes = routes;
-                changed = true;
+                var routes = configuredRoutes.Select(x => new MeridianNavigationRouteRecord
+                {
+                    RouteId = x.RouteId.Trim(), FromLocationId = x.FromLocationId.Trim(),
+                    ToLocationId = x.ToLocationId.Trim(), TravelTicks = x.TravelTicks
+                }).OrderBy(x => x.RouteId, StringComparer.Ordinal).ToList();
+                if (JsonSerializer.Serialize(data.MeridianNavigation.Routes, Json)
+                    != JsonSerializer.Serialize(routes, Json))
+                {
+                    data.MeridianNavigation.Routes = routes;
+                    changed = true;
+                }
             }
             if (changed)
                 Write(data);
