@@ -793,3 +793,18 @@ Release build прошёл без предупреждений и ошибок. 
 Реализованы NPC-покупка, escrow и передача существующего экземпляра за Credits, доверенная выдача по событиям, полный резерв BOM, атомарное списание на старте и регистрация в общем реестре. «Керн» и `TRANSPORTER_GENERAL` прошли сквозные Release-тесты. Целевая выборка Meridian, Ledger и производства прошла 130/130, полный Server.Tests — 187/187. Release build прошёл с 0 предупреждений и 0 ошибок.
 
 **RUNTIME VERIFIED** на локальном Production TestServer для startup, авторизации, выбранных HTTP-операций и возобновления сборки «Керна» после пересоздания хоста. **NOT TESTED** на живом сервере. Production migration DISABLED. Следующий этап описан в [отчёте Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
+
+
+## Ship modules, component production and fitting 0.1 · SOURCE IMPLEMENTED / NOT VERIFIED
+
+- Ветка: `feature/ship-modules-fitting-production-0-1`, база `feature/ship-production-blueprint-market-0-1` HEAD `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
+- Добавлены 26 предметов модулей/аппаратов, 19 компонентных blueprint definitions и 26 модульных blueprint definitions.
+- 16 существующих компонентных рецептов переиспользуются напрямую из `ShipProductionCatalog`; добавлены 3 typed component recipes. Новые модульные BOM используют `COMP_*` в EA, typed materials в PU. Нет общего `ORE`/`ALLOY` в новых рецептах.
+- Component/module orders используют общий Blueprint Registry/market, escrow, расходный blueprint lifecycle и Resource Ledger. На завершении output зачисляется на configured delivery location.
+- Добавлены серверные fitting-профили для 18 корпусов; install/remove проверяют ownership, DOCKED/OPERATIONAL, группу/размер/роль слота, PWR/CPU/THR и атомарно списывают/возвращают модуль в Ledger.
+- Добавлены hangar load/unload для 2 типов дронов и 2 типов истребителей; проверяются HCU, тип ангара и складской остаток. Развёртывание, DC/FC, потери и обслуживание не реализованы.
+- Универсальный `TRANSPORTER` сохранён; товары/руда/газ — варианты сменных грузовых модулей.
+- Тестовые исходники добавлены, но Release build и тесты этой ветки НЕ ЗАПУСКАЛИСЬ. Результаты 187/187 из базовой ветки Issue #50 не распространяются на новые изменения.
+- Migration DISABLED; GitHub Actions не запускались; Unity не затрагивалась; PR/merge отсутствуют.
+- Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`.
+- Следующий шаг: локальный Release build + полный Server.Tests и исправление найденных ошибок.
