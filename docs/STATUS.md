@@ -715,3 +715,18 @@ Source audit подтвердил, что сервер пока использу
 ## «Керн» — промышленный корабль 1.0
 
 Проектирование и 3D-ассеты подготовлены. Производственный запуск заблокирован до общего Resource Ledger, миграции и производственного runtime. В follow-up исправлен приоритет ошибки повторной навигации и обновлена проверка состава NPC-реестра. Результаты сборки и тестов follow-up требуют повторного запуска в .NET SDK; Actions вручную не запускались. См. [отчёт](reports/KERN_FOLLOWUP_0_1_REPORT.md).
+
+
+## Resource Ledger 0.1 — CORE ADDED, MIGRATION GATED
+
+Ветка: `feature/resource-ledger-core-0-1`, база `b6cb9a6616576dc5b3eaada7d196daa55854801d`.
+
+Добавлены:
+- `Server/ResourceLedger.cs`: общий типизированный ledger, остатки по ItemId/владельцу/локации, доступное и зарезервированное количество, единицы PU/EA, idempotency по RequestId, операции CREDIT/RESERVE/RELEASE/CONSUME/TRANSFER, проверки инвариантов.
+- `Server/ResourceLedgerMigration.cs`: read-only preflight и guarded migration на detached ledger-копии; legacy Ore/Alloy сохраняются как `LEGACY_ORE_MIX`/`LEGACY_ALLOY_MIX`; незавершённые партии получают отдельные transit balances; `ACCEPTED` batches повторно не начисляются; неизвестные статусы и отрицательные остатки блокируют операцию до изменений.
+- `StoreData.ResourceLedger`, версия и checksum миграции; у cargo batch добавлен признак `LedgerManaged`.
+- Тесты ledger и migration: idempotency, reservation, transfer, invariant checks, JSON round-trip, accepted cargo, повторный запуск и отказ до мутаций.
+
+**Миграция намеренно НЕ подключена к загрузке/сохранению AccountStore.** Сначала требуется перевести старые New Eden economy/logistics API на compatibility adapter; иначе старые обработчики продолжат изменять legacy-поля и нарушат единственный источник истины. Guarded migration требует backup и установленный adapter. Ни одно существующее сохранение не мигрировалось.
+
+**Проверки:** исходники и тесты опубликованы; .NET SDK в среде отсутствует, поэтому dotnet test/build не запускались. Runtime, backup/restore на реальном save и интеграция adapter не проверены. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались.
