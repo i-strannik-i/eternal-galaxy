@@ -49,6 +49,23 @@ internal static class ShipModuleCatalog
     internal static ShipModuleSpec? Find(string? itemId) =>
         !string.IsNullOrWhiteSpace(itemId) ? ByItem.GetValueOrDefault(itemId.Trim().ToUpperInvariant()) : null;
 
+    internal static bool IsClassCompatible(ShipModuleSpec module, string classId)
+    {
+        string[]? allowed = module.ItemId switch
+        {
+            "MODULE_MINING_LASER_S" => ["FRIGATE", "TRANSPORTER", "MINER", "EXPLORER", "SCIENCE", "ENGINEERING", "INDUSTRIAL", "KBT"],
+            "MODULE_MINING_LASER_M" or "MODULE_MINING_RIG_M" =>
+                ["MINER", "INDUSTRIAL", "KBT"],
+            "MODULE_GAS_EXTRACTOR_M" =>
+                ["TRANSPORTER", "MINER", "SCIENCE", "ENGINEERING", "INDUSTRIAL", "KBT"],
+            "MODULE_CARGO_S" or "MODULE_CARGO_M" or "MODULE_CARGO_L"
+                or "MODULE_CARGO_GOODS_M" or "MODULE_CARGO_ORE_M" or "MODULE_CARGO_GAS_M" =>
+                ["TRANSPORTER", "ENGINEERING", "INDUSTRIAL", "KBT", "CARRIER"],
+            _ => null
+        };
+        return allowed is null || allowed.Contains(classId, StringComparer.Ordinal);
+    }
+
     internal static IReadOnlyList<ModuleProductionBlueprint> Blueprints { get; } = BuildBlueprints();
 
     internal static ModuleProductionBlueprint? FindBlueprint(string? blueprintId, string? version) =>
