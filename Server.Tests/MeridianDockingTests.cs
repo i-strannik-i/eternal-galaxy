@@ -111,7 +111,7 @@ public sealed class MeridianDockingTests
         Assert.Equal("CANCELLED", state.Orders.Single(x => x.Id == first.Id).Status);
         Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == second.Id).Status);
         Assert.Contains(state.Berths, x => x.Id == dynamicBerthId);
-        Assert.DoesNotContain(state.Berths, x => x.Id == first.BerthId);
+        Assert.Equal("AVAILABLE", state.Berths.Single(x => x.Id == first.BerthId).Status);
     }
 
 
