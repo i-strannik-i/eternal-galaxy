@@ -199,8 +199,11 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                 citizen.Revision++;
                 data.EdenCitizens[character] = citizen;
                 Write(data);
+                // Keep the balances captured before the ledger adapter cleared its projections.
+                return (resultSnapshot with { Revision = citizen.Revision }, null);
             }
-            else if (advanced)
+
+            if (advanced)
                 Write(data);
             return (resultSnapshot, error);
         }

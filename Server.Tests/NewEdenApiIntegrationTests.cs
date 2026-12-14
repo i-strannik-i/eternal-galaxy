@@ -58,12 +58,8 @@ public sealed class NewEdenApiIntegrationTests
         string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-api-{Guid.NewGuid():N}.json");
         try
         {
-            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            {
-                builder.UseEnvironment("Development");
-                builder.UseSetting("Storage:Path", path);
-                builder.UseSetting("Auth:Mode", "nickname");
-            });
+            var clock = new TestClock(DateTimeOffset.UtcNow);
+            using var factory = StartTicker(path, clock);
             using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
             {
                 BaseAddress = new Uri("https://localhost")
@@ -95,9 +91,12 @@ public sealed class NewEdenApiIntegrationTests
                 "PRODUCING", "WAITING_FOR_ORE", "OUTPUT_STORAGE_FULL", "OFF_SHIFT", "BREAK"
             });
 
-            state = await PostOrder(client, character.Id, state.State.Revision, "office", "permit");
+            long priorRevision = state.State.Revision;
+            state = await PostOrder(client, character.Id, priorRevision, "office", "permit");
             Assert.True(state.State.Permit);
             Assert.Equal(12, state.State.Credits);
+            await AssertOrderConflict(client, character.Id,
+                new EdenOrder("quarry", "extract", priorRevision), "state-changed", state.State);
 
             state = await PostOrder(client, character.Id, state.State.Revision, "quarry", "extract");
             state = await PostOrder(client, character.Id, state.State.Revision, "quarry", "extract");
@@ -109,6 +108,9 @@ public sealed class NewEdenApiIntegrationTests
             Assert.Equal(10, state.State.Credits);
 
             int salePrice = state.State.SellAlloy;
+            await AssertOrderConflict(client, character.Id,
+                new EdenOrder("market", "sell-alloy", state.State.Revision, salePrice + 1),
+                "quote-changed", state.State);
             state = await PostOrder(client, character.Id, state.State.Revision,
                 "market", "sell-alloy", salePrice);
             Assert.Equal(0, state.State.Alloy);
@@ -304,11 +306,26 @@ public sealed class NewEdenApiIntegrationTests
     {
         using var response = await client.PostAsJsonAsync($"/characters/{characterId}/new-eden",
             new EdenOrder(site, action, revision, price));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        if (response.StatusCode != HttpStatusCode.OK)
+            Assert.Fail($"{site}/{action} (submitted revision {revision}): expected HTTP 200, "
+                + $"received {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+
         var result = await response.Content.ReadFromJsonAsync<EdenEnvelope>();
         Assert.NotNull(result);
+        Assert.Equal(revision + 1, result.State.Revision);
         return result;
     }
 
-    private sealed record EdenEnvelope(EdenSnapshot State);
+    private static async Task AssertOrderConflict(HttpClient client, Guid characterId, EdenOrder order,
+        string expectedError, EdenSnapshot expectedState)
+    {
+        using var response = await client.PostAsJsonAsync($"/characters/{characterId}/new-eden", order);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var rejected = await response.Content.ReadFromJsonAsync<EdenEnvelope>();
+        Assert.NotNull(rejected);
+        Assert.Equal(expectedError, rejected.Error);
+        Assert.Equal(expectedState, rejected.State);
+    }
+
+    private sealed record EdenEnvelope(EdenSnapshot State, string? Error = null);
 }

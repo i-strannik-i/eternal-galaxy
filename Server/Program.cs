@@ -385,10 +385,12 @@ app.MapPost("/characters/{id:guid}/meridian/logistics/inbound", (Guid id,
     };
 });
 
-app.MapGet("/characters/{id:guid}/new-eden", (Guid id, HttpContext context, AccountStore store) =>
-    EdenResponse(id, context, store, null));
-app.MapPost("/characters/{id:guid}/new-eden", (Guid id, EdenOrder order, HttpContext context, AccountStore store) =>
-    EdenResponse(id, context, store, order));
+app.MapGet("/characters/{id:guid}/new-eden",
+    (Guid id, HttpContext context, AccountStore store, TimeProvider clock) =>
+        EdenResponse(id, context, store, clock, null));
+app.MapPost("/characters/{id:guid}/new-eden",
+    (Guid id, EdenOrder order, HttpContext context, AccountStore store, TimeProvider clock) =>
+        EdenResponse(id, context, store, clock, order));
 app.MapGet("/characters/{id:guid}/new-eden/logistics", (Guid id, HttpContext context, AccountStore store) =>
 {
     if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
@@ -434,9 +436,10 @@ ColonyChat.Map(app, Bearer);
 
 app.Run();
 
-static IResult EdenResponse(Guid id, HttpContext context, AccountStore store, EdenOrder? order)
+static IResult EdenResponse(Guid id, HttpContext context, AccountStore store, TimeProvider clock,
+    EdenOrder? order)
 {
-    var now = DateTimeOffset.UtcNow;
+    var now = clock.GetUtcNow();
     if (store.Authenticate(Bearer(context), now) is not { } owner)
         return Results.Unauthorized();
     var (state, error) = store.Eden(owner, id, now, order);

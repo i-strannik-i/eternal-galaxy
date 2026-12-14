@@ -96,8 +96,10 @@ public sealed class NewEdenEconomyTests
         Assert.Equal(250, district.Treasury);
     }
 
-    [Fact]
-    public void AccountStore_PersistsCitizenAndSharedDistrictAcrossRestart()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AccountStore_PersistsCitizenAndSharedDistrictAcrossRestart(bool ledgerMode)
     {
         string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-economy-{Guid.NewGuid():N}.json");
         try
@@ -107,21 +109,31 @@ public sealed class NewEdenEconomyTests
             var created = store.Create(account, new CharacterDraft("Pilot", false, 0, 0, 0));
             Assert.Null(created.Error);
             Assert.NotNull(created.Result);
+            if (ledgerMode)
+            {
+                var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+                var fixture = JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path), json)!;
+                Assert.True(ResourceLedgerMigration.Apply(fixture, true, true, Morning).Applied);
+                File.WriteAllText(path, JsonSerializer.Serialize(fixture, json));
+            }
 
             var initial = store.Eden(account, created.Result.Id, Morning);
             Assert.Null(initial.Error);
             var permit = store.Eden(account, created.Result.Id, Morning,
                 new EdenOrder("office", "permit", initial.State!.Revision));
             Assert.Null(permit.Error);
+            Assert.Equal(initial.State!.Revision + 1, permit.State!.Revision);
             var mined = store.Eden(account, created.Result.Id, Morning,
-                new EdenOrder("quarry", "extract", permit.State!.Revision));
+                new EdenOrder("quarry", "extract", permit.State.Revision));
             Assert.Null(mined.Error);
             Assert.Equal(1, mined.State!.Ore);
+            Assert.Equal(permit.State.Revision + 1, mined.State.Revision);
 
             var restartedStore = new AccountStore(path, null);
             var restored = restartedStore.Eden(account, created.Result.Id, Morning.AddMinutes(1));
             Assert.Null(restored.Error);
             Assert.True(restored.State!.Permit);
+            Assert.Equal(mined.State.Revision, restored.State.Revision);
             Assert.Equal(1, restored.State.Ore);
             Assert.Equal(12, restored.State.Credits);
             Assert.Equal(258, restored.State.Treasury);
@@ -187,8 +199,11 @@ public sealed class NewEdenEconomyTests
             var store = new AccountStore(path, null);
             var character = store.Create(account, new CharacterDraft("TickerPilot", false, 0, 0, 0)).Result!;
             var initial = store.Eden(account, character.Id, Morning).State!;
-            var permitted = store.Eden(account, character.Id, Morning,
-                new EdenOrder("office", "permit", initial.Revision)).State!;
+            var (permitted, error) = store.Eden(account, character.Id, Morning,
+                new EdenOrder("office", "permit", initial.Revision));
+            Assert.Null(error);
+            Assert.NotNull(permitted);
+            Assert.Equal(initial.Revision + 1, permitted.Revision);
 
             JsonNode saved = JsonNode.Parse(File.ReadAllText(path))!;
             saved["edenDistrict"]!["oreStock"] = 5;
