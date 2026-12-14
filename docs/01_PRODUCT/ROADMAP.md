@@ -125,11 +125,11 @@
 
 ## Meridian — consolidated baseline
 
-The approved station scope, virtual-berth rule, server-source status, visual-prototype limitations and final Unity gate are consolidated in [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](../02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md). This baseline supersedes conflicting historical descriptions of physical berth geometry or early Unity sequencing. Server implementation and runtime validation remain distinct; no test/build success is implied.
+The approved station scope, virtual-berth rule, server-source status, visual-prototype limitations and final Unity gate are consolidated in [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](../02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BASELINE_0_1.md). This baseline supersedes conflicting historical descriptions of physical berth geometry or early Unity sequencing. Release build and local tests were reported at SHA fcbbf89: 130/130 targeted and 187/187 full Server.Tests; live-host and Unity validation remain pending.
 
 
 ### Meridian — EGO station overview API 0.1
-Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpoint. It returns the requested character's registered ships, each ship's active docking order and inspection work orders, plus that character's cargo shipments/work orders. The AccountStore builds the response under one lock/read so the combined view is internally consistent. This is a server contract only; no Unity/EGO client wiring is claimed. Build and tests remain pending.
+Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpoint. It returns the requested character's registered ships, each ship's active docking order and inspection work orders, plus that character's cargo shipments/work orders. The AccountStore builds the response under one lock/read so the combined view is internally consistent. This is a server contract only; no Unity/EGO client wiring is claimed. The Issue #50 Release build and test results include the Meridian/Ledger/production target set (130/130) and full Server.Tests (187/187) at SHA fcbbf89; no live-host or Unity acceptance is claimed.
 
 
 ### Meridian NPC fleet bootstrap 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
@@ -139,7 +139,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Empty configuration creates no NPC vessels. No fleet count, class quota or initial population is selected by default.
 - NPC vessels use the existing trusted ship registry and shared virtual-berth/NPC service lifecycle.
 - Added a configurable server-side shipyard purchase workflow and directed logical navigation routes. Purchases debit the existing character Credits balance, decrement configured offer stock, generate the ship ID server-side and register the ship atomically in the authoritative registry. Navigation resolves a configured route, persists the order and advances by configured world-tick counts; location changes remain server-authoritative. No default offers, prices, stock or route travel ticks are populated. Unity physical movement and full orbital mechanics remain deferred.
-- Automated test source added; .NET build/tests and runtime startup remain unverified. Unity remains the final stage.
+- Release build and local tests were reported at SHA fcbbf89: 130/130 targeted and 187/187 full Server.Tests. This does not prove live startup with a populated production manifest; Unity remains the final integration stage.
 
 
 ### Meridian shipyard acquisition + server navigation 0.1 · SERVER TESTS VERIFIED
@@ -208,10 +208,10 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 **Migration safety gate пройден (Issue #49):** backup/restore, изолированная миграция, rollback и runtime guard VERIFIED; Meridian/Resource Ledger — 111 passed; полный Server.Tests — 168 passed, 0 failed, 0 skipped. Production migration DISABLED, пользовательские сохранения не мигрировались. В Issue #50 тот же Ledger используется для полного резерва и расхода входов при старте сборки. См. [отчёт Meridian validation](../reports/RESOURCE_LEDGER_MERIDIAN_VALIDATION_0_1_REPORT.md), [отчёт New Eden regressions](../reports/NEW_EDEN_ECONOMY_SERVER_REGRESSIONS_0_1_REPORT.md), [отчёт migration gate](../reports/RESOURCE_LEDGER_BACKUP_RESTORE_MIGRATION_GATE_0_1_REPORT.md) и [PROJECT_DEVELOPMENT_STATE](../PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md).
 
-## Issue #50 — серверное производство кораблей и рынок чертежей
+## Issue #50 — серверное производство кораблей и рынок чертежей · COMPLETED
 
 **SOURCE IMPLEMENTED / BUILD VERIFIED / TESTS VERIFIED.** Каталог содержит 12 BOM «Меридиана» версии `0.2` и `BP_INDUSTRIAL_KERN` версии `1` для Новой Эдем. Сервер сохраняет экземпляр, escrow, заказы, ответы RequestId и все изменения Ledger, Credits и реестра кораблей в AccountStore.
 
 В Release прошли 187/187 тестов, из них 130 в целевой выборке по производству, Ledger и Meridian. Сквозная сборка проверена на «Керне» и `TRANSPORTER_GENERAL` с перезапусками. **RUNTIME VERIFIED** в Production TestServer на синтетическом состоянии для авторизации, API, фонового перехода в очередь, возобновления сборки «Керна» после пересоздания хоста и startup migration guard.
 
-Следующий этап — Issue #51: довести уже существующий «Керн» до производства из реально добываемых на Новой Эдем ресурсов. Сначала определить географию 14 необходимых типизированных руд, затем реализовать добычу, переработку, изготовление 16 видов компонентов и только после этого настроить планетарную верфь. Повторное проектирование корабля и повтор Issue #50 не требуются. Расчёт сырья и аудит разрывов: [планетарный производственный контур «Керна»](../02_GAMEPLAY/KERN_PLANETARY_BOOTSTRAP_0_1.md) · [Issue #51](https://github.com/i-strannik-i/eternal-galaxy/issues/51) · [отчёт аудита](../reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md). Production migration остаётся DISABLED.
+Issue #51 остаётся открытой, но её исполнение начинается после системно-станционного gate EG-022: аудит существующих орбитальных данных Helios/Triad → рабочая конфигурация Meridian → Unity-приёмка станции после серверной проверки. Затем определить географию 14 необходимых типизированных руд, реализовать добычу, переработку и 16 компонентных рецептов, настроить планетарную верфь и произвести первый «Керн». Только после появления корабля выполнять его рейс на Meridian. Повторное проектирование корабля и повтор Issue #50 не требуются. [Планетарный контур](../02_GAMEPLAY/KERN_PLANETARY_BOOTSTRAP_0_1.md) · [Issue #51](https://github.com/i-strannik-i/eternal-galaxy/issues/51) · [Полный аудит](../reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md). Production migration остаётся DISABLED.
