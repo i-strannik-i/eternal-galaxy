@@ -123,6 +123,12 @@ public sealed class MeridianAcquisitionNavigationTests
 
             Assert.Null(navigation.Error);
             Assert.Equal("IN_TRANSIT", navigation.Order!.Status);
+            var repeated = fixture.Store.RequestMeridianNavigation(fixture.Account, fixture.Character.Id,
+                purchase.ShipId, new MeridianNavigationRequest(requestId, "MERIDIAN"), Now.AddSeconds(1));
+            Assert.Equal(navigation.Order.Id, repeated.Order!.Id);
+            var blockedMove = fixture.Store.UpdateMeridianShipFromTrustedSystem(
+                purchase.ShipId, "OTHER_LOCATION", "SPACE", "OPERATIONAL", Now.AddSeconds(1));
+            Assert.Equal("ship-in-navigation", blockedMove.Error);
             Assert.Equal("TRANSIT", fixture.Store.GetMeridianShip(
                 fixture.Account, fixture.Character.Id, purchase.ShipId)!.LocationKind);
 
