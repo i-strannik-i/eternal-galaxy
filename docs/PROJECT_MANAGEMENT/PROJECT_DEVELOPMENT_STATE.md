@@ -1,13 +1,13 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 - Обновлено 14 декабря 2026 года.
-- Рабочая ветка `test/resource-ledger-meridian-logistics-validation-0-1`.
-- Исходная ветка `feature/resource-ledger-meridian-logistics-write-path-0-1`, SHA `3e535e6963ae7e64b0fc6fb0fb0add257b87c766`.
-- Проверенный код `f8e795b9ecdd03105e30d2e0b86174e1673e1253`.
+- Рабочая ветка `fix/new-eden-economy-server-regressions-0-1`.
+- Исходная ветка `test/resource-ledger-meridian-logistics-validation-0-1`, SHA `b020071706ae267db824b9e10ded455ae5282bd2`.
+- Проверенный код `f8727aea751d2944d4be4a2db09b7979d4cf5b63`.
 
 ## Активная задача
 
-Локальная проверка Meridian cargo workflow по [Issue #47](https://github.com/i-strannik-i/eternal-galaxy/issues/47) завершена. Release-сборка прошла. Точечные тесты Meridian/Resource Ledger прошли. Общая серверная приёмка остаётся NOT VERIFIED.
+[Issue #48](https://github.com/i-strannik-i/eternal-galaxy/issues/48) завершена. Успешный ответ экономики возвращает сохранённую ревизию заказа. Release-сборка и полный Server.Tests VERIFIED локально.
 
 ## Состояние этапов
 
@@ -21,7 +21,7 @@
 | Meridian NPC LOAD / UNLOAD | VERIFIED локально | Существующие work orders сохранены; Ledger commit привязан к фактическому завершению операции. |
 | Capacity wait | VERIFIED для обоих направлений на тестовых данных | Груз остаётся на терминальном узле Ledger до доступности вместимости. |
 | Migration preflight/apply | VERIFIED на тестовых данных | Включает Meridian warehouse и активные shipments; миграция всё ещё выключена. |
-| Release build / Server.Tests | Release VERIFIED / полный набор NOT VERIFIED | 84/84 Meridian и Ledger. Полный набор 137 passed, 3 failed, 0 skipped. |
+| Release build / Server.Tests | VERIFIED локально | 141 passed, 0 failed, 0 skipped. Отдельно Meridian / Resource Ledger — 84 из 84. |
 | Backup/restore + runtime migration | NOT DONE | Отдельный обязательный gate перед активацией migration. |
 | Unity / Android | DEFERRED | Unity — последний этап после серверной приёмки. |
 | Производство «Керна» | BLOCKED | Не разблокировать до прохождения серверных тестов и безопасной миграции. |
@@ -32,11 +32,11 @@
 - Повтор запроса резерва возвращает существующую партию. Повторный или более старый тик не продвигает Meridian cargo.
 - Проверены оба terminal capacity wait, откат detached commit, запрет регресса, миграция складов и активных партий.
 
-[Отчёт Release-проверки и точные ошибки](../reports/RESOURCE_LEDGER_MERIDIAN_VALIDATION_0_1_REPORT.md).
+Проверены устаревшая ревизия, изменившаяся котировка и сохранение ответа после перезапуска в legacy-режиме и на мигрированной фикстуре. [Отчёт Issue #48](../reports/NEW_EDEN_ECONOMY_SERVER_REGRESSIONS_0_1_REPORT.md) · [Предыдущая проверка Meridian](../reports/RESOURCE_LEDGER_MERIDIAN_VALIDATION_0_1_REPORT.md).
 
 ## Следующий шаг
 
-Проверить три исходных падения economy/HTTP и повторить полный Release-набор. Отдельно пройти backup/restore и runtime migration на контролируемых копиях сохранений перед решением об активации.
+Пройти backup/restore и runtime migration на контролируемых копиях сохранений перед решением об активации.
 
 ## Ограничения
 

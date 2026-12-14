@@ -772,3 +772,9 @@ Migration preflight/apply дополнены складом руды «Мери�
 На ветке `test/resource-ledger-meridian-logistics-validation-0-1` Release-сборка прошла, 84 из 84 тестов Meridian/Resource Ledger прошли. Через AccountStore проверены оба направления, повторы, ожидание вместимости, загрузка/выгрузка и восстановление Ledger после перезапуска. Полный Server.Tests — 137 passed, 3 failed, 0 skipped. Три падения экономики и HTTP воспроизвелись до изменений. Общая серверная приёмка остаётся NOT VERIFIED.
 
 Миграция проверена на синтетических данных. Активация startup hook, backup/restore реального сохранения, Unity/Android и производство «Керна» остаются за пределами этого прохода. [Отчёт](reports/RESOURCE_LEDGER_MERIDIAN_VALIDATION_0_1_REPORT.md).
+
+### Новая Эдем — серверные регрессии экономики 0.1
+
+На ветке `fix/new-eden-economy-server-regressions-0-1` исправлен общий дефект трёх падений Issue #48. Успешный ответ возвращает сохранённую ревизию. Устаревший заказ и несовпадающая котировка по-прежнему отклоняются. Release build прошёл без предупреждений и ошибок. Полный Server.Tests — 141 passed, 0 failed, 0 skipped. Meridian / Resource Ledger — 84 из 84.
+
+Production migration остаётся выключенной, производство «Керна» заблокировано. [Отчёт Issue #48](reports/NEW_EDEN_ECONOMY_SERVER_REGRESSIONS_0_1_REPORT.md).
