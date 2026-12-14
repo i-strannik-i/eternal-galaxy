@@ -173,6 +173,9 @@ public sealed class MeridianAcquisitionNavigationTests
                 fixture.Account, fixture.Character.Id, purchase.ShipId,
                 new MeridianNavigationRequest(Guid.NewGuid(), "MERIDIAN"), Now.AddSeconds(3));
             Assert.Equal("ship-already-in-navigation", duplicate.Error);
+            Assert.Equal("ship-already-in-navigation", fixture.Store.RequestMeridianNavigation(
+                fixture.Account, fixture.Character.Id, purchase.ShipId,
+                new MeridianNavigationRequest(Guid.NewGuid(), "MERIDIAN"), Now.AddSeconds(4)).Error);
 
             var otherOwner = fixture.Store.RequestMeridianNavigation(Guid.NewGuid(), fixture.Character.Id,
                 purchase.ShipId, new MeridianNavigationRequest(Guid.NewGuid(), "MERIDIAN"), Now.AddSeconds(3));
