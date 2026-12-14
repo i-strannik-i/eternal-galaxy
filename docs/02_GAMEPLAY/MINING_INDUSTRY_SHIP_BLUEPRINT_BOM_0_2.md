@@ -45,14 +45,14 @@
 | `ORE_TITANIUM` | `METAL_TITANIUM` | Кандидат |
 | `ORE_TUNGSTEN` | `METAL_TUNGSTEN` | Кандидат |
 | `ORE_PLATINUM` | `METAL_PLATINUM` | Кандидат |
-| `ORE_RARE_EARTH` | `MAT_RARE_EARTH` | Кандидат |
+| `ORE_RARE_EARTH` | `METAL_RARE_EARTH` | Кандидат |
 | `ORE_COBALT` | `METAL_COBALT` | Добавленный кандидат для жаропрочных сплавов |
 | `ORE_CHROMIUM` | `METAL_CHROMIUM` | Добавленный кандидат для коррозионно- и жаростойких сплавов |
 | `ORE_VANADIUM` | `METAL_VANADIUM` | Добавленный кандидат для титановых/высокопрочных сплавов |
 | `ORE_MAGNESIUM` | `METAL_MAGNESIUM` | Добавленный кандидат для лёгких сплавов |
 | `ORE_CARBON` | `MAT_CARBON` | Добавленный кандидат для сталей и карбидной керамики |
 
-**Принципиально:** `MAT_SILICON`, `MAT_RARE_EARTH` и `MAT_CARBON` — не металлы. Не помещать их в категорию METAL.
+**Принципиально:** `MAT_SILICON`, `METAL_RARE_EARTH` и `MAT_CARBON` — не металлы. Не помещать их в категорию METAL.
 
 ## 3. Марки сплавов — стартовые составы
 
@@ -91,21 +91,21 @@
 | `COMP_HULL_FRAME` | 8 PU `ALLOY_STRUCTURAL_STEEL` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Несущий каркас |
 | `COMP_ARMOR_PANEL` | 6 PU `ALLOY_TITANIUM_AERO` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Защитные панели |
 | `COMP_THRUSTER` | 4 PU `ALLOY_NICKEL_SUPER` + 2 PU `METAL_COPPER` + 1 PU `ALLOY_STRUCTURAL_STEEL` | Двигательный блок |
-| `COMP_POWER_CORE` | 4 PU `METAL_COPPER` + 2 PU `MAT_RARE_EARTH` + 2 PU `ALLOY_NICKEL_SUPER` | Энергетический блок |
-| `COMP_AVIONICS` | 3 PU `MAT_SILICON` + 2 PU `METAL_COPPER` + 1 PU `MAT_RARE_EARTH` | Управление и навигация |
+| `COMP_POWER_CORE` | 4 PU `METAL_COPPER` + 2 PU `METAL_RARE_EARTH` + 2 PU `ALLOY_NICKEL_SUPER` | Энергетический блок |
+| `COMP_AVIONICS` | 3 PU `MAT_SILICON` + 2 PU `METAL_COPPER` + 1 PU `METAL_RARE_EARTH` | Управление и навигация |
 | `COMP_CARGO_BAY` | 5 PU `ALLOY_ALUMINUM_LIGHT` + 3 PU `ALLOY_STRUCTURAL_STEEL` | Универсальный грузовой модуль |
 | `COMP_ORE_HOLD` | 6 PU `ALLOY_STRUCTURAL_STEEL` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Навалочный/рудный трюм |
 | `COMP_PRESSURE_TANK` | 5 PU `ALLOY_NICKEL_SUPER` + 3 PU `ALLOY_TITANIUM_AERO` | Герметичный резервуар |
 | `COMP_GAS_PROCESSOR` | 4 PU `ALLOY_NICKEL_SUPER` + 2 PU `METAL_COPPER` + 2 PU `METAL_PLATINUM` | Газовая очистка и подготовка |
 | `COMP_DRILL_RIG` | 5 PU `ALLOY_HIGH_STRENGTH_STEEL` + 3 PU `METAL_TUNGSTEN` + 1 PU `METAL_COBALT` | Буровой привод и станина |
 | `COMP_MINING_HEAD` | 4 PU `METAL_TUNGSTEN` + 2 PU `MAT_CARBON` + 1 PU `METAL_COBALT` | Изнашиваемая добывающая головка |
-| `COMP_SENSOR_ARRAY` | 3 PU `MAT_SILICON` + 2 PU `MAT_RARE_EARTH` + 1 PU `METAL_COPPER` | Дистанционные сенсоры |
+| `COMP_SENSOR_ARRAY` | 3 PU `MAT_SILICON` + 2 PU `METAL_RARE_EARTH` + 1 PU `METAL_COPPER` | Дистанционные сенсоры |
 | `COMP_LAB_MODULE` | 4 PU `ALLOY_ALUMINUM_LIGHT` + 3 EA `COMP_AVIONICS` + 1 EA `COMP_SENSOR_ARRAY` | Аналитика и лаборатория |
 | `COMP_SERVICE_TOOLING` | 5 PU `ALLOY_STRUCTURAL_STEEL` + 2 PU `METAL_TUNGSTEN` + 2 EA `COMP_AVIONICS` | Сервисный инструмент |
-| `COMP_COMMS_ARRAY` | 2 PU `MAT_SILICON` + 2 PU `MAT_RARE_EARTH` + 2 PU `METAL_COPPER` | Связь и управление флотом |
+| `COMP_COMMS_ARRAY` | 2 PU `MAT_SILICON` + 2 PU `METAL_RARE_EARTH` + 2 PU `METAL_COPPER` | Связь и управление флотом |
 | `COMP_CARGO_HANDLING` | 4 PU `ALLOY_STRUCTURAL_STEEL` + 3 PU `ALLOY_ALUMINUM_LIGHT` + 1 EA `COMP_AVIONICS` | Погрузка и выгрузка |
 
-Примечание: в этой версии используется только `MAT_RARE_EARTH` как редкоземельный концентрат/смесь. Отдельный `METAL_RARE_EARTH` не вводится, пока не определены конкретные выделяемые элементы и процесс разделения. Поэтому редкоземельная ветка не содержит скрытого преобразования концентрата в металл.
+Примечание: `METAL_RARE_EARTH` — агрегированная товарная позиция разделённого редкоземельного продукта, согласованная с ресурсным каталогом. Отдельные элементы и более глубокое разделение остаются будущим расширением; BOM не вводит параллельный `MAT_RARE_EARTH` ID.
 
 ## 6. Общие базовые комплекты корпуса
 
