@@ -5,6 +5,9 @@ using System.Text.Json;
 using EternalGalaxy.Server;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace EternalGalaxy.Server.Tests;
@@ -114,11 +117,24 @@ public sealed class ShipProductionTests : IDisposable
     public void MeridianBuildRequiresItsSiteAndKeepsVariantAcrossRestart()
     {
         var blueprint = Grant(Freighter);
-        Supply(Freighter, pilot);
+        var missing = Freighter.Inputs[^1];
+        Supply(Freighter, pilot, omit: missing.ItemId);
         var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, Kern.SiteId);
         Assert.Equal("wrong-production-site", Open().RequestShipBuild(pilotAccount, pilot, request, Now).Error);
-        var order = Open().RequestShipBuild(pilotAccount, pilot,
-            request with { RequestId = Guid.NewGuid(), SiteId = Freighter.SiteId }, Now).Order!;
+        request = request with { RequestId = Guid.NewGuid(), SiteId = Freighter.SiteId };
+        var incomplete = Open().RequestShipBuild(pilotAccount, pilot, request, Now);
+        Assert.Equal("production-inputs-missing", incomplete.Error);
+        Assert.Equal(missing, Assert.Single(incomplete.Shortfalls!).Input);
+        Assert.All(Read().ResourceLedger.Balances.Values, balance => Assert.Equal(0m, balance.Reserved));
+
+        Credit(missing.ItemId, missing.Category, missing.Unit, missing.Quantity, pilot, InputLocation(Freighter));
+        var reserved = Open().RequestShipBuild(pilotAccount, pilot, request with { RequestId = Guid.NewGuid() }, Now).Order!;
+        var cancelled = Open().CancelShipBuild(pilotAccount, pilot, reserved.BuildOrderId, Guid.NewGuid(), Now).Order!;
+        Assert.Equal("CANCELLED", cancelled.State);
+        Assert.Equal(blueprint.BlueprintInstanceId, Assert.Single(Open().GetBlueprints(pilotAccount, pilot, null)!).BlueprintInstanceId);
+        AssertInputs(Freighter, pilot, 0, reserved: false, consumed: false);
+
+        var order = Open().RequestShipBuild(pilotAccount, pilot, request with { RequestId = Guid.NewGuid() }, Now).Order!;
         AssertPhase(order, "QUEUED", 1);
         AssertPhase(order, "IN_PROGRESS", 2);
         AssertPhase(order, "IN_PROGRESS", 7);
@@ -460,21 +476,7 @@ public sealed class ShipProductionTests : IDisposable
             new(Guid.NewGuid(), blueprint.BlueprintInstanceId, Freighter.SiteId), liveNow).Order!;
         var secondBlueprint = seeded.GrantBlueprintFromTrustedSystem(account, character, new(Guid.NewGuid(),
             Freighter.BlueprintId, Freighter.Version, null, new("RESEARCH", "test", "http-event-2")), liveNow).Blueprint!;
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Production");
-            builder.UseSetting("Storage:Path", path);
-            builder.UseSetting("Auth:Stage", "alpha");
-            builder.UseSetting("ShipProduction:Sites:0:SiteId", "MERIDIAN");
-            builder.UseSetting("ShipProduction:Sites:0:InputLocationId", InputLocation(Freighter));
-            builder.UseSetting("ShipProduction:Sites:0:DeliveryLocationId", "MERIDIAN_ORBIT_TEST");
-            builder.UseSetting("ShipProduction:Sites:0:EquipmentOperational", "true");
-            builder.UseSetting("ShipProduction:Sites:0:ConcurrentOrders", "1");
-            builder.UseSetting("ShipProduction:Sites:0:TickSeconds", "5");
-            builder.UseSetting("ShipProduction:Sites:0:WorkTicks", "2");
-            builder.UseSetting("ShipProduction:Sites:0:StaffedShiftsUtc:0:StartMinute", "0");
-            builder.UseSetting("ShipProduction:Sites:0:StaffedShiftsUtc:0:EndMinute", "1440");
-        });
+        using var factory = StartProductionHost(Freighter, "MERIDIAN_ORBIT_TEST");
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         string endpoint = $"/characters/{character}/ship-production";
         using var unauthorized = await client.GetAsync($"{endpoint}/catalog");
@@ -498,6 +500,76 @@ public sealed class ShipProductionTests : IDisposable
         using var fetched = await client.GetAsync($"{endpoint}/orders/{order.BuildOrderId}");
         Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
         Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
+    }
+
+    [Fact]
+    public async Task HostedWorkerResumesKernAcrossProductionHostRestarts()
+    {
+        const string delivery = "new-eden-arrivals";
+        var blueprint = Grant(Kern);
+        Supply(Kern, pilot);
+        var seeded = Open();
+        var order = seeded.RequestShipBuild(pilotAccount, pilot,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, Kern.SiteId), Now).Order!;
+        seeded.AdvanceShipProduction(Now.AddSeconds(1));
+
+        await BootAndObserve("IN_PROGRESS", 0, 2);
+        AssertInputs(Kern, pilot, 0, reserved: false, consumed: true);
+        await BootAndObserve("IN_PROGRESS", 1, 100);
+        await BootAndObserve("READY", 2, 105);
+        await BootAndObserve("REGISTERED", 2, 106);
+        var shipId = Assert.Single(Open().ListMeridianShips(pilotAccount, pilot)).Id;
+        using (var restarted = StartProductionHost(Kern, delivery, Now.AddSeconds(107)))
+        using (var client = restarted.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+        {
+            using var health = await client.GetAsync("/health");
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        }
+        Assert.Equal(shipId, Assert.Single(Open().ListMeridianShips(pilotAccount, pilot)).Id);
+        Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
+
+        async Task BootAndObserve(string expectedState, int completedTicks, int seconds)
+        {
+            using var factory = StartProductionHost(Kern, delivery, Now.AddSeconds(seconds));
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (true)
+            {
+                var current = seeded.GetShipBuild(pilotAccount, pilot, order.BuildOrderId)!;
+                if (current.State == expectedState && current.CompletedTicks == completedTicks)
+                    return;
+                await Task.Delay(20, deadline.Token);
+            }
+        }
+    }
+
+    private WebApplicationFactory<Program> StartProductionHost(ProductionBlueprint blueprint, string delivery,
+        DateTimeOffset? instant = null) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("Storage:Path", path);
+            builder.UseSetting("Auth:Stage", "alpha");
+            builder.UseSetting("ShipProduction:Sites:0:SiteId", blueprint.SiteId);
+            builder.UseSetting("ShipProduction:Sites:0:InputLocationId", InputLocation(blueprint));
+            builder.UseSetting("ShipProduction:Sites:0:DeliveryLocationId", delivery);
+            builder.UseSetting("ShipProduction:Sites:0:EquipmentOperational", "true");
+            builder.UseSetting("ShipProduction:Sites:0:ConcurrentOrders", "1");
+            builder.UseSetting("ShipProduction:Sites:0:TickSeconds", "5");
+            builder.UseSetting("ShipProduction:Sites:0:WorkTicks", "2");
+            builder.UseSetting("ShipProduction:Sites:0:StaffedShiftsUtc:0:StartMinute", "0");
+            builder.UseSetting("ShipProduction:Sites:0:StaffedShiftsUtc:0:EndMinute", "1440");
+            if (instant is { } time)
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton<TimeProvider>(new FixedClock(time));
+                });
+        });
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private BlueprintInstance Grant(ProductionBlueprint blueprint, Guid? org = null) =>
