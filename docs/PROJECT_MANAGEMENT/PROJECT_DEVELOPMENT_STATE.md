@@ -78,7 +78,7 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 ### Следующий gate
 1. Выполнить Release build и все Server.Tests на этой ветке.
 2. Проверить свежий старт Meridian, все 18 классов, динамическое выделение/освобождение слотов, общий предел 1 000 и сохранение состояния после перезапуска.
-3. Подключить серверную эфемериду к authoritative world clock и EGO snapshot; проверить орбитальные позиции New Eden, Selena-II и Meridian.
+3. Проверить серверную эфемериду через UTC ticker и авторизованный GET /system/helios на свежем сервере; подключить чтение snapshot в клиентский EGO; проверить орбитальные позиции New Eden, Selena-II и Meridian.
 4. Только затем завершать typed warehouse/routes и Issue #51.
 
 Не заявлять READY/VERIFIED до фактического Release build, тестов и fresh-server acceptance.

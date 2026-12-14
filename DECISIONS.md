@@ -37,3 +37,5 @@
 | EG-027 | «Грань» — историческое игровое имя Aegis; IV/V — архивные метки | CANONICAL BASELINE | 2026-12-14. «Пепел» не отождествляется с Pyros без доказательств. Архивные обозначения не создают дополнительные активные тела. |
 
 Текущее состояние реализации и границы тестирования указаны в [PROJECT_DEVELOPMENT_STATE](docs/PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md) и [отчёте реализации](docs/reports/HELIOS_MERIDIAN_WORKING_SYSTEM_0_1_REPORT.md).
+
+| EG-028 | Мировое время Helios синхронизировано с UTC | CANONICAL BASELINE | 2026-12-14. J0.0 = 2026-12-14T00:00:00Z; скорость времени 1:1 с UTC; снимок эфемериды обновляется существующим NewEdenWorldTicker каждые 15 секунд. Авторизованный read-only endpoint: GET /system/helios. Состояние вычисляется из эпохи и не требует сохранения орбитального состояния. |

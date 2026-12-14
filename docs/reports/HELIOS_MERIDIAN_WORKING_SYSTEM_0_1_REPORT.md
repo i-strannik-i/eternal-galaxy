@@ -40,7 +40,7 @@ Aegis remained at 250.039–267.976 AU from the system barycentre and completed 
 ## 3. Server model and Meridian changes
 
 - Added `Server/Data/helios_triad_v4_1.json` as the canonical versioned data source.
-- Added `Server/HeliosSystemEphemeris.cs`: data-driven barycentric ephemeris; one relative orbit for A/B and one for AB–C; planets and Selena-II; comet and notable-belt tracers; massless Meridian geosynchronous position.
+- Added `Server/HeliosSystemEphemeris.cs`: data-driven barycentric ephemeris; one relative orbit for A/B and one for AB–C; planets and Selena-II; comet and notable-belt tracers; massless Meridian geosynchronous position. J0.0 is mapped to 2026-12-14T00:00:00Z, the system clock runs 1:1 with UTC, the existing 15-second `NewEdenWorldTicker` refreshes the snapshot, and authenticated `GET /system/helios` exposes it read-only to EGO/client.
 - Added `HeliosSystemEphemerisTests.cs` for entity counts, Selena period, shared barycentric periods, Meridian zero-mass orbit, finite positions at 3,000 years and Aegis Hill radius.
 - Updated Meridian class-zone mapping and validation to include CARGO_INDUSTRIAL.
 - Updated docking service to allocate a temporary virtual berth when no compatible configured berth is free. Dynamic berths are removed on cancellation/departure. Existing named berths remain supported. The 1,000 active-ship ceiling is unchanged.
@@ -52,7 +52,7 @@ The runtime ephemeris is a deterministic hierarchical Kepler model using correct
 | Layer | Status after this branch |
 |---|---|
 | Helios/Triad canonical data and numerical stability check | DATA FIXED / 3,000-YEAR NUMERICAL CHECK PASSED |
-| Server ephemeris source and tests | ADDED / .NET BUILD AND TESTS NOT RUN |
+| Server ephemeris, UTC ticker and authenticated snapshot endpoint | WIRED / .NET BUILD AND TESTS NOT RUN |
 | Meridian four zones and virtual docking logic | SOURCE UPDATED / TESTS NOT RUN |
 | Meridian fresh-server acceptance | NOT DONE |
 | Meridian warehouse capacity and typed cargo volume catalog | NOT CONFIGURED |
@@ -69,5 +69,5 @@ Cargo quantities remain integer PU/GU/EA. No global PU/GU/EA-to-m³ conversion i
 - Numerical N-body calculations were executed in the analysis environment.
 - The new C# code and tests were **not** compiled or executed in this session.
 - No Unity build, fresh server run, persistence restart acceptance, GitHub Actions, PR or merge was performed.
-- Next gate: Release build + targeted/full Server.Tests; then fresh-server Meridian docking tests for all 18 classes, dynamic slot release, persistence restart and the 1,000-ship ceiling. After that, connect the ephemeris to the authoritative world clock/EGO snapshot, configure warehouse/routes, then execute Issue #51 and produce the first Kern locally.
+- Next gate: Release build + targeted/full Server.Tests; then fresh-server checks for UTC ticker and authenticated `/system/helios` endpoint, plus Meridian docking for all 18 classes, dynamic slot release, persistence restart and the 1,000-ship ceiling. After that, connect the snapshot to the client EGO, configure warehouse/routes, then execute Issue #51 and produce the first Kern locally.
 - The first Kern must exist on New Eden before any cargo delivery from it to Meridian. Unity remains the final stage.
