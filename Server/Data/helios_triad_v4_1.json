@@ -1,0 +1,618 @@
+{
+  "system_name": "Triad",
+  "version": "4.1",
+  "epoch": "J0.0",
+  "units": {
+    "distance": "AU",
+    "mass": "M_sun",
+    "time": "Julian_year_365.25636d",
+    "angles": "degrees",
+    "G": 39.47841760435743,
+    "au_in_km": 149597870.7,
+    "c_kms": 299792.458,
+    "earth_mass_to_solar": 0.000003003496654350276,
+    "julian_year_days": 365.25636
+  },
+  "barycenters": [
+    {
+      "id": "ABC",
+      "parent": null,
+      "total_mass": 2.1500000000000004
+    },
+    {
+      "id": "AB",
+      "parent": "ABC",
+      "total_mass": 1.7000000000000002,
+      "orbit": {
+        "a": 17.7907,
+        "e": 0.04,
+        "i": 35,
+        "Omega": 78.5,
+        "omega": 320,
+        "M0": 220,
+        "period_years": 534.4526
+      }
+    }
+  ],
+  "stars": [
+    {
+      "id": "Star_A",
+      "name": "Alpha Triadis A",
+      "spectral_class": "G5V",
+      "parent": "AB",
+      "mass_msun": 0.92,
+      "radius_rsun": 0.95,
+      "luminosity_lsun": 0.75,
+      "temp_k": 5550,
+      "color_hex": "#FFF4E0",
+      "gravity_well_radius_au": 0.25,
+      "orbit": {
+        "a": 0.06882,
+        "e": 0.012,
+        "i": 0,
+        "Omega": 0,
+        "omega": 0,
+        "M0": 0,
+        "period_days": 16.2746
+      }
+    },
+    {
+      "id": "Star_B",
+      "name": "Alpha Triadis B",
+      "spectral_class": "K2V",
+      "parent": "AB",
+      "mass_msun": 0.78,
+      "radius_rsun": 0.81,
+      "luminosity_lsun": 0.35,
+      "temp_k": 4850,
+      "color_hex": "#FFD2A1",
+      "gravity_well_radius_au": 0.22,
+      "orbit": {
+        "a": 0.08118,
+        "e": 0.012,
+        "i": 0,
+        "Omega": 0,
+        "omega": 180,
+        "M0": 0,
+        "period_days": 16.2746
+      }
+    },
+    {
+      "id": "Star_C",
+      "name": "Alpha Triadis C",
+      "spectral_class": "M1V",
+      "parent": "ABC",
+      "mass_msun": 0.45,
+      "radius_rsun": 0.48,
+      "luminosity_lsun": 0.04,
+      "temp_k": 3650,
+      "color_hex": "#FF7B54",
+      "gravity_well_radius_au": 0.15,
+      "orbit": {
+        "a": 67.2093,
+        "e": 0.04,
+        "i": 35,
+        "Omega": 78.5,
+        "omega": 140,
+        "M0": 220,
+        "period_years": 534.4526
+      }
+    }
+  ],
+  "planets": [
+    {
+      "id": "Planet_1",
+      "name": "Pyros",
+      "parent": "AB",
+      "mass_mearth": 0.55,
+      "radius_rearth": 0.82,
+      "axial_tilt_deg": 2.1,
+      "sidereal_rotation_hours": 148,
+      "orbit": {
+        "a": 0.68,
+        "e": 0.015,
+        "i": 1.2,
+        "Omega": 12,
+        "omega": 45,
+        "M0": 0,
+        "period_days": 157.085639,
+        "mean_velocity_kms": 47.093825,
+        "hill_radius_au": 0.00459994
+      }
+    },
+    {
+      "id": "Planet_2",
+      "name": "Elysium",
+      "parent": "AB",
+      "mass_mearth": 1.15,
+      "radius_rearth": 1.05,
+      "axial_tilt_deg": 18,
+      "sidereal_rotation_hours": 26.6667,
+      "orbit": {
+        "a": 1.12,
+        "e": 0.008,
+        "i": 0,
+        "Omega": 0,
+        "omega": 110,
+        "M0": 90,
+        "period_days": 332.047274,
+        "mean_velocity_kms": 36.695232,
+        "hill_radius_au": 0.00975696
+      }
+    },
+    {
+      "id": "Planet_3",
+      "name": "Boreas",
+      "parent": "AB",
+      "mass_mearth": 2.8,
+      "radius_rearth": 1.38,
+      "axial_tilt_deg": 24.5,
+      "sidereal_rotation_hours": 19.2,
+      "orbit": {
+        "a": 1.85,
+        "e": 0.022,
+        "i": 1.8,
+        "Omega": 195,
+        "omega": 210,
+        "M0": 215,
+        "period_days": 704.903788,
+        "mean_velocity_kms": 28.551795,
+        "hill_radius_au": 0.02137547
+      }
+    },
+    {
+      "id": "Planet_4",
+      "name": "Rubin",
+      "parent": "C",
+      "mass_mearth": 0.4,
+      "radius_rearth": 0.75,
+      "axial_tilt_deg": 0.4,
+      "sidereal_rotation_hours": 1348.456,
+      "orbit": {
+        "a": 0.22,
+        "e": 0.004,
+        "i": 34.5,
+        "Omega": 78,
+        "omega": 15,
+        "M0": 45,
+        "period_days": 56.185593,
+        "mean_velocity_kms": 42.598004,
+        "hill_radius_au": 0.00210766
+      }
+    },
+    {
+      "id": "Planet_5",
+      "name": "Aura",
+      "parent": "C",
+      "mass_mearth": 6.5,
+      "radius_rearth": 2.1,
+      "axial_tilt_deg": 27,
+      "sidereal_rotation_hours": 14.5,
+      "orbit": {
+        "a": 0.95,
+        "e": 0.019,
+        "i": 35.1,
+        "Omega": 79.2,
+        "omega": 310,
+        "M0": 180,
+        "period_days": 504.158992,
+        "mean_velocity_kms": 20.499706,
+        "hill_radius_au": 0.02270535
+      }
+    },
+    {
+      "id": "Planet_6",
+      "name": "Aegis",
+      "parent": "ABC",
+      "mass_mearth": 420,
+      "radius_rearth": 11.4,
+      "axial_tilt_deg": 3.2,
+      "sidereal_rotation_hours": 9.8,
+      "orbit": {
+        "a": 260,
+        "e": 0.035,
+        "i": 2.4,
+        "Omega": 305,
+        "omega": 88,
+        "M0": 310,
+        "period_days": 1044025.747945,
+        "mean_velocity_kms": 2.709279,
+        "hill_radius_au": 14.56373956
+      }
+    }
+  ],
+  "moons": [
+    {
+      "id": "Moon_2_1",
+      "name": "Selena-II",
+      "parent": "Planet_2",
+      "mass_mearth": 0.015,
+      "radius_rearth": 0.29,
+      "orbit": {
+        "a": 0.003145052720739084,
+        "e": 0.048,
+        "i": 5.1,
+        "Omega": 45,
+        "omega": 120,
+        "M0": 0,
+        "period_days": 34.44,
+        "mean_velocity_kms": 0.9934735867,
+        "hill_radius_au": 0.0004886774
+      }
+    }
+  ],
+  "asteroid_belts": [
+    {
+      "id": "Belt_1",
+      "name": "Главный пояс Гефеста",
+      "parent": "AB",
+      "total_mass_mearth": 0.0008,
+      "recommended_particle_count": 15000,
+      "distribution": {
+        "a_min_au": 2.65,
+        "a_max_au": 4.1,
+        "a_core_au": 3.35,
+        "e_mean": 0.075,
+        "e_max": 0.22,
+        "i_mean_deg": 6.5,
+        "i_max_deg": 18,
+        "Omega_range_deg": [
+          0,
+          360
+        ],
+        "omega_range_deg": [
+          0,
+          360
+        ],
+        "period_range_years": [
+          3.31,
+          6.37
+        ],
+        "core_velocity_kms": 21.218
+      },
+      "kirkwood_gaps_au": [
+        2.94,
+        3.41,
+        3.85
+      ],
+      "libration_centers_deg": [],
+      "composition": {
+        "C_type_carbonaceous": 0.62,
+        "S_type_silicate": 0.26,
+        "M_type_metallic": 0.12
+      },
+      "notable_body": {
+        "name": "Церера-II (Гефест-1)",
+        "a": 3.35,
+        "e": 0.062,
+        "i": 5.4,
+        "Omega": 44,
+        "omega": 112,
+        "M0": 15,
+        "radius_km": 410,
+        "mass_mearth": 0.00014
+      }
+    },
+    {
+      "id": "Belt_2",
+      "name": "Троянские скопления Эгиды (L4 / L5)",
+      "parent": "ABC",
+      "total_mass_mearth": 0.0015,
+      "recommended_particle_count": 8000,
+      "distribution": {
+        "a_min_au": 252,
+        "a_max_au": 268,
+        "a_core_au": 260,
+        "e_mean": 0.045,
+        "e_max": 0.11,
+        "i_mean_deg": 8,
+        "i_max_deg": 24,
+        "Omega_range_deg": [
+          280,
+          330
+        ],
+        "omega_range_deg": [
+          0,
+          360
+        ],
+        "period_range_years": [
+          2728.23,
+          2992.15
+        ],
+        "core_velocity_kms": 2.709
+      },
+      "kirkwood_gaps_au": [],
+      "libration_centers_deg": [
+        "+60.0 (L4 - Авангард)",
+        "-60.0 (L5 - Арьергард)"
+      ],
+      "composition": {
+        "D_type_primitive_ice_rock": 0.78,
+        "P_type_organic_rich": 0.22
+      },
+      "notable_body": {
+        "name": "Патрокл-III",
+        "a": 260,
+        "e": 0.038,
+        "i": 4.2,
+        "Omega": 305,
+        "omega": 88,
+        "M0": 10,
+        "radius_km": 165,
+        "mass_mearth": 0.00001
+      },
+      "dynamical_status": "COORBITAL_TROJAN_CLOUD",
+      "validation_note": "Representative L4/L5 particles and tested edge cases remained bounded in 3000-year restricted N-body runs; representative resonant angles remained librating around +60/-60 degrees."
+    },
+    {
+      "id": "Belt_3",
+      "name": "Рубиновый пояс (Пояс звезды C)",
+      "parent": "C",
+      "total_mass_mearth": 0.0003,
+      "recommended_particle_count": 6000,
+      "distribution": {
+        "a_min_au": 1.65,
+        "a_max_au": 2.85,
+        "a_core_au": 2.2,
+        "e_mean": 0.06,
+        "e_max": 0.18,
+        "i_mean_deg": 35,
+        "i_max_deg": 42,
+        "Omega_range_deg": [
+          65,
+          92
+        ],
+        "omega_range_deg": [
+          0,
+          360
+        ],
+        "period_range_years": [
+          3.16,
+          7.17
+        ],
+        "core_velocity_kms": 13.471
+      },
+      "kirkwood_gaps_au": [
+        1.51,
+        1.98
+      ],
+      "libration_centers_deg": [],
+      "composition": {
+        "S_type_silicate": 0.45,
+        "V_type_basaltic": 0.35,
+        "M_type_metallic": 0.2
+      },
+      "notable_body": {
+        "name": "Кармин-1",
+        "a": 2.2,
+        "e": 0.041,
+        "i": 34.8,
+        "Omega": 78.5,
+        "omega": 205,
+        "M0": 120,
+        "radius_km": 230,
+        "mass_mearth": 0.00003
+      }
+    },
+    {
+      "id": "Belt_4",
+      "name": "Внешний пояс Койпера — Хирона",
+      "parent": "ABC",
+      "total_mass_mearth": 0.085,
+      "recommended_particle_count": 25000,
+      "distribution": {
+        "a_min_au": 340,
+        "a_max_au": 520,
+        "a_core_au": 415,
+        "e_mean": 0.095,
+        "e_max": 0.28,
+        "i_mean_deg": 4.5,
+        "i_max_deg": 22,
+        "Omega_range_deg": [
+          0,
+          360
+        ],
+        "omega_range_deg": [
+          0,
+          360
+        ],
+        "period_range_years": [
+          4275.62,
+          8086.97
+        ],
+        "core_velocity_kms": 2.144
+      },
+      "kirkwood_gaps_au": [
+        341,
+        412.7
+      ],
+      "libration_centers_deg": [],
+      "composition": {
+        "Water_methane_nitrogen_ices": 0.72,
+        "Silicate_core": 0.28
+      },
+      "notable_body": {
+        "name": "Хирон-Прайм (карликовая планета)",
+        "a": 412.7,
+        "e": 0.145,
+        "i": 11.2,
+        "Omega": 142,
+        "omega": 64,
+        "M0": 275,
+        "radius_km": 1180,
+        "mass_mearth": 0.0022
+      },
+      "dynamical_status": "SCATTERED_DISK_WITH_CROSSING_HIGH_E_TAIL",
+      "validation_note": "At a_min=340 AU and e_max=0.28 the high-e tail can cross the Aegis/Trojan radial domain. Do not treat every particle as a permanently isolated cold ring; use dynamically evolving massless tracers."
+    }
+  ],
+  "comets": [
+    {
+      "id": "Comet_1",
+      "name": "Вестник Затмений (1P/Triad)",
+      "parent": "AB",
+      "radius_km": 6.8,
+      "orbit": {
+        "a": 14.5,
+        "e": 0.945,
+        "i": 16.4,
+        "Omega": 212,
+        "omega": 74,
+        "M0": 355,
+        "perihelion_au": 0.7975,
+        "aphelion_au": 28.2,
+        "period_years": 42.35
+      },
+      "dynamical_status": "OSCULATING_AT_EPOCH",
+      "mass_msun": 0,
+      "massless_tracer": true
+    },
+    {
+      "id": "Comet_2",
+      "name": "Рубиновая Странница (2P/Triad)",
+      "parent": "ABC",
+      "radius_km": 14.2,
+      "orbit": {
+        "a": 145,
+        "e": 0.991,
+        "i": 48.2,
+        "Omega": 118.5,
+        "omega": 295,
+        "M0": 2,
+        "perihelion_au": 1.305,
+        "aphelion_au": 288.69,
+        "period_years": 1190.78
+      },
+      "dynamical_status": "OSCULATING_AT_EPOCH",
+      "mass_msun": 0,
+      "massless_tracer": true
+    },
+    {
+      "id": "Comet_3",
+      "name": "Слеза Хирона (3P/Triad)",
+      "parent": "ABC",
+      "radius_km": 22.5,
+      "orbit": {
+        "a": 230,
+        "e": 0.996,
+        "i": 132,
+        "Omega": 340,
+        "omega": 160,
+        "M0": 180,
+        "perihelion_au": 0.92,
+        "aphelion_au": 459.08,
+        "period_years": 2378.88
+      },
+      "dynamical_status": "OSCULATING_AT_EPOCH",
+      "mass_msun": 0,
+      "massless_tracer": true
+    }
+  ],
+  "spacecraft_kinematics": {
+    "calibration": {
+      "reference_origin": "ABC",
+      "reference_target": "Planet_6 (Aegis)",
+      "reference_distance_au": 260,
+      "reference_total_time_sec": 60
+    },
+    "speed_coefficient": {
+      "name": "K_speed",
+      "default_value": 1,
+      "scaling_rules": {
+        "v_max": "v_max_base * K_speed",
+        "acceleration": "accel_base * (K_speed ^ 2)",
+        "flight_time": "time_base / K_speed"
+      }
+    },
+    "gravity_well_suppression": {
+      "enabled_by_default": true,
+      "min_speed_multiplier": 0.05,
+      "formula": "V_local_max = V_max(K) * clamp(1.0 - sum(M_star / (r_au * K_well)), 0.05, 1.0)",
+      "K_well_default": 1.5
+    },
+    "profiles": {
+      "trapezoidal_20_60_20": {
+        "description": "12s acceleration, 36s cruise at max speed, 12s deceleration at K_speed = 1.0",
+        "accel_phase_ratio": 0.2,
+        "cruise_phase_ratio": 0.6,
+        "decel_phase_ratio": 0.2,
+        "v_max_base_au_per_sec": 5.416667,
+        "v_max_base_km_per_sec": 810321799.62,
+        "v_max_base_c_multiple": 2702.9426,
+        "accel_base_au_per_sec2": 0.451389,
+        "accel_base_km_per_sec2": 67526816.64,
+        "full_accel_distance_au": 32.5
+      },
+      "triangular_50_50": {
+        "description": "30s continuous acceleration, 30s continuous deceleration (brachistochrone) at K_speed = 1.0",
+        "accel_phase_ratio": 0.5,
+        "cruise_phase_ratio": 0,
+        "decel_phase_ratio": 0.5,
+        "v_max_base_au_per_sec": 8.666667,
+        "v_max_base_km_per_sec": 1296514879.4,
+        "v_max_base_c_multiple": 4324.7081,
+        "accel_base_au_per_sec2": 0.288889,
+        "accel_base_km_per_sec2": 43217162.65,
+        "full_accel_distance_au": 130
+      }
+    }
+  },
+  "stations": [
+    {
+      "id": "MERIDIAN",
+      "name": "Меридиан",
+      "parent": "Planet_2",
+      "mass_msun": 0,
+      "gravitational_participation": false,
+      "orbit": {
+        "kind": "GEOSYNCHRONOUS_EQUATORIAL",
+        "radius_km": 47475.9766340525,
+        "altitude_km": 40786.4266340525,
+        "period_hours": 26.6667,
+        "eccentricity": 0,
+        "inclination_to_equator_deg": 0,
+        "spin_axis_obliquity_deg": 18,
+        "spin_axis_node_deg": 0,
+        "phase_deg": 0
+      }
+    }
+  ],
+  "historical_aliases": {
+    "Aegis": [
+      "Грань"
+    ]
+  },
+  "model_contract": {
+    "massive_body_ids": [
+      "Star_A",
+      "Star_B",
+      "Star_C",
+      "Planet_1",
+      "Planet_2",
+      "Planet_3",
+      "Planet_4",
+      "Planet_5",
+      "Planet_6",
+      "Moon_2_1"
+    ],
+    "massive_body_model": "Newtonian point masses for offline stability validation; hierarchical barycentric Kepler ephemeris for deterministic runtime positions.",
+    "small_body_model": "Comets and named belt objects are massless tracers. Belt aggregate masses are catalogue metadata and are not inserted as point masses.",
+    "station_model": "All stations have zero gravitational mass and are excluded from the massive-body integrator. Meridian is a kinematic geosynchronous object parented to Elysium.",
+    "coordinate_units": {
+      "position": "AU",
+      "velocity": "AU per Julian year",
+      "mass": "solar masses",
+      "time": "Julian years of 365.25636 days"
+    }
+  },
+  "validation": {
+    "method": "Independent Newtonian N-body point-mass integration; kick-drift-kick leapfrog",
+    "duration_years": 3000,
+    "fixed_step_years": 0.00025,
+    "massive_body_count": 10,
+    "earth_mass_to_solar": 0.000003003496654350276,
+    "max_absolute_relative_energy_error": 0.0000152723,
+    "convergence_check": "A 534.4526-year run at 0.0005 and 0.00025 Julian-year steps gave convergent Selena-II osculating ranges.",
+    "limitations": "This validates the ten massive bodies and representative Aegis Trojan/Chiron tracers over 3000 years; it does not prove stability over million-year secular timescales or every particle in the high-eccentricity Chiron belt."
+  }
+}

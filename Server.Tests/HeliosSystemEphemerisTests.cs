@@ -1,0 +1,73 @@
+using EternalGalaxy.Server;
+using Xunit;
+
+namespace EternalGalaxy.Server.Tests;
+
+public sealed class HeliosSystemEphemerisTests
+{
+    [Fact]
+    public void EpochSnapshotContainsTheCompleteCoreSystemAndStationData()
+    {
+        HeliosSystemSnapshot snapshot = HeliosSystemEphemeris.LoadDefault().At(0);
+
+        Assert.Equal(10, snapshot.MassiveBodies.Count);
+        Assert.Equal(3, snapshot.Tracers.Count(x => x.Id.StartsWith("Comet_", StringComparison.Ordinal)));
+        Assert.Equal(4, snapshot.Belts.Count);
+        Assert.Single(snapshot.Stations);
+        Assert.Contains(snapshot.MassiveBodies, x => x.Id == "Moon_2_1");
+        Assert.Contains(snapshot.Tracers, x => x.Id == "Belt_4_NOTABLE");
+    }
+
+    [Fact]
+    public void ApprovedSelenaOrbitMatchesTheProjectPeriod()
+    {
+        double a = 470493.1902618087 / HeliosSystemEphemeris.AstronomicalUnitKm;
+        double combinedMass = (1.15 + 0.015) * HeliosSystemEphemeris.EarthMassToSolar;
+
+        Assert.Equal(34.44, HeliosSystemEphemeris.CalculatePeriodDays(a, combinedMass), 6);
+    }
+
+    [Fact]
+    public void BarycentricPairsUseOneSharedRelativePeriod()
+    {
+        Assert.Equal(16.274596,
+            HeliosSystemEphemeris.CalculatePeriodDays(0.15, 1.70), 5);
+        Assert.Equal(534.452556,
+            HeliosSystemEphemeris.CalculatePeriodDays(85.0, 2.15) / HeliosSystemEphemeris.JulianYearDays, 5);
+    }
+
+    [Fact]
+    public void MeridianIsMasslessAndGeosynchronousWithElysium()
+    {
+        HeliosSystemSnapshot snapshot = HeliosSystemEphemeris.LoadDefault().At(0);
+        HeliosStationSnapshot meridian = Assert.Single(snapshot.Stations);
+
+        Assert.Equal("MERIDIAN", meridian.Id);
+        Assert.Equal(0, meridian.MassSolar);
+        Assert.False(meridian.GravitationallyIntegrated);
+        Assert.InRange(meridian.OrbitalRadiusKm, 47475.9, 47476.1);
+        Assert.InRange(meridian.OrbitalPeriodHours, 26.6666, 26.6668);
+        Assert.DoesNotContain(snapshot.MassiveBodies, x => x.Id == "MERIDIAN");
+    }
+
+    [Fact]
+    public void SnapshotAtThreeThousandYearsContainsOnlyFiniteCoordinates()
+    {
+        HeliosSystemSnapshot snapshot = HeliosSystemEphemeris.LoadDefault().At(3000);
+        Assert.All(snapshot.MassiveBodies, body =>
+        {
+            Assert.True(body.PositionAu.IsFinite);
+            Assert.True(body.VelocityAuPerYear.IsFinite);
+        });
+        Assert.All(snapshot.Tracers, body => Assert.True(body.PositionAu.IsFinite));
+        Assert.True(Assert.Single(snapshot.Stations).PositionAu.IsFinite);
+    }
+
+    [Fact]
+    public void AegisHillRadiusUsesThePericentreConvention()
+    {
+        double radius = HeliosSystemEphemeris.CalculateHillRadiusAu(
+            260, 0.035, 420 * HeliosSystemEphemeris.EarthMassToSolar, 2.15);
+        Assert.Equal(14.56374, radius, 5);
+    }
+}
