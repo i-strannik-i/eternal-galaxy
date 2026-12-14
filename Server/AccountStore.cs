@@ -1265,6 +1265,8 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public MeridianShipyardState MeridianShipyard { get; set; } = new();
         public MeridianNavigationState MeridianNavigation { get; set; } = new();
         public ShipProductionState ShipProduction { get; set; } = new();
+        public ModuleProductionState ModuleProduction { get; set; } = new();
+        public ShipFittingState ShipFitting { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }
         public string ResourceLedgerMigrationChecksum { get; set; } = "";
