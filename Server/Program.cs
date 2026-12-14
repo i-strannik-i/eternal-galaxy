@@ -438,6 +438,7 @@ app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
 ColonyChat.Map(app, Bearer);
 
 app.MapShipProduction(Bearer);
+app.MapShipFitting(Bearer);
 app.Run();
 
 static IResult EdenResponse(Guid id, HttpContext context, AccountStore store, TimeProvider clock,
