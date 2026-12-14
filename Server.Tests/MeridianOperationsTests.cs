@@ -457,6 +457,17 @@ public sealed class MeridianOperationsTests
                 new CharacterDraft("MeridianOverviewOther", false, 0, 0, 0)).Result!;
             Assert.Null(store.ConfigureMeridianBerth("SM-OVERVIEW-01", "SMALL_MEDIUM",
                 ["FIGHTER"], Now).Error);
+            store.InitializeMeridianAcquisitionNavigation(new()
+            {
+                NavigationRoutes =
+                [
+                    new MeridianNavigationRouteOptions
+                    {
+                        RouteId = "OVERVIEW-NE-MERIDIAN", FromLocationId = "NEW_EDEN_ORBIT",
+                        ToLocationId = "MERIDIAN", TravelTicks = 4
+                    }
+                ]
+            });
 
             Guid shipId = Guid.NewGuid();
             Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
@@ -464,13 +475,23 @@ public sealed class MeridianOperationsTests
             Assert.Null(store.RequestMeridianDocking(
                 account, character.Id, shipId, Guid.NewGuid(), Now).Error);
 
+            Guid navigationShipId = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, navigationShipId, "CRUISER", "NEW_EDEN_ORBIT", "SPACE", Now).Error);
+            Assert.Null(store.RequestMeridianNavigation(account, character.Id, navigationShipId,
+                new MeridianNavigationRequest(Guid.NewGuid(), "MERIDIAN"), Now).Error);
+
             var overview = store.GetMeridianStationOverview(account, character.Id);
             Assert.Null(overview.Error);
             Assert.NotNull(overview.Overview);
-            var ship = Assert.Single(overview.Overview!.Ships);
-            Assert.Equal(shipId, ship.Ship.Id);
+            Assert.Equal(2, overview.Overview!.Ships.Count);
+            var ship = overview.Overview.Ships.Single(x => x.Ship.Id == shipId);
             Assert.Equal("RESERVED", ship.DockingOrder!.Status);
+            Assert.Null(ship.NavigationOrder);
             Assert.Empty(ship.Services.WorkOrders);
+            var navigatingShip = overview.Overview.Ships.Single(x => x.Ship.Id == navigationShipId);
+            Assert.Equal("IN_TRANSIT", navigatingShip.NavigationOrder!.Status);
+            Assert.Equal("MERIDIAN", navigatingShip.NavigationOrder.DestinationLocationId);
             Assert.Empty(overview.Overview.Logistics.Shipments);
 
             var other = store.GetMeridianStationOverview(account, otherCharacter.Id);
