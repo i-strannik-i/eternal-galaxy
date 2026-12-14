@@ -11,9 +11,10 @@ public sealed class MeridianShipClassCatalogTests
         Assert.Equal(18, MeridianShipClassCatalog.All.Count);
         Assert.Equal(18, MeridianShipClassCatalog.ClassIds.Distinct(StringComparer.Ordinal).Count());
 
-        Assert.Equal(11, MeridianShipClassCatalog.All.Count(x => x.StationZone == "SMALL_MEDIUM"));
-        Assert.Equal(4, MeridianShipClassCatalog.All.Count(x => x.StationZone == "LARGE"));
+        Assert.Equal(9, MeridianShipClassCatalog.All.Count(x => x.StationZone == "SMALL_MEDIUM"));
+        Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "LARGE"));
         Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "HEAVY"));
+        Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "CARGO_INDUSTRIAL"));
     }
 
     [Fact]

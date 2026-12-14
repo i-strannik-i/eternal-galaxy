@@ -32,6 +32,10 @@ internal static class MeridianDocking
             berth = new MeridianBerthRecord { Id = berthId };
             state.Berths.Add(berth);
         }
+        else if (berth.IsDynamic)
+        {
+            return (null, "virtual-berth-managed-by-runtime");
+        }
         else if (berth.DockingOrderId is not null)
         {
             return (null, "berth-in-use");
@@ -52,6 +56,8 @@ internal static class MeridianDocking
         MeridianBerthRecord? berth = state.Berths.FirstOrDefault(x => x.Id == berthId);
         if (berth is null)
             return (null, "berth-not-found");
+        if (berth.IsDynamic)
+            return (null, "virtual-berth-managed-by-runtime");
         if (berth.DockingOrderId is not null)
             return (null, "berth-in-use");
 
@@ -94,10 +100,8 @@ internal static class MeridianDocking
         if (activeShipOrder is not null)
             return (null, "ship-already-in-station-flow");
 
-        bool classHasBerth = state.Berths.Any(x => x.AcceptedShipClasses.Contains(normalizedClass));
-        if (!classHasBerth)
-            return (null, "no-compatible-berth-configured");
-
+        // A named berth manifest is optional. If no compatible free named slot exists,
+        // TryAssignNext creates a logical virtual slot; no physical geometry is simulated.
         var order = new MeridianDockingOrderRecord
         {
             Id = Guid.NewGuid(),
@@ -240,21 +244,32 @@ internal static class MeridianDocking
                 .Where(x => x.Status == "QUEUED")
                 .OrderBy(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
-                .FirstOrDefault(order => state.Berths.Any(berth =>
-                    berth.Operational && berth.DockingOrderId is null
-                    && berth.AcceptedShipClasses.Contains(order.ShipClass)
-));
+                .FirstOrDefault();
             if (next is null)
                 return;
 
             MeridianBerthRecord? berth = state.Berths
                 .Where(x => x.Operational && x.DockingOrderId is null
-                    && x.AcceptedShipClasses.Contains(next.ShipClass)
-)
+                    && x.AcceptedShipClasses.Contains(next.ShipClass))
                 .OrderBy(x => x.Id, StringComparer.Ordinal)
                 .FirstOrDefault();
+
             if (berth is null)
-                return;
+            {
+                // Virtual slots are allocated on demand up to the station-wide 1,000-ship
+                // ceiling. The zone is a functional label, not a physical-fit constraint.
+                MeridianShipClassProfile profile = MeridianShipClassCatalog.GetRequired(next.ShipClass);
+                berth = new MeridianBerthRecord
+                {
+                    Id = $"VIRTUAL-{next.Id:N}",
+                    Zone = profile.StationZone,
+                    AcceptedShipClasses = [profile.ClassId],
+                    Operational = true,
+                    Status = "AVAILABLE",
+                    IsDynamic = true
+                };
+                state.Berths.Add(berth);
+            }
 
             berth.DockingOrderId = next.Id;
             berth.Status = "RESERVED";
@@ -269,8 +284,13 @@ internal static class MeridianDocking
         MeridianBerthRecord? berth = FindBerth(state, order.BerthId);
         if (berth is not null && berth.DockingOrderId == order.Id)
         {
-            berth.DockingOrderId = null;
-            berth.Status = berth.Operational ? "AVAILABLE" : "OUT_OF_SERVICE";
+            if (berth.IsDynamic)
+                state.Berths.Remove(berth);
+            else
+            {
+                berth.DockingOrderId = null;
+                berth.Status = berth.Operational ? "AVAILABLE" : "OUT_OF_SERVICE";
+            }
         }
         order.BerthId = null;
     }
@@ -316,6 +336,7 @@ internal sealed class MeridianBerthRecord
     public string Zone { get; set; } = "";
     public List<string> AcceptedShipClasses { get; set; } = [];
     public bool Operational { get; set; } = true;
+    public bool IsDynamic { get; set; }
     public string Status { get; set; } = "AVAILABLE";
     public Guid? DockingOrderId { get; set; }
 }

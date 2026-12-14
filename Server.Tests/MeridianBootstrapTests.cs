@@ -143,6 +143,27 @@ public sealed class MeridianBootstrapTests
         }
     }
 
+    
+    [Fact]
+    public void CargoIndustrialZoneAcceptsTransporterMinerAndIndustrialClasses()
+    {
+        var configuration = new MeridianBootstrapOptions
+        {
+            Berths =
+            [
+                new MeridianBerthBootstrapOptions
+                {
+                    Id = "MERIDIAN-CARGO-01",
+                    Zone = "CARGO_INDUSTRIAL",
+                    AcceptedShipClasses = ["TRANSPORTER", "MINER", "INDUSTRIAL"],
+                    Operational = true
+                }
+            ]
+        };
+
+        Assert.Null(MeridianBootstrap.Validate(configuration));
+    }
+
     [Fact]
     public void InvalidManifestAndWarehouseValuesAreRejectedBeforeMutation()
     {
@@ -151,7 +172,7 @@ public sealed class MeridianBootstrapTests
         {
             var store = new AccountStore(path, null);
             var invalidZone = ApprovedConfiguration();
-            invalidZone.Berths[0].Zone = "CARGO_INDUSTRIAL";
+            invalidZone.Berths[0].Zone = "NOT_A_ZONE";
             Assert.Throws<InvalidOperationException>(() =>
                 store.InitializeMeridian(invalidZone, Now));
             Assert.Equal(0, store.MeridianDockingState().ConfiguredBerths);

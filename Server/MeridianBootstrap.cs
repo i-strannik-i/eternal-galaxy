@@ -63,7 +63,7 @@ internal static class MeridianBootstrap
                 return "duplicate-berth-id";
 
             string zone = berth.Zone.Trim().ToUpperInvariant();
-            if (zone is not ("SMALL_MEDIUM" or "LARGE" or "HEAVY"))
+            if (zone is not ("SMALL_MEDIUM" or "LARGE" or "HEAVY" or "CARGO_INDUSTRIAL"))
                 return "invalid-berth-zone";
 
             if (berth.AcceptedShipClasses is null || berth.AcceptedShipClasses.Count == 0)

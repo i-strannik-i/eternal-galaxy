@@ -29,7 +29,7 @@ public sealed class MeridianDockingTests
     }
 
     [Fact]
-    public void BusyBerthQueuesSecondShip_AndDeparturePromotesFifoQueue()
+    public void BusyNamedBerthGetsAnAdditionalDynamicVirtualSlot()
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now);
@@ -39,22 +39,14 @@ public sealed class MeridianDockingTests
             Guid.NewGuid(), "CORVETTE", Now.AddMinutes(1)).Order!;
 
         Assert.Equal("RESERVED", first.Status);
-        Assert.Equal("QUEUED", second.Status);
-        Assert.Equal(1, second.QueuePosition);
-
-        Assert.Null(MeridianDocking.BeginApproach(state, first.Id, Now.AddMinutes(2)).Error);
-        Assert.Null(MeridianDocking.CompleteDocking(state, first.Id, Now.AddMinutes(3)).Error);
-        Assert.Null(MeridianDocking.BeginDeparture(state, first.Id, Now.AddMinutes(4)).Error);
-        Assert.Null(MeridianDocking.CompleteDeparture(state, first.Id, Now.AddMinutes(5)).Error);
-
-        var promoted = state.Orders.Single(x => x.Id == second.Id);
-        Assert.Equal("RESERVED", promoted.Status);
-        Assert.Equal("SM-01", promoted.BerthId);
-        Assert.Equal("DEPARTED", state.Orders.Single(x => x.Id == first.Id).Status);
+        Assert.Equal("RESERVED", second.Status);
+        Assert.NotEqual(first.BerthId, second.BerthId);
+        Assert.True(state.Berths.Single(x => x.Id == second.BerthId).IsDynamic);
+        Assert.Equal(2, MeridianDocking.Snapshot(state).ActiveShips);
     }
 
     [Fact]
-    public void IncompatibleClassIsRejectedInsteadOfWaitingForever()
+    public void ClassWithoutConfiguredBerthGetsDynamicVirtualSlot()
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "L-01", "LARGE", ["CRUISER"], Now);
@@ -62,8 +54,12 @@ public sealed class MeridianDockingTests
         var result = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "DREADNOUGHT", Now);
 
-        Assert.Equal("no-compatible-berth-configured", result.Error);
-        Assert.Empty(state.Orders);
+        Assert.Null(result.Error);
+        Assert.Equal("RESERVED", result.Order!.Status);
+        var virtualBerth = state.Berths.Single(x => x.Id == result.Order.BerthId);
+        Assert.True(virtualBerth.IsDynamic);
+        Assert.Equal("HEAVY", virtualBerth.Zone);
+        Assert.Equal(["DREADNOUGHT"], virtualBerth.AcceptedShipClasses);
     }
 
     [Fact]
@@ -100,7 +96,7 @@ public sealed class MeridianDockingTests
     }
 
     [Fact]
-    public void CancelledReservationReleasesBerthAndPromotesQueue()
+    public void CancelledDynamicReservationReleasesItsVirtualSlot()
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER", "CORVETTE"], Now);
@@ -109,14 +105,18 @@ public sealed class MeridianDockingTests
         var second = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "CORVETTE", Now.AddMinutes(1)).Order!;
 
+        Assert.Equal("RESERVED", second.Status);
+        string dynamicBerthId = second.BerthId!;
         Assert.Null(MeridianDocking.Cancel(state, first.Id, Now.AddMinutes(2)).Error);
         Assert.Equal("CANCELLED", state.Orders.Single(x => x.Id == first.Id).Status);
         Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == second.Id).Status);
+        Assert.Contains(state.Berths, x => x.Id == dynamicBerthId);
+        Assert.DoesNotContain(state.Berths, x => x.Id == first.BerthId);
     }
 
 
     [Fact]
-    public void BlockedHeavyQueueDoesNotBlockIndependentSmallShipBerth()
+    public void HeavyAndSmallZonesAllocateIndependentVirtualSlots()
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "H-01", "HEAVY", ["DREADNOUGHT"], Now);
@@ -130,25 +130,26 @@ public sealed class MeridianDockingTests
             Guid.NewGuid(), "FIGHTER", Now.AddMinutes(2)).Order!;
 
         Assert.Equal("RESERVED", firstHeavy.Status);
-        Assert.Equal("QUEUED", secondHeavy.Status);
+        Assert.Equal("RESERVED", secondHeavy.Status);
         Assert.Equal("RESERVED", small.Status);
-        Assert.Equal("SM-01", small.BerthId);
+        Assert.Equal("SMALL_MEDIUM", state.Berths.Single(x => x.Id == small.BerthId).Zone);
+        Assert.Equal("HEAVY", state.Berths.Single(x => x.Id == secondHeavy.BerthId).Zone);
     }
 
     [Fact]
-    public void ReopeningAnOutOfServiceBerthPromotesWaitingShip()
+    public void OutOfServiceNamedBerthDoesNotDisableDynamicVirtualCapacity()
     {
         var state = new MeridianStationState();
         MeridianDocking.ConfigureBerth(state, "SM-01", "SMALL_MEDIUM", ["FIGHTER"], Now, operational: false);
         var waiting = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
             Guid.NewGuid(), "FIGHTER", Now).Order!;
-        Assert.Equal("QUEUED", waiting.Status);
+        Assert.Equal("RESERVED", waiting.Status);
+        Assert.True(state.Berths.Single(x => x.Id == waiting.BerthId).IsDynamic);
+        Assert.Equal("OUT_OF_SERVICE", state.Berths.Single(x => x.Id == "SM-01").Status);
 
         var restored = MeridianDocking.SetBerthOperational(state, "SM-01", true, Now.AddMinutes(1));
-
         Assert.Null(restored.Error);
         Assert.Equal("RESERVED", state.Orders.Single(x => x.Id == waiting.Id).Status);
-        Assert.Equal("SM-01", state.Orders.Single(x => x.Id == waiting.Id).BerthId);
     }
 
     [Fact]
@@ -193,6 +194,27 @@ public sealed class MeridianDockingTests
         }
     }
 
+
+    
+    [Fact]
+    public void AllEighteenShipClassesCanUseDynamicSlotsWithoutAConfiguredManifest()
+    {
+        var state = new MeridianStationState();
+        foreach (string classId in MeridianShipClassCatalog.ClassIds)
+        {
+            var result = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), classId, Now);
+            Assert.Null(result.Error);
+            Assert.Equal("RESERVED", result.Order!.Status);
+            var berth = state.Berths.Single(x => x.Id == result.Order.BerthId);
+            Assert.True(berth.IsDynamic);
+            Assert.Equal(MeridianShipClassCatalog.GetRequired(classId).StationZone, berth.Zone);
+            Assert.Equal(classId, Assert.Single(berth.AcceptedShipClasses));
+        }
+
+        Assert.Equal(18, MeridianDocking.Snapshot(state).ActiveShips);
+        Assert.Equal(18, state.Berths.Count);
+    }
 
     [Fact]
     public void StationWideOneThousandShipCeilingQueuesFurtherDockingRequests()
