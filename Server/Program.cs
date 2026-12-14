@@ -26,8 +26,12 @@ builder.Services.AddHttpClient("yandex", client => client.Timeout = TimeSpan.Fro
 builder.Services.AddSingleton<YandexLogin>();
 string storePath = lan?.StorePath ?? builder.Configuration["Storage:Path"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "players.json");
-builder.Services.AddSingleton(new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
-    builder.Configuration["Alpha:OwnerKeyHash"]));
+var meridianBootstrapOptions = builder.Configuration.GetSection("Meridian")
+    .Get<MeridianBootstrapOptions>() ?? new MeridianBootstrapOptions();
+var accountStore = new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
+    builder.Configuration["Alpha:OwnerKeyHash"]);
+accountStore.InitializeMeridian(meridianBootstrapOptions, DateTimeOffset.UtcNow);
+builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<NewEdenWorldTicker>();
 builder.Services.AddRateLimiter(options =>
