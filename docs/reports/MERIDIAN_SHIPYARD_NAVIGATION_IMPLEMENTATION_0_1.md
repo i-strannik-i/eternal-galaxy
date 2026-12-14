@@ -26,7 +26,7 @@ Connected player ship acquisition and server-side logical navigation to the auth
 ## Important boundaries
 
 - Purchase reuses the existing per-character New Eden Credits balance; no separate wallet or GC exchange-rate model was added.
-- No default shipyard inventory or route/time values were invented.
+- No default shipyard inventory or route/time values were invented. Omitting route configuration preserves the persisted graph; an explicit `ClearNavigationRoutes` flag is required to clear it.
 - `TravelTicks` count server world-tick invocations; they are not physical travel times.
 - NPC fleet traffic is not yet connected to this player navigation order service.
 - No Unity movement, physical orbital simulation, fuel use, autopilot or ship model was implemented.
