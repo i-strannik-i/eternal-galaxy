@@ -505,8 +505,6 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
                     return (null, "request-id-conflict");
                 if (!data.MeridianShips.Ships.TryGetValue(previous.ShipId, out var priorShip))
                     throw new InvalidDataException("A persisted shipyard purchase references a missing ship.");
-                EdenCitizen priorCitizen = data.EdenCitizens.TryGetValue(characterId, out var savedPrior)
-                    ? savedPrior : new();
                 return (new MeridianShipyardPurchaseSnapshot(previous.RequestId, previous.ShipId,
                     previous.OfferId, previous.PriceCredits, previous.RemainingCredits,
                     ToMeridianShipSnapshot(priorShip), previous.PurchasedAt), null);
