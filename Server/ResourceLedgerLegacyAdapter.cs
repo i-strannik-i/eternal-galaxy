@@ -161,6 +161,31 @@ internal static class ResourceLedgerLegacyAdapter
     }
 
 
+
+    internal static string? CommitQuarryProduction(AccountStore.StoreData data,
+        long unitsMinedBefore, DateTimeOffset now)
+    {
+        long produced = data.EdenLogistics.RomanUnitsMined - unitsMinedBefore;
+        if (produced <= 0) return null;
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        string? error = ResourceLedger.Credit(candidate,
+            StableRequestId(GuidFromLong(data.EdenLogistics.RomanMiningTick), "QUARRY_PRODUCTION_" + produced),
+            "LEGACY_ORE_MIX", ResourceCategory.Legacy, "LOGISTICS", LogisticsOwner,
+            QuarryBuffer, produced, "EA", now, "NEW_EDEN_QUARRY_PRODUCTION");
+        if (error is not null) return error;
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null) return invariantError;
+        data.ResourceLedger = candidate;
+        return null;
+    }
+
+    private static Guid GuidFromLong(long value)
+    {
+        byte[] bytes = new byte[16];
+        BitConverter.GetBytes(value).CopyTo(bytes, 0);
+        return new Guid(bytes);
+    }
+
     internal sealed record CargoTransportState(string Status, int TransferredToWorkshop);
 
     internal static Dictionary<Guid, CargoTransportState> CaptureCargoTransport(EdenLogisticsState logistics) =>
@@ -189,7 +214,7 @@ internal static class ResourceLedgerLegacyAdapter
                 _ => -1
             };
 
-            if (targetStage >= 0 && batch.Status != "ACCEPTED")
+            if (targetStage >= 0)
             {
                 int currentStage = -1;
                 for (int i = 0; i < route.Length; i++)
