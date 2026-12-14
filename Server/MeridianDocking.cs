@@ -374,6 +374,8 @@ internal sealed class MeridianShipRecord
     public string MissionState { get; set; } = "";
     public string? LastMissionError { get; set; }
     public string ClassId { get; set; } = "";
+    public string? VariantId { get; set; }
+    public Guid? ProductionOrderId { get; set; }
     public string LocationId { get; set; } = "";
     public string LocationKind { get; set; } = "SPACE";
     public string OperationalStatus { get; set; } = "OPERATIONAL";
@@ -397,4 +399,6 @@ internal sealed record MeridianShipSnapshot(
     string StationPresence,
     Guid? ActiveDockingOrderId,
     DateTimeOffset RegisteredAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? VariantId = null,
+    Guid? ProductionOrderId = null);

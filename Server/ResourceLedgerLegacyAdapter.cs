@@ -51,7 +51,7 @@ internal static class ResourceLedgerLegacyAdapter
     internal static string? CommitEconomy(AccountStore.StoreData data, Guid characterId,
         EconomyProjection before, EdenCitizen citizen, DateTimeOffset now)
     {
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         string owner = characterId.ToString("N");
         string? error =
             Adjust(candidate, "LEGACY_ORE_MIX", "CHARACTER", owner, CharacterCargo,
@@ -83,7 +83,7 @@ internal static class ResourceLedgerLegacyAdapter
     internal static string? CommitLogistics(AccountStore.StoreData data,
         LogisticsProjection before, DateTimeOffset now)
     {
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         string? error =
             Adjust(candidate, "LEGACY_ORE_MIX", "LOGISTICS", LogisticsOwner, QuarryBuffer,
                 before.QuarryBufferOre, data.EdenLogistics.QuarryBufferOre, now)
@@ -130,7 +130,7 @@ internal static class ResourceLedgerLegacyAdapter
             || batch.Quantity <= 0 || batch.Resource != "ORE")
             return "invalid-ledger-cargo-batch";
 
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         string characterOwner = batch.CreatedByCharacterId.ToString("N");
         string? error = ResourceLedger.Consume(candidate,
             StableRequestId(batch.Id, "RESERVE_BUFFER"), "LEGACY_ORE_MIX",
@@ -167,7 +167,7 @@ internal static class ResourceLedgerLegacyAdapter
     {
         long produced = data.EdenLogistics.RomanUnitsMined - unitsMinedBefore;
         if (produced <= 0) return null;
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         string? error = ResourceLedger.Credit(candidate,
             StableRequestId(GuidFromLong(data.EdenLogistics.RomanMiningTick), "QUARRY_PRODUCTION_" + produced),
             "LEGACY_ORE_MIX", ResourceCategory.Legacy, "LOGISTICS", LogisticsOwner,
@@ -195,7 +195,7 @@ internal static class ResourceLedgerLegacyAdapter
     internal static string? CommitTransportTransitions(AccountStore.StoreData data,
         IReadOnlyDictionary<Guid, CargoTransportState> before, DateTimeOffset now)
     {
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         foreach (EdenCargoBatch batch in data.EdenLogistics.CargoBatches)
         {
             if (!batch.LedgerManaged || !before.TryGetValue(batch.Id, out CargoTransportState? prior))
@@ -307,7 +307,7 @@ internal static class ResourceLedgerLegacyAdapter
             return "invalid-meridian-ledger-reservation-state";
         string origin = MeridianLogistics.CargoRoute(shipment.Direction)[0];
 
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         string characterOwner = shipment.CharacterId.ToString("N");
         string sourceOwnerType = outbound ? "LOGISTICS" : "STATION";
         string sourceOwnerId = outbound ? LogisticsOwner : MeridianStationOwner;
@@ -338,7 +338,7 @@ internal static class ResourceLedgerLegacyAdapter
     internal static string? CommitMeridianCargoTransitions(AccountStore.StoreData data,
         IReadOnlyDictionary<Guid, MeridianCargoTransportState> before, DateTimeOffset now)
     {
-        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
         {
             if (!shipment.LedgerManaged)
@@ -419,22 +419,4 @@ internal static class ResourceLedgerLegacyAdapter
 
     private static int ToLegacyInt(decimal value) =>
         value <= 0m ? 0 : value >= int.MaxValue ? int.MaxValue : decimal.ToInt32(value);
-
-    private static ResourceLedgerState Clone(ResourceLedgerState source) =>
-        new()
-        {
-            SchemaVersion = source.SchemaVersion,
-            Revision = source.Revision,
-            Balances = source.Balances.ToDictionary(x => x.Key, x => new ResourceBalance
-            {
-                ItemId = x.Value.ItemId, Category = x.Value.Category, OwnerType = x.Value.OwnerType,
-                OwnerId = x.Value.OwnerId, LocationId = x.Value.LocationId, Quantity = x.Value.Quantity,
-                Reserved = x.Value.Reserved, Unit = x.Value.Unit, Revision = x.Value.Revision
-            }, StringComparer.Ordinal),
-            Transactions = source.Transactions.ToDictionary(x => x.Key, x => new ResourceLedgerTransaction
-            {
-                RequestId = x.Value.RequestId, PayloadHash = x.Value.PayloadHash,
-                Operation = x.Value.Operation, CreatedAt = x.Value.CreatedAt, Result = x.Value.Result
-            })
-        };
 }

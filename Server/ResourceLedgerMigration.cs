@@ -149,7 +149,7 @@ internal static class ResourceLedgerMigration
             return new(false, false, "migration-source-changed-during-preflight", checksum, 0, 0);
 
         // Work against a detached ledger so any validation failure leaves the source snapshot untouched.
-        ResourceLedgerState candidate = CloneLedger(data.ResourceLedger);
+        ResourceLedgerState candidate = ResourceLedger.Clone(data.ResourceLedger);
         int migratedBalances = 0;
         foreach (SourceBalance source in balances.Where(x => x.Quantity > 0m))
         {
@@ -294,22 +294,4 @@ internal static class ResourceLedgerMigration
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes("ETERNAL-GALAXY-RESOURCE-MIGRATION:" + key));
         return new Guid(hash.AsSpan(0, 16));
     }
-
-    private static ResourceLedgerState CloneLedger(ResourceLedgerState source) =>
-        new()
-        {
-            SchemaVersion = source.SchemaVersion,
-            Revision = source.Revision,
-            Balances = source.Balances.ToDictionary(x => x.Key, x => new ResourceBalance
-            {
-                ItemId = x.Value.ItemId, Category = x.Value.Category, OwnerType = x.Value.OwnerType,
-                OwnerId = x.Value.OwnerId, LocationId = x.Value.LocationId, Quantity = x.Value.Quantity,
-                Reserved = x.Value.Reserved, Unit = x.Value.Unit, Revision = x.Value.Revision
-            }, StringComparer.Ordinal),
-            Transactions = source.Transactions.ToDictionary(x => x.Key, x => new ResourceLedgerTransaction
-            {
-                RequestId = x.Value.RequestId, PayloadHash = x.Value.PayloadHash,
-                Operation = x.Value.Operation, CreatedAt = x.Value.CreatedAt, Result = x.Value.Result
-            })
-        };
 }

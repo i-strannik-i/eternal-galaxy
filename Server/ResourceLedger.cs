@@ -208,7 +208,7 @@ internal static class ResourceLedger
                 || string.IsNullOrWhiteSpace(balance.ItemId) || string.IsNullOrWhiteSpace(balance.OwnerId)
                 || string.IsNullOrWhiteSpace(balance.LocationId) || balance.Quantity < 0m
                 || balance.Reserved < 0m || balance.Reserved > balance.Quantity
-                || balance.Unit is not ("EA" or "PU"))
+                || balance.Unit is not ("EA" or "PU" or "GU"))
                 return "resource-ledger-invariant-violation";
         }
         foreach (var transaction in ledger.Transactions.Values)
@@ -217,11 +217,29 @@ internal static class ResourceLedger
         return null;
     }
 
+    internal static ResourceLedgerState Clone(ResourceLedgerState source) =>
+        new()
+        {
+            SchemaVersion = source.SchemaVersion,
+            Revision = source.Revision,
+            Balances = source.Balances.ToDictionary(x => x.Key, x => new ResourceBalance
+            {
+                ItemId = x.Value.ItemId, Category = x.Value.Category, OwnerType = x.Value.OwnerType,
+                OwnerId = x.Value.OwnerId, LocationId = x.Value.LocationId, Quantity = x.Value.Quantity,
+                Reserved = x.Value.Reserved, Unit = x.Value.Unit, Revision = x.Value.Revision
+            }, StringComparer.Ordinal),
+            Transactions = source.Transactions.ToDictionary(x => x.Key, x => new ResourceLedgerTransaction
+            {
+                RequestId = x.Value.RequestId, PayloadHash = x.Value.PayloadHash,
+                Operation = x.Value.Operation, CreatedAt = x.Value.CreatedAt, Result = x.Value.Result
+            })
+        };
+
     private static string? Validate(Guid requestId, string itemId, string ownerType,
         string ownerId, string locationId, decimal quantity, string unit) =>
         requestId == Guid.Empty || string.IsNullOrWhiteSpace(itemId) || string.IsNullOrWhiteSpace(ownerType)
         || string.IsNullOrWhiteSpace(ownerId) || string.IsNullOrWhiteSpace(locationId)
-        || quantity <= 0m || unit is not ("EA" or "PU") ? "invalid-resource-request" : null;
+        || quantity <= 0m || unit is not ("EA" or "PU" or "GU") ? "invalid-resource-request" : null;
 
     // Returns null for a new request, APPLIED for an exact retry, or an error for a conflicting retry.
     private static string? CheckRetry(ResourceLedgerState ledger, Guid requestId, string hash)

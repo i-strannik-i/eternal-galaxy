@@ -22,13 +22,15 @@ internal sealed record GameSession(string Token, DateTimeOffset ExpiresAt);
 internal sealed record AlphaRegistration(string? Nickname, string? DeviceKey);
 internal sealed record AlphaSession(string Nickname, string Token, DateTimeOffset ExpiresAt);
 
-internal sealed class AccountStore(string path, string? ownerYandexId, string? alphaOwnerKeyHash = null)
+internal sealed partial class AccountStore(string path, string? ownerYandexId, string? alphaOwnerKeyHash = null, Action? beforeCommit = null)
 {
     private static readonly Regex NamePattern = new(@"\A\p{L}+(?: \p{L}+)?(?: ?[0-9]+)?\z",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string ReservedName = "СТРАННИК";
-    private readonly object gate = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> StoreGates =
+        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly object gate = StoreGates.GetOrAdd(Path.GetFullPath(path), static _ => new object());
 
     internal GameSession SignIn(string providerId, DateTimeOffset now)
     {
@@ -347,6 +349,22 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         Guid account, Guid characterId, Guid shipId, string classId, string locationId,
         string locationKind, DateTimeOffset now)
     {
+        lock (gate)
+        {
+            var data = Read();
+            var (ship, error) = RegisterPlayerShip(data, account, characterId, shipId, classId,
+                locationId, locationKind, now);
+            if (ship is null)
+                return (null, error);
+            Write(data);
+            return (ToMeridianShipSnapshot(ship), null);
+        }
+    }
+
+    private static (MeridianShipRecord? Ship, string? Error) RegisterPlayerShip(StoreData data,
+        Guid account, Guid characterId, Guid shipId, string classId, string locationId,
+        string locationKind, DateTimeOffset now)
+    {
         if (account == Guid.Empty || characterId == Guid.Empty || shipId == Guid.Empty
             || string.IsNullOrWhiteSpace(locationId))
             return (null, "invalid-ship-registration");
@@ -356,33 +374,27 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         string normalizedLocationKind = (locationKind ?? "").Trim().ToUpperInvariant();
         if (normalizedLocationKind is not ("SPACE" or "SURFACE" or "STATION" or "TRANSIT" or "STORED"))
             return (null, "invalid-ship-location-kind");
+        if (!OwnsCharacter(data, account, characterId))
+            return (null, "character-not-found");
+        if (data.MeridianShips.Ships.ContainsKey(shipId))
+            return (null, "ship-already-registered");
 
-        lock (gate)
+        var ship = new MeridianShipRecord
         {
-            var data = Read();
-            if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
-                return (null, "character-not-found");
-            if (data.MeridianShips.Ships.ContainsKey(shipId))
-                return (null, "ship-already-registered");
-
-            var ship = new MeridianShipRecord
-            {
-                Id = shipId,
-                OwnerKind = "PLAYER",
-                OwnerAccountId = account,
-                OwnerCharacterId = characterId,
-                ClassId = profile.ClassId,
-                LocationId = locationId.Trim(),
-                LocationKind = normalizedLocationKind,
-                OperationalStatus = "OPERATIONAL",
-                StationPresence = "NONE",
-                RegisteredAt = now,
-                UpdatedAt = now
-            };
-            data.MeridianShips.Ships.Add(shipId, ship);
-            Write(data);
-            return (ToMeridianShipSnapshot(ship), null);
-        }
+            Id = shipId,
+            OwnerKind = "PLAYER",
+            OwnerAccountId = account,
+            OwnerCharacterId = characterId,
+            ClassId = profile.ClassId,
+            LocationId = locationId.Trim(),
+            LocationKind = normalizedLocationKind,
+            OperationalStatus = "OPERATIONAL",
+            StationPresence = "NONE",
+            RegisteredAt = now,
+            UpdatedAt = now
+        };
+        data.MeridianShips.Ships.Add(shipId, ship);
+        return (ship, null);
     }
 
     // Navigation, shipyard and recovery services may update location/condition.
@@ -729,7 +741,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         return new MeridianShipSnapshot(ship.Id, ship.OwnerCharacterId, profile.ClassId,
             profile.DisplayName, profile.HullEnvelope, ship.LocationId, ship.LocationKind,
             ship.OperationalStatus, ship.StationPresence, ship.ActiveDockingOrderId,
-            ship.RegisteredAt, ship.UpdatedAt);
+            ship.RegisteredAt, ship.UpdatedAt, ship.VariantId, ship.ProductionOrderId);
     }
 
     private static void SyncMeridianShipDockingState(
@@ -1190,7 +1202,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             ?? throw new InvalidDataException("Player store contains no data.")
         : new StoreData();
 
-    private void Write(StoreData data) => WriteSnapshot(path, data, overwrite: true);
+    private void Write(StoreData data) => WriteSnapshot(path, data, overwrite: true, beforeCommit);
 
     internal static void WriteSnapshot(string path, StoreData data, bool overwrite,
         Action? beforeCommit = null) =>
@@ -1252,6 +1264,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public MeridianBootstrapState MeridianBootstrap { get; set; } = new();
         public MeridianShipyardState MeridianShipyard { get; set; } = new();
         public MeridianNavigationState MeridianNavigation { get; set; } = new();
+        public ShipProductionState ShipProduction { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }
         public string ResourceLedgerMigrationChecksum { get; set; } = "";

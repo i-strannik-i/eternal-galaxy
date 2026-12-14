@@ -37,6 +37,9 @@ MeridianNpcFleetBootstrap.Apply(meridianNpcFleetOptions, accountStore, DateTimeO
 var meridianAcquisitionNavigationOptions = builder.Configuration.GetSection("Meridian:AcquisitionNavigation")
     .Get<MeridianAcquisitionNavigationOptions>() ?? new MeridianAcquisitionNavigationOptions();
 accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigationOptions);
+var shipProductionOptions = builder.Configuration.GetSection("ShipProduction")
+    .Get<ShipProductionOptions>() ?? new ShipProductionOptions();
+accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<NewEdenWorldTicker>();
@@ -434,6 +437,7 @@ app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
 });
 ColonyChat.Map(app, Bearer);
 
+app.MapShipProduction(Bearer);
 app.Run();
 
 static IResult EdenResponse(Guid id, HttpContext context, AccountStore store, TimeProvider clock,
@@ -481,6 +485,15 @@ internal sealed class NewEdenWorldTicker(AccountStore store, TimeProvider clock,
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 logger.LogError(error, "Could not persist the New Eden world simulation tick.");
+            }
+
+            try
+            {
+                store.AdvanceShipProduction(clock.GetUtcNow());
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                logger.LogError(error, "Could not persist the ship production simulation tick.");
             }
 
             try
