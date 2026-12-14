@@ -112,6 +112,8 @@ internal sealed partial class AccountStore
                     {
                         data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now,
                             "production-site-unconfigured") with { SuspendedState = order.State };
+                        if (order.State == "IN_PROGRESS")
+                            active[order.SiteId] = Math.Max(0, active.GetValueOrDefault(order.SiteId) - 1);
                         changed = true;
                     }
                     continue;
