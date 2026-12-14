@@ -156,3 +156,15 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - TRANSPORTER remains one universal cargo hull for ordinary goods, ore and gas; no separate ore/gas hulls or class IDs are introduced.
 - No runtime code, item inventory, production recipes, market endpoints or Unity assets are implemented in this design slice.
 - Next: define the baseline module catalogue and module blueprints/materials; then server inventory/fitting, hangar operations and market integration. Unity remains last.
+
+
+## Ship module catalogue and production blueprints 0.1 · DESIGN BASELINE / RUNTIME NOT IMPLEMENTED
+
+- Added 24 initial module/apparatus item specifications across propulsion, weapons, shields, armor, repair, scanning, mining, gas extraction, cargo sections, engineering/combat rigs and drones.
+- Added distinct universal-transport cargo section variants for ordinary goods, ore and gas. They share the existing TRANSPORTER hull; section volume is not invented and remains tied to the first industrial hull drawing and cargo specification.
+- Added five intermediate component recipes and 29 consumable blueprint definitions (five component blueprints plus 24 module/apparatus blueprints), with material BOMs.
+- Blueprint lifecycle preserves the approved rule: reserved on order creation, returned if cancelled before production starts, consumed atomically at actual start. Duplicate start events must not double-consume or double-produce.
+- Blueprint acquisition channels: NPCs, player/corporation market, research/prototype trials, contracts/missions and expeditions.
+- Component IDs are design proposals, not confirmed runtime items. ORE/ALLOY IDs and the old 2 ORE → 1 ALLOY workshop recipe must be verified against the active server branch before integration.
+- No production runtime, inventory, market endpoints, prices, timers, Unity assets, build or tests were added/run. See [module catalogue and blueprints](../02_GAMEPLAY/SHIP_MODULE_CATALOG_AND_BLUEPRINTS_0_1.md) and [design report](../reports/SHIP_MODULE_CATALOG_AND_BLUEPRINTS_0_1.md).
+- Next: inspect active Item Registry/Resource Ledger and implement server-side component stock, Blueprint Registry and atomic consumable production orders. Unity remains last.
