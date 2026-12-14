@@ -251,6 +251,9 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         var overflow = Open().LoadShipHangarUnit(account, character, shipId,
             new(Guid.NewGuid(), "MODULE_FIGHTER_LIGHT", 1), Now.AddSeconds(1));
         Assert.Equal("hangar-capacity-exceeded", overflow.Error);
+        var overflowGuard = Open().LoadShipHangarUnit(account, character, shipId,
+            new(Guid.NewGuid(), "MODULE_FIGHTER_HEAVY", int.MaxValue), Now.AddSeconds(1));
+        Assert.Equal("hangar-capacity-exceeded", overflowGuard.Error);
 
         var drones = Open().LoadShipHangarUnit(account, character, shipId,
             new(Guid.NewGuid(), "MODULE_MINING_DRONE_S", 3), Now.AddSeconds(2));
