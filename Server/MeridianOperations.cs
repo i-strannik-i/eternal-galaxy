@@ -399,4 +399,5 @@ internal sealed record MeridianEgoStationOverview(
 internal sealed record MeridianEgoShipStationStatus(
     MeridianShipSnapshot Ship,
     MeridianDockingOrderSnapshot? DockingOrder,
-    MeridianStationServicesSnapshot Services);
+    MeridianStationServicesSnapshot Services,
+    MeridianNavigationSnapshot? NavigationOrder);
