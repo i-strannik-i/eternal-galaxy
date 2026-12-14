@@ -165,7 +165,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 Старые `Ore` и `Alloy` не переименовываются в конкретные новые материалы. Зафиксирована миграция 1:1 в `LEGACY_ORE_MIX` и `LEGACY_ALLOY_MIX`, включая персональные запасы, районный рынок, входы мастерской, склады и незавершённые партии. Принцип — единый ledger, идемпотентная миграция, резервная копия, сверка контрольных сумм и запрет двойного учёта. Спецификация: [переработка и миграция 1.0](../02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md).
 
-Следующий этап — серверная реализация Resource Ledger и migration adapter; затем производство кораблей и рынок чертежей по [Ship Production and Blueprint Market 0.1](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md). Ни миграция сохранений, ни производственный runtime пока не реализованы. Unity остаётся последним этапом.
+Серверное ядро Resource Ledger, compatibility adapter и Meridian outbound/inbound логистика реализованы и прошли локальную Release-проверку. Следующий этап — отдельный gate безопасного backup/restore и runtime migration на контролируемых копиях сохранений; production migration остаётся выключенной. Только после прохождения этого gate можно отдельно рассматривать следующие серверные этапы производства кораблей и рынка чертежей по [Ship Production and Blueprint Market 0.1](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md). Unity остаётся последним этапом.
 
 ### Resource Ledger 0.1 — серверное ядро, compatibility adapter и логистика
 
