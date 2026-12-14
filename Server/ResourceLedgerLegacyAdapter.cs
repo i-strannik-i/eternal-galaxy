@@ -278,6 +278,126 @@ internal static class ResourceLedgerLegacyAdapter
         return null;
     }
 
+
+    private const string MeridianStationOwner = "MERIDIAN";
+    private const string MeridianStationWarehouse = "MERIDIAN_STATION_ORE_WAREHOUSE";
+    private static readonly string[] MeridianOutboundRoute =
+        [MeridianLogistics.PlanetWorkshopWarehouse, MeridianLogistics.PlanetRegionalAirHub,
+         MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetOrbitalCargoTerminal,
+         MeridianLogistics.StationCargoTerminal];
+    private static readonly string[] MeridianInboundRoute =
+        [MeridianLogistics.StationCargoTerminal, MeridianLogistics.PlanetOrbitalCargoTerminal,
+         MeridianLogistics.PlanetMainSpaceport, MeridianLogistics.PlanetRegionalAirHub,
+         MeridianLogistics.PlanetWorkshopWarehouse];
+
+    internal sealed record MeridianCargoTransportState(string Direction, string Status, int RouteLeg);
+
+    internal static void ProjectMeridianWarehouse(AccountStore.StoreData data)
+    {
+        data.MeridianCargo.StationOreWarehouse = ToLegacyInt(Read(data.ResourceLedger,
+            "LEGACY_ORE_MIX", "STATION", MeridianStationOwner, MeridianStationWarehouse));
+    }
+
+    internal static string? CommitMeridianReservation(AccountStore.StoreData data,
+        MeridianCargoShipment shipment, bool outbound, DateTimeOffset now)
+    {
+        if (shipment.Id == Guid.Empty || shipment.RequestId == Guid.Empty
+            || shipment.CharacterId == Guid.Empty || shipment.Quantity <= 0
+            || shipment.Resource != "ORE"
+            || shipment.Direction != (outbound ? "PLANET_TO_STATION" : "STATION_TO_PLANET"))
+            return "invalid-meridian-ledger-shipment";
+
+        string[] route = outbound ? MeridianOutboundRoute : MeridianInboundRoute;
+        if (shipment.RouteLeg < 0 || shipment.RouteLeg >= route.Length)
+            return "invalid-meridian-ledger-route-leg";
+
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        string characterOwner = shipment.CharacterId.ToString("N");
+        string sourceOwnerType = outbound ? "LOGISTICS" : "STATION";
+        string sourceOwnerId = outbound ? LogisticsOwner : MeridianStationOwner;
+        string sourceLocation = outbound ? WorkshopWarehouse : MeridianStationWarehouse;
+        string? error = ResourceLedger.Consume(candidate,
+            StableRequestId(shipment.Id, "MERIDIAN_RESERVE_SOURCE"), "LEGACY_ORE_MIX",
+            sourceOwnerType, sourceOwnerId, sourceLocation, shipment.Quantity, now)
+            ?? ResourceLedger.Credit(candidate,
+                StableRequestId(shipment.Id, "MERIDIAN_RESERVE_SHIPMENT"), "LEGACY_ORE_MIX",
+                ResourceCategory.Legacy, "CHARACTER", characterOwner, route[shipment.RouteLeg],
+                shipment.Quantity, "EA", now, "MERIDIAN_CARGO_RESERVATION");
+        if (error is not null) return error;
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null) return invariantError;
+        data.ResourceLedger = candidate;
+        shipment.LedgerManaged = true;
+        ProjectLogistics(data);
+        ProjectMeridianWarehouse(data);
+        return null;
+    }
+
+    internal static Dictionary<Guid, MeridianCargoTransportState> CaptureMeridianCargo(
+        MeridianLogisticsState station) => station.Shipments.ToDictionary(x => x.Id,
+            x => new MeridianCargoTransportState(x.Direction, x.Status, x.RouteLeg));
+
+    internal static string? CommitMeridianCargoTransitions(AccountStore.StoreData data,
+        IReadOnlyDictionary<Guid, MeridianCargoTransportState> before, DateTimeOffset now)
+    {
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
+        {
+            if (!shipment.LedgerManaged)
+                continue;
+            if (!before.TryGetValue(shipment.Id, out MeridianCargoTransportState? prior))
+                return "meridian-ledger-shipment-snapshot-missing:" + shipment.Id.ToString("N");
+            if (prior.Direction != shipment.Direction || shipment.CharacterId == Guid.Empty
+                || shipment.Quantity <= 0 || shipment.Resource != "ORE")
+                return "meridian-ledger-shipment-identity-changed:" + shipment.Id.ToString("N");
+
+            string[] route = shipment.Direction switch
+            {
+                "PLANET_TO_STATION" => MeridianOutboundRoute,
+                "STATION_TO_PLANET" => MeridianInboundRoute,
+                _ => []
+            };
+            if (route.Length == 0 || prior.RouteLeg < 0 || prior.RouteLeg >= route.Length
+                || shipment.RouteLeg < prior.RouteLeg || shipment.RouteLeg >= route.Length)
+                return "meridian-ledger-route-regression-or-invalid-leg:" + shipment.Id.ToString("N");
+
+            string owner = shipment.CharacterId.ToString("N");
+            for (int leg = prior.RouteLeg; leg < shipment.RouteLeg; leg++)
+            {
+                string? moveError = ResourceLedger.Transfer(candidate,
+                    StableRequestId(shipment.Id, "MERIDIAN_ROUTE_" + leg + "_TO_" + (leg + 1)),
+                    "LEGACY_ORE_MIX", "CHARACTER", owner, route[leg], route[leg + 1],
+                    shipment.Quantity, now);
+                if (moveError is not null) return moveError;
+            }
+
+            if (shipment.Status == "DELIVERED" && prior.Status != "DELIVERED")
+            {
+                string terminal = route[^1];
+                bool outbound = shipment.Direction == "PLANET_TO_STATION";
+                string destinationOwnerType = outbound ? "STATION" : "LOGISTICS";
+                string destinationOwnerId = outbound ? MeridianStationOwner : LogisticsOwner;
+                string destinationLocation = outbound ? MeridianStationWarehouse : WorkshopWarehouse;
+                string? deliveryError = ResourceLedger.Consume(candidate,
+                    StableRequestId(shipment.Id, "MERIDIAN_DELIVERY_CONSUME"),
+                    "LEGACY_ORE_MIX", "CHARACTER", owner, terminal, shipment.Quantity, now)
+                    ?? ResourceLedger.Credit(candidate,
+                        StableRequestId(shipment.Id, "MERIDIAN_DELIVERY_CREDIT"), "LEGACY_ORE_MIX",
+                        ResourceCategory.Legacy, destinationOwnerType, destinationOwnerId,
+                        destinationLocation, shipment.Quantity, "EA", now, "MERIDIAN_CARGO_DELIVERY");
+                if (deliveryError is not null) return deliveryError;
+            }
+        }
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null) return invariantError;
+        data.ResourceLedger = candidate;
+        ProjectLogistics(data);
+        ProjectMeridianWarehouse(data);
+        return null;
+    }
+
     private static int ToLegacyInt(decimal value) =>
         value <= 0m ? 0 : value >= int.MaxValue ? int.MaxValue : decimal.ToInt32(value);
 
