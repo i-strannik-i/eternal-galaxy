@@ -114,16 +114,15 @@ internal sealed partial class AccountStore
         ShipFittingProfile profile, ShipFittingSlotDefinition slot, ShipModuleSpec module,
         ShipModuleInstallRequest request, DateTimeOffset now)
     {
-        if (!data.ShipFitting.Ships.TryGetValue(ship.Id, out var fitting))
+        bool isNew = !data.ShipFitting.Ships.TryGetValue(ship.Id, out var fitting);
+        fitting ??= new ShipFittingRecord
         {
-            fitting = new ShipFittingRecord
-            {
-                ShipId = ship.Id,
-                OwnerCharacterId = ship.OwnerCharacterId,
-                ClassId = ship.ClassId
-            };
-            data.ShipFitting.Ships.Add(ship.Id, fitting);
-        }
+            ShipId = ship.Id,
+            OwnerCharacterId = ship.OwnerCharacterId,
+            ClassId = ship.ClassId
+        };
+        if (!ShipModuleCatalog.IsClassCompatible(module, ship.ClassId))
+            return new("module-class-incompatible", CreateFittingSnapshot(data, ship));
         if (fitting.InstalledModules.Any(x => x.SlotId == slot.SlotId))
             return new("fitting-slot-occupied", CreateFittingSnapshot(data, ship));
 
@@ -165,6 +164,8 @@ internal sealed partial class AccountStore
             return new(invalid);
 
         data.ResourceLedger = candidate;
+        if (isNew)
+            data.ShipFitting.Ships.Add(ship.Id, fitting);
         fitting.InstalledModules.Add(new(slot.SlotId, module.ItemId, now));
         fitting.Revision++;
         ship.UpdatedAt = now;
