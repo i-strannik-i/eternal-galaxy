@@ -68,8 +68,8 @@ The visual prototype is on a divergent branch and is not included in the server 
 3. Release build and automated tests are already reported at SHA fcbbf89 (130/130 targeted, 187/187 full). Rerun only if server source changes; fresh-host/live configuration acceptance remains pending.
 4. Fill only approved production configuration for virtual berth IDs/classes/zones, warehouse capacity, NPC fleet and navigation route edges; empty configuration must continue to create no slots or capacity.
 5. Run fresh-host startup/docking/restart/LOAD/UNLOAD/EGO overview acceptance with the real configuration.
-6. Only after server acceptance, reconcile the separate visual blockout with this baseline and finish Unity station/ship movement validation. Virtual berths remain logical.
-7. After the working Helios/Meridian layer, resume New Eden typed geology/industry (Issue #51), build the first Kern locally, then enable its real cargo trip to Meridian.
+6. After the working Helios/Meridian layer, resume New Eden typed geology/industry (Issue #51), build the first Kern locally, then enable its real cargo trip to Meridian.
+7. Unity is the final integration stage after server-side Helios/Triad, Meridian, New Eden production and typed cargo are accepted: reconcile the separate visual blockout, finish the station/ship visuals and physical movement, then validate Android/Windows. Virtual berths remain logical.
 
 ## 8. Branch and integration safety
 
