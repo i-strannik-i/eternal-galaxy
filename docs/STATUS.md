@@ -806,5 +806,5 @@ Release build прошёл без предупреждений и ошибок. 
 - Универсальный `TRANSPORTER` сохранён; товары/руда/газ — варианты сменных грузовых модулей.
 - Тестовые исходники добавлены, но Release build и тесты этой ветки НЕ ЗАПУСКАЛИСЬ. Результаты 187/187 из базовой ветки Issue #50 не распространяются на новые изменения.
 - Migration DISABLED; GitHub Actions не запускались; Unity не затрагивалась; PR/merge отсутствуют.
-- Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`.
+- Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`; отчёт: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
 - Следующий шаг: локальный Release build + полный Server.Tests и исправление найденных ошибок.
