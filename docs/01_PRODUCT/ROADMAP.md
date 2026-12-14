@@ -123,3 +123,13 @@ The approved station scope, virtual-berth rule, server-source status, visual-pro
 
 ### Meridian — EGO station overview API 0.1
 Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpoint. It returns the requested character's registered ships, each ship's active docking order and inspection work orders, plus that character's cargo shipments/work orders. The AccountStore builds the response under one lock/read so the combined view is internally consistent. This is a server contract only; no Unity/EGO client wiring is claimed. Build and tests remain pending.
+
+
+### Meridian NPC fleet bootstrap 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
+
+- Added startup configuration at `Meridian:NpcFleet:Vessels` for explicitly identified NPC-owned vessels.
+- Fleet provisioning is persistent and idempotent across restarts. Existing vessel identity is checked before any write; conflicting manifests fail startup. Runtime mission progress is not reset by repeated bootstrap.
+- Empty configuration creates no NPC vessels. No fleet count, class quota or initial population is selected by default.
+- NPC vessels use the existing trusted ship registry and shared virtual-berth/NPC service lifecycle.
+- The player ship registry still has no implemented shipyard purchase/inventory workflow or authoritative navigation service to connect. Existing internal trusted registration/location-update methods remain integration seams; no player-facing ship creation or client-supplied location API was added.
+- Automated test source added; .NET build/tests and runtime startup remain unverified. Unity remains the final stage.
