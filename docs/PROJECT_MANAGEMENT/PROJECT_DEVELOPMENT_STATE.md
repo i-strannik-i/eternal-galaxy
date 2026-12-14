@@ -23,11 +23,12 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 | Workshop ↔ Meridian outbound/inbound | TESTS VERIFIED LOCALLY | Текущий cargo workflow и route legs работают на тестовых данных; ресурс остаётся legacy ORE. |
 | Meridian NPC LOAD / UNLOAD | TESTS VERIFIED LOCALLY | Существующие work orders и Ledger commit привязаны к завершению операции. |
 | Resource Ledger / migration gate | TESTS VERIFIED LOCALLY | Backup/restore, preflight/apply и rollback проверены на синтетических копиях; production migration DISABLED. |
+| Resource Ledger typed validation | GAP FOR ISSUE #51 | Quantity/Reserved хранятся как decimal; ValidateInvariants не запрещает дробные значения, а глобального ItemId → Category → Unit registry нет. Shipyard проверяет определения локально; typed mining/processing обязаны получить строгую целочисленную и каталожную валидацию. |
 | Release build / Server.Tests | VERIFIED LOCALLY at fcbbf89 | 187 passed, 0 failed, 0 skipped; целевая выборка Meridian / Resource Ledger / Ship Production — 130/130. Результат из Issue #50 report, не повторялся в этом аудите. |
 | Ship blueprints / ship production | SOURCE IMPLEMENTED / TESTS VERIFIED | 13 каталоговых записей: 12 Meridian-вариантов + Kern на New Eden. Верфь принимает готовые компоненты EA; добыча/переработка/компонентные мастерские не входят в Issue #50. |
 | Meridian docking/NPC/EGO/navigation | SOURCE IMPLEMENTED / TESTS VERIFIED LOCALLY | Логическая серверная модель; пустая production-конфигурация не создаёт причалы/ёмкость. Live-host и Unity не подтверждены. |
 | Meridian visual station | BLOCKOUT ONLY / UNITY NOT VERIFIED | Отдельная ветка; законченная модель и физическое перемещение кораблей не приняты. |
-| Helios/Triad orbital model | DESIGN DATA / PENDING VALIDATION | v4 файлы есть в Library, отсутствуют в Git; Selena-II и Aegis имеют численные расхождения. |
+| Helios/Triad orbital model | DESIGN DATA / PENDING VALIDATION | v4 файлы есть в Library, отсутствуют в Git; Selena-II/Aegis имеют численные расхождения. TriadSystemController неверно рассчитывает периоды барицентрических пар A/B и AB/C и не готов к интеграции. |
 | New Eden typed deposits | NOT IMPLEMENTED | Нет утверждённых геологических координат/запасов для 14 руд Kern. |
 | Typed mining / processing / alloys / component workshops | NOT IMPLEMENTED | Следующая планетарная промышленная задача Issue #51 после системно-станционного gate. |
 | New Eden shipyard live configuration | NOT CONFIGURED | Тестовые адреса не являются production-конфигурацией. |
