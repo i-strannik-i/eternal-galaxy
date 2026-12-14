@@ -102,27 +102,89 @@ internal sealed class HeliosSystemEphemeris
         ValidateUnit(Number(units, "earth_mass_to_solar"), EarthMassToSolar, 1e-15, "Earth-mass conversion");
         ValidateUnit(Number(units, "julian_year_days"), JulianYearDays, 1e-9, "Julian year");
 
-        BodyDefinition[] stars = root.GetProperty("stars").EnumerateArray()
-            .Select(x => new BodyDefinition(
-                Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                Number(x, "mass_msun"), 0, ReadOrbit(x.GetProperty("orbit"))))
-            .ToArray();
+        JsonElement[] starElements = root.GetProperty("stars").EnumerateArray().ToArray();
+        BodyDefinition[] stars = starElements.Select(x => new BodyDefinition(
+            Text(x, "id"), Text(x, "name"), Text(x, "parent"),
+            Number(x, "mass_msun"), 0, ReadOrbit(x.GetProperty("orbit")))).ToArray();
 
-        BodyDefinition[] planets = root.GetProperty("planets").EnumerateArray()
-            .Select(x =>
-            {
-                double massEarth = Number(x, "mass_mearth");
-                return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                    massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
-            }).ToArray();
+        JsonElement[] planetElements = root.GetProperty("planets").EnumerateArray().ToArray();
+        BodyDefinition[] planets = planetElements.Select(x =>
+        {
+            double massEarth = Number(x, "mass_mearth");
+            return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
+                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
+        }).ToArray();
 
-        BodyDefinition[] moons = root.GetProperty("moons").EnumerateArray()
-            .Select(x =>
+        JsonElement[] moonElements = root.GetProperty("moons").EnumerateArray().ToArray();
+        BodyDefinition[] moons = moonElements.Select(x =>
+        {
+            double massEarth = Number(x, "mass_mearth");
+            return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
+                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
+        }).ToArray();
+
+        BodyDefinition starA = stars.Single(x => x.Id == "Star_A");
+        BodyDefinition starB = stars.Single(x => x.Id == "Star_B");
+        BodyDefinition starC = stars.Single(x => x.Id == "Star_C");
+        double massAB = starA.MassSolar + starB.MassSolar;
+        double massABC = massAB + starC.MassSolar;
+
+        ValidateOppositeOrbitPair(starA.Orbit, starB.Orbit, "A/B");
+        double periodAB = CalculatePeriodDays(
+            starA.Orbit.SemiMajorAxisAu + starB.Orbit.SemiMajorAxisAu, massAB);
+        JsonElement starAOrbitJson = starElements.Single(x => Text(x, "id") == "Star_A").GetProperty("orbit");
+        JsonElement starBOrbitJson = starElements.Single(x => Text(x, "id") == "Star_B").GetProperty("orbit");
+        ValidateUnit(Number(starAOrbitJson, "period_days"), periodAB, 0.0001, "Star A/B period");
+        ValidateUnit(Number(starBOrbitJson, "period_days"), periodAB, 0.0001, "Star B/A period");
+
+        JsonElement[] barycenterElements = root.GetProperty("barycenters").EnumerateArray().ToArray();
+        JsonElement ab = barycenterElements.Single(x => Text(x, "id") == "AB");
+        JsonElement abc = barycenterElements.Single(x => Text(x, "id") == "ABC");
+        OrbitDefinition abOrbit = ReadOrbit(ab.GetProperty("orbit"));
+        ValidateOppositeOrbitPair(abOrbit, starC.Orbit, "AB/C");
+        double periodOuterYears = CalculatePeriodDays(
+            abOrbit.SemiMajorAxisAu + starC.Orbit.SemiMajorAxisAu, massABC) / JulianYearDays;
+        ValidateUnit(Number(ab.GetProperty("orbit"), "period_years"),
+            periodOuterYears, 0.0001, "AB/C barycentre period");
+        JsonElement starCOrbitJson = starElements.Single(x => Text(x, "id") == "Star_C").GetProperty("orbit");
+        ValidateUnit(Number(starCOrbitJson, "period_years"),
+            periodOuterYears, 0.0001, "Star C period");
+        ValidateUnit(Number(ab, "total_mass"), massAB, 1e-9, "AB barycentre mass");
+        ValidateUnit(Number(abc, "total_mass"), massABC, 1e-9, "ABC barycentre mass");
+
+        for (int i = 0; i < planets.Length; i++)
+        {
+            BodyDefinition planet = planets[i];
+            double parentMass = planet.Parent switch
             {
-                double massEarth = Number(x, "mass_mearth");
-                return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                    massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
-            }).ToArray();
+                "AB" => massAB,
+                "C" => starC.MassSolar,
+                "ABC" => massABC,
+                _ => throw new InvalidDataException($"Unknown parent barycentre for {planet.Id}: {planet.Parent}")
+            };
+            JsonElement orbitJson = planetElements[i].GetProperty("orbit");
+            ValidateUnit(Number(orbitJson, "period_days"),
+                CalculatePeriodDays(planet.Orbit.SemiMajorAxisAu, parentMass + planet.MassSolar),
+                0.001, $"{planet.Id} orbital period");
+            ValidateUnit(Number(orbitJson, "hill_radius_au"),
+                CalculateHillRadiusAu(planet.Orbit.SemiMajorAxisAu, planet.Orbit.Eccentricity,
+                    planet.MassSolar, parentMass),
+                1e-7, $"{planet.Id} Hill radius");
+        }
+
+        for (int i = 0; i < moons.Length; i++)
+        {
+            BodyDefinition moon = moons[i];
+            BodyDefinition parent = planets.Single(x => x.Id == moon.Parent);
+            JsonElement orbitJson = moonElements[i].GetProperty("orbit");
+            ValidateUnit(Number(orbitJson, "period_days"),
+                CalculatePeriodDays(moon.Orbit.SemiMajorAxisAu, parent.MassSolar + moon.MassSolar),
+                0.001, $"{moon.Id} orbital period");
+            ValidateUnit(Number(orbitJson, "hill_radius_au"),
+                CalculateHillRadiusAu(moon.Orbit.SemiMajorAxisAu, moon.Orbit.Eccentricity,
+                    moon.MassSolar, parent.MassSolar),
+                1e-9, $"{moon.Id} Hill radius");
+        }
 
         BodyDefinition[] comets = root.GetProperty("comets").EnumerateArray()
             .Select(x => new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
@@ -158,7 +220,6 @@ internal sealed class HeliosSystemEphemeris
                     notable);
             }).ToArray();
 
-        JsonElement[] planetElements = root.GetProperty("planets").EnumerateArray().ToArray();
         StationDefinition[] stations = root.GetProperty("stations").EnumerateArray()
             .Select(x =>
             {
@@ -174,10 +235,8 @@ internal sealed class HeliosSystemEphemeris
                     Number(orbit, "phase_deg"));
             }).ToArray();
 
-        JsonElement ab = root.GetProperty("barycenters").EnumerateArray()
-            .First(x => Text(x, "id") == "AB");
         return new HeliosSystemEphemeris(stars, planets, moons, comets, belts, stations,
-            ReadOrbit(ab.GetProperty("orbit")), epochUtc);
+            abOrbit, epochUtc);
     }
 
     internal HeliosSystemSnapshot At(double julianYearsFromEpoch)
@@ -380,6 +439,25 @@ internal sealed class HeliosSystemEphemeris
     {
         if (Math.Abs(actual - expected) > tolerance)
             throw new InvalidDataException($"Helios v4.1 {label} constant does not match the server ephemeris.");
+    }
+
+    private static void ValidateOppositeOrbitPair(
+        OrbitDefinition first, OrbitDefinition second, string label)
+    {
+        ValidateUnit(second.Eccentricity, first.Eccentricity, 1e-9, $"{label} eccentricity");
+        ValidateUnit(second.InclinationDegrees, first.InclinationDegrees, 1e-9, $"{label} inclination");
+        ValidateUnit(NormalizeDegrees(second.AscendingNodeDegrees - first.AscendingNodeDegrees),
+            0, 1e-9, $"{label} ascending node");
+        ValidateUnit(NormalizeDegrees(second.MeanAnomalyDegrees - first.MeanAnomalyDegrees),
+            0, 1e-9, $"{label} mean anomaly");
+        ValidateUnit(NormalizeDegrees(second.ArgumentOfPeriapsisDegrees - first.ArgumentOfPeriapsisDegrees),
+            180, 1e-9, $"{label} opposite periapsis direction");
+    }
+
+    private static double NormalizeDegrees(double angle)
+    {
+        angle %= 360;
+        return angle < 0 ? angle + 360 : angle;
     }
 
     private static double NormalizeRadians(double angle)
