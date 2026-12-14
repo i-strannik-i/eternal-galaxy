@@ -133,7 +133,7 @@ internal static class ShipModuleCatalog
         AddModule(result, "MODULE_MINING_LASER_S", Component("DRILL_RIG", 1), Component("MINING_HEAD", 1), Component("POWER_CORE", 1));
         AddModule(result, "MODULE_MINING_LASER_M", Component("DRILL_RIG", 2), Component("MINING_HEAD", 2), Component("POWER_CORE", 1));
         AddModule(result, "MODULE_GAS_EXTRACTOR_S", Component("GAS_PROCESSOR", 1), Component("PRESSURE_TANK", 1), Component("SENSOR_ARRAY", 1));
-        AddModule(result, "MODULE_GAS_EXTRACTOR_M", Component("GAS_PROCESSOR", 1), Component("PRESSURE_TANK", 1), Component("SENSOR_ARRAY", 1));
+        AddModule(result, "MODULE_GAS_EXTRACTOR_M", Component("GAS_PROCESSOR", 2), Component("PRESSURE_TANK", 2), Component("SENSOR_ARRAY", 2));
         AddModule(result, "MODULE_CARGO_S", Component("CARGO_BAY", 1), Component("CARGO_HANDLING", 1));
         AddModule(result, "MODULE_CARGO_M", Component("CARGO_BAY", 2), Component("CARGO_HANDLING", 1));
         AddModule(result, "MODULE_CARGO_L", Component("CARGO_BAY", 4), Component("CARGO_HANDLING", 2));
