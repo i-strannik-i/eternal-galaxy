@@ -177,3 +177,45 @@
 После этого одним вертикальным срезом подключить ledger transfer к существующим переходам, не меняя маршрут и не придумывая физические параметры. Добавить тесты полного outbound/inbound маршрута, повторов, частичных партий, недостаточной вместимости, rollback и сохранения общего количества ресурса.
 
 **Статус этого следующего участка:** AUDIT PARTIAL / CODE NOT CHANGED. Это не означает, что Meridian logistics отсутствует: её вызовы и проектный маршрут существуют; не завершена именно Ledger-интеграция.
+
+
+## 9. Meridian cargo Resource Ledger write-path · SOURCE IMPLEMENTED / NOT VERIFIED
+
+На отдельной ветке `feature/resource-ledger-meridian-logistics-write-path-0-1` подключён существующий server-side Meridian cargo workflow к общему Resource Ledger. Маршрут не менялся.
+
+### Реализация
+
+- Перед outbound/inbound резервированием AccountStore формирует legacy-проекции складов из Ledger.
+- Outbound reservation атомарно списывает `LOGISTICS / NEW_EDEN_LOGISTICS / NEW_EDEN_WORKSHOP_WAREHOUSE` и создаёт баланс партии владельца-персонажа на `NEW_EDEN_WORKSHOP_WAREHOUSE`.
+- Inbound reservation атомарно списывает `STATION / MERIDIAN / MERIDIAN_STATION_ORE_WAREHOUSE` и создаёт баланс партии персонажа на `MERIDIAN_CARGO_TERMINAL`.
+- Существующие route legs переносят баланс той же партии по утверждённым узлам:
+  - outbound: workshop warehouse → regional air hub → main spaceport → orbital cargo terminal → Meridian cargo terminal;
+  - inbound: тот же маршрут в обратном направлении.
+- Завершённый NPC UNLOAD переводит outbound shipment balance в склад «Меридиана». Завершённый NPC LOAD разрешает inbound route; доставка на Новую Эдем переводит баланс в склад мастерской только после фактического перехода shipment в `DELIVERED`.
+- `ARRIVED_AWAITING_STATION_CAPACITY` и `ARRIVED_AWAITING_PLANET_CAPACITY` сохраняют ресурс на терминальном узле Ledger до возможности приёмки. Новые work orders не выполняются в тот же world tick, как и в исходной логистике.
+- Используются detached-копия Ledger, стабильные RequestId от ShipmentId, проверка инвариантов и запрет регресса route leg / terminal status.
+- Добавлен `LedgerManaged` для Meridian shipments.
+- Migration preflight/apply теперь включает складской остаток станции и активные outbound/inbound shipments. Активные партии мигрируют в текущем узле маршрута; уже доставленные партии не начисляются повторно, так как их ресурс уже находится на конечном складе. Legacy station warehouse очищается после успешной миграции и далее проецируется из Ledger.
+- Миграция остаётся выключенной; никакие игровые сохранения не мигрировались.
+
+### Тестовые исходники добавлены
+
+В `Server.Tests/ResourceLedgerLegacyAdapterTests.cs` добавлены тесты:
+- миграция складского остатка «Меридиана» и активных партий на текущих узлах маршрута;
+- полный outbound + inbound цикл с NPC LOAD/UNLOAD, retry и проверкой общего количества;
+- ожидание вместимости станции с сохранением баланса на терминале;
+- отклонение backward route-leg перехода без изменения Ledger.
+
+**Эти тесты не запускались.** Наличие тестовых исходников не означает прохождение тестов.
+
+### Границы и проверка
+
+- Проект нацелен на .NET 10; Release build и Server.Tests остаются NOT VERIFIED.
+- В текущей среде .NET SDK отсутствует.
+- GitHub Actions не запускались.
+- Unity и Android не затрагивались.
+- Миграция не включалась.
+- PR/merge не создавались; main/integration не менялись.
+- Перед включением migration нужен отдельный backup/restore и runtime migration acceptance.
+
+**Статус:** SOURCE IMPLEMENTED / NOT VERIFIED. Следующее действие — локальная Release-сборка и полный запуск Server.Tests через Codex. Не разблокировать производство «Керна» до положительных результатов и отдельной проверки миграции.
