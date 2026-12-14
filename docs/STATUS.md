@@ -729,4 +729,4 @@ Source audit подтвердил, что сервер пока использу
 
 **Миграция намеренно НЕ подключена к загрузке/сохранению AccountStore.** Сначала требуется перевести старые New Eden economy/logistics API на compatibility adapter; иначе старые обработчики продолжат изменять legacy-поля и нарушат единственный источник истины. Guarded migration требует backup и установленный adapter. Ни одно существующее сохранение не мигрировалось.
 
-**Проверки:** исходники и тесты опубликованы; .NET SDK в среде отсутствует, поэтому dotnet test/build не запускались. Runtime, backup/restore на реальном save и интеграция adapter не проверены. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались.
+**Проверки:** исходники и тесты опубликованы; .NET SDK в среде отсутствует, поэтому dotnet test/build не запускались. Runtime, backup/restore на реальном save и интеграция adapter не проверены. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались. Отчёт: [Resource Ledger Core 0.1](reports/RESOURCE_LEDGER_CORE_0_1_REPORT.md).
