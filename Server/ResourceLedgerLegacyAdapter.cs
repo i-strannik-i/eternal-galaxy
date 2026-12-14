@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace EternalGalaxy.Server;
 
 // Compatibility boundary for legacy New Eden economy fields.
@@ -118,6 +121,43 @@ internal static class ResourceLedgerLegacyAdapter
                 ownerType, ownerId, locationId, delta, "EA", now, "LEGACY_ADAPTER_CREDIT")
             : ResourceLedger.Consume(ledger, requestId, itemId, ownerType,
                 ownerId, locationId, -delta, now);
+    }
+
+    internal static string? CommitCargoReservation(AccountStore.StoreData data, EdenCargoBatch batch,
+        DateTimeOffset now)
+    {
+        if (batch.Id == Guid.Empty || batch.CreatedByCharacterId == Guid.Empty
+            || batch.Quantity <= 0 || batch.Resource != "ORE")
+            return "invalid-ledger-cargo-batch";
+
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        string characterOwner = batch.CreatedByCharacterId.ToString("N");
+        string? error = ResourceLedger.Consume(candidate,
+            StableRequestId(batch.Id, "RESERVE_BUFFER"), "LEGACY_ORE_MIX",
+            "LOGISTICS", LogisticsOwner, QuarryBuffer, batch.Quantity, now)
+            ?? ResourceLedger.Credit(candidate,
+                StableRequestId(batch.Id, "CREDIT_BATCH"), "LEGACY_ORE_MIX",
+                ResourceCategory.Legacy, "CHARACTER", characterOwner,
+                "NEW_EDEN_CARGO_READY", batch.Quantity, "EA", now, "CARGO_BATCH_RESERVATION");
+        if (error is not null)
+            return error;
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null)
+            return invariantError;
+
+        data.ResourceLedger = candidate;
+        batch.LedgerManaged = true;
+        data.EdenLogistics.QuarryBufferOre = 0;
+        data.EdenLogistics.WorkshopWarehouseOre = 0;
+        return null;
+    }
+
+    private static Guid StableRequestId(Guid batchId, string operation)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"ETERNAL_GALAXY:{batchId:N}:{operation}"));
+        return new Guid(hash.AsSpan(0, 16));
     }
 
     private static int ToLegacyInt(decimal value) =>
