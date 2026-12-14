@@ -216,6 +216,55 @@ public sealed class MeridianDockingTests
         Assert.Equal(18, state.Berths.Count);
     }
 
+    
+    [Fact]
+    public void DynamicVirtualBerthIsReleasedAfterDeparture()
+    {
+        var state = new MeridianStationState();
+        var order = MeridianDocking.Request(state, Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), "DREADNOUGHT", Now).Order!;
+        string berthId = order.BerthId!;
+
+        Assert.Null(MeridianDocking.BeginApproach(state, order.Id, Now.AddMinutes(1)).Error);
+        Assert.Null(MeridianDocking.CompleteDocking(state, order.Id, Now.AddMinutes(2)).Error);
+        Assert.Null(MeridianDocking.BeginDeparture(state, order.Id, Now.AddMinutes(3)).Error);
+        Assert.Null(MeridianDocking.CompleteDeparture(state, order.Id, Now.AddMinutes(4)).Error);
+
+        Assert.Equal("DEPARTED", order.Status);
+        Assert.DoesNotContain(state.Berths, x => x.Id == berthId);
+    }
+
+    [Fact]
+    public void DynamicVirtualBerthPersistsAcrossAccountStoreRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-meridian-virtual-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("VirtualPilot", false, 0, 0, 0)).Result!;
+            Guid shipId = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, shipId, "DREADNOUGHT", "HELIOS_SPACE", "SPACE", Now).Error);
+
+            var reserved = store.RequestMeridianDocking(account, character.Id, shipId, Guid.NewGuid(), Now);
+            Assert.Null(reserved.Error);
+            string berthId = reserved.Order!.BerthId!;
+            Assert.StartsWith("VIRTUAL-", berthId);
+
+            var restarted = new AccountStore(path, null);
+            var snapshot = restarted.MeridianDockingState();
+            Assert.Equal(1, snapshot.ActiveShips);
+            var savedBerth = Assert.Single(snapshot.Berths);
+            Assert.Equal(berthId, savedBerth.Id);
+            Assert.Equal(reserved.Order.Id, savedBerth.DockingOrderId);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     [Fact]
     public void StationWideOneThousandShipCeilingQueuesFurtherDockingRequests()
     {
