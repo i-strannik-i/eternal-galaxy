@@ -680,3 +680,20 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 Source audit подтвердил, что сервер пока использует агрегированные New Eden `Ore`/`Alloy` и узкую ORE cargo logistics; универсальный типизированный ledger и производственный реестр не обнаружены в проверенной области. P0-блокеры: миграция старых запасов без потери имущества, единый ledger, рецепты добычи/обогащения/получения металлов и газов. BOM пока не готов к переносу в код.
 
 Код/экономика/склады/рынок/логистика/корабельный реестр/Unity не менялись. Build/tests/runtime/Unity/Android не запускались. PR/merge нет; main/integration не менялись. См. `docs/02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md`, `docs/02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md` и `docs/reports/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2_REPORT.md`.
+
+
+## Mining & Industry 1.0 — processing/migration specification and ship production design
+
+Ветка: `design/mining-industry-processing-migration-1-0`.
+
+Созданы:
+- `docs/02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md` — рецепты для 15 руд, пяти сплавов, семи газов; безопасная миграция старых запасов.
+- `docs/02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md` — жизненный цикл чертежа, рынка, производственного заказа и регистрации готового корабля.
+- `docs/02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_MIGRATION_AUDIT_1_0.md` — результаты документного аудита.
+- `docs/reports/MINING_INDUSTRY_PROCESSING_MIGRATION_1_0_REPORT.md` — отчёт этапа.
+
+Документная проверка: 15/15 руд имеют процесс получения материала; 5/5 рецептов сплавов имеют сумму входов 100 PU; 7 газов имеют отдельные ID и выходной коэффициент 10 GU сырья → 8 GU подготовленного газа; 12 BlueprintId согласованы с BOM; неразрешённых ссылок BOM на типизированные материалы не обнаружено.
+
+Миграция спроектирована как 1:1 в `LEGACY_ORE_MIX`/`LEGACY_ALLOY_MIX`, без угадывания состава и без потери старых количеств. Прописаны все места хранения и правило не учитывать `ACCEPTED` cargo batches повторно.
+
+**Важно:** это закрытая проектная спецификация и документный аудит, не реализация. `ResourceLedger`, адаптер старых API, migration runtime, processing runtime, ship production и blueprint market в серверном коде ещё не реализованы. Серверный код не менялся; тесты/build/runtime/Unity/Android не запускались. PR/merge нет; main/integration не менялись.
