@@ -131,5 +131,16 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Fleet provisioning is persistent and idempotent across restarts. Existing vessel identity is checked before any write; conflicting manifests fail startup. Runtime mission progress is not reset by repeated bootstrap.
 - Empty configuration creates no NPC vessels. No fleet count, class quota or initial population is selected by default.
 - NPC vessels use the existing trusted ship registry and shared virtual-berth/NPC service lifecycle.
-- The player ship registry still has no implemented shipyard purchase/inventory workflow or authoritative navigation service to connect. Existing internal trusted registration/location-update methods remain integration seams; no player-facing ship creation or client-supplied location API was added.
+- Added a configurable server-side shipyard purchase workflow and directed logical navigation routes. Purchases debit the existing character Credits balance, decrement configured offer stock, generate the ship ID server-side and register the ship atomically in the authoritative registry. Navigation resolves a configured route, persists the order and advances by configured world-tick counts; location changes remain server-authoritative. No default offers, prices, stock or route travel ticks are populated. Unity physical movement and full orbital mechanics remain deferred.
 - Automated test source added; .NET build/tests and runtime startup remain unverified. Unity remains the final stage.
+
+
+### Meridian shipyard acquisition + server navigation 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+- Added authenticated shipyard offer and purchase APIs. A purchase atomically debits the existing character Credits ledger, consumes configured offer stock, creates a server-generated ship ID, registers the ship and stores an idempotent receipt in the same AccountStore snapshot.
+- Shipyard offers are explicit startup configuration. Initial stock seeds a new offer once; restarts do not refill sold stock. Persisted offer class, price and delivery location cannot silently change.
+- Added authenticated ship navigation request/status APIs. The server resolves a directed path from configured route edges, stores a route snapshot, marks the ship TRANSIT and advances each leg through configured world-tick counts. Arrival restores SPACE at the authoritative destination.
+- Navigation and shipyard operations enforce account/character/ship ownership. A ship cannot be navigated while docked/in a station flow, already in transit, damaged or disabled. Trusted location updates are blocked during navigation.
+- No offers, prices, initial stock, route edges or travel tick values are populated by default; no unapproved economic or travel values were invented. The current character Credits ledger is reused; no second wallet or exchange rate is introduced.
+- These are logical server systems, not Unity ship movement or validated orbital mechanics. NPC fleet navigation is not yet routed through this player navigation order service.
+- Automated tests added; build/tests/runtime remain unverified. Unity remains the final stage.
