@@ -160,6 +160,95 @@ internal static class ResourceLedgerLegacyAdapter
         return new Guid(hash.AsSpan(0, 16));
     }
 
+
+    internal sealed record CargoTransportState(string Status, int TransferredToWorkshop);
+
+    internal static Dictionary<Guid, CargoTransportState> CaptureCargoTransport(EdenLogisticsState logistics) =>
+        logistics.CargoBatches.ToDictionary(x => x.Id,
+            x => new CargoTransportState(x.Status, x.TransferredToWorkshop));
+
+    internal static string? CommitTransportTransitions(AccountStore.StoreData data,
+        IReadOnlyDictionary<Guid, CargoTransportState> before, DateTimeOffset now)
+    {
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        foreach (EdenCargoBatch batch in data.EdenLogistics.CargoBatches)
+        {
+            if (!batch.LedgerManaged || !before.TryGetValue(batch.Id, out CargoTransportState? prior))
+                continue;
+
+            string characterOwner = batch.CreatedByCharacterId.ToString("N");
+            string[] route = ["NEW_EDEN_CARGO_READY", "NEW_EDEN_CARGO_ASSIGNED",
+                "NEW_EDEN_CARGO_CARRIER", "NEW_EDEN_CARGO_TRANSIT", "NEW_EDEN_CARGO_DELIVERY"];
+            int targetStage = batch.Status switch
+            {
+                "READY_FOR_PICKUP" => 0,
+                "ASSIGNED_TO_CARRIER" => 1,
+                "LOADED" => 2,
+                "IN_TRANSIT" => 3,
+                "DELIVERED" or "ACCEPTED" => 4,
+                _ => -1
+            };
+
+            if (targetStage >= 0 && batch.Status != "ACCEPTED")
+            {
+                int currentStage = -1;
+                for (int i = 0; i < route.Length; i++)
+                {
+                    if (ResourceLedger.Available(candidate, "LEGACY_ORE_MIX", "CHARACTER",
+                        characterOwner, route[i]) >= batch.Quantity)
+                    {
+                        currentStage = i;
+                        break;
+                    }
+                }
+                if (currentStage < 0 && batch.Quantity > 0)
+                    return "cargo-ledger-balance-not-found:" + batch.Id.ToString("N");
+                for (int i = currentStage; i < targetStage; i++)
+                {
+                    string? moveError = ResourceLedger.Transfer(candidate,
+                        StableRequestId(batch.Id, "MOVE_" + i + "_TO_" + (i + 1)),
+                        "LEGACY_ORE_MIX", "CHARACTER", characterOwner,
+                        route[i], route[i + 1], batch.Quantity, now);
+                    if (moveError is not null) return moveError;
+                }
+            }
+
+            if (batch.Status == "ACCEPTED" && prior.Status != "ACCEPTED")
+            {
+                string? error = ResourceLedger.Consume(candidate,
+                    StableRequestId(batch.Id, "ACCEPT_CONSUME"), "LEGACY_ORE_MIX",
+                    "CHARACTER", characterOwner, "NEW_EDEN_CARGO_DELIVERY", batch.Quantity, now)
+                    ?? ResourceLedger.Credit(candidate,
+                        StableRequestId(batch.Id, "ACCEPT_WAREHOUSE"), "LEGACY_ORE_MIX",
+                        ResourceCategory.Legacy, "LOGISTICS", LogisticsOwner,
+                        WorkshopWarehouse, batch.Quantity, "EA", now, "CARGO_ACCEPTANCE");
+                if (error is not null) return error;
+            }
+
+            int transferDelta = batch.TransferredToWorkshop - prior.TransferredToWorkshop;
+            if (transferDelta > 0)
+            {
+                string? error = ResourceLedger.Consume(candidate,
+                    StableRequestId(batch.Id, "WORKSHOP_CONSUME_" + batch.TransferredToWorkshop),
+                    "LEGACY_ORE_MIX", "LOGISTICS", LogisticsOwner, WorkshopWarehouse,
+                    transferDelta, now)
+                    ?? ResourceLedger.Credit(candidate,
+                        StableRequestId(batch.Id, "WORKSHOP_CREDIT_" + batch.TransferredToWorkshop),
+                        "LEGACY_ORE_MIX", ResourceCategory.Legacy, "WORKSHOP", DistrictOwner,
+                        WorkshopInput, transferDelta, "EA", now, "WORKSHOP_INPUT_TRANSFER");
+                if (error is not null) return error;
+            }
+        }
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null) return invariantError;
+        data.ResourceLedger = candidate;
+        ProjectLogistics(data);
+        data.EdenDistrict.WorkshopInputOre = ToLegacyInt(Read(candidate, "LEGACY_ORE_MIX",
+            "WORKSHOP", DistrictOwner, WorkshopInput));
+        return null;
+    }
+
     private static int ToLegacyInt(decimal value) =>
         value <= 0m ? 0 : value >= int.MaxValue ? int.MaxValue : decimal.ToInt32(value);
 
