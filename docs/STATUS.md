@@ -656,3 +656,14 @@ Use [MERIDIAN_CONSOLIDATED_BASELINE_0_1.md](02_GAMEPLAY/MERIDIAN_CONSOLIDATED_BA
 - Ownership, operational state, station presence and one-active-trip constraints are checked server-side. Clients cannot supply class, owner or location.
 - No offers, prices, stock, route edges or travel tick values are seeded by default. Omitting route config preserves the persisted graph; explicit clearing requires `ClearNavigationRoutes=true`. No separate wallet, exchange rate, physical movement, fuel model or orbital mechanics were invented.
 - Added automated test source for purchase/idempotency/stock/payment/ownership and navigation/routing/persistence/rejection. Tests/build/runtime not run. Unity untouched.
+
+
+## Unified ship fitting 0.1 · DESIGN PROPOSAL / PENDING APPROVAL
+
+- Created `docs/02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md` and implementation/design note `docs/reports/UNIFIED_SHIP_FITTING_DESIGN_0_1.md`.
+- Covers the existing 18 canonical ship classes; no new hull classes were introduced.
+- Defines WEAPON, MEDIUM, SMALL, ENGINEERING RIG and COMBAT RIG slots, S/M/L module size classes, and separate drone/fighter hangar classes.
+- A provisional slot-count matrix and hangar tier proposal are documented. Exact values are not approved and are not wired into server runtime.
+- Universal TRANSPORTER remains one hull for goods, ore and gas, configured through cargo compartments/modules.
+- No server code, economy, blueprint recipes, market behavior or Unity assets were changed. No build/tests/runtime were run because this is a design-only document change.
+- Next: user review of slot/hangar matrix. After approval, specify module compatibility and power/CPU/thermal constraints, then blueprints/materials/market.
