@@ -1,10 +1,12 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 - Обновлено 14 декабря 2026 года.
-- Рабочая документационная ветка аудита: audit/full-project-reconciliation-0-1.
+- Активная ветка реализации: implementation/helios-meridian-working-system-0-1.
+- База: audit/full-project-reconciliation-0-1 · 827b0163c4d359abd119c79381c03f307cba1568.
 - База согласования: feature/new-eden-kern-planetary-bootstrap-0-1 · 09417c1e81e9aebdc2127c7bbbd827b2dce9a3de.
 - Последняя серверная база производства: feature/ship-production-blueprint-market-0-1 · fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8.
-- Этот этап меняет только документы; код и Unity не менялись.
+- В этой ветке изменены серверный код/тесты Meridian, добавлена серверная эфемерида Helios и JSON v4.1. Unity-сцены не менялись.
+- N-body расчёт 3 000 лет выполнен отдельно численно; .NET Release build и Server.Tests ещё не запускались. GitHub Actions не запускались.
 
 ## Активная задача и критический путь
 
@@ -52,3 +54,30 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Не менять утверждённый маршрут и существующие LOAD/UNLOAD semantics.
 - Не придумывать цены, запасы, координаты, вместимости, конверсии или длительности рейсов.
 - Не заявлять VERIFIED без реального результата сборки/тестов.
+
+
+## Состояние после реализации Helios/Meridian 0.1 — 14 декабря 2026
+
+### Сделано в ветке implementation/helios-meridian-working-system-0-1
+- Добавлен `Server/Data/helios_triad_v4_1.json`: исправленная полуось Selena-II 470 493,190 км при 34,44 суток; единая конверсия масс; пересчитанные периоды/Hill radii; орбита Meridian.
+- Добавлен `Server/HeliosSystemEphemeris.cs`: data-driven barycentric ephemeris, общая относительная орбита AB и AB–C, планеты/луна, кометы и заметные объекты поясов как трассеры, Meridian как massless kinematic station.
+- Добавлены `HeliosSystemEphemerisTests.cs`.
+- Meridian: четыре зоны, CARGO_INDUSTRIAL для TRANSPORTER/MINER/INDUSTRIAL; виртуальные слоты создаются по запросу, без геометрии, до общего лимита 1 000; слот освобождается при отмене/отстыковке.
+- Добавлены/обновлены тесты Meridian для динамических слотов и четвёртой зоны.
+- Проведён независимый N-body расчёт десяти массивных тел на 3 000 лет, шаг 0,00025 года; контрольные L4/L5 и Chiron-Prime проверены отдельно.
+
+### Не подтверждено
+- .NET Release build, целевые и полные Server.Tests: NOT RUN.
+- Свежий сервер, миграция/перезапуск сохранения, 1 000 одновременных стыковок: NOT RUN.
+- Подключение эфемериды к мировым часам/API/EGO: NOT DONE.
+- Unity runtime integration: NOT DONE, остаётся последним этапом.
+- Meridian warehouse capacity, typed cargo volume metadata, route edges/travel durations: NOT CONFIGURED.
+- New Eden typed deposits/mining/processing/components and first local Kern: Issue #51, NOT DONE.
+
+### Следующий gate
+1. Выполнить Release build и все Server.Tests на этой ветке.
+2. Проверить свежий старт Meridian, все 18 классов, динамическое выделение/освобождение слотов, общий предел 1 000 и сохранение состояния после перезапуска.
+3. Подключить серверную эфемериду к authoritative world clock и EGO snapshot; проверить орбитальные позиции New Eden, Selena-II и Meridian.
+4. Только затем завершать typed warehouse/routes и Issue #51.
+
+Не заявлять READY/VERIFIED до фактического Release build, тестов и fresh-server acceptance.

@@ -89,4 +89,15 @@ The latest audited server line is `feature/ship-production-blueprint-market-0-1`
 
 ## 10. Audit reconciliation — 2026-12-14
 
-The previous statements that build/tests had not been executed are historical and are superseded by the Issue #50 Release results above. The station is still not live-operational: the empty Meridian section deliberately creates zero berths and leaves warehouse capacity unset. The separate visual blockout is not a finished Unity station. EG-022 sets the execution dependency: validate existing Helios/Triad data, make Meridian operational, then continue New Eden planetary production and manufacture Kern locally. See [full project audit](../reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md).
+The previous statements that build/tests had not been executed are historical and are superseded by the Issue #50 Release results above. An empty configuration does not preallocate physical or logical berth records; the docking service now creates one virtual berth per active docking order, up to the station-wide ceiling of 1,000 ships. The station can accept all 18 canonical ship classes without class quotas or physical-fit simulation. Warehouse capacity remains unset, so cargo storage/transfer is not yet live-accepted. The separate visual blockout is not a finished Unity station. EG-022 remains the execution dependency: validate Helios/Triad, complete Meridian server acceptance, then New Eden typed production and local Kern manufacture.
+
+
+## 11. Orbital position and operational virtual docking — 2026-12-14
+
+- Canonical orbit: geosynchronous circular prograde orbit over the Elysium equator; radius 47,475.9766 km from the planet centre; altitude 40,786.4266 km; period 26.6667 h. The orbit follows the planet's 18° axial tilt. This is derived from the approved v4 planet mass, radius and rotation.
+- Meridian has zero gravitational mass. It is represented as a kinematic station attached to Elysium's ephemeris and is excluded from all massive-body calculations.
+- Four functional zones: `SMALL_MEDIUM`, `LARGE`, `HEAVY`, `CARGO_INDUSTRIAL`. All 18 ship classes have one canonical zone mapping. Transporters, miners and industrial hulls use `CARGO_INDUSTRIAL`.
+- Berths are logical virtual slots. If no compatible configured slot is free, the docking service allocates a temporary virtual slot for the active docking order. The slot is released on cancellation/departure. The global cap remains 1,000 simultaneous ships. There is no physical berth-fit or hull-dimension simulation and no per-class capacity quota.
+- Named configured berths remain optional overrides; an empty manifest no longer prevents docking.
+- Warehouse capacity, typed cargo volume metadata, NPC fleet stock and route-edge travel durations remain unconfigured. Therefore docking is the first operational station layer, not yet complete cargo-logistics acceptance.
+- Server source changes and tests are in branch `implementation/helios-meridian-working-system-0-1`; .NET build/test and fresh-server acceptance are pending.
