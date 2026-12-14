@@ -259,9 +259,23 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             if (!data.Characters.Any(entry => entry.Account == account && entry.Character.Id == character))
                 return (null, "character-not-found");
 
+            bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
+            if (ledgerMode)
+                ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+            var before = ledgerMode
+                ? ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics)
+                : null;
             var result = NewEdenLogistics.DispatchCargo(data.EdenLogistics, request, now);
             if (result.Error is null)
+            {
+                if (ledgerMode)
+                {
+                    string? ledgerError = ResourceLedgerLegacyAdapter.CommitTransportTransitions(data, before!, now);
+                    if (ledgerError is not null)
+                        return (null, "resource-ledger-adapter-failed:" + ledgerError);
+                }
                 Write(data);
+            }
             return result;
         }
     }
@@ -272,11 +286,23 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         lock (gate)
         {
             var data = Read();
+            bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
+            if (ledgerMode)
+                ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+            var transportBefore = ledgerMode
+                ? ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics)
+                : null;
             bool changed = NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
             changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
-            changed |= MeridianNpcOperations.Advance(data.MeridianStation, data.MeridianShips, now);
+            if (ledgerMode)
+            {
+                string? ledgerError = ResourceLedgerLegacyAdapter.CommitTransportTransitions(data,
+                    transportBefore!, now);
+                if (ledgerError is not null)
+                    throw new InvalidOperationException("Resource Ledger transport commit failed: " + ledgerError);
+            }
             changed |= MeridianStationServices.Advance(data.MeridianServices,
                 data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
