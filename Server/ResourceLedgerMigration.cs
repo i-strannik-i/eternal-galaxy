@@ -165,6 +165,7 @@ internal static class ResourceLedgerMigration
         data.EdenDistrict.WorkshopInputOre = 0;
         data.EdenLogistics.QuarryBufferOre = 0;
         data.EdenLogistics.WorkshopWarehouseOre = 0;
+        data.MeridianCargo.StationOreWarehouse = 0;
         foreach (SourceBatch source in batches)
         {
             if (source.Batch.Status == "ACCEPTED")
