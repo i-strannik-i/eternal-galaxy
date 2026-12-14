@@ -549,7 +549,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
     internal (MeridianNavigationSnapshot? Order, string? Error) RequestMeridianNavigation(
         Guid account, Guid characterId, Guid shipId, MeridianNavigationRequest request, DateTimeOffset now)
     {
-        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.DestinationLocationId))
+        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.DestinationLocationId)
+            || request.DestinationLocationId.Length > 128)
             return (null, "invalid-navigation-request");
         string destination = request.DestinationLocationId.Trim();
         lock (gate)
