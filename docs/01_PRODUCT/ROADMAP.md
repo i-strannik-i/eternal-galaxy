@@ -146,11 +146,13 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Automated tests added; build/tests/runtime remain unverified. Unity remains the final stage.
 
 
-## Unified ship fitting 0.1 · DESIGN PROPOSAL / PENDING APPROVAL
+## Unified ship fitting 0.1 · BASELINE DESIGN ACCEPTED / RUNTIME NOT IMPLEMENTED
 
-- Added [UNIFIED_SHIP_FITTING_0_1.md](../02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md) with one fitting framework for the existing 18 canonical ship classes.
-- Defines five groups: weapon, medium, small, engineering rig and combat rig; module sizes S/M/L; separate drone and fighter hangar classes.
-- Includes a first-pass slot-count matrix for all 18 existing hulls. Exact counts and hangar tiers are proposals only and require explicit user approval; they are not runtime balance values.
-- Preserves the universal TRANSPORTER hull for ordinary goods, ore and gas. Cargo specialization is provided by internal compartments/modules, not separate ore/gas ship classes.
-- Does not add class IDs, change the authoritative registry, implement fitting code or start Unity work.
-- Next gate: approve/correct the slot matrix; then specify module-size compatibility, power/CPU/heat constraints, hangar capacities, module/rig blueprints, materials and market contracts.
+- The user accepted the unified fitting approach and the first-pass 18-class slot/hangar matrix as the baseline for further detailing.
+- Five slot groups: WEAPON, MEDIUM, SMALL, ENGINEERING RIG and COMBAT RIG. Module size classes S/M/L. Drone and fighter hangars are separate hull attributes.
+- [UNIFIED_SHIP_FITTING_0_1.md](../02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md) defines the base matrix.
+- [SHIP_FITTING_LIMITS_AND_HANGARS_0_1.md](../02_GAMEPLAY/SHIP_FITTING_LIMITS_AND_HANGARS_0_1.md) defines maximum module sizes, normalized PWR/CPU/THR budgets, hangar capacity units, drone/fighter control budgets and server-side fitting invariants.
+- Numerical budgets are provisional internal game-balance units, not measured physical values or final release balance.
+- TRANSPORTER remains one universal cargo hull for ordinary goods, ore and gas; no separate ore/gas hulls or class IDs are introduced.
+- No runtime code, item inventory, production recipes, market endpoints or Unity assets are implemented in this design slice.
+- Next: define the baseline module catalogue and module blueprints/materials; then server inventory/fitting, hangar operations and market integration. Unity remains last.
