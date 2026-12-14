@@ -29,7 +29,26 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Equal(MeridianShipClassCatalog.ClassIds.OrderBy(x => x, StringComparer.Ordinal),
             ShipFittingCatalog.AllProfiles.Select(x => x.ClassId).OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(34, ShipModuleCatalog.All.Count);
+        Assert.Equal(53, ShipModuleCatalog.Blueprints.Count);
+        var expectedSlots = new Dictionary<string, int[]>(StringComparer.Ordinal)
+        {
+            ["SHUTTLE"] = [0,1,2,1,0], ["FIGHTER"] = [3,1,2,0,2],
+            ["INTERCEPTOR"] = [3,2,2,0,2], ["CORVETTE"] = [3,2,3,1,1],
+            ["FRIGATE"] = [4,3,3,1,1], ["DESTROYER"] = [5,3,3,2,2],
+            ["CRUISER"] = [6,4,4,2,2], ["HEAVY_CRUISER"] = [7,4,4,2,3],
+            ["BATTLESHIP"] = [8,5,5,3,3], ["TRANSPORTER"] = [1,3,5,4,0],
+            ["MINER"] = [2,3,4,4,0], ["EXPLORER"] = [2,4,3,3,0],
+            ["SCIENCE"] = [2,4,4,3,1], ["ENGINEERING"] = [2,4,5,4,1],
+            ["INDUSTRIAL"] = [3,4,5,5,1], ["KBT"] = [6,5,5,5,3],
+            ["CARRIER"] = [4,6,5,4,5], ["DREADNOUGHT"] = [10,6,6,4,5]
+        };
         foreach (var profile in ShipFittingCatalog.AllProfiles)
+        {
+            Assert.Equal(expectedSlots[profile.ClassId], new[]
+            {
+                profile.WeaponSlots, profile.MediumSlots, profile.SmallSlots,
+                profile.EngineeringRigSlots, profile.CombatRigSlots
+            });
         {
             Assert.True(profile.PwrBudget > 0);
             Assert.True(profile.CpuBudget > 0);
@@ -45,6 +64,8 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         Assert.Equal(5, transporter.SmallSlots);
         Assert.Equal(4, transporter.EngineeringRigSlots);
         Assert.Equal(0, transporter.CombatRigSlots);
+        Assert.True(ShipModuleCatalog.IsClassCompatible(ShipModuleCatalog.Find("MODULE_COMBAT_RIG_S")!, "FIGHTER"));
+        Assert.False(ShipModuleCatalog.IsClassCompatible(ShipModuleCatalog.Find("MODULE_CARGO_GOODS_M")!, "FIGHTER"));
     }
 
     [Fact]
