@@ -1,0 +1,218 @@
+{
+  "type": "FeatureCollection",
+  "name": "NEW_EDEN_CITIES_AND_SETTLEMENTS_0_1",
+  "properties": {
+    "version": "0.2",
+    "status": "DESIGN_PROPOSAL_NOT_APPROVED_CANON",
+    "coordinate_reference": "WGS84-like longitude/latitude degrees; project coordinate grid",
+    "source_layers": [
+      "NEW_EDEN_PHYSICAL_MAP_0_3.geojson",
+      "NEW_EDEN_LAND_WATER_PARTITION_CANDIDATE_0_7.geojson",
+      "NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv"
+    ],
+    "coordinate_precision": "All refined anchors remain centres of 1-degree raster cells. No independently validated 0.25-degree DEM exists in the current authoritative dataset.",
+    "validation": "All eight revised anchors are in land cells on their intended continent. Distances are planar angular screening measurements, not geodesic distances or site surveys."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-001",
+        "name": "Новая Эдем",
+        "continent": "EDEN",
+        "specialization": "regional_capital_starting_colony",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 511,
+        "drainage_basin_id": "BASIN_RIVER_01",
+        "placement_note": "Смещён от более удалённой от речной оси точки на запад; сохраняет доступ к бассейну главной реки.",
+        "nearest_river_name": "Эдем — главная река",
+        "approx_planar_river_distance_deg": 1.23,
+        "approx_planar_coast_distance_deg": 4.74
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          13.5,
+          38.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-002",
+        "name": "Астерион",
+        "continent": "EDEN",
+        "specialization": "planetary_capital",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 164,
+        "drainage_basin_id": "BASIN_EDEN_INNER_SEA_COASTAL",
+        "placement_note": "Оставлен на низкой площадке у Внутреннего моря; проверить паводки и берег.",
+        "nearest_river_name": "Эдем — главная река",
+        "approx_planar_river_distance_deg": 6.96,
+        "approx_planar_coast_distance_deg": 1.15
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          23.5,
+          20.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-003",
+        "name": "Лиорен",
+        "continent": "VERES",
+        "specialization": "science_biotechnology_medicine",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 618,
+        "drainage_basin_id": "BASIN_VERES_COASTAL_OTHER",
+        "placement_note": "Смещён дальше от речной оси, сохраняя внутреннее положение научного центра.",
+        "nearest_river_name": "Верес — западная речная система",
+        "approx_planar_river_distance_deg": 1.4,
+        "approx_planar_coast_distance_deg": 18.37
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.5,
+          26.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-004",
+        "name": "Селвар",
+        "continent": "VERES",
+        "specialization": "port_trade_biological_processing",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 178,
+        "drainage_basin_id": "BASIN_VERES_COASTAL_OTHER",
+        "placement_note": "Перемещён ближе к побережью и оставлен в стороне от русла; портовую площадку выбирать отдельно.",
+        "nearest_river_name": "Верес — южная речная система",
+        "approx_planar_river_distance_deg": 1.17,
+        "approx_planar_coast_distance_deg": 1.17
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -61.5,
+          -22.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-005",
+        "name": "Кардон",
+        "continent": "TARGON",
+        "specialization": "mining_geology_metallurgy",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 1011,
+        "drainage_basin_id": "BASIN_RIVER_05",
+        "placement_note": "Сохранён в предгорном ресурсном макрорегионе; проверить уклоны и грузовую логистику.",
+        "nearest_river_name": "Таргон — западная река",
+        "approx_planar_river_distance_deg": 1.54,
+        "approx_planar_coast_distance_deg": 10.62
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          59.5,
+          26.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-006",
+        "name": "Вейр",
+        "continent": "TARGON",
+        "specialization": "engineering_energy_machinery",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 338,
+        "drainage_basin_id": "BASIN_TARGON_COASTAL_OTHER",
+        "placement_note": "Смещён с речной оси на соседнюю возвышенную площадку.",
+        "nearest_river_name": "Таргон — восточная река",
+        "approx_planar_river_distance_deg": 0.82,
+        "approx_planar_coast_distance_deg": 2.14
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          89.5,
+          7.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-007",
+        "name": "Меридия",
+        "continent": "AURIS",
+        "specialization": "agriculture_livestock_food_processing",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 200,
+        "drainage_basin_id": "BASIN_RIVER_06",
+        "placement_note": "Смещён с сезонного водотока на прилегающую равнину в том же бассейне.",
+        "nearest_river_name": "Аурис — сезонный водоток",
+        "approx_planar_river_distance_deg": 1.07,
+        "approx_planar_coast_distance_deg": 6.16
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          35.5,
+          -43.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-CITY-008",
+        "name": "Соларис",
+        "continent": "AURIS",
+        "specialization": "maritime_trade_ship_repair_fishing",
+        "status": "proposed_refined_1deg_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 547,
+        "drainage_basin_id": "BASIN_AURIS_SOUTHERN_SEA_COASTAL",
+        "placement_note": "Смещён ближе к Южному морю; портовую площадку и безопасный подход определить отдельно.",
+        "nearest_river_name": "Аурис — сезонный водоток",
+        "approx_planar_river_distance_deg": 18.83,
+        "approx_planar_coast_distance_deg": 0.71
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          61.5,
+          -47.5
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "type": "FeatureCollection",
+  "name": "NEW_EDEN_SETTLEMENTS_CANDIDATE_0_1",
+  "properties": {
+    "version": "0.1",
+    "status": "PROPOSED_NOT_APPROVED_CANON",
+    "coordinate_reference": "project longitude/latitude grid",
+    "source_layers": [
+      "NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv",
+      "NEW_EDEN_CITIES_AND_SETTLEMENTS_0_1.geojson",
+      "SETTLEMENTS_INFRASTRUCTURE.md"
+    ],
+    "coordinate_precision": "1-degree raster cell centres; regional anchors only, not surveyed or buildable sites",
+    "validation": "All five anchors checked against the 1-degree raster: surface_type=land, region=EDEN. DEM does not encode soil, mineral deposits, wetlands, navigable depth, flood frequency, land ownership or infrastructure."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-SET-001",
+        "name": "Речной форпост",
+        "continent": "EDEN",
+        "settlement_type": "river_outpost",
+        "status": "proposed_1deg_regional_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 154,
+        "drainage_basin_id": "BASIN_RIVER_01",
+        "river_channel_id": "RIVER_01",
+        "placement_note": "Кандидатная ячейка на растровом русле главной реки; подходит как макроякорь для водного хозяйства и речного обслуживания. Не является точной площадкой."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          15.5,
+          25.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-SET-002",
+        "name": "Каменоломный лагерь",
+        "continent": "EDEN",
+        "settlement_type": "quarry_camp",
+        "status": "proposed_1deg_regional_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 602,
+        "drainage_basin_id": "BASIN_EDEN_COASTAL_OTHER",
+        "placement_note": "Возвышенная внутренняя площадка вне речного коридора. В DEM нет геологии и месторождений: координата только резервирует район для последующей геологоразведки, не подтверждает наличие камня."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.5,
+          35.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-SET-003",
+        "name": "Южная фермерская община",
+        "continent": "EDEN",
+        "settlement_type": "southern_farming_community",
+        "status": "proposed_1deg_regional_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 196,
+        "drainage_basin_id": "BASIN_EDEN_INNER_SEA_COASTAL",
+        "placement_note": "Низменная внутренняя площадка южнее главной долины; возможна аграрная специализация при подтверждении почв, сезонного водоснабжения и риска засухи."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          13.5,
+          13.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-SET-004",
+        "name": "Прибрежный порт",
+        "continent": "EDEN",
+        "settlement_type": "coastal_port",
+        "status": "proposed_1deg_regional_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 155,
+        "drainage_basin_id": "BASIN_EDEN_INNER_SEA_COASTAL",
+        "placement_note": "Кандидат в прибрежном макрорегионе Внутреннего моря. Не подтверждены глубины подхода, защищённость гавани, береговая линия локального масштаба и судоходность."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          22.5,
+          18.5
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "NE-SET-005",
+        "name": "Научная станция Заводи",
+        "continent": "EDEN",
+        "settlement_type": "wetland_research_station",
+        "status": "proposed_1deg_regional_anchor",
+        "coordinate_role": "regional_anchor_not_final_site",
+        "anchor_grid": "1deg",
+        "elevation_m": 182,
+        "drainage_basin_id": "BASIN_EDEN_INNER_SEA_COASTAL",
+        "placement_note": "Кандидат в речном/прибрежном водосборе; ячейка имеет накопление стока 17. Это не карта болот: наличие заводей, водно-болотных угодий и биоразнообразия требует отдельной проверки."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          18.5,
+          26.5
+        ]
+      }
+    }
+  ]
+}

@@ -11,3 +11,17 @@
 *.sln
 *.apk
 *.aab
+
+# Local ASP.NET build and player data
+/Server/bin/
+/Server.Tests/bin/
+/Server/obj/
+/Server/App_Data/
+/Assets/Resources/Arrival/ServerEndpoint.txt
+/Assets/Resources/Arrival/ServerEndpoint.txt.meta
+/Assets/Resources/Arrival/LocalServerCertificateSha256.txt
+/Assets/Resources/Arrival/LocalServerCertificateSha256.txt.meta
+/Assets/Resources/Arrival/TrustedLanServer.txt
+/Assets/Resources/Arrival/TrustedLanServer.txt.meta
+/App_Data/
+!/Server/EternalGalaxy.Server.csproj

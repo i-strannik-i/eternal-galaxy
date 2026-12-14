@@ -1,0 +1,4 @@
+waterbody_id,name,feature_type,mask_role,surface_reference,bed_depth_layer,geometry_status
+WATER_01,Внутреннее море Эдема,inland_sea,inland_water,0m_MSL,separate_bathymetry_required,draft_polygon
+WATER_02,Озеро Верхней котловины Эдема,lake,inland_water,lake_level_to_be_set,separate_lake_bed_required,draft_polygon
+WATER_03,Южное море Ауриса,southern_sea,coastal_water,0m_MSL,separate_bathymetry_required,draft_polygon

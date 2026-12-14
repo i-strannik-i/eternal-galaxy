@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="App_Data/**;updates/**;**/*.local.json" />
+    <Compile Include="../Assets/Scripts/LanPairingCode.cs" Link="LanPairingCode.cs" />
+    <Compile Include="../Assets/Scripts/LanServerProof.cs" Link="LanServerProof.cs" />
+  </ItemGroup>
+</Project>
