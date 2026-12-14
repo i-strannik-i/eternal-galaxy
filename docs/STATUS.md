@@ -766,3 +766,9 @@ Source audit подтвердил, что сервер пока использу
 Migration preflight/apply дополнены складом руды «Меридиана» и активными Meridian shipments: незавершённые партии мигрируют в текущий узел маршрута, завершённые остаются представленными конечным складом без повторного начисления. Добавлены пять тестов полного маршрута, миграции, capacity wait на обоих концах и регресса. **Сборка и тесты не запускались**: требуется .NET 10 SDK; GitHub Actions не запускались. Миграция по-прежнему выключена; Unity не затрагивалась; производство «Керна» заблокировано до верификации. Подробности: [отчёт](reports/RESOURCE_LEDGER_LOGISTICS_WRITE_PATH_0_1_TASK.md).
 
 Задание Codex на Release build и полный Server.Tests: [Issue #47](https://github.com/i-strannik-i/eternal-galaxy/issues/47), рабочая ветка `test/resource-ledger-meridian-logistics-validation-0-1`.
+
+### Meridian cargo Resource Ledger — локальная Release-проверка
+
+На ветке `test/resource-ledger-meridian-logistics-validation-0-1` Release-сборка прошла, 84 из 84 тестов Meridian/Resource Ledger прошли. Через AccountStore проверены оба направления, повторы, ожидание вместимости, загрузка/выгрузка и восстановление Ledger после перезапуска. Полный Server.Tests — 137 passed, 3 failed, 0 skipped. Три падения экономики и HTTP воспроизвелись до изменений. Общая серверная приёмка остаётся NOT VERIFIED.
+
+Миграция проверена на синтетических данных. Активация startup hook, backup/restore реального сохранения, Unity/Android и производство «Керна» остаются за пределами этого прохода. [Отчёт](reports/RESOURCE_LEDGER_MERIDIAN_VALIDATION_0_1_REPORT.md).
