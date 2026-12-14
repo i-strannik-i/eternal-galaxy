@@ -1122,6 +1122,8 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public MeridianShipyardState MeridianShipyard { get; set; } = new();
         public MeridianNavigationState MeridianNavigation { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
+        public int ResourceLedgerMigrationVersion { get; set; }
+        public string ResourceLedgerMigrationChecksum { get; set; } = "";
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
