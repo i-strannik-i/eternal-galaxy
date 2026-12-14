@@ -292,8 +292,15 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
             var transportBefore = ledgerMode
                 ? ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics)
                 : null;
+            long minedBefore = data.EdenLogistics.RomanUnitsMined;
             bool changed = NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
             changed |= NewEdenLogistics.Advance(data.EdenDistrict, data.EdenLogistics, now);
+            if (ledgerMode)
+            {
+                string? productionError = ResourceLedgerLegacyAdapter.CommitQuarryProduction(data, minedBefore, now);
+                if (productionError is not null)
+                    throw new InvalidOperationException("Resource Ledger quarry production commit failed: " + productionError);
+            }
             changed |= NewEdenLogistics.AdvanceDispatch(data.EdenLogistics, now);
             changed |= NewEdenLogistics.AdvanceTransport(data.EdenLogistics, data.EdenDistrict, now);
             if (ledgerMode)
