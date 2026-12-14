@@ -452,6 +452,111 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         ship.UpdatedAt = now;
     }
 
+    // Applies server-owned Meridian startup configuration. Empty configuration is a no-op:
+    // it never invents berth slots or warehouse capacity.
+    internal MeridianBootstrapSnapshot InitializeMeridian(
+        MeridianBootstrapOptions options, DateTimeOffset now)
+    {
+        string? validationError = MeridianBootstrap.Validate(options);
+        if (validationError is not null)
+            throw new InvalidOperationException($"Invalid Meridian startup configuration: {validationError}.");
+
+        if (options.Berths.Count == 0 && options.Warehouse.OreCapacity is null)
+            return GetMeridianBootstrapSnapshot();
+
+        lock (gate)
+        {
+            var data = Read();
+            bool changed = false;
+            MeridianBootstrapState bootstrap = data.MeridianBootstrap ??= new();
+
+            if (options.Berths.Count > 0)
+            {
+                string fingerprint = MeridianBootstrap.BerthFingerprint(options.Berths);
+                if (!string.Equals(bootstrap.BerthManifestFingerprint, fingerprint,
+                    StringComparison.Ordinal))
+                {
+                    foreach (MeridianBerthBootstrapOptions configured in options.Berths
+                        .OrderBy(x => x.Id, StringComparer.Ordinal))
+                    {
+                        string id = configured.Id.Trim();
+                        string zone = configured.Zone.Trim().ToUpperInvariant();
+                        string[] classes = configured.AcceptedShipClasses
+                            .Select(x => x.Trim().ToUpperInvariant())
+                            .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                        MeridianBerthRecord? existing = data.MeridianStation.Berths
+                            .FirstOrDefault(x => x.Id == id);
+
+                        bool definitionMatches = existing is not null
+                            && existing.Zone == zone
+                            && existing.AcceptedShipClasses.OrderBy(x => x, StringComparer.Ordinal)
+                                .SequenceEqual(classes, StringComparer.Ordinal);
+                        if (definitionMatches)
+                            continue; // Preserve runtime maintenance/out-of-service state.
+
+                        if (existing?.DockingOrderId is not null)
+                            throw new InvalidOperationException(
+                                $"Cannot change configured Meridian berth '{id}' while it is reserved or occupied.");
+
+                        var result = MeridianDocking.ConfigureBerth(data.MeridianStation, id,
+                            zone, classes, now, configured.Operational);
+                        if (result.Error is not null)
+                            throw new InvalidOperationException(
+                                $"Could not configure Meridian berth '{id}': {result.Error}.");
+                        changed = true;
+                    }
+
+                    // Reconciliation is additive/update-only. Omitted IDs are not deleted,
+                    // because a config edit must never silently discard persisted station slots.
+                    bootstrap.BerthManifestFingerprint = fingerprint;
+                    changed = true;
+                }
+            }
+
+            if (options.Warehouse.OreCapacity is int capacity)
+            {
+                if (data.MeridianCargo.StationOreWarehouseCapacity != capacity
+                    && !MeridianLogistics.ConfigureStationWarehouse(data.MeridianCargo, capacity))
+                    throw new InvalidOperationException(
+                        "Meridian warehouse capacity cannot be lower than current stored inventory.");
+
+                if (bootstrap.ConfiguredOreWarehouseCapacity != capacity)
+                {
+                    bootstrap.ConfiguredOreWarehouseCapacity = capacity;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                bootstrap.SchemaVersion = MeridianBootstrap.CurrentSchemaVersion;
+                bootstrap.LastAppliedAt = now;
+                Write(data);
+            }
+
+            return SnapshotMeridianBootstrap(data);
+        }
+    }
+
+    internal MeridianBootstrapSnapshot GetMeridianBootstrapSnapshot()
+    {
+        lock (gate)
+            return SnapshotMeridianBootstrap(Read());
+    }
+
+    private static MeridianBootstrapSnapshot SnapshotMeridianBootstrap(StoreData data)
+    {
+        MeridianDockingSnapshot docking = MeridianDocking.Snapshot(data.MeridianStation);
+        return new MeridianBootstrapSnapshot(
+            data.MeridianBootstrap?.SchemaVersion ?? 0,
+            docking.ConfiguredBerths,
+            docking.AvailableBerths,
+            docking.OutOfServiceBerths,
+            data.MeridianCargo.StationOreWarehouseCapacity,
+            data.MeridianBootstrap?.BerthManifestFingerprint,
+            data.MeridianBootstrap?.LastAppliedAt);
+    }
+
     // These internal station operations are called only by trusted server systems.
     internal (MeridianDockingSnapshot? State, string? Error) ConfigureMeridianBerth(
         string berthId, string zone, IEnumerable<string> acceptedShipClasses, DateTimeOffset now,
@@ -805,6 +910,7 @@ internal sealed class AccountStore(string path, string? ownerYandexId, string? a
         public MeridianShipRegistryState MeridianShips { get; set; } = new();
         public MeridianLogisticsState MeridianCargo { get; set; } = new();
         public MeridianStationServiceState MeridianServices { get; set; } = new();
+        public MeridianBootstrapState MeridianBootstrap { get; set; } = new();
         public List<OrganizationRecord> Organizations { get; set; } = [];
     }
 }
