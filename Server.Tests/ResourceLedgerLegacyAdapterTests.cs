@@ -208,4 +208,33 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
     }
 
+
+    [Fact]
+    public void CargoCarrierTransitionsMoveTheSameBatchBalanceBetweenLocations()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenLogistics.QuarryBufferOre = 3;
+        Guid characterId = Guid.NewGuid();
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+        var request = new EdenCargoLoadRequest(Guid.NewGuid(), 3);
+        Assert.Null(NewEdenLogistics.ReserveCargo(data.EdenLogistics, characterId, request, Now).Error);
+        EdenCargoBatch batch = data.EdenLogistics.CargoBatches.Single();
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitCargoReservation(data, batch, Now));
+
+        string[] statuses = ["ASSIGNED_TO_CARRIER", "LOADED", "IN_TRANSIT", "DELIVERED"];
+        string[] locations = ["NEW_EDEN_CARGO_ASSIGNED", "NEW_EDEN_CARGO_CARRIER",
+            "NEW_EDEN_CARGO_TRANSIT", "NEW_EDEN_CARGO_DELIVERY"];
+        for (int i = 0; i < statuses.Length; i++)
+        {
+            var before = ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics);
+            batch.Status = statuses[i];
+            Assert.Null(ResourceLedgerLegacyAdapter.CommitTransportTransitions(data, before, Now.AddMinutes(i + 1)));
+            Assert.Equal(3m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+                "CHARACTER", characterId.ToString("N"), locations[i]));
+            Assert.Equal(3m, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        }
+        Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
+    }
+
 }
