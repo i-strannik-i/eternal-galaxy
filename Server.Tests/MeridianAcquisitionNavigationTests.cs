@@ -82,9 +82,11 @@ public sealed class MeridianAcquisitionNavigationTests
             Assert.Equal("shipyard-out-of-stock", result.Error);
             Assert.Empty(fixture.Store.ListMeridianShips(fixture.Account, fixture.Character.Id));
 
-            fixture.Store.InitializeMeridianAcquisitionNavigation(Options(stock: 1, price: 100));
+            var expensive = Options(stock: 1, price: 100);
+            expensive.ShipyardOffers[0].OfferId = "EXPENSIVE_FIGHTER";
+            fixture.Store.InitializeMeridianAcquisitionNavigation(expensive);
             result = fixture.Store.PurchaseMeridianShip(fixture.Account, fixture.Character.Id,
-                new MeridianShipyardPurchaseRequest(Guid.NewGuid(), "STARTER_FIGHTER"), Now);
+                new MeridianShipyardPurchaseRequest(Guid.NewGuid(), "EXPENSIVE_FIGHTER"), Now);
             Assert.Equal("insufficient-credits", result.Error);
             Assert.Empty(fixture.Store.ListMeridianShips(fixture.Account, fixture.Character.Id));
         }
