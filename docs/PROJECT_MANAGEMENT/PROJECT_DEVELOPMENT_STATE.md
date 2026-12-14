@@ -48,3 +48,19 @@
 - Не менять утверждённый маршрут и существующие LOAD/UNLOAD semantics.
 - Не придумывать цены, запасы, координаты, вместимости или длительности рейсов.
 - Не заявлять VERIFIED без реального результата сборки/тестов.
+
+
+## Ship modules and fitting 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+
+- Active feature branch: `feature/ship-modules-fitting-production-0-1`.
+- Base branch: `feature/ship-production-blueprint-market-0-1`, base SHA: `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
+- Added runtime catalogs for 26 module/apparatus items, 19 component blueprints and 26 module blueprints. The 16 pre-existing component recipes are referenced from the existing ship BOM catalog; three new typed component recipes were added.
+- Added component/module manufacturing orders, shared blueprint-market acceptance, Ledger reservation/consumption and output credit.
+- Added fitting profiles for all 18 canonical classes, install/remove operations and hangar load/unload with HCU checks.
+- Added tests in `Server.Tests/ShipModuleFittingProductionTests.cs` for catalog coverage, module production, pre-start cancellation, blueprint market transfer, fitting conservation and hangar capacity.
+- Source is not compiled/tested in this branch yet. No PASS is claimed. Baseline Issue #50 tests do not validate this branch's new code.
+- Production migration remains DISABLED. No GitHub Actions, Unity, PR, merge, main or integration changes.
+
+## Current next gate
+
+Run a local Release restore/build and the full `Server.Tests` on this exact branch. Fix compile/runtime/test failures, then run the end-to-end material → component → module → fitting and hangar conservation checks using synthetic data. Do not enable migration or use live saves.
