@@ -121,7 +121,11 @@ internal sealed partial class AccountStore
                     if (issue is not null)
                         continue;
                     string resume = order.SuspendedState ?? "QUEUED";
+                    if (resume == "IN_PROGRESS" && active.GetValueOrDefault(order.SiteId) >= site.ConcurrentOrders)
+                        continue;
                     order = order.Move(resume, now) with { SuspendedState = null, Reason = null };
+                    if (resume == "IN_PROGRESS")
+                        active[order.SiteId] = active.GetValueOrDefault(order.SiteId) + 1;
                 }
                 else if (issue is not null)
                 {
