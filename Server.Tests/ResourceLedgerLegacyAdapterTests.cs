@@ -87,4 +87,25 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
             "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CITIZEN_CARGO"));
     }
+
+    [Fact]
+    public void LogisticsReadProjectsQuarryAndWarehouseBalancesWithoutMutatingLedger()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenLogistics.QuarryBufferOre = 5;
+        data.EdenLogistics.WorkshopWarehouseOre = 7;
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        int balanceCount = data.ResourceLedger.Balances.Count;
+        long revision = data.ResourceLedger.Revision;
+
+        var projection = ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+
+        Assert.Equal(5, projection.QuarryBufferOre);
+        Assert.Equal(7, projection.WorkshopWarehouseOre);
+        Assert.Equal(5, data.EdenLogistics.QuarryBufferOre);
+        Assert.Equal(7, data.EdenLogistics.WorkshopWarehouseOre);
+        Assert.Equal(balanceCount, data.ResourceLedger.Balances.Count);
+        Assert.Equal(revision, data.ResourceLedger.Revision);
+    }
+
 }
