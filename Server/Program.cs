@@ -34,6 +34,9 @@ accountStore.InitializeMeridian(meridianBootstrapOptions, DateTimeOffset.UtcNow)
 var meridianNpcFleetOptions = builder.Configuration.GetSection("Meridian:NpcFleet")
     .Get<MeridianNpcFleetBootstrapOptions>() ?? new MeridianNpcFleetBootstrapOptions();
 MeridianNpcFleetBootstrap.Apply(meridianNpcFleetOptions, accountStore, DateTimeOffset.UtcNow);
+var meridianAcquisitionNavigationOptions = builder.Configuration.GetSection("Meridian:AcquisitionNavigation")
+    .Get<MeridianAcquisitionNavigationOptions>() ?? new MeridianAcquisitionNavigationOptions();
+accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigationOptions);
 builder.Services.AddSingleton(accountStore);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<NewEdenWorldTicker>();
@@ -198,6 +201,29 @@ app.MapGet("/characters/{id:guid}/ships/{shipId:guid}", (Guid id, Guid shipId,
     var ship = store.GetMeridianShip(owner, id, shipId);
     return ship is null ? Results.NotFound(new { error = "ship-not-found" }) : Results.Ok(new { ship });
 });
+app.MapGet("/characters/{id:guid}/shipyard/offers", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (offers, error) = store.GetMeridianShipyardOffers(owner, id);
+    return offers is null ? Results.NotFound(new { error }) : Results.Ok(new { offers });
+});
+app.MapPost("/characters/{id:guid}/shipyard/purchases", (Guid id,
+    MeridianShipyardPurchaseRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (purchase, error) = store.PurchaseMeridianShip(owner, id, request, now);
+    if (purchase is not null)
+        return Results.Ok(new { purchase });
+    return error switch
+    {
+        "character-not-found" => Results.NotFound(new { error }),
+        "invalid-shipyard-purchase" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
 app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid shipId,
     MeridianDockingRequest request, HttpContext context, AccountStore store) =>
 {
@@ -219,6 +245,30 @@ app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid 
         "invalid-docking-request" => Results.BadRequest(new { error }),
         _ => Results.Conflict(new { error })
     };
+});
+app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/navigation", (Guid id, Guid shipId,
+    MeridianNavigationRequest request, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (order, error) = store.RequestMeridianNavigation(owner, id, shipId, request, now);
+    if (order is not null)
+        return Results.Ok(new { order });
+    return error switch
+    {
+        "character-not-found" or "ship-not-found" or "ship-not-owned" => Results.NotFound(new { error }),
+        "invalid-navigation-request" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/navigation", (Guid id, Guid shipId,
+    HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (order, error) = store.GetMeridianNavigation(owner, id, shipId);
+    return order is null ? Results.NotFound(new { error }) : Results.Ok(new { order });
 });
 app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid shipId,
     HttpContext context, AccountStore store) =>
