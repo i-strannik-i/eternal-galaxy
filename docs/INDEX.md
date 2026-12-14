@@ -40,7 +40,7 @@
 
 ## 02 — Gameplay
 
-- [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.
+- [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.\n- [Ship Blueprint BOM 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md) — пять марок сплавов, 16 компонентных рецептов и BOM 12 корабельных вариантов; проектный балансировочный baseline.\n- [Ship Blueprint BOM Audit 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md) — внутренние проверки и блокеры единого ресурсного ledger, миграции и переработки.
 - [Аудит ресурсов корабельных чертежей 0.1](02_GAMEPLAY/SHIP_BLUEPRINT_RESOURCE_AUDIT_0_1.md) — проверка существующего New Eden Ore/Alloy ledger и подготовка к точным BOM.
 
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.
