@@ -149,4 +149,63 @@ public sealed class ResourceLedgerLegacyAdapterTests
         Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
     }
 
+
+    [Fact]
+    public void CargoAcceptanceAndWorkshopReceiptMoveLedgerBalancesWithoutDuplication()
+    {
+        var data = new AccountStore.StoreData();
+        data.EdenLogistics.QuarryBufferOre = 4;
+        Guid characterId = Guid.NewGuid();
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        ResourceLedgerLegacyAdapter.ProjectLogistics(data);
+
+        var request = new EdenCargoLoadRequest(Guid.NewGuid(), 4);
+        Assert.Null(NewEdenLogistics.ReserveCargo(data.EdenLogistics, characterId, request, Now).Error);
+        EdenCargoBatch batch = data.EdenLogistics.CargoBatches.Single();
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitCargoReservation(data, batch, Now));
+        decimal totalBefore = data.ResourceLedger.Balances.Values.Sum(x => x.Quantity);
+
+        var beforeAcceptance = ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics);
+        batch.Status = "ACCEPTED"; // Models a transport tick which reaches delivery and warehouse receipt.
+        batch.AcceptedAt = Now;
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitTransportTransitions(data, beforeAcceptance, Now));
+
+        Assert.Equal(4m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_WORKSHOP_WAREHOUSE"));
+        Assert.Equal(0m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), "NEW_EDEN_CARGO_READY"));
+        Assert.Equal(totalBefore, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+
+        var beforeWorkshop = ResourceLedgerLegacyAdapter.CaptureCargoTransport(data.EdenLogistics);
+        batch.TransferredToWorkshop = 2;
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitTransportTransitions(data, beforeWorkshop, Now.AddMinutes(2)));
+
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_WORKSHOP_WAREHOUSE"));
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "WORKSHOP", "NEW_EDEN_DISTRICT_01", "NEW_EDEN_WORKSHOP_INPUT"));
+        Assert.Equal(totalBefore, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        Assert.Equal(2, data.EdenDistrict.WorkshopInputOre);
+        Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
+    }
+
+    [Fact]
+    public void QuarryProductionIsCreditedToLedgerExactlyOncePerWorldTick()
+    {
+        var data = new AccountStore.StoreData();
+        Assert.True(ResourceLedgerMigration.Apply(data, true, true, Now).Applied);
+        long minedBefore = data.EdenLogistics.RomanUnitsMined;
+        data.EdenLogistics.RomanUnitsMined += 2;
+        data.EdenLogistics.RomanMiningTick = 42;
+
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitQuarryProduction(data, minedBefore, Now));
+        decimal totalAfterFirst = data.ResourceLedger.Balances.Values.Sum(x => x.Quantity);
+        Assert.Equal(2m, ResourceLedger.Available(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", "NEW_EDEN_LOGISTICS", "NEW_EDEN_QUARRY_BUFFER"));
+
+        Assert.Null(ResourceLedgerLegacyAdapter.CommitQuarryProduction(data, minedBefore, Now.AddMinutes(1)));
+        Assert.Equal(totalAfterFirst, data.ResourceLedger.Balances.Values.Sum(x => x.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(data.ResourceLedger));
+    }
+
 }
