@@ -70,10 +70,13 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
                 if (input.Category == ResourceCategory.Component)
                     Assert.Contains(input.ItemId, componentIds);
                 else
+                {
                     Assert.Contains(input.Category, new[]
                     {
                         ResourceCategory.Metal, ResourceCategory.Alloy, ResourceCategory.Material
                     });
+                    Assert.Contains(input.ItemId, ShipProductionCatalog.MaterialIds);
+                }
             }
         }
     }
