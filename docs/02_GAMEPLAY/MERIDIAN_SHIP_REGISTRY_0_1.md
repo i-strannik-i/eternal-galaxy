@@ -1,6 +1,6 @@
 # Meridian Authoritative Ship Registry 0.1
 
-**Status:** server-side registry foundation and trusted NPC fleet bootstrap implemented; integration with a real player shipyard/inventory provisioning service and authoritative navigation service remains pending.
+**Status:** server-side registry, trusted NPC fleet bootstrap, configurable player shipyard acquisition and logical navigation service implemented in source; validation and Unity movement integration remain pending.
 
 ## Purpose
 
@@ -51,11 +51,11 @@ The docking core remains authoritative for request idempotency and prevention of
 
 ## Explicit limitations
 
-- The repository does not yet contain a complete player shipyard/inventory provisioning workflow. The new trusted registration method is the integration seam, not a player-facing ship creation feature.
+- Player shipyard purchases now register ships directly into this registry through one atomic AccountStore transaction. The purchase consumes a configured offer and debits the existing character Credits balance; no second wallet is introduced. Offer stock/prices are configuration data, with no default offers.
 - No public EGO/API route is added in this step.
 - No ownership transfer, corporation custody, rental/lease or insurance recovery workflow is implemented.
-- No physical ship movement, autopilot, approach corridor execution or dynamic orbital position is implemented.
-- LocationId is not rewritten during docking because the navigation service has not yet been integrated; StationPresence separately records station occupancy.
+- Server navigation now plans directed routes from configured edges, persists navigation orders and advances configured world-tick legs. This is logical movement only: no physical Unity ship movement, autopilot, approach corridor execution, orbital ephemeris or dynamic 3D position is implemented.
+- Docking keeps the existing logical station-presence state separate from LocationId. Navigation changes LocationId only when a configured route leg completes; the ship is TRANSIT between legs.
 - NPC vessels can be provisioned through the trusted server bootstrap manifest and enter the existing persistent NPC traffic/service lifecycle. The bootstrap does not choose a default fleet population.
 - Automated tests are added but have not been executed in this environment.
 
@@ -73,3 +73,20 @@ The server accepts an optional `Meridian:NpcFleet:Vessels` configuration array. 
 - registry/docking state synchronization through docking and departure;
 - restart persistence and owner-scoped ship queries;
 - trusted location changes blocked while a station flow is active.
+
+
+## Shipyard acquisition integration 0.1
+
+- `GET /characters/{id}/shipyard/offers` returns the authenticated character's configured offers.
+- `POST /characters/{id}/shipyard/purchases` accepts only `RequestId` and `OfferId`. The server validates ownership, price and stock; generates the ship ID; debits the existing character Credits balance; consumes stock; registers the ship at the configured delivery location; and stores an idempotent receipt in one persisted transaction.
+- Offer price, canonical class and delivery location are immutable once seeded. Initial stock is applied only when the offer is first created and is not reset by restart. No offer or price is populated by default.
+- The implementation reuses the existing per-character New Eden Credits ledger. It does not create a second wallet or exchange-rate model.
+
+## Logical navigation integration 0.1
+
+- `POST /characters/{id}/ships/{shipId}/navigation` requests a destination by location ID; `GET` returns the latest order.
+- The server plans a deterministic breadth-first path through configured directed route edges. Reverse travel requires a separately configured reverse edge.
+- Each route edge has a configured `TravelTicks` count. The world ticker advances the persisted order; the ship is marked TRANSIT while underway and returns to SPACE only at final arrival.
+- Requests are idempotent by request ID and scoped to the authenticated owner/ship. Only one active trip per ship is allowed. Navigation cannot start while the ship is in a station flow or is not operational/in SPACE.
+- No route edges or travel tick values are supplied by default. The values count server world-tick invocations, not validated real-world or orbital travel time.
+- NPC fleet round trips are not yet executed through this player navigation order service. Unity physical movement, fuel consumption and orbital mechanics remain deferred.
