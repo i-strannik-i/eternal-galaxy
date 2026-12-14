@@ -48,7 +48,7 @@ The successive server branches `feature/meridian-npc-fleet-lifecycle-0-1`, `feat
 - persistent ORE cargo dispatch between the existing New Eden workshop/orbital logistics nodes and Meridian;
 - an authenticated, atomic EGO station overview endpoint combining the character's ships, active docking orders, inspection work orders and cargo logistics snapshot.
 
-These are source-level implementation claims, not verified runtime behavior. The .NET SDK was unavailable in the prior working environment; automated tests/build have not been executed. No successful test result is claimed. No GitHub Actions run was triggered.
+Server-side source and local Release tests were verified on feature/ship-production-blueprint-market-0-1 at fcbbf89: targeted Meridian/Resource Ledger/Ship Production 130/130; full Server.Tests 187/187; Release build 0 warnings and 0 errors. These results are recorded in Issue #50 and were not rerun during the full audit. They do not prove live-host configuration or physical Unity behavior. No GitHub Actions run was triggered.
 
 ## 5. Ship specifications
 
@@ -66,8 +66,10 @@ The visual prototype is on a divergent branch and is not included in the server 
    - EGO station overview read endpoint is now implemented in source; client wiring remains deferred.
 2. Define only the missing gameplay rules needed by the next server slice; do not invent capacities, prices, durations or NPC populations.
 3. Execute .NET build and automated tests when a suitable local environment is available; until then mark validation pending.
-4. Complete server-side station/EGO/logistics scope and acceptance planning.
-5. Only then return to the separate visual branch, reconcile it against this baseline and perform Unity validation as the final stage.
+4. Fill only approved production configuration for virtual berth IDs/classes/zones, warehouse capacity, NPC fleet and navigation route edges; empty configuration must continue to create no slots or capacity.
+5. Run fresh-host startup/docking/restart/LOAD/UNLOAD/EGO overview acceptance with the real configuration.
+6. Only after server acceptance, reconcile the separate visual blockout with this baseline and finish Unity station/ship movement validation. Virtual berths remain logical.
+7. After the working Helios/Meridian layer, resume New Eden typed geology/industry (Issue #51), build the first Kern locally, then enable its real cargo trip to Meridian.
 
 ## 8. Branch and integration safety
 
@@ -81,5 +83,10 @@ The latest server feature branch is `feature/meridian-shipyard-navigation-0-1`, 
 - Player shipyard offers and purchases are now connected to the authoritative registry. A purchase atomically debits the existing character Credits balance, consumes configured stock, creates a server-generated ship ID and registers the vessel. No default offer, price or stock is populated.
 - Player navigation is now a server-authoritative logical route service. It plans directed routes from configured edges, persists navigation orders and advances each route leg by configured server world-tick counts. No default route or travel tick value is populated.
 - These are not physical Unity flight, orbital ephemerides, fuel use or 3D navigation. NPC round trips have not yet been routed through the player navigation service.
-- Automated test source exists, but build/tests/runtime remain unverified. Unity remains the final integration stage.
+- Release build and local tests were reported at fcbbf89: 130/130 targeted and 187/187 full Server.Tests. No live server with a populated production manifest has been accepted. Unity remains a separate final integration stage.
 - Configuration and API details: [MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md](MERIDIAN_SHIPYARD_AND_NAVIGATION_0_1.md).
+
+
+## 10. Audit reconciliation — 2026-12-14
+
+The previous statements that build/tests had not been executed are historical and are superseded by the Issue #50 Release results above. The station is still not live-operational: the empty Meridian section deliberately creates zero berths and leaves warehouse capacity unset. The separate visual blockout is not a finished Unity station. EG-022 sets the execution dependency: validate existing Helios/Triad data, make Meridian operational, then continue New Eden planetary production and manufacture Kern locally. See [full project audit](../reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md).
