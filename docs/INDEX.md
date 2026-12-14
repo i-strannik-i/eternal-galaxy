@@ -40,6 +40,9 @@
 
 ## 02 — Gameplay
 
+- [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.
+- [Аудит ресурсов корабельных чертежей 0.1](02_GAMEPLAY/SHIP_BLUEPRINT_RESOURCE_AUDIT_0_1.md) — проверка существующего New Eden Ore/Alloy ledger и подготовка к точным BOM.
+
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.
 - [Corporate Registry 0.1](04_TECHNICAL/CORPORATE_REGISTRY_IMPLEMENTATION_0_1.md) — серверная регистрация организаций, Organization ID, учредитель-владелец и доступ по членству; не включает кошелёк и корпоративное управление.
 - [Старт на планете](02_GAMEPLAY/PLANET_START.md) — стартовый маршрут, управление, NPC, задания и Эскин.
