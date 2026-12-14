@@ -201,7 +201,9 @@ internal static class ResourceLedgerLegacyAdapter
             if (!batch.LedgerManaged || !before.TryGetValue(batch.Id, out CargoTransportState? prior))
                 continue;
 
-            string characterOwner = batch.CreatedByCharacterId.ToString("N");
+            string batchOwnerType = batch.CreatedByCharacterId == Guid.Empty ? "SYSTEM" : "CHARACTER";
+            string batchOwnerId = batch.CreatedByCharacterId == Guid.Empty
+                ? LogisticsOwner : batch.CreatedByCharacterId.ToString("N");
             string[] route = ["NEW_EDEN_CARGO_READY", "NEW_EDEN_CARGO_ASSIGNED",
                 "NEW_EDEN_CARGO_CARRIER", "NEW_EDEN_CARGO_TRANSIT", "NEW_EDEN_CARGO_DELIVERY"];
             int targetStage = batch.Status switch
@@ -219,8 +221,8 @@ internal static class ResourceLedgerLegacyAdapter
                 int currentStage = -1;
                 for (int i = 0; i < route.Length; i++)
                 {
-                    if (ResourceLedger.Available(candidate, "LEGACY_ORE_MIX", "CHARACTER",
-                        characterOwner, route[i]) >= batch.Quantity)
+                    if (ResourceLedger.Available(candidate, "LEGACY_ORE_MIX", batchOwnerType,
+                        batchOwnerId, route[i]) >= batch.Quantity)
                     {
                         currentStage = i;
                         break;
@@ -232,7 +234,7 @@ internal static class ResourceLedgerLegacyAdapter
                 {
                     string? moveError = ResourceLedger.Transfer(candidate,
                         StableRequestId(batch.Id, "MOVE_" + i + "_TO_" + (i + 1)),
-                        "LEGACY_ORE_MIX", "CHARACTER", characterOwner,
+                        "LEGACY_ORE_MIX", batchOwnerType, batchOwnerId,
                         route[i], route[i + 1], batch.Quantity, now);
                     if (moveError is not null) return moveError;
                 }
@@ -242,7 +244,7 @@ internal static class ResourceLedgerLegacyAdapter
             {
                 string? error = ResourceLedger.Consume(candidate,
                     StableRequestId(batch.Id, "ACCEPT_CONSUME"), "LEGACY_ORE_MIX",
-                    "CHARACTER", characterOwner, "NEW_EDEN_CARGO_DELIVERY", batch.Quantity, now)
+                    batchOwnerType, batchOwnerId, "NEW_EDEN_CARGO_DELIVERY", batch.Quantity, now)
                     ?? ResourceLedger.Credit(candidate,
                         StableRequestId(batch.Id, "ACCEPT_WAREHOUSE"), "LEGACY_ORE_MIX",
                         ResourceCategory.Legacy, "LOGISTICS", LogisticsOwner,
