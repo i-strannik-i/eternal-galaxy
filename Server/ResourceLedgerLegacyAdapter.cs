@@ -1,0 +1,143 @@
+namespace EternalGalaxy.Server;
+
+// Compatibility boundary for legacy New Eden economy fields.
+// The ledger remains authoritative; legacy integers are temporary projections only.
+internal static class ResourceLedgerLegacyAdapter
+{
+    private const string CharacterCargo = "NEW_EDEN_CITIZEN_CARGO";
+    private const string DistrictOwner = "NEW_EDEN_DISTRICT_01";
+    private const string LogisticsOwner = "NEW_EDEN_LOGISTICS";
+    private const string DistrictMarket = "NEW_EDEN_MARKET";
+    private const string QuarryBuffer = "NEW_EDEN_QUARRY_BUFFER";
+    private const string WorkshopWarehouse = "NEW_EDEN_WORKSHOP_WAREHOUSE";
+    private const string WorkshopInput = "NEW_EDEN_WORKSHOP_INPUT";
+
+    internal sealed record EconomyProjection(int CitizenOre, int CitizenAlloy,
+        int DistrictOre, int DistrictAlloy, int WorkshopInputOre);
+
+    internal sealed record LogisticsProjection(int QuarryBufferOre, int WorkshopWarehouseOre);
+
+    internal static EconomyProjection ProjectEconomy(AccountStore.StoreData data,
+        Guid characterId, EdenCitizen citizen)
+    {
+        citizen.Ore = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "CHARACTER", characterId.ToString("N"), CharacterCargo));
+        citizen.Alloy = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ALLOY_MIX",
+            "CHARACTER", characterId.ToString("N"), CharacterCargo));
+        data.EdenDistrict.OreStock = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "DISTRICT", DistrictOwner, DistrictMarket));
+        data.EdenDistrict.AlloyStock = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ALLOY_MIX",
+            "DISTRICT", DistrictOwner, DistrictMarket));
+        data.EdenDistrict.WorkshopInputOre = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "WORKSHOP", DistrictOwner, WorkshopInput));
+
+        return new EconomyProjection(citizen.Ore, citizen.Alloy, data.EdenDistrict.OreStock,
+            data.EdenDistrict.AlloyStock, data.EdenDistrict.WorkshopInputOre);
+    }
+
+    internal static LogisticsProjection ProjectLogistics(AccountStore.StoreData data)
+    {
+        data.EdenLogistics.QuarryBufferOre = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", LogisticsOwner, QuarryBuffer));
+        data.EdenLogistics.WorkshopWarehouseOre = ToLegacyInt(Read(data.ResourceLedger, "LEGACY_ORE_MIX",
+            "LOGISTICS", LogisticsOwner, WorkshopWarehouse));
+        return new LogisticsProjection(data.EdenLogistics.QuarryBufferOre,
+            data.EdenLogistics.WorkshopWarehouseOre);
+    }
+
+    internal static string? CommitEconomy(AccountStore.StoreData data, Guid characterId,
+        EconomyProjection before, EdenCitizen citizen, DateTimeOffset now)
+    {
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        string owner = characterId.ToString("N");
+        string? error =
+            Adjust(candidate, "LEGACY_ORE_MIX", "CHARACTER", owner, CharacterCargo,
+                before.CitizenOre, citizen.Ore, now)
+            ?? Adjust(candidate, "LEGACY_ALLOY_MIX", "CHARACTER", owner, CharacterCargo,
+                before.CitizenAlloy, citizen.Alloy, now)
+            ?? Adjust(candidate, "LEGACY_ORE_MIX", "DISTRICT", DistrictOwner, DistrictMarket,
+                before.DistrictOre, data.EdenDistrict.OreStock, now)
+            ?? Adjust(candidate, "LEGACY_ALLOY_MIX", "DISTRICT", DistrictOwner, DistrictMarket,
+                before.DistrictAlloy, data.EdenDistrict.AlloyStock, now)
+            ?? Adjust(candidate, "LEGACY_ORE_MIX", "WORKSHOP", DistrictOwner, WorkshopInput,
+                before.WorkshopInputOre, data.EdenDistrict.WorkshopInputOre, now);
+        if (error is not null)
+            return error;
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null)
+            return invariantError;
+
+        data.ResourceLedger = candidate;
+        citizen.Ore = 0;
+        citizen.Alloy = 0;
+        data.EdenDistrict.OreStock = 0;
+        data.EdenDistrict.AlloyStock = 0;
+        data.EdenDistrict.WorkshopInputOre = 0;
+        return null;
+    }
+
+    internal static string? CommitLogistics(AccountStore.StoreData data,
+        LogisticsProjection before, DateTimeOffset now)
+    {
+        ResourceLedgerState candidate = Clone(data.ResourceLedger);
+        string? error =
+            Adjust(candidate, "LEGACY_ORE_MIX", "LOGISTICS", LogisticsOwner, QuarryBuffer,
+                before.QuarryBufferOre, data.EdenLogistics.QuarryBufferOre, now)
+            ?? Adjust(candidate, "LEGACY_ORE_MIX", "LOGISTICS", LogisticsOwner, WorkshopWarehouse,
+                before.WorkshopWarehouseOre, data.EdenLogistics.WorkshopWarehouseOre, now);
+        if (error is not null)
+            return error;
+
+        string? invariantError = ResourceLedger.ValidateInvariants(candidate);
+        if (invariantError is not null)
+            return invariantError;
+
+        data.ResourceLedger = candidate;
+        data.EdenLogistics.QuarryBufferOre = 0;
+        data.EdenLogistics.WorkshopWarehouseOre = 0;
+        return null;
+    }
+
+    internal static int ProjectedCitizenOre(ResourceLedgerState ledger, Guid characterId) =>
+        ToLegacyInt(Read(ledger, "LEGACY_ORE_MIX", "CHARACTER", characterId.ToString("N"), CharacterCargo));
+
+    private static decimal Read(ResourceLedgerState ledger, string itemId, string ownerType,
+        string ownerId, string locationId) =>
+        ledger.Balances.TryGetValue(ResourceLedgerState.Key(itemId, ownerType, ownerId, locationId),
+            out ResourceBalance? balance) ? balance.Quantity : 0m;
+
+    private static string? Adjust(ResourceLedgerState ledger, string itemId, string ownerType,
+        string ownerId, string locationId, int before, int after, DateTimeOffset now)
+    {
+        int delta = after - before;
+        if (delta == 0) return null;
+        Guid requestId = Guid.NewGuid();
+        return delta > 0
+            ? ResourceLedger.Credit(ledger, requestId, itemId, ResourceCategory.Legacy,
+                ownerType, ownerId, locationId, delta, "EA", now, "LEGACY_ADAPTER_CREDIT")
+            : ResourceLedger.Consume(ledger, requestId, itemId, ownerType,
+                ownerId, locationId, -delta, now);
+    }
+
+    private static int ToLegacyInt(decimal value) =>
+        value <= 0m ? 0 : value >= int.MaxValue ? int.MaxValue : decimal.ToInt32(value);
+
+    private static ResourceLedgerState Clone(ResourceLedgerState source) =>
+        new()
+        {
+            SchemaVersion = source.SchemaVersion,
+            Revision = source.Revision,
+            Balances = source.Balances.ToDictionary(x => x.Key, x => new ResourceBalance
+            {
+                ItemId = x.Value.ItemId, Category = x.Value.Category, OwnerType = x.Value.OwnerType,
+                OwnerId = x.Value.OwnerId, LocationId = x.Value.LocationId, Quantity = x.Value.Quantity,
+                Reserved = x.Value.Reserved, Unit = x.Value.Unit, Revision = x.Value.Revision
+            }, StringComparer.Ordinal),
+            Transactions = source.Transactions.ToDictionary(x => x.Key, x => new ResourceLedgerTransaction
+            {
+                RequestId = x.Value.RequestId, PayloadHash = x.Value.PayloadHash,
+                Operation = x.Value.Operation, CreatedAt = x.Value.CreatedAt, Result = x.Value.Result
+            })
+        };
+}
