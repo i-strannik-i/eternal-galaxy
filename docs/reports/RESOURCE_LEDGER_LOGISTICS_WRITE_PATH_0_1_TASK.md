@@ -1,0 +1,120 @@
+# Resource Ledger — завершение write-path логистики Новой Эдем 0.1
+
+**Дата:** 14 декабря 2026  
+**Ветка:** `feature/resource-ledger-logistics-write-path-0-1`  
+**База:** `feature/resource-ledger-compat-adapter-0-1`  
+**Base SHA:** `80a93c61a8ee22e4da62ab575b1a8e3b02e678a3`  
+**Статус:** IMPLEMENTATION TASK / NOT IMPLEMENTED. Этот документ фиксирует следующий узкий вертикальный срез. Он не включает включение миграции и не объявляет логистику переведённой на Ledger.
+
+## 1. Цель этапа
+
+Завершить единый ledger-backed жизненный цикл уже существующих партий руды Новой Эдем: добыча в карьерный буфер, резервирование партии, назначение перевозчика, загрузка, транзит, приёмка на склад и перевод на вход мастерской.
+
+Не переписывать New Eden economy, не менять игровые объёмы/скорости/расписание NPC, не добавлять новые виды грузов и не включать миграцию сохранений. Использовать текущие `ResourceLedger`, `ResourceLedgerMigration`, `ResourceLedgerLegacyAdapter`, `NewEdenLogistics` и существующий AccountStore lock.
+
+## 2. Существующая модель и подтверждённые границы
+
+- Ledger хранит баланс по ItemId + OwnerType + OwnerId + LocationId, с Quantity/Reserved/Unit.
+- Миграция переносит legacy cargo batches в `LEGACY_ORE_MIX` с сохранением владельца и локации:
+  - READY_FOR_PICKUP → `NEW_EDEN_CARGO_READY`
+  - ASSIGNED_TO_CARRIER → `NEW_EDEN_CARGO_ASSIGNED`
+  - LOADED → `NEW_EDEN_CARGO_CARRIER`
+  - IN_TRANSIT → `NEW_EDEN_CARGO_TRANSIT`
+  - DELIVERED → `NEW_EDEN_CARGO_DELIVERY`
+  - ACCEPTED не начисляется повторно: он уже представлен в warehouse/workshop balances.
+- Для партии, созданной персонажем, миграция использует OwnerType `CHARACTER` и OwnerId CharacterId; для системной партии — OwnerType `SYSTEM`, OwnerId `NEW_EDEN_LOGISTICS`.
+- Quarry buffer и workshop warehouse принадлежат OwnerType `LOGISTICS`, OwnerId `NEW_EDEN_LOGISTICS`.
+- Текущий adapter умеет только читать ledger-проекции QuarryBuffer/Warehouse и коммитить их числовые дельты. Он не перемещает баланс партии вместе с её статусом.
+- `NewEdenLogistics.AdvanceTransport` сейчас меняет legacy-поля и статусы; `ReserveCargo` уменьшает legacy QuarryBuffer и создаёт batch. Поэтому нельзя считать write path завершённым.
+- Миграция остаётся выключенной; никакой startup hook в рамках этого этапа не добавлять.
+
+## 3. Требуемая реализация
+
+### 3.1 Транзакционная граница
+
+Все изменения выполняются под существующим AccountStore lock на detached copy `ResourceLedgerState`. Если любая операция не проходит, исходный Ledger, cargo batch, QuarryBuffer, Warehouse и WorkshopInput остаются неизменными. Только после проверки инвариантов candidate заменяет основной Ledger и соответствующий игровой snapshot сохраняется одной записью AccountStore.
+
+Не использовать случайные RequestId при повторяемых внутренних переходах. Для внутренних операций партии применять стабильный детерминированный RequestId, зависящий от BatchId + конкретного transition/revision, чтобы повтор одного и того же перехода был идемпотентен, а конфликтующий payload отклонялся.
+
+### 3.2 Добыча
+
+При активной миграции:
+- добытая единица уменьшается из `EdenDistrict.Quarry`;
+- одновременно кредитуется `LEGACY_ORE_MIX` в `LOGISTICS / NEW_EDEN_LOGISTICS / NEW_EDEN_QUARRY_BUFFER`;
+- ограничение QuarryBufferCapacity остаётся действующим;
+- старое поле `QuarryBufferOre` — только временная проекция для текущего игрового кода, не второй источник истины.
+
+До миграции сохраняется существующее legacy-поведение без изменения.
+
+### 3.3 Создание партии / резервирование
+
+- Проверить RequestId, Character ownership, количество и доступный баланс QuarryBuffer.
+- Атомарно списать количество из QuarryBuffer и зачислить то же количество в ledger-локацию `NEW_EDEN_CARGO_READY` под владельцем партии, соответствующим миграционной схеме.
+- Создать batch с `LedgerManaged=true`.
+- Повтор запроса возвращает ту же партию без повторного списания/зачисления.
+- При конфликтующем payload вернуть idempotency-conflict.
+- При ошибке Ledger партия не создаётся.
+
+### 3.4 Диспетчеризация и перевозка
+
+Статусы и локации должны переходить согласованно:
+- READY_FOR_PICKUP → ASSIGNED_TO_CARRIER: READY → ASSIGNED
+- ASSIGNED_TO_CARRIER → LOADED: ASSIGNED → CARRIER
+- LOADED → IN_TRANSIT: CARRIER → TRANSIT
+- IN_TRANSIT → DELIVERED: TRANSIT → DELIVERY
+
+Для каждого перехода количество в партии сохраняется; никаких CREDIT без соответствующего списания/TRANSFER. Carrier busy, FIFO, время маршрута, NPC и статусы не меняются.
+
+### 3.5 Приёмка и мастерская
+
+- DELIVERED → ACCEPTED выполняется только при доступной вместимости склада.
+- Приёмка атомарно перемещает груз из партии в `LOGISTICS / NEW_EDEN_LOGISTICS / NEW_EDEN_WORKSHOP_WAREHOUSE`.
+- При переводе из Warehouse в `WORKSHOP / NEW_EDEN_DISTRICT_01 / NEW_EDEN_WORKSHOP_INPUT` количество одновременно списывается со склада и зачисляется во вход мастерской.
+- `TransferredToWorkshop` обновляется в той же транзакции.
+- Ограничения WarehouseCapacity и WorkshopInputCapacity остаются действующими.
+- Уже принятые legacy batches не начислять повторно.
+
+### 3.6 Обратная совместимость
+
+- До migration version 1 оставить текущую legacy реализацию без изменения результата.
+- После migration version 1 все перечисленные записи должны идти через Ledger.
+- Legacy integer поля используются только как временные проекции/сериализационный мост и обнуляются до сохранения, как в существующем adapter.
+- Не включать migration hook и не объявлять migration safe в этом PR.
+
+## 4. Обязательные тесты
+
+Добавить тесты на:
+1. Quarry tick кредитует ledger buffer ровно один раз; повтор world tick не дублирует ресурс.
+2. Резервирование партии перемещает точное количество из buffer в batch; повтор RequestId не дублирует.
+3. Недостаточный buffer и конфликт RequestId не меняют ни Ledger, ни batch.
+4. Все 4 статуса перевозки синхронно меняют location; общее количество ресурса сохраняется.
+5. Нехватка вместимости склада оставляет партию в DELIVERED и ledger-локацию неизменной.
+6. Приёмка перемещает ресурс в warehouse ровно один раз.
+7. Перевод в WorkshopInput атомарен и не превышает лимит.
+8. Ошибка на любом шаге не оставляет частичного изменения detached copy.
+9. Перезапуск AccountStore сохраняет статусы и ledger balances без повторной выдачи.
+10. Legacy-mode до миграции сохраняет прежнее поведение.
+11. Migration preflight/apply regression: ACCEPTED партии не начисляются повторно, незавершённые партии продолжают с правильной ledger location.
+12. Инварианты Ledger проходят после каждого успешного сценария.
+
+## 5. Не делать в этом этапе
+
+- Не включать ResourceLedgerMigration автоматически при старте.
+- Не мигрировать существующие пользовательские сохранения без отдельного проверенного backup/restore процесса.
+- Не превращать LEGACY_ORE_MIX в новые ORE_*/METAL_*/ALLOY_* материалы.
+- Не добавлять производственные рецепты/верфь/производство «Керна» до готовности этой цепочки.
+- Не менять цены, запасы, скорость добычи, расписание NPC или логистические времена.
+- Не менять Meridian и Unity.
+- Не создавать PR и не выполнять merge без отдельного разрешения.
+- Не запускать GitHub Actions вручную.
+
+## 6. Критерии приёмки
+
+- Серверный Release build проходит.
+- Все Server.Tests проходят, включая существующие economy/logistics/ledger/migration tests.
+- Тесты доказывают сохранение общего количества ресурса и отсутствие повторного начисления.
+- Сохранения до migration version 1 продолжают работать по прежнему пути.
+- Миграция всё ещё выключена; отдельный отчёт перечисляет оставшиеся write paths и backup/restore requirements.
+- Отчёт в ветке содержит commit SHA, команды, реальные результаты тестов и чёткое разделение implemented / compiled / tested.
+
+**Текущий результат:** создана изолированная ветка для следующего этапа. Исходный код пока не изменён; реализация, сборка и тесты не заявляются.
