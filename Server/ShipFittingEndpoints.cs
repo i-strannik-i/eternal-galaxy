@@ -19,6 +19,12 @@ internal static class ShipFittingEndpoints
         routes.MapPost("/remove", (Guid id, Guid shipId, ShipModuleRemoveRequest request,
             HttpContext ctx, AccountStore store, TimeProvider clock) =>
             WithCharacter(ctx, store, clock, account => Result(store.RemoveShipModule(account, id, shipId, request, clock.GetUtcNow()))));
+        routes.MapPost("/hangar/load", (Guid id, Guid shipId, ShipHangarRequest request,
+            HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, account => Result(store.LoadShipHangarUnit(account, id, shipId, request, clock.GetUtcNow()))));
+        routes.MapPost("/hangar/unload", (Guid id, Guid shipId, ShipHangarRequest request,
+            HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, account => Result(store.UnloadShipHangarUnit(account, id, shipId, request, clock.GetUtcNow()))));
         return app;
 
         IResult WithCharacter(HttpContext context, AccountStore store, TimeProvider clock, Func<Guid, IResult> action)
@@ -31,7 +37,7 @@ internal static class ShipFittingEndpoints
     private static IResult Result(ShipFittingResult result) => result.Error switch
     {
         null => Results.Ok(result),
-        "invalid-fitting-request" => Results.BadRequest(result),
+        "invalid-fitting-request" or "invalid-hangar-request" => Results.BadRequest(result),
         "character-not-found" or "ship-not-owned" => Results.NotFound(result),
         _ => Results.Conflict(result)
     };
