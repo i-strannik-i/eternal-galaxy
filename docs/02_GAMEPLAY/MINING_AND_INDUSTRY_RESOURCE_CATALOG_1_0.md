@@ -80,7 +80,7 @@ Mining & Industry 1.0 — единая цепочка добычи, обогащ
 | `METAL_CHROMIUM` | Хром | `ORE_CHROMIUM` |
 | `METAL_VANADIUM` | Ванадий | `ORE_VANADIUM` |
 | `METAL_MAGNESIUM` | Магний | `ORE_MAGNESIUM` |
-| `MAT_CARBON` | Углерод | `ORE_CARBON` |
+| `MAT_CARBON` | Углерод | `ORE_CARBON` |\n| `MAT_MINERAL_TAILINGS` | Минеральные хвосты обогащения | Побочный продукт стандартной переработки руды |\n| `MAT_URANIUM_CONCENTRATE` | Урановый концентрат | `ORE_URANIUM`; специальный технологический контур |
 
 ### 3.3 Сплавы
 
@@ -172,7 +172,7 @@ Mining & Industry 1.0 — единая цепочка добычи, обогащ
 
 ## 8. Связанные спецификации
 
-Первый проектный набор конкретных марок сплавов, компонентных рецептов и корабельных BOM вынесен в [Mining & Industry Ship Blueprint BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md). Его количества и новые ID остаются кандидатами до отдельного согласования и реализации.
+Первый проектный набор конкретных марок сплавов, компонентных рецептов и корабельных BOM вынесен в [Mining & Industry Ship Blueprint BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md). Базовые рецепты получения рудных продуктов, сплавов и газов, а также миграция прежних запасов описаны в [Mining & Industry Processing and Legacy Migration 1.0](MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md). Все новые ID и количества остаются проектной версией до серверной реализации и тестирования.
 
 ## 9. Следующий этап
 
