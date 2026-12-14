@@ -745,3 +745,10 @@ Source audit подтвердил, что сервер пока использу
 Не завершено: записи логистики, жизненный цикл cargo batches, переходы между транспортными статусами, приёмка на склад, подача в workshop input, world tick и Meridian cargo. До их подключения миграция должна оставаться выключенной. Backup/restore и runtime migration не выполнялись.
 
 Проверки не запускались: `.NET SDK` отсутствует в среде. Unity не затрагивалась. PR/merge нет; main/integration не менялись; GitHub Actions вручную не запускались. Отчёт: [Resource Ledger Compatibility Adapter 0.1](reports/RESOURCE_LEDGER_COMPAT_ADAPTER_0_1_REPORT.md).
+
+
+### Resource Ledger logistics write-path 0.1 · PARTIAL / SOURCE IMPLEMENTED
+
+На ветке `feature/resource-ledger-logistics-write-path-0-1` добавлен ledger-backed путь резервирования уже добытой руды в грузовую партию при активной версии миграции: буфер карьера уменьшается, равное количество зачисляется на `NEW_EDEN_CARGO_READY` владельцу партии, используются стабильные RequestId от BatchId, проверяются инварианты. Legacy-mode до миграции не менялся. Добавлен тест на точное количество и идемпотентный повтор.
+
+Остальные записи логистики ещё не переведены: добыча/world tick, переходы перевозчика, приёмка на склад и передача в мастерскую остаются legacy write paths. Поэтому миграция по-прежнему выключена; производство кораблей не разблокировано. Release build и тесты не запускались: в доступной среде отсутствует .NET SDK (`dotnet: command not found`). GitHub Actions не запускались. Подробности и commit SHA — в [отчёте write-path 0.1](reports/RESOURCE_LEDGER_LOGISTICS_WRITE_PATH_0_1_TASK.md).
