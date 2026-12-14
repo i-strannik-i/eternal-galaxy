@@ -104,6 +104,8 @@ internal sealed partial class AccountStore
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.OrderId).ToArray();
             foreach (var order in orders)
             {
+                if (now < order.UpdatedAt)
+                    continue;
                 if (!productionSites.TryGetValue(order.SiteId, out var site))
                 {
                     if (order.State != "BLOCKED" || order.Reason != "production-site-unconfigured")
