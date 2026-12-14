@@ -91,7 +91,7 @@
 | `COMP_HULL_FRAME` | 8 PU `ALLOY_STRUCTURAL_STEEL` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Несущий каркас |
 | `COMP_ARMOR_PANEL` | 6 PU `ALLOY_TITANIUM_AERO` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Защитные панели |
 | `COMP_THRUSTER` | 4 PU `ALLOY_NICKEL_SUPER` + 2 PU `METAL_COPPER` + 1 PU `ALLOY_STRUCTURAL_STEEL` | Двигательный блок |
-| `COMP_POWER_CORE` | 4 PU `METAL_COPPER` + 2 PU `METAL_RARE_EARTH` + 2 PU `ALLOY_NICKEL_SUPER` | Энергетический блок |
+| `COMP_POWER_CORE` | 4 PU `METAL_COPPER` + 2 PU `MAT_RARE_EARTH` + 2 PU `ALLOY_NICKEL_SUPER` | Энергетический блок |
 | `COMP_AVIONICS` | 3 PU `MAT_SILICON` + 2 PU `METAL_COPPER` + 1 PU `MAT_RARE_EARTH` | Управление и навигация |
 | `COMP_CARGO_BAY` | 5 PU `ALLOY_ALUMINUM_LIGHT` + 3 PU `ALLOY_STRUCTURAL_STEEL` | Универсальный грузовой модуль |
 | `COMP_ORE_HOLD` | 6 PU `ALLOY_STRUCTURAL_STEEL` + 2 PU `ALLOY_HIGH_STRENGTH_STEEL` | Навалочный/рудный трюм |
@@ -105,7 +105,7 @@
 | `COMP_COMMS_ARRAY` | 2 PU `MAT_SILICON` + 2 PU `MAT_RARE_EARTH` + 2 PU `METAL_COPPER` | Связь и управление флотом |
 | `COMP_CARGO_HANDLING` | 4 PU `ALLOY_STRUCTURAL_STEEL` + 3 PU `ALLOY_ALUMINUM_LIGHT` + 1 PU `COMP_AVIONICS` | Погрузка и выгрузка |
 
-Примечание: `METAL_RARE_EARTH` и `MAT_RARE_EARTH` нельзя использовать как два разных товара с одним и тем же сырьём без процесса разделения. Для этого baseline `MAT_RARE_EARTH` — концентрат/смесь, а `METAL_RARE_EARTH` — выделенный очищенный материал; разделение требует отдельного рецепта, не заданного здесь. В BOM ниже используется только `MAT_RARE_EARTH` в компонентах, где нужен концентрат, и `METAL_RARE_EARTH` — только в `COMP_POWER_CORE`; это остаётся открытым вопросом аудита и должно быть закрыто до реализации.
+Примечание: в этой версии используется только `MAT_RARE_EARTH` как редкоземельный концентрат/смесь. Отдельный `METAL_RARE_EARTH` не вводится, пока не определены конкретные выделяемые элементы и процесс разделения. Поэтому редкоземельная ветка не содержит скрытого преобразования концентрата в металл.
 
 ## 6. Общие базовые комплекты корпуса
 
@@ -114,6 +114,7 @@
 | Базовый класс | Каркас | Двигатель | Энергоблок | Авионика | Защитные панели |
 |---|---:|---:|---:|---:|---:|
 | `FRIGATE` | 8 | 4 | 2 | 1 | 4 |
+| `MINER` | 12 | 5 | 3 | 2 | 6 |
 | `TRANSPORTER` | 16 | 6 | 3 | 2 | 8 |
 | `INDUSTRIAL` | 30 | 8 | 5 | 2 | 16 |
 | `KBT` | 60 | 12 | 8 | 4 | 32 |
