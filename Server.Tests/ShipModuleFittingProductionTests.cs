@@ -10,13 +10,17 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-module-fit-{Guid.NewGuid():N}.json");
     private readonly Guid account = Guid.NewGuid();
+    private readonly Guid buyerAccount = Guid.NewGuid();
     private readonly Guid character;
+    private readonly Guid buyerCharacter;
     private const string Delivery = "MERIDIAN_ORBIT_TEST";
     private const string Input = MeridianLogistics.StationCargoTerminal;
 
     public ShipModuleFittingProductionTests()
     {
-        character = CreatePilot(new AccountStore(path, null), account);
+        var store = new AccountStore(path, null);
+        character = CreatePilot(store, account);
+        buyerCharacter = CreatePilot(store, buyerAccount);
     }
 
     [Fact]
@@ -199,6 +203,49 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             "CHARACTER", character.ToString("N"), Delivery));
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_MINING_DRONE_S",
             "CHARACTER", character.ToString("N"), Delivery));
+    }
+
+
+    [Fact]
+    public void ModuleBlueprintCanBeEscrowedAndTransferredWithoutCreatingACopy()
+    {
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var store = Open();
+        var granted = store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), definition.BlueprintId, definition.Version, null,
+                new("RESEARCH", "lab-01", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+        var listing = store.ListBlueprintForSale(account, character,
+            new(Guid.NewGuid(), granted.BlueprintInstanceId, 2, Now.AddMinutes(5)), Now).Listing!;
+        Assert.Equal("LISTED_ESCROW", Open().GetBlueprints(account, character, null)!.Single().State);
+
+        var bought = Open().BuyBlueprintListing(buyerAccount, buyerCharacter, listing.ListingId,
+            new(Guid.NewGuid()), Now.AddSeconds(1));
+        Assert.Null(bought.Error);
+        Assert.Equal(granted.BlueprintInstanceId, bought.Blueprint!.BlueprintInstanceId);
+        Assert.Equal("AVAILABLE", bought.Blueprint.State);
+        Assert.Empty(Open().GetBlueprints(account, character, null)!);
+        Assert.Equal(granted.BlueprintInstanceId,
+            Assert.Single(Open().GetBlueprints(buyerAccount, buyerCharacter, null)!).BlueprintInstanceId);
+    }
+
+    [Fact]
+    public void CancellingModuleOrderBeforeStartReturnsBlueprintAndReleasesEveryInput()
+    {
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_CARGO_GOODS_M", "0.1")!;
+        var store = Open();
+        var instance = store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), definition.BlueprintId, definition.Version, null,
+                new("CONTRACT", "cancel-module", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+        Supply(definition);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), instance.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        var cancelled = Open().CancelModuleProduction(account, character, order.OrderId,
+            Guid.NewGuid(), Now.AddSeconds(1));
+        Assert.Equal("CANCELLED", cancelled.ModuleOrder!.State);
+        Assert.Equal(instance.BlueprintInstanceId,
+            Assert.Single(Open().GetBlueprints(account, character, null)!).BlueprintInstanceId);
+        Assert.Equal("AVAILABLE", Assert.Single(Open().GetBlueprints(account, character, null)!).State);
+        AssertInputs(definition, reserved: false, consumed: false);
     }
 
     private AccountStore Open(ShipProductionOptions? options = null)
