@@ -490,6 +490,7 @@ internal sealed class NewEdenWorldTicker(AccountStore store, TimeProvider clock,
             try
             {
                 store.AdvanceShipProduction(clock.GetUtcNow());
+                store.AdvanceModuleProduction(clock.GetUtcNow());
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
             {
