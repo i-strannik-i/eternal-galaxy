@@ -64,6 +64,25 @@ float4 SampleDemOptics(float2 uv)
     return lerp(field, pole, polarWeight);
 }
 
+float TerrainHash(float3 cell)
+{
+    cell = frac(cell * 0.1031);
+    cell += dot(cell, cell.yzx + 33.33);
+    return frac((cell.x + cell.y) * cell.z);
+}
+
+float TerrainNoise(float3 position)
+{
+    float3 cell = floor(position);
+    float3 t = frac(position);
+    t = t * t * (3 - 2 * t);
+    float a = lerp(TerrainHash(cell), TerrainHash(cell + float3(1,0,0)), t.x);
+    float b = lerp(TerrainHash(cell + float3(0,1,0)), TerrainHash(cell + float3(1,1,0)), t.x);
+    float c = lerp(TerrainHash(cell + float3(0,0,1)), TerrainHash(cell + float3(1,0,1)), t.x);
+    float d = lerp(TerrainHash(cell + float3(0,1,1)), TerrainHash(cell + float3(1,1,1)), t.x);
+    return lerp(lerp(a, b, t.y), lerp(c, d, t.y), t.z);
+}
+
 float3 LandRadiance(float4 field, float3 climate, float3 local, float3 radial, float3 normal, float3 sun, float day)
 {
     // Reject water samples when recovering the interpolated elevation. The scale is
@@ -74,8 +93,8 @@ float3 LandRadiance(float4 field, float3 climate, float3 local, float3 radial, f
     float resolvedSlope = smoothstep(0.55, 0.98, field.r);
     float3 reliefNormal = normalize(radial + tangentSlope * _ReliefContrast * resolvedSlope);
     float slope = length(tangentSlope);
-    float detail = sin(dot(local, float3(117.0,41.0,83.0)) + sin(local.z * 75.0) * 2.0)
-        * sin(dot(local, float3(131.0,-102.0,90.0)) + sin(local.x * 93.0));
+    float detail = TerrainNoise(local * 51.0) * 0.74
+        + TerrainNoise(local * 123.0 + 17.0) * 0.26 - 0.5;
     float humid = smoothstep(0.35, 0.74, climate.y + 0.05 * detail);
     float warm = smoothstep(0.42, 0.82, climate.x);
     float3 steppe = lerp(float3(0.29, 0.30, 0.16), float3(0.56, 0.43, 0.235), warm);
