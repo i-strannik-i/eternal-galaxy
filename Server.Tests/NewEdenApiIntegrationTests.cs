@@ -15,6 +15,99 @@ namespace EternalGalaxy.Server.Tests;
 public sealed class NewEdenApiIntegrationTests
 {
     [Fact]
+    public async Task FreshHostServesHeliosAndResumesMeridianDockingAcrossRestarts()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eg-helios-meridian-{Guid.NewGuid():N}.json");
+        try
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            var clock = new TestClock(now);
+            var store = new AccountStore(path, null);
+            var session = store.SignIn("helios-flight-test", now);
+            Guid account = store.Authenticate(session.Token, now)!.Value;
+            var (pilot, error) = store.Create(account, new("Helios Pilot", false, 0, 0, 0));
+            Assert.Null(error);
+            Guid character = pilot!.Id;
+            Guid ship = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character, ship, "FIGHTER", "NEW_EDEN_ORBIT", "SPACE", now).Error);
+            string shipPath = $"/characters/{character}/ships/{ship}";
+            var ephemeris = HeliosSystemEphemeris.LoadDefault();
+
+            using (var factory = StartTicker(path, clock))
+            using (var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+            {
+                using var unauthorized = await client.GetAsync("/system/helios");
+                Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+                using var readAtEpoch = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (true)
+                {
+                    var snapshot = await client.GetFromJsonAsync<HeliosResponse>("/system/helios", readAtEpoch.Token);
+                    if (Math.Abs(snapshot!.System.JulianYearsFromEpoch
+                        - (now - ephemeris.EpochUtc).TotalDays / HeliosSystemEphemeris.JulianYearDays) < 1e-10)
+                    {
+                        Assert.Equal(10, snapshot.System.MassiveBodies.Count);
+                        Assert.Equal(0, Assert.Single(snapshot.System.Stations).MassSolar);
+                        break;
+                    }
+                    await Task.Delay(20, readAtEpoch.Token);
+                }
+
+                var reserved = await Post(client, $"{shipPath}/docking", new { requestId = Guid.NewGuid() });
+                Assert.Equal("RESERVED", reserved.Status);
+                string cancelPath = $"{shipPath}/docking/{reserved.Id}/cancel";
+                Assert.Equal("CANCELLED", (await Post(client, cancelPath, new { })).Status);
+                Assert.Empty(store.MeridianDockingState().Berths);
+                var next = await Post(client, $"{shipPath}/docking", new { requestId = Guid.NewGuid() });
+                Assert.Equal("CANCELLED", (await Post(client, cancelPath, new { })).Status);
+                Assert.Equal(next.Id, store.GetMeridianShip(account, character, ship)!.ActiveDockingOrderId);
+            }
+
+            await RestartAndObserve(15, "APPROACHING");
+            await RestartAndObserve(30, "DOCKED", async client =>
+            {
+                Assert.Equal("MERIDIAN", store.GetMeridianShip(account, character, ship)!.LocationId);
+                var departure = await Post(client, $"{shipPath}/undocking", new { });
+                Assert.Equal("DEPARTING", departure.Status);
+            });
+            await RestartAndObserve(45, "NONE");
+            Assert.Equal("NEW_EDEN_ORBIT", store.GetMeridianShip(account, character, ship)!.LocationId);
+            Assert.Empty(store.MeridianDockingState().Berths);
+
+            async Task RestartAndObserve(int seconds, string state, Func<HttpClient, Task>? action = null)
+            {
+                clock.SetUtcNow(now.AddSeconds(seconds));
+                using var factory = StartTicker(path, clock);
+                using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (store.GetMeridianShip(account, character, ship)!.StationPresence != state)
+                    await Task.Delay(20, deadline.Token);
+                var snapshot = await client.GetFromJsonAsync<HeliosResponse>("/system/helios", deadline.Token);
+                Assert.Equal((now.AddSeconds(seconds) - ephemeris.EpochUtc).TotalDays
+                    / HeliosSystemEphemeris.JulianYearDays, snapshot!.System.JulianYearsFromEpoch, 10);
+                if (action is not null)
+                    await action(client);
+            }
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+
+        static async Task<MeridianDockingOrderSnapshot> Post(HttpClient client, string path, object payload)
+        {
+            using var response = await client.PostAsJsonAsync(path, payload);
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<DockingResponse>())!.Order;
+        }
+    }
+
+    private sealed record HeliosResponse(HeliosSystemSnapshot System);
+    private sealed record DockingResponse(MeridianDockingOrderSnapshot Order);
+
+    [Fact]
     public async Task AlphaStage_ExposesNicknameOnlyAndRejectsYandexOAuthEndpoints()
     {
         string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-alpha-auth-{Guid.NewGuid():N}.json");

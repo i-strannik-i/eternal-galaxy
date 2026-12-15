@@ -317,7 +317,7 @@ public sealed class MeridianOperationsTests
     }
 
     [Fact]
-    public void NpcAndPlayerVesselsCompeteForTheSameConfiguredBerth()
+    public void NpcAndPlayerVesselsShareCapacityWithoutReusingAnOccupiedBerth()
     {
         string path = Path.Combine(Path.GetTempPath(), $"meridian-shared-berth-{Guid.NewGuid():N}.json");
         try
@@ -341,9 +341,15 @@ public sealed class MeridianOperationsTests
                 playerShipId, Guid.NewGuid(), Now.AddSeconds(16));
 
             Assert.Null(playerRequest.Error);
-            Assert.Equal("QUEUED", playerRequest.Order!.Status);
-            Assert.Equal(1, store.MeridianDockingState().QueuedShips);
-            Assert.Equal(1, store.MeridianDockingState().ActiveShips);
+            Assert.Equal("RESERVED", playerRequest.Order!.Status);
+            var station = store.MeridianDockingState();
+            var npcBerth = Assert.Single(station.Berths, berth => berth.Id == "SHARED-SM-01");
+            var playerBerth = Assert.Single(station.Berths, berth => berth.Id == playerRequest.Order.BerthId);
+            Assert.NotNull(npcBerth.DockingOrderId);
+            Assert.Equal(playerRequest.Order.Id, playerBerth.DockingOrderId);
+            Assert.StartsWith("VIRTUAL-", playerBerth.Id);
+            Assert.Equal(0, station.QueuedShips);
+            Assert.Equal(2, station.ActiveShips);
         }
         finally
         {

@@ -298,6 +298,23 @@ app.MapGet("/characters/{id:guid}/ships/{shipId:guid}/docking", (Guid id, Guid s
     return Results.Ok(new { order });
 });
 
+app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/docking/{orderId:guid}/cancel",
+    (Guid id, Guid shipId, Guid orderId, HttpContext context, AccountStore store) =>
+{
+    DateTimeOffset now = DateTimeOffset.UtcNow;
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (order, error) = store.CancelMeridianDocking(owner, id, shipId, orderId, now);
+    if (order is not null)
+        return Results.Ok(new { order });
+    return error switch
+    {
+        "character-not-found" or "ship-not-owned" or "docking-order-not-found" =>
+            Results.NotFound(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+
 app.MapPost("/characters/{id:guid}/ships/{shipId:guid}/undocking", (Guid id, Guid shipId,
     HttpContext context, AccountStore store) =>
 {

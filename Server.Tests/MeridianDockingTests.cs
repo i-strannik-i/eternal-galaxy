@@ -228,9 +228,9 @@ public sealed class MeridianDockingTests
         Assert.Null(MeridianDocking.BeginApproach(state, order.Id, Now.AddMinutes(1)).Error);
         Assert.Null(MeridianDocking.CompleteDocking(state, order.Id, Now.AddMinutes(2)).Error);
         Assert.Null(MeridianDocking.BeginDeparture(state, order.Id, Now.AddMinutes(3)).Error);
-        Assert.Null(MeridianDocking.CompleteDeparture(state, order.Id, Now.AddMinutes(4)).Error);
-
-        Assert.Equal("DEPARTED", order.Status);
+        var departure = MeridianDocking.CompleteDeparture(state, order.Id, Now.AddMinutes(4));
+        Assert.Null(departure.Error);
+        Assert.Equal("DEPARTED", departure.Order!.Status);
         Assert.DoesNotContain(state.Berths, x => x.Id == berthId);
     }
 
@@ -309,6 +309,15 @@ public sealed class MeridianDockingTests
         Assert.Equal("QUEUED", result.Order!.Status);
         Assert.Equal(MeridianDocking.MaximumSimultaneousShips, MeridianDocking.Snapshot(state).ActiveShips);
         Assert.Equal(1, MeridianDocking.Snapshot(state).QueuedShips);
+
+        var leaving = state.Orders.First(x => x.Status == "DOCKED");
+        Assert.Null(MeridianDocking.BeginDeparture(state, leaving.Id, Now.AddSeconds(1)).Error);
+        Assert.Null(MeridianDocking.CompleteDeparture(state, leaving.Id, Now.AddSeconds(2)).Error);
+        var assigned = MeridianDocking.GetActiveOrder(state, result.Order.ShipId)!;
+        Assert.Equal(result.Order.Id, assigned.Id);
+        Assert.Equal("RESERVED", assigned.Status);
+        Assert.Equal(MeridianDocking.MaximumSimultaneousShips, MeridianDocking.Snapshot(state).ActiveShips);
+        Assert.Equal(0, MeridianDocking.Snapshot(state).QueuedShips);
     }
 
     [Fact]

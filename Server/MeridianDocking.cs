@@ -198,6 +198,8 @@ internal static class MeridianDocking
         MeridianDockingOrderRecord? order = FindOrder(state, orderId);
         if (order is null)
             return (null, "docking-order-not-found");
+        if (order.Status == "CANCELLED")
+            return (ToSnapshot(order, 0), null);
         if (order.Status is not ("QUEUED" or "RESERVED"))
             return (null, "invalid-docking-state");
 

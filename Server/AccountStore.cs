@@ -323,6 +323,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 data.MeridianStation, data.MeridianShips, now);
             changed |= MeridianNpcFleet.Advance(data.MeridianStation, data.MeridianShips,
                 data.MeridianServices, now);
+            changed |= SyncMeridianQueueAssignments(data, now);
             changed |= MeridianAcquisitionNavigation.Advance(data.MeridianNavigation, data.MeridianShips, now);
             var meridianCargoBefore = ledgerMode
                 ? ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo)
@@ -764,6 +765,21 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         ship.UpdatedAt = now;
     }
 
+    private static bool SyncMeridianQueueAssignments(StoreData data, DateTimeOffset now)
+    {
+        bool changed = false;
+        foreach (var order in data.MeridianStation.Orders.Where(order => order.Status == "RESERVED"))
+        {
+            if (data.MeridianShips.Ships.TryGetValue(order.ShipId, out var ship) && ship.StationPresence == "QUEUED")
+            {
+                ship.StationPresence = "RESERVED";
+                ship.UpdatedAt = now;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     // Applies server-owned Meridian startup configuration. Empty configuration does not
     // preallocate named berths or warehouse capacity. Docking allocates temporary virtual
     // slots on demand, up to the station-wide 1,000-ship ceiling.
@@ -844,6 +860,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             {
                 bootstrap.SchemaVersion = MeridianBootstrap.CurrentSchemaVersion;
                 bootstrap.LastAppliedAt = now;
+                SyncMeridianQueueAssignments(data, now);
                 Write(data);
             }
 
@@ -881,7 +898,10 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             var result = MeridianDocking.ConfigureBerth(data.MeridianStation, berthId, zone,
                 acceptedShipClasses, now, operational);
             if (result.Error is null)
+            {
+                SyncMeridianQueueAssignments(data, now);
                 Write(data);
+            }
             return result;
         }
     }
@@ -894,7 +914,10 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             var data = Read();
             var result = MeridianDocking.SetBerthOperational(data.MeridianStation, berthId, operational, now);
             if (result.Error is null)
+            {
+                SyncMeridianQueueAssignments(data, now);
                 Write(data);
+            }
             return result;
         }
     }
@@ -922,6 +945,33 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (result.Order is { } order)
             {
                 SyncMeridianShipDockingState(data.MeridianShips, order, now);
+                SyncMeridianQueueAssignments(data, now);
+                Write(data);
+            }
+            return result;
+        }
+    }
+
+    internal (MeridianDockingOrderSnapshot? Order, string? Error) CancelMeridianDocking(
+        Guid account, Guid characterId, Guid shipId, Guid orderId, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            var data = Read();
+            if (!OwnsCharacter(data, account, characterId))
+                return (null, "character-not-found");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship)
+                || ship.OwnerKind != "PLAYER" || ship.OwnerAccountId != account || ship.OwnerCharacterId != characterId)
+                return (null, "ship-not-owned");
+            var order = data.MeridianStation.Orders.FirstOrDefault(x => x.Id == orderId && x.ShipId == shipId);
+            if (order is null)
+                return (null, "docking-order-not-found");
+            bool alreadyCancelled = order.Status == "CANCELLED";
+            var result = MeridianDocking.Cancel(data.MeridianStation, orderId, now);
+            if (!alreadyCancelled && result.Order is { } snapshot)
+            {
+                SyncMeridianShipDockingState(data.MeridianShips, snapshot, now);
+                SyncMeridianQueueAssignments(data, now);
                 Write(data);
             }
             return result;
@@ -946,6 +996,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (result.Order is { } order)
             {
                 SyncMeridianShipDockingState(data.MeridianShips, order, now);
+                SyncMeridianQueueAssignments(data, now);
                 Write(data);
             }
             return result;

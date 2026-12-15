@@ -71,8 +71,14 @@ public sealed class MeridianShipRegistryTests
             var result = fixture.Store.RequestMeridianDocking(
                 fixture.Account, fixture.Character.Id, shipId, Guid.NewGuid(), Now);
 
-            Assert.Equal("no-compatible-berth-configured", result.Error);
-            Assert.Equal("NONE", fixture.Store.GetMeridianShip(
+            Assert.Null(result.Error);
+            Assert.Equal("FIGHTER", result.Order!.ShipClass);
+            var station = fixture.Store.MeridianDockingState();
+            Assert.Null(Assert.Single(station.Berths, berth => berth.Id == "H-01").DockingOrderId);
+            var assigned = Assert.Single(station.Berths, berth => berth.Id == result.Order.BerthId);
+            Assert.StartsWith("VIRTUAL-", assigned.Id);
+            Assert.Equal("SMALL_MEDIUM", assigned.Zone);
+            Assert.Equal("RESERVED", fixture.Store.GetMeridianShip(
                 fixture.Account, fixture.Character.Id, shipId)!.StationPresence);
         }
         finally
