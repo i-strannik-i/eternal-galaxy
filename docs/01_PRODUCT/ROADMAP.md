@@ -1,5 +1,7 @@
 # План разработки Eternal Galaxy
 
+> **Повторный аудит 15.12.2026:** текущая база — `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 и документационный PR #56 остаются Draft. Ветка Gate A `codex/helios-meridian-fresh-server-acceptance-0-2-20` пока идентична базе (0 commits ahead): fresh-server acceptance НЕ выполнен. Следующий шаг — только Issue #52 / Gate A; после него typed warehouse/routes → первый реально произведённый Kern → его грузовой рейс → полная визуальная приёмка Новой Эдем. Подробный план и аудит: [CURRENT GATES RECONCILIATION](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
 > **Текущий gate Flight Test 0.2.20 · 15.12.2026**  
 > Актуальный интеграционный кандидат: `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. Интеграция flight + module-production и локальные тесты кандидата заявлены PASS; Android 0.2.20 пока не установлен в BlueStacks, GitHub Actions заблокированы до запуска из-за billing/spending limit. Следующий обязательный этап — fresh-server acceptance Helios/Meridian (Issue #52), затем фактическое производство первого «Керна» из добытых ресурсов (Issue #51), затем реальный грузовой рейс. Полная визуальная приёмка Новой Эдем остаётся отдельным открытым gate.  
 > Подробная матрица доказательств и критерии: [Current gates reconciliation 0.2.20](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
