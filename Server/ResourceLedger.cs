@@ -92,7 +92,18 @@ internal static class ResourceLedger
         else if (balance.Category != category || balance.Unit != ResourceLedgerState.Normalize(unit))
             return "resource-definition-conflict";
 
-        balance.Quantity += quantity;
+        decimal credited;
+        try
+        {
+            credited = balance.Quantity + quantity;
+        }
+        catch (OverflowException)
+        {
+            return "resource-quantity-out-of-range";
+        }
+        if (credited - balance.Quantity != quantity)
+            return "resource-quantity-out-of-range";
+        balance.Quantity = credited;
         balance.Revision++;
         Record(ledger, requestId, hash, operation, now);
         return null;

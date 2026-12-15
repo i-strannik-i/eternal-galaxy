@@ -33,7 +33,8 @@ internal sealed partial class AccountStore
             site.InputLocationId, site.DeliveryLocationId, bom.Inputs, site.WorkTicks, site.TickSeconds,
             now, now, "REQUESTED", [new("REQUESTED", now)]);
         order = order.Move("VALIDATING", now);
-        var shortfalls = FindModuleShortfalls(data.ResourceLedger, order);
+        var shortfalls = FindShortfalls(data.ResourceLedger, order.Inputs, blueprint.OwnerKind,
+            blueprint.OwnerId, order.InputLocationId);
         if (shortfalls.Length > 0)
             return new("production-inputs-missing", Shortfalls: shortfalls);
         if (ApplyModuleInputs(data, order, "RESERVE", now) is { } error)
@@ -55,13 +56,13 @@ internal sealed partial class AccountStore
             return new(ModuleOrder: order);
         if (order.StartedAt.HasValue)
             return new("build-already-started");
-        if (!data.ShipProduction.Blueprints.TryGetValue(order.BlueprintInstanceId, out var blueprint)
-            || blueprint.State != "RESERVED_FOR_BUILD")
+        if (ModuleOrderBlueprint(data, order, "RESERVED_FOR_BUILD") is not { } blueprint)
             return new("build-blueprint-reservation-invalid");
         if (ApplyModuleInputs(data, order, "RELEASE", now) is { } error)
             return new(error);
         ChangeBlueprintState(data.ShipProduction, blueprint, "AVAILABLE");
-        data.ModuleProduction.Orders[orderId] = order = order.Move("CANCELLED", now);
+        data.ModuleProduction.Orders[orderId] = order = order.Move("CANCELLED", now)
+            with { SuspendedState = null, NextWorkAt = null };
         return new(Blueprint: data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId], ModuleOrder: order);
     });
 
@@ -100,42 +101,45 @@ internal sealed partial class AccountStore
                 active[group.Key] = active.GetValueOrDefault(group.Key) + group.Count();
 
             var orders = data.ModuleProduction.Orders.Values
-                .Where(x => x.State is not ("COMPLETED" or "CANCELLED" or "FAILED"))
+                .Where(x => x.State is not ("COMPLETED" or "CANCELLED")
+                    && (x.State != "FAILED" || (x.StartedAt.HasValue && x.CompletedTicks == x.WorkTicks)))
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.OrderId).ToArray();
-            foreach (var order in orders)
+            foreach (var saved in orders)
             {
+                var order = saved;
                 if (now < order.UpdatedAt)
                     continue;
 
-                // Inputs and blueprint have already been consumed. A failed output credit
-                // must remain recoverable and must never restart or consume the build again.
-                if (order.State == "OUTPUT_PENDING")
+                // Older snapshots represented unsuccessful output credits as FAILED.
+                if (order.State == "FAILED" && ModuleOrderBlueprint(data, order, "CONSUMED") is null)
+                    continue;
+                if (order.State is "OUTPUT_PENDING" or "FAILED")
                 {
-                    if (CompleteModuleBuild(data, order, now) is { } retryError)
-                    {
-                        data.ModuleProduction.Orders[order.OrderId] = order with
-                        {
-                            UpdatedAt = now,
-                            Reason = retryError,
-                            CompletedTicks = order.WorkTicks,
-                            NextWorkAt = null
-                        };
-                    }
-                    else
-                    {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("COMPLETED", now)
-                            with { CompletedTicks = order.WorkTicks, NextWorkAt = null };
-                    }
-                    changed = true;
+                    var next = IssueModuleOutput(data, order, now);
+                    data.ModuleProduction.Orders[order.OrderId] = next;
+                    changed |= next != order;
                     continue;
                 }
 
-                if (!productionSites.TryGetValue(order.SiteId, out var site))
+                productionSites.TryGetValue(order.SiteId, out var site);
+                string? issue = site is null ? "production-site-unconfigured"
+                    : site.InputLocationId != order.InputLocationId || site.DeliveryLocationId != order.DeliveryLocationId
+                        ? "production-site-location-changed" : SiteIssue(site, now);
+                string phase = order.State == "BLOCKED"
+                    ? order.SuspendedState is "MATERIALS_RESERVED" or "QUEUED" or "IN_PROGRESS"
+                        ? order.SuspendedState : order.StartedAt.HasValue ? "IN_PROGRESS" : "QUEUED"
+                    : order.State;
+                if (issue is null && phase is "MATERIALS_RESERVED" or "QUEUED"
+                    && (!OwnsCharacter(data, order.AccountId, order.CharacterId)
+                        || !CanUseOrganization(data, order.AccountId, order.OrganizationId)))
+                    issue = "build-owner-authorization-lost";
+
+                if (issue is not null)
                 {
-                    if (order.State != "BLOCKED" || order.Reason != "production-site-unconfigured")
+                    if (order.State != "BLOCKED" || order.Reason != issue || order.SuspendedState != phase)
                     {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now,
-                            "production-site-unconfigured") with { SuspendedState = order.State };
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now, issue)
+                            with { SuspendedState = phase, NextWorkAt = null };
                         if (order.State == "IN_PROGRESS")
                             active[order.SiteId] = Math.Max(0, active.GetValueOrDefault(order.SiteId) - 1);
                         changed = true;
@@ -143,31 +147,28 @@ internal sealed partial class AccountStore
                     continue;
                 }
 
-                string? issue = SiteIssue(site, now);
+                int capacity = site!.ConcurrentOrders;
                 if (order.State == "BLOCKED")
                 {
-                    if (issue is not null)
+                    if (phase == "IN_PROGRESS" && active.GetValueOrDefault(order.SiteId) >= capacity)
                         continue;
-                    string resume = order.SuspendedState ?? "QUEUED";
-                    if (resume == "IN_PROGRESS" && active.GetValueOrDefault(order.SiteId) >= site.ConcurrentOrders)
-                        continue;
-                    order = order.Move(resume, now) with { SuspendedState = null, Reason = null };
-                    if (resume == "IN_PROGRESS")
-                        active[order.SiteId] = active.GetValueOrDefault(order.SiteId) + 1;
-                }
-                else if (issue is not null)
-                {
-                    data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now, issue)
-                        with { SuspendedState = order.State };
-                    if (order.State == "IN_PROGRESS")
-                        active[order.SiteId] = Math.Max(0, active.GetValueOrDefault(order.SiteId) - 1);
+                    order = order.Move(phase, now) with
+                    {
+                        SuspendedState = null,
+                        NextWorkAt = phase == "IN_PROGRESS" ? now.AddSeconds(order.TickSeconds) : null
+                    };
+                    data.ModuleProduction.Orders[order.OrderId] = order;
                     changed = true;
-                    continue;
+                    if (phase == "IN_PROGRESS")
+                    {
+                        active[order.SiteId] = active.GetValueOrDefault(order.SiteId) + 1;
+                        continue;
+                    }
                 }
 
                 if (order.State is "MATERIALS_RESERVED" or "QUEUED")
                 {
-                    if (active.GetValueOrDefault(order.SiteId) >= site.ConcurrentOrders)
+                    if (active.GetValueOrDefault(order.SiteId) >= capacity)
                     {
                         if (order.State != "QUEUED")
                         {
@@ -183,7 +184,7 @@ internal sealed partial class AccountStore
                         changed = true;
                         continue;
                     }
-                    data.ModuleProduction.Orders[order.OrderId] = order = order.Move("IN_PROGRESS", now)
+                    data.ModuleProduction.Orders[order.OrderId] = order.Move("IN_PROGRESS", now)
                         with { StartedAt = now, NextWorkAt = now.AddSeconds(order.TickSeconds) };
                     active[order.SiteId] = active.GetValueOrDefault(order.SiteId) + 1;
                     changed = true;
@@ -192,22 +193,19 @@ internal sealed partial class AccountStore
 
                 if (order.State != "IN_PROGRESS" || order.NextWorkAt is not DateTimeOffset due || due > now)
                     continue;
-                if (order.StartedAt is not DateTimeOffset started || !site.CoversWorkTick(started, now))
+                if (!site.CoversWorkTick(due.AddSeconds(-order.TickSeconds), now))
+                {
+                    data.ModuleProduction.Orders[order.OrderId] = order with
+                        { UpdatedAt = now, NextWorkAt = now.AddSeconds(order.TickSeconds) };
+                    changed = true;
                     continue;
+                }
 
                 int completed = checked(order.CompletedTicks + 1);
                 if (completed >= order.WorkTicks)
                 {
-                    if (CompleteModuleBuild(data, order, now) is { } outputError)
-                    {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("OUTPUT_PENDING", now, outputError)
-                            with { CompletedTicks = completed, NextWorkAt = null };
-                    }
-                    else
-                    {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("COMPLETED", now)
-                            with { CompletedTicks = completed, NextWorkAt = null };
-                    }
+                    data.ModuleProduction.Orders[order.OrderId] = IssueModuleOutput(data,
+                        order with { CompletedTicks = completed }, now);
                     active[order.SiteId] = Math.Max(0, active.GetValueOrDefault(order.SiteId) - 1);
                     changed = true;
                     continue;
@@ -229,13 +227,27 @@ internal sealed partial class AccountStore
 
     private static string? StartModuleBuild(StoreData data, ModuleProductionOrder order, DateTimeOffset now)
     {
-        if (!data.ShipProduction.Blueprints.TryGetValue(order.BlueprintInstanceId, out var blueprint)
-            || blueprint.State != "RESERVED_FOR_BUILD")
+        if (ModuleOrderBlueprint(data, order, "RESERVED_FOR_BUILD") is not { } blueprint)
             return "build-blueprint-reservation-invalid";
         if (ApplyModuleInputs(data, order, "CONSUME", now) is { } error)
             return error;
         ChangeBlueprintState(data.ShipProduction, blueprint, "CONSUMED");
         return null;
+    }
+
+    private static BlueprintInstance? ModuleOrderBlueprint(StoreData data, ModuleProductionOrder order, string state) =>
+        data.ShipProduction.Blueprints.TryGetValue(order.BlueprintInstanceId, out var blueprint)
+        && blueprint.State == state && blueprint.BlueprintId == order.BlueprintId && blueprint.Version == order.Version
+        && blueprint.OwnerKind == (order.OrganizationId.HasValue ? "ORGANIZATION" : "CHARACTER")
+        && blueprint.OwnerId == (order.OrganizationId ?? order.CharacterId) ? blueprint : null;
+
+    private static ModuleProductionOrder IssueModuleOutput(StoreData data, ModuleProductionOrder order, DateTimeOffset now)
+    {
+        string? error = CompleteModuleBuild(data, order, now);
+        var next = error is null ? order.Move("COMPLETED", now)
+            : order.State == "OUTPUT_PENDING" ? order with { UpdatedAt = now, Reason = error }
+            : order.Move("OUTPUT_PENDING", now, error);
+        return next with { NextWorkAt = null, SuspendedState = null };
     }
 
     private static string? CompleteModuleBuild(StoreData data, ModuleProductionOrder order, DateTimeOffset now)
@@ -285,21 +297,6 @@ internal sealed partial class AccountStore
             return invalid;
         data.ResourceLedger = candidate;
         return null;
-    }
-
-    private static ProductionShortfall[] FindModuleShortfalls(ResourceLedgerState ledger,
-        ModuleProductionOrder order)
-    {
-        string ownerType = order.OrganizationId.HasValue ? "ORGANIZATION" : "CHARACTER";
-        string ownerId = (order.OrganizationId ?? order.CharacterId).ToString("N");
-        return order.Inputs.Select(input =>
-        {
-            var balance = ledger.Balances.GetValueOrDefault(ResourceLedgerState.Key(input.ItemId,
-                ownerType, ownerId, order.InputLocationId));
-            return new ProductionShortfall(input,
-                balance is null ? 0m : balance.Quantity - balance.Reserved,
-                balance is not null && (balance.Category != input.Category || balance.Unit != input.Unit));
-        }).Where(x => x.Available < x.Input.Quantity || x.DefinitionConflict).ToArray();
     }
 
     private static bool CanManageModuleOrder(StoreData data, Guid account, Guid character,
