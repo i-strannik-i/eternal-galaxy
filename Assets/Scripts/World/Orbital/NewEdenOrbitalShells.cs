@@ -30,10 +30,8 @@ namespace EternalGalaxy.World.Orbital
             return layer;
         }
 
-        private static Mesh CreateSphere()
+        internal static Mesh CreateSphere(int columns = 160, int rings = 80)
         {
-            const int columns = 160;
-            const int rings = 80;
             int north = (rings - 1) * columns + 1;
             var vertices = new Vector3[north + 1];
             var indices = new int[(rings - 1) * columns * 6];

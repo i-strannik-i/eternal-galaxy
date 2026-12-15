@@ -2,6 +2,7 @@ Shader "EternalGalaxy/NewEden/Orbital Land"
 {
     Properties
     {
+        _Climate ("Climate model", 2D) = "gray" {}
         _DemOptics ("DEM optical field", 2D) = "black" {}
         _DemSouthPole ("Southern optical field", Vector) = (0,0,0,0)
         _DemNorthPole ("Northern optical field", Vector) = (0,0,0,0)

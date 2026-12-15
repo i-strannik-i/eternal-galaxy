@@ -30,7 +30,12 @@ namespace EternalGalaxy.World.Orbital
         [Tooltip("Provisional visual lighting gain on DEM slopes. The mesh and DEM elevations do not change.")]
         private float reliefContrast = 1.85f;
 
-        private static readonly string[] CoastLabels = { "DEM shore", "Partition 0.7", "Group 5 relocation" };
+        private static readonly string[] CoastLabels = { "Берег по DEM", "Контур Partition 0.7", "Контур группы 5" };
+        private static readonly (string Name, float Longitude, float Latitude)[] Regions =
+        {
+            ("Эдем", 0.5f, 42.5f), ("Верес", -63.5f, 14.5f),
+            ("Таргон", 68.5f, 46.5f), ("Аурис", 25.5f, -39.5f)
+        };
         private readonly List<Material> materials = new List<Material>();
         private Material land;
         private Material water;
@@ -138,7 +143,7 @@ namespace EternalGalaxy.World.Orbital
             if (IsNearOrbit)
                 orbit.SetView(23f, 21f, OverviewDistance);
             else
-                orbit.SetView(96f, -31f, RegionDistance);
+                orbit.SetView(68.5f, 46.5f, RegionDistance);
         }
 
         internal void SetReturnAction(System.Action action)
@@ -149,8 +154,8 @@ namespace EternalGalaxy.World.Orbital
         private Rect Controls()
         {
             Rect safe = Screen.safeArea;
-            float width = Mathf.Min(safe.width - 24f, 274f);
-            float height = returnToFlight != null ? 124f : 101f;
+            float width = Mathf.Min(safe.width - 24f, 350f);
+            float height = returnToFlight != null ? 154f : 129f;
             return new Rect(safe.xMin + 12f, Screen.height - safe.yMin - height - 12f, width, height);
         }
 
@@ -185,7 +190,7 @@ namespace EternalGalaxy.World.Orbital
             float x = panel.x + 8;
             float y = panel.y + 6;
             float w = panel.width - 16;
-            if (returnToFlight != null && GUI.Button(new Rect(x, y + 91, w, 22), "Закрыть обзор", controlStyle))
+            if (returnToFlight != null && GUI.Button(new Rect(x, y + 121, w, 22), "Закрыть обзор", controlStyle))
             {
                 var action = returnToFlight;
                 returnToFlight = null;
@@ -198,19 +203,30 @@ namespace EternalGalaxy.World.Orbital
                 GUI.Label(new Rect(x, y, w, 20), "Рельеф недоступен", titleStyle);
                 return;
             }
-            GUI.Label(new Rect(x, y, w, 20), IsNearOrbit ? "NEW EDEN  /  L1 NEAR ORBIT" : "NEW EDEN  /  L0 FAR ORBIT", titleStyle);
-            GUI.Label(new Rect(x, y + 20, w, 17), "DEM — design data", infoStyle);
+            GUI.Label(new Rect(x, y, w, 20), IsNearOrbit ? "Новая Эдем · низкая орбита" : "Новая Эдем · общий вид", titleStyle);
+            GUI.Label(new Rect(x, y + 20, w, 17), "Рельеф по DEM 1° · проектная модель климата", infoStyle);
             if (GUI.Button(new Rect(x, y + 40, w, 22),
-                coastMode == 0 ? CoastLabels[0] : CoastLabels[coastMode] + " — candidate", controlStyle))
+                coastMode == 0 ? CoastLabels[0] : CoastLabels[coastMode] + " · кандидат", controlStyle))
                 SetCoastMode((coastMode + 1) % CoastLabels.Length);
             float button = (w - 8) / 3;
-            if (GUI.Button(new Rect(x, y + 66, button, 22), CloudsVisible ? "Clouds on" : "Clouds off", controlStyle))
+            if (GUI.Button(new Rect(x, y + 66, button, 22), CloudsVisible ? "Скрыть облака" : "Показать облака", controlStyle))
                 SetClouds(!CloudsVisible);
-            if (GUI.Button(new Rect(x + button + 4, y + 66, button, 22), AtmosphereVisible ? "Air on" : "Air off", controlStyle))
+            if (GUI.Button(new Rect(x + button + 4, y + 66, button, 22), AtmosphereVisible ? "Скрыть воздух" : "Показать воздух", controlStyle))
                 SetAtmosphere(!AtmosphereVisible);
             if (GUI.Button(new Rect(x + 2 * button + 8, y + 66, button, 22),
-                IsNearOrbit ? "Full disk" : "Targon", controlStyle))
+                IsNearOrbit ? "Общий вид" : "Приблизить", controlStyle))
                 ShowOtherScale();
+
+            float regionWidth = (w - 12) / Regions.Length;
+            for (int i = 0; i < Regions.Length; i++)
+            {
+                var region = Regions[i];
+                if (GUI.Button(new Rect(x + i * (regionWidth + 4), y + 93, regionWidth, 22), region.Name, controlStyle))
+                {
+                    orbit.SetView(region.Longitude, region.Latitude, RegionDistance);
+                    SetSun(region.Longitude - 33f, region.Latitude + 12f);
+                }
+            }
         }
 
         private void OnDestroy()

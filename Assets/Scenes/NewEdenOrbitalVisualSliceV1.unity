@@ -188,8 +188,8 @@ MonoBehaviour:
   partitionMask: {fileID: 4900000, guid: d7e4f5061a2b4c8d9e0f123456789abc, type: 3}
   relocationMask: {fileID: 4900000, guid: e5b7c8d90123456789abcdef01234567, type: 3}
   atmosphereDensity: 0.85
-  cloudOpacity: 0.82
-  reliefContrast: 1.85
+  cloudOpacity: 0.58
+  reliefContrast: 2.85
 --- !u!114 &1120770719
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -203,7 +203,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   planetRadius: 100
-  verticalScalePerMeter: 0.001
+  verticalScalePerMeter: 0.0012
   buildOnStart: 0
 --- !u!1 &2045287443
 GameObject:

@@ -121,6 +121,11 @@ internal static class HeliosSurveyPlayModeValidation
             "The additive terrain presentation or its camera isolation failed.");
         int visibleMeshes = terrain.GetComponentsInChildren<MeshRenderer>().Length;
         Require(visibleMeshes >= 9, "The four-continent DEM meshes or optical shells are missing.");
+        var surface = Array.Find(terrain.GetComponentsInChildren<MeshRenderer>(),
+            renderer => renderer.sharedMaterial.HasProperty("_Climate"));
+        var climate = surface?.sharedMaterial.GetTexture("_Climate");
+        Require(climate != null && climate.width == 360 && climate.height == 180,
+            "The New Eden orbital materials did not bind the climate raster.");
         Debug.Log($"[Helios acceptance] Planetary DEM, clouds and atmosphere live, {visibleMeshes} mesh renderers.");
         Scene terrainScene = terrain.gameObject.scene;
         yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", terrainScene));
@@ -140,6 +145,18 @@ internal static class HeliosSurveyPlayModeValidation
             "The running client did not receive and draw the complete server body list.");
         Require(survey.GetComponentsInChildren<LineRenderer>(true).Length == models.Count + 8,
             "Canonical orbits or the four belt bands are missing.");
+        Call(survey, "Inspect", "Moon_2_1");
+        yield return null;
+        yield return null;
+        int visibleBodies = 0;
+        foreach (Transform model in models.Values)
+            if (model.gameObject.activeSelf)
+                visibleBodies++;
+        Require(visibleBodies == 1 && models["Moon_2_1"].gameObject.activeSelf,
+            "The close-up did not isolate the selected moon.");
+        Require(models["Moon_2_1"].GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+            "The selected moon does not have a detailed surface mesh.");
+        Debug.Log("[Helios acceptance] Isolated lunar inspection and climate raster verified.");
         Call(survey, "FocusOn", "MERIDIAN", 11f);
         yield return new WaitForSecondsRealtime(1.0f);
         Vector3 earthBefore = models["Planet_2"].localPosition;

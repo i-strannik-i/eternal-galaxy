@@ -14,6 +14,9 @@ public sealed class HeliosSystemEphemerisTests
         Assert.Equal(3, snapshot.Tracers.Count(x => x.Id.StartsWith("Comet_", StringComparison.Ordinal)));
         Assert.Equal(4, snapshot.Belts.Count);
         Assert.Single(snapshot.Stations);
+        Assert.All(snapshot.MassiveBodies.Concat(snapshot.Tracers), body => Assert.True(body.RadiusKm > 0));
+        Assert.Equal(0.95 * 695700, snapshot.MassiveBodies.Single(body => body.Id == "Star_A").RadiusKm, 5);
+        Assert.Equal(1.05 * 6371, snapshot.MassiveBodies.Single(body => body.Id == "Planet_2").RadiusKm, 5);
         Assert.Contains(snapshot.MassiveBodies, x => x.Id == "Moon_2_1");
         Assert.Contains(snapshot.Tracers, x => x.Id == "Belt_4_NOTABLE");
     }

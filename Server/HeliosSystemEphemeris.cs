@@ -25,7 +25,7 @@ internal readonly record struct HeliosVector3(double X, double Y, double Z)
 
 internal sealed record HeliosBodySnapshot(
     string Id, string Name, double MassSolar, double CatalogMassEarth,
-    bool IsMasslessTracer, HeliosVector3 PositionAu, HeliosVector3 VelocityAuPerYear);
+    bool IsMasslessTracer, HeliosVector3 PositionAu, HeliosVector3 VelocityAuPerYear, double RadiusKm);
 
 internal sealed record HeliosStationSnapshot(
     string Id, string Name, string ParentId, double MassSolar,
@@ -111,14 +111,14 @@ internal sealed class HeliosSystemEphemeris
         JsonElement[] starElements = root.GetProperty("stars").EnumerateArray().ToArray();
         BodyDefinition[] stars = starElements.Select(x => new BodyDefinition(
             Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-            Number(x, "mass_msun"), 0, ReadOrbit(x.GetProperty("orbit")))).ToArray();
+            Number(x, "mass_msun"), 0, ReadOrbit(x.GetProperty("orbit")), Number(x, "radius_rsun") * 695700)).ToArray();
 
         JsonElement[] planetElements = root.GetProperty("planets").EnumerateArray().ToArray();
         BodyDefinition[] planets = planetElements.Select(x =>
         {
             double massEarth = Number(x, "mass_mearth");
             return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
+                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")), Number(x, "radius_rearth") * 6371);
         }).ToArray();
 
         JsonElement[] moonElements = root.GetProperty("moons").EnumerateArray().ToArray();
@@ -126,7 +126,7 @@ internal sealed class HeliosSystemEphemeris
         {
             double massEarth = Number(x, "mass_mearth");
             return new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")));
+                massEarth * EarthMassToSolar, massEarth, ReadOrbit(x.GetProperty("orbit")), Number(x, "radius_rearth") * 6371);
         }).ToArray();
 
         BodyDefinition starA = stars.Single(x => x.Id == "Star_A");
@@ -194,7 +194,7 @@ internal sealed class HeliosSystemEphemeris
 
         BodyDefinition[] comets = root.GetProperty("comets").EnumerateArray()
             .Select(x => new BodyDefinition(Text(x, "id"), Text(x, "name"), Text(x, "parent"),
-                0, 0, ReadOrbit(x.GetProperty("orbit"))))
+                0, 0, ReadOrbit(x.GetProperty("orbit")), Number(x, "radius_km")))
             .ToArray();
 
         BeltDefinition[] belts = root.GetProperty("asteroid_belts").EnumerateArray()
@@ -210,7 +210,7 @@ internal sealed class HeliosSystemEphemeris
                     var orbit = new OrbitDefinition(Number(n, "a"), Number(n, "e"),
                         Number(n, "i"), Number(n, "Omega"), Number(n, "omega"), Number(n, "M0"));
                     notable = new BodyDefinition(Text(x, "id") + "_NOTABLE",
-                        Text(n, "name"), Text(x, "parent"), 0, massEarth, orbit);
+                        Text(n, "name"), Text(x, "parent"), 0, massEarth, orbit, Number(n, "radius_km"));
                 }
 
                 return new BeltDefinition(
@@ -339,7 +339,7 @@ internal sealed class HeliosSystemEphemeris
             OrbitState relative = EvaluateOrbit(tracer.Orbit, mu, julianYearsFromEpoch);
             tracers.Add(new HeliosBodySnapshot(tracer.Id, tracer.Name, 0,
                 tracer.CatalogMassEarth, true,
-                parent.Position + relative.Position, parent.Velocity + relative.Velocity));
+                parent.Position + relative.Position, parent.Velocity + relative.Velocity, tracer.RadiusKm));
         }
 
         var stationSnapshots = new List<HeliosStationSnapshot>();
@@ -437,7 +437,7 @@ internal sealed class HeliosSystemEphemeris
 
     private static HeliosBodySnapshot MakeMassive(
         BodyDefinition body, HeliosVector3 position, HeliosVector3 velocity) =>
-        new(body.Id, body.Name, body.MassSolar, body.CatalogMassEarth, false, position, velocity);
+        new(body.Id, body.Name, body.MassSolar, body.CatalogMassEarth, false, position, velocity, body.RadiusKm);
 
     private static OrbitState EvaluateOrbit(
         OrbitDefinition orbit, double mu, double julianYearsFromEpoch)
@@ -529,7 +529,7 @@ internal sealed class HeliosSystemEphemeris
 
     private sealed record BodyDefinition(
         string Id, string Name, string Parent, double MassSolar, double CatalogMassEarth,
-        OrbitDefinition Orbit);
+        OrbitDefinition Orbit, double RadiusKm);
     private sealed record OrbitDefinition(
         double SemiMajorAxisAu, double Eccentricity, double InclinationDegrees,
         double AscendingNodeDegrees, double ArgumentOfPeriapsisDegrees, double MeanAnomalyDegrees);

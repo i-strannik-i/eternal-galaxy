@@ -15,7 +15,7 @@ namespace EternalGalaxy
 
         public static GameObject Create(Transform parent, Vector3 localPosition, bool surveyLighting = false)
         {
-            var root = new GameObject("Meridian — toroidal station blockout 0.3");
+            var root = new GameObject("Meridian toroidal station");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = localPosition;
             var blockout = root.AddComponent<MeridianStationBlockout>();
@@ -42,6 +42,16 @@ namespace EternalGalaxy
             Material dockingRoute = MakeMaterial(new Color(0.92f, 0.76f, 0.24f));
             Material freightRoute = MakeMaterial(new Color(0.28f, 0.78f, 0.42f));
             Material serviceRoute = MakeMaterial(new Color(0.72f, 0.76f, 0.82f));
+
+            if (surveyIllumination)
+            {
+                smallMedium.color = new Color(.32f,.48f,.54f);
+                large.color = new Color(.53f,.48f,.39f);
+                heavy.color = new Color(.45f,.40f,.39f);
+                cargo.color = new Color(.37f,.46f,.40f);
+                foreach (Material hull in new[] { structure, smallMedium, large, heavy, cargo, command, link })
+                    hull.SetFloat("_HullDetail", 1f);
+            }
 
             // Continuous structural torus, split into functional visual neighborhoods.
             AddArc("Small and medium internal hangars", majorRadius, tubeRadius, 0f, 78f, 32, smallMedium);
@@ -75,17 +85,22 @@ namespace EternalGalaxy
             AddInnerPortal("Heavy internal hall portal — isolated", 182f, majorRadius, tubeRadius, 25f, 11f, 26f, heavy, access);
             AddInnerPortal("Cargo / industrial internal portal", 260f, majorRadius, tubeRadius, 21f, 10f, 22f, cargo, access);
 
-            // Four visually separate traffic networks in the station's central void.
-            // Their radii and offsets are diagrammatic scene units, not navigable dimensions.
-            AddArc("APPROACH ROUTE — independent traffic loop", 50f, 0.55f, 0f, 360f, 64, approachRoute, new Vector3(0f, 9f, 0f));
-            AddArc("DOCKING ROUTE — independent traffic loop", 44f, 0.55f, 0f, 360f, 64, dockingRoute, new Vector3(0f, 3f, 0f));
-            AddArc("FREIGHT ROUTE — independent cargo loop", 38f, 0.55f, 0f, 360f, 64, freightRoute, new Vector3(0f, -3f, 0f));
-            AddArc("SERVICE / EMERGENCY ROUTE — independent loop", 32f, 0.55f, 0f, 360f, 64, serviceRoute, new Vector3(0f, -9f, 0f));
+            if (surveyIllumination)
+                AddOuterHullDetails(majorRadius, tubeRadius, structure, command, access);
+            else
+            {
+                // Four visually separate traffic networks in the station's central void.
+                // Their radii and offsets are diagrammatic scene units, not navigable dimensions.
+                AddArc("APPROACH ROUTE — independent traffic loop", 50f, 0.55f, 0f, 360f, 64, approachRoute, new Vector3(0f, 9f, 0f));
+                AddArc("DOCKING ROUTE — independent traffic loop", 44f, 0.55f, 0f, 360f, 64, dockingRoute, new Vector3(0f, 3f, 0f));
+                AddArc("FREIGHT ROUTE — independent cargo loop", 38f, 0.55f, 0f, 360f, 64, freightRoute, new Vector3(0f, -3f, 0f));
+                AddArc("SERVICE / EMERGENCY ROUTE — independent loop", 32f, 0.55f, 0f, 360f, 64, serviceRoute, new Vector3(0f, -9f, 0f));
 
-            AddRouteSpokes("Approach branch", new[] { 38f, 112f, 182f, 260f }, 50f, 9f, majorRadius, tubeRadius, approachRoute, 0.65f);
-            AddRouteSpokes("Docking branch", new[] { 38f, 112f, 182f, 260f }, 44f, 3f, majorRadius, tubeRadius, dockingRoute, 0.65f);
-            AddRouteSpokes("Freight branch", new[] { 260f }, 38f, -3f, majorRadius, tubeRadius, freightRoute, 0.8f);
-            AddRouteSpokes("Service / emergency branch", new[] { 38f, 112f, 182f, 260f }, 32f, -9f, majorRadius, tubeRadius, serviceRoute, 0.65f);
+                AddRouteSpokes("Approach branch", new[] { 38f, 112f, 182f, 260f }, 50f, 9f, majorRadius, tubeRadius, approachRoute, 0.65f);
+                AddRouteSpokes("Docking branch", new[] { 38f, 112f, 182f, 260f }, 44f, 3f, majorRadius, tubeRadius, dockingRoute, 0.65f);
+                AddRouteSpokes("Freight branch", new[] { 260f }, 38f, -3f, majorRadius, tubeRadius, freightRoute, 0.8f);
+                AddRouteSpokes("Service / emergency branch", new[] { 38f, 112f, 182f, 260f }, 32f, -9f, majorRadius, tubeRadius, serviceRoute, 0.65f);
+            }
 
             // Simplified service and emergency markers distributed around the shell.
             for (int i = 0; i < 8; i++)
@@ -95,6 +110,45 @@ namespace EternalGalaxy
                     Mathf.Sin(angle)) * (majorRadius + tubeRadius * 0.36f);
                 AddMarker("Service / emergency marker " + (i + 1), position, structure);
             }
+        }
+
+        private void AddOuterHullDetails(float major, float tube, Material structure,
+            Material panels, Material rail)
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                float azimuth = i * (360f / 32);
+                Quaternion heading = Quaternion.Euler(0, -azimuth, 0);
+                Vector3 radial = heading * Vector3.right;
+                if (i % 4 == 0)
+                    AddArc("Outer hull expansion joint", major, tube + .42f, azimuth - .48f, azimuth + .48f, 3, rail);
+
+                // Repeated matte thermal panels and narrow ribs follow the existing toroidal hull.
+                for (int deck = -1; deck <= 1; deck += 2)
+                {
+                    Vector3 center = radial * (major + tube*.78f) + Vector3.up*(deck*tube*.62f);
+                    AddHullPanel("Thermal panel", center, heading * Quaternion.Euler(0, 0, deck*48),
+                        new Vector3(.35f, 5.4f, 8.6f), i % 4 == 0 ? panels : structure);
+                    AddHullPanel("Panel frame", center + radial * .25f,
+                        heading * Quaternion.Euler(0, 0, deck*48), new Vector3(.42f,.31f,8.85f), rail);
+                }
+            }
+
+            for (int side = -1; side <= 1; side += 2)
+                AddArc("Recessed external service ring", major + tube * .68f, .43f, 0, 360,
+                    112, rail, new Vector3(0, side*tube*.77f, 0));
+        }
+
+        private void AddHullPanel(string objectName, Vector3 position, Quaternion rotation, Vector3 size, Material material)
+        {
+            var panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            panel.name = objectName;
+            Destroy(panel.GetComponent<Collider>());
+            panel.transform.SetParent(transform, false);
+            panel.transform.localPosition = position;
+            panel.transform.localRotation = rotation;
+            panel.transform.localScale = size;
+            panel.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private Material MakeMaterial(Color color)
@@ -113,6 +167,7 @@ namespace EternalGalaxy
             var mesh = new Mesh { name = objectName + " mesh" };
             int ringSegments = 20;
             var vertices = new Vector3[(segments + 1) * (ringSegments + 1)];
+            var coordinates = new Vector2[vertices.Length];
             var triangles = new int[segments * ringSegments * 6];
 
             for (int i = 0; i <= segments; i++)
@@ -122,7 +177,9 @@ namespace EternalGalaxy
                 {
                     float phi = (float)j / ringSegments * Mathf.PI * 2f;
                     float radial = majorRadius + tubeRadius * Mathf.Cos(phi);
-                    vertices[i * (ringSegments + 1) + j] = offset +
+                    int vertex = i * (ringSegments + 1) + j;
+                    coordinates[vertex] = new Vector2(theta * 1.8f, j / (float)ringSegments);
+                    vertices[vertex] = offset +
                         new Vector3(radial * Mathf.Cos(theta), tubeRadius * Mathf.Sin(phi),
                             radial * Mathf.Sin(theta));
                 }
@@ -144,6 +201,7 @@ namespace EternalGalaxy
             }
 
             mesh.vertices = vertices;
+            mesh.uv = coordinates;
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();

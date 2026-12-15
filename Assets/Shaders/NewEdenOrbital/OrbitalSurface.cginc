@@ -3,6 +3,7 @@
 #include "UnityCG.cginc"
 
 sampler2D _DemOptics;
+sampler2D _Climate;
 float4 _DemOptics_TexelSize;
 float4 _DemSouthPole;
 float4 _DemNorthPole;
@@ -63,7 +64,7 @@ float4 SampleDemOptics(float2 uv)
     return lerp(field, pole, polarWeight);
 }
 
-float3 LandRadiance(float4 field, float3 radial, float3 normal, float3 sun, float day)
+float3 LandRadiance(float4 field, float3 climate, float3 local, float3 radial, float3 normal, float3 sun, float day)
 {
     // Reject water samples when recovering the interpolated elevation. The scale is
     // the same as the texture encoding, not a Unity or physical radius conversion.
@@ -72,14 +73,21 @@ float3 LandRadiance(float4 field, float3 radial, float3 normal, float3 sun, floa
     float3 tangentSlope = normal - radial * agreement;
     float resolvedSlope = smoothstep(0.55, 0.98, field.r);
     float3 reliefNormal = normalize(radial + tangentSlope * _ReliefContrast * resolvedSlope);
-    float slope = 1 - agreement;
-    float3 low = float3(0.27, 0.34, 0.265);
-    float3 plateau = float3(0.49, 0.415, 0.30);
-    float3 rock = float3(0.62, 0.575, 0.50);
-    float3 albedo = lerp(low, plateau, smoothstep(150, 1450, elevation));
-    albedo = lerp(albedo, rock, smoothstep(1150, 2919, elevation));
-    albedo *= lerp(1, 0.81 + 0.19 * smoothstep(0.08, 0.46, slope),
-        resolvedSlope * smoothstep(360, 1650, elevation));
+    float slope = length(tangentSlope);
+    float detail = sin(dot(local, float3(117.0,41.0,83.0)) + sin(local.z * 75.0) * 2.0)
+        * sin(dot(local, float3(131.0,-102.0,90.0)) + sin(local.x * 93.0));
+    float humid = smoothstep(0.35, 0.74, climate.y + 0.05 * detail);
+    float warm = smoothstep(0.42, 0.82, climate.x);
+    float3 steppe = lerp(float3(0.29, 0.30, 0.16), float3(0.56, 0.43, 0.235), warm);
+    float3 forest = lerp(float3(0.104, 0.225, 0.13), float3(0.075, 0.249, 0.114), warm);
+    float3 albedo = lerp(steppe, forest, humid);
+    albedo = lerp(albedo, forest * 0.89, climate.z * (1.0 - smoothstep(170, 800, elevation)) * 0.25);
+    float exposed = smoothstep(0.012, 0.115, slope) * 0.48 + smoothstep(980, 2900, elevation) * 0.62;
+    float3 stone = lerp(float3(0.38, 0.32, 0.255), float3(0.55, 0.54, 0.50), 1.0 - warm);
+    albedo = lerp(albedo, stone, saturate(exposed) * resolvedSlope);
+    float uplandFrost = smoothstep(1650, 2960, elevation) * (1.0 - smoothstep(0.26, 0.48, climate.x));
+    albedo = lerp(albedo, float3(0.70, 0.76, 0.79), uplandFrost * 0.74);
+    albedo *= 1 + detail * 0.075;
 
     float incidence = saturate(dot(reliefNormal, sun));
     float3 direct = (0.22 + 1.07 * pow(incidence, 0.94)) * float3(1.0, 0.91, 0.78);
@@ -125,21 +133,23 @@ float4 ShadeSurface(SurfaceVaryings input) : SV_Target
 {
     float3 radial = normalize(input.radial);
     float3 sun = normalize(_SunDirection.xyz);
-    float2 uv = GeographicUv(normalize(input.position));
+    float3 local = normalize(input.position);
+    float2 uv = GeographicUv(local);
     float above = dot(radial, sun);
     float daylight = smoothstep(-0.15, 0.22, above);
     float4 field = SampleDemOptics(uv);
+    float3 climate = tex2D(_Climate, uv).rgb;
     float coverage = smoothstep(0.05, 0.95, field.r);
     float3 color;
 
     if (coverage >= 1)
-        color = LandRadiance(field, radial, normalize(input.normal), sun, daylight);
+        color = LandRadiance(field, climate, local, radial, normalize(input.normal), sun, daylight);
     else if (coverage <= 0)
         color = WaterRadiance(field, input.world, radial, sun, above, daylight);
     else
     {
         float3 water = WaterRadiance(field, input.world, radial, sun, above, daylight);
-        float3 land = LandRadiance(field, radial, normalize(input.normal), sun, daylight);
+        float3 land = LandRadiance(field, climate, local, radial, normalize(input.normal), sun, daylight);
         color = lerp(water, land, coverage);
     }
 

@@ -61,7 +61,11 @@ namespace EternalGalaxy
 
             SuspendFlightView();
             var root = new GameObject("Helios server survey");
-            root.AddComponent<HeliosSurvey>().Initialize(RestoreFlightView);
+            root.AddComponent<HeliosSurvey>().Initialize(RestoreFlightView, () =>
+            {
+                RestoreFlightView();
+                StartCoroutine(OpenOrbitalTerrain());
+            });
         }
         private void DrawExplorationMenu()
         {

@@ -315,6 +315,7 @@ namespace EternalGalaxy
         {
             public string id;
             public string name;
+            public double radiusKm;
             public HeliosVector positionAu;
             public HeliosVector velocityAuPerYear;
         }
@@ -328,6 +329,7 @@ namespace EternalGalaxy
             public double maximumSemiMajorAxisAu;
             public double meanInclinationDegrees;
             public double meanEccentricity;
+            public string[] librationCenters;
             public double[] resonanceGapsAu;
         }
 

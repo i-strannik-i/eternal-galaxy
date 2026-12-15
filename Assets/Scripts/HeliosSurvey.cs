@@ -17,13 +17,22 @@ namespace EternalGalaxy
         private const float SystemScale = 1.8f;
         private const float SystemDistance = 1110f;
         private const float LocalScale = 22000f;
+        private const double KmPerAu = 149597870.7;
+        private const float DetailDiameter = 5.3f;
 
         private readonly Dictionary<string, ArrivalServer.HeliosObject> frames = new();
         private readonly Dictionary<string, Transform> models = new();
-        private readonly List<(string ParentId, LineRenderer Line)> plots = new();
+        private readonly List<(string Id, string ParentId, LineRenderer Line)> plots = new();
         private readonly List<Object> owned = new();
         private ArrivalServer.HeliosSnapshot snapshot;
         private NewEdenMacroOrbitControls cameraControls;
+        private Camera view;
+        private Action showNewEden;
+        private string detail;
+        private string selectedBelt;
+        private string selectedBeltName;
+        private readonly Dictionary<string, Material> bodyMaterials = new();
+        private readonly List<Rect> markerLabels = new();
         private Material lineMaterial;
         private Material rockMaterial;
         private Action close;
@@ -32,16 +41,17 @@ namespace EternalGalaxy
         private bool connected;
         private Vector2 listScroll;
 
-        internal void Initialize(Action onClose)
+        internal void Initialize(Action onClose, Action openNewEden)
         {
             close = onClose;
+            showNewEden = openNewEden;
             var target = new GameObject("Survey center").transform;
             target.SetParent(transform, false);
 
             var rig = new GameObject("Survey camera");
             rig.SetActive(false);
             rig.transform.SetParent(transform, false);
-            var view = rig.AddComponent<Camera>();
+            view = rig.AddComponent<Camera>();
             view.cullingMask = 1 << RenderLayer;
             view.clearFlags = CameraClearFlags.SolidColor;
             view.backgroundColor = new Color(0.008f, 0.013f, 0.026f);
@@ -49,7 +59,7 @@ namespace EternalGalaxy
             view.farClipPlane = 3500f;
             view.fieldOfView = 53f;
             cameraControls = rig.AddComponent<NewEdenMacroOrbitControls>();
-            cameraControls.SetTarget(target, 5f, 1600f);
+            cameraControls.SetTarget(target, 4.1f, 2200f);
             rig.SetActive(true);
             cameraControls.Configure(11f, 85f, OverControls, true);
             cameraControls.SetView(30f, 44f, SystemDistance, true);
@@ -62,8 +72,9 @@ namespace EternalGalaxy
             light.intensity = 1.25f;
             light.cullingMask = 1 << RenderLayer;
             lineMaterial = MaterialFor(Shader.Find("Sprites/Default"), Color.white);
-            rockMaterial = MaterialFor(Resources.Load<Shader>("Colony/ColonySurface"), new Color(0.66f, 0.58f, 0.48f));
-            rockMaterial.SetFloat("_SurveyLight", 1f);
+            rockMaterial = MaterialFor(Resources.Load<Shader>("Colony/HeliosTerrain"), new Color(.26f,.21f,.17f));
+            rockMaterial.SetColor("_Secondary", new Color(.51f,.46f,.40f));
+            rockMaterial.SetFloat("_Style", 3f);
             StartCoroutine(Refresh());
         }
 
@@ -117,25 +128,33 @@ namespace EternalGalaxy
                 }
                 else
                 {
-                    model = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    model = new GameObject(body.name);
                     model.transform.SetParent(transform, false);
-                    Destroy(model.GetComponent<Collider>());
                     bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
-                    var material = MaterialFor(Resources.Load<Shader>(star ? "Colony/OrbitalBody" : "Colony/ColonySurface"),
-                        BodyColor(body.id));
+                    bool gas = body.id == "Planet_6";
+                    bool rock = !star && !body.id.StartsWith("Planet_", StringComparison.Ordinal) &&
+                        !body.id.StartsWith("Moon_", StringComparison.Ordinal) && body.id != "Belt_4_NOTABLE";
+                    var mesh = HeliosBodyModels.Create(body.id, models.Count + 11, rock, gas, star);
+                    owned.Add(mesh);
+                    model.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var surface = HeliosBodyModels.Surface(body.id);
+                    var material = MaterialFor(Resources.Load<Shader>(star ? "Colony/OrbitalBody" : "Colony/HeliosTerrain"),
+                        surface.baseColor);
                     if (star)
                     {
                         material.SetFloat("_Style", 3f);
-                        material.SetColor("_StarTint", BodyColor(body.id));
+                        material.SetColor("_StarTint", StarColor(body.id));
                     }
                     else
-                        material.SetFloat("_SurveyLight", 1f);
-                    if (body.id == "Planet_2")
-                        material.mainTexture = Resources.Load<Texture2D>("Colony/EdenSurface");
-                    model.GetComponent<Renderer>().sharedMaterial = material;
+                    {
+                        material.SetFloat("_Style", surface.style);
+                        material.SetFloat("_Seed", models.Count + 11);
+                        material.SetColor("_Secondary", surface.highlights);
+                        bodyMaterials.Add(body.id, material);
+                    }
+                    model.AddComponent<MeshRenderer>().sharedMaterial = material;
                 }
                 model.name = body.name;
-                model.transform.localScale = Vector3.one * BodySize(body.id);
                 SetRenderLayer(model.transform);
                 models.Add(body.id, model.transform);
             }
@@ -144,35 +163,20 @@ namespace EternalGalaxy
                 AddPlot(guide.id, guide.parentId, guide.pointsAu, new Color(0.42f, 0.61f, 0.74f, 0.48f));
             foreach (var belt in snapshot.belts)
             {
-                AddPlot(belt.id + " inner", belt.parent, BeltBand(belt, belt.minimumSemiMajorAxisAu),
-                    new Color(0.65f, 0.47f, 0.34f, 0.62f));
-                AddPlot(belt.id + " outer", belt.parent, BeltBand(belt, belt.maximumSemiMajorAxisAu),
-                    new Color(0.65f, 0.47f, 0.34f, 0.62f));
+                bool trojan = belt.librationCenters?.Length == 2;
+                AddPlot(belt.id, belt.parent, BeltBand(belt, belt.minimumSemiMajorAxisAu, trojan ? 60 : 0),
+                    new Color(.55f,.42f,.31f,.42f), !trojan);
+                AddPlot(belt.id, belt.parent, BeltBand(belt, belt.maximumSemiMajorAxisAu, trojan ? -60 : 0),
+                    new Color(.55f,.42f,.31f,.42f), !trojan);
                 AddBeltParticles(belt);
             }
         }
 
-        private static Color BodyColor(string id) => id switch
+        private static Color StarColor(string id) => id switch
         {
-            "Star_A" => new Color(1f, 0.91f, 0.72f),
-            "Star_B" => new Color(1f, 0.69f, 0.36f),
-            "Star_C" => new Color(1f, 0.49f, 0.36f),
-            "Planet_1" => new Color(0.63f, 0.35f, 0.26f),
-            "Planet_2" => Color.white,
-            "Planet_3" => new Color(0.70f, 0.82f, 0.93f),
-            "Planet_4" => new Color(0.58f, 0.31f, 0.32f),
-            "Planet_5" => new Color(0.74f, 0.57f, 0.29f),
-            "Planet_6" => new Color(0.48f, 0.70f, 0.86f),
-            _ => new Color(0.69f, 0.66f, 0.63f)
-        };
-
-        private static float BodySize(string id) => id switch
-        {
-            "MERIDIAN" => 0.017f,
-            "Moon_2_1" => 0.75f,
-            _ when id.StartsWith("Star_", StringComparison.Ordinal) => 4f,
-            _ when id.StartsWith("Planet_", StringComparison.Ordinal) => 2.5f,
-            _ => 0.55f
+            "Star_A" => new Color(1f, .97f, .84f),
+            "Star_B" => new Color(1f, .80f, .44f),
+            _ => new Color(1f, .54f, .37f)
         };
 
         internal static void SetRenderLayer(Transform root)
@@ -182,28 +186,30 @@ namespace EternalGalaxy
                 SetRenderLayer(child);
         }
 
-        private void AddPlot(string name, string parent, ArrivalServer.HeliosVector[] offsets, Color color)
+        private void AddPlot(string name, string parent, ArrivalServer.HeliosVector[] offsets, Color color, bool loop = true)
         {
             var lineObject = new GameObject(name + " guide") { layer = RenderLayer };
             lineObject.transform.SetParent(transform, false);
             var line = lineObject.AddComponent<LineRenderer>();
             line.useWorldSpace = false;
-            line.loop = true;
+            line.loop = loop;
             line.positionCount = offsets.Length;
             line.widthMultiplier = 0.10f;
             line.sharedMaterial = lineMaterial;
             line.startColor = line.endColor = color;
             line.shadowCastingMode = ShadowCastingMode.Off;
-            plots.Add((parent, line));
+            plots.Add((name, parent, line));
             for (int i = 0; i < offsets.Length; i++)
                 line.SetPosition(i, Project(offsets[i], SystemScale));
         }
 
-        private static ArrivalServer.HeliosVector[] BeltBand(ArrivalServer.HeliosBelt belt, double radius)
+        private static ArrivalServer.HeliosVector[] BeltBand(ArrivalServer.HeliosBelt belt, double radius, float librationDegrees)
         {
             var points = new ArrivalServer.HeliosVector[96];
             for (int i = 0; i < points.Length; i++)
-                points[i] = BeltPoint(belt, radius, i * (2 * Math.PI / points.Length));
+                points[i] = BeltPoint(belt, radius, librationDegrees == 0
+                    ? i * (2 * Math.PI / points.Length)
+                    : (librationDegrees - 23f + 46f * i / (points.Length - 1)) * Mathf.Deg2Rad);
             return points;
         }
 
@@ -220,37 +226,46 @@ namespace EternalGalaxy
             };
         }
 
-        private readonly List<(Transform Root, string Parent)> beltClouds = new();
+        private readonly List<(string Id, Transform Root, string Parent)> beltClouds = new();
 
         private void AddBeltParticles(ArrivalServer.HeliosBelt belt)
         {
-            const int count = 124;
+            bool trojan = belt.librationCenters?.Length == 2;
+            int count = trojan ? 460 : 310;
             double width = belt.maximumSemiMajorAxisAu - belt.minimumSemiMajorAxisAu;
-            var root = new GameObject(belt.name + " representative particles").transform;
+            var root = new GameObject(belt.name + " rock field").transform;
             root.SetParent(transform, false);
             var random = new System.Random(2719 + beltClouds.Count);
-            var vertices = new List<Vector3>(count * 6);
-            var indices = new List<int>(count * 24);
+            var vertices = new List<Vector3>();
+            var indices = new List<int>();
+            var variants = new (Vector3[] Points, int[] Indices)[6];
+            for (int i = 0; i < variants.Length; i++)
+            {
+                Mesh rock = HeliosBodyModels.Create("Belt fragment", i+57, true, false, false, true);
+                variants[i] = (rock.vertices, rock.triangles);
+                Destroy(rock);
+            }
             for (int i = 0; i < count; i++)
             {
                 double radius = belt.minimumSemiMajorAxisAu + random.NextDouble() * width;
-                if (belt.resonanceGapsAu?.Any(gap => Math.Abs(gap - radius) < width * 0.012) == true)
+                if (belt.resonanceGapsAu?.Any(gap => Math.Abs(gap - radius) < width * .011) == true)
                     continue;
-                Vector3 p = Project(BeltPoint(belt, radius, random.NextDouble() * (2 * Math.PI)), SystemScale);
-                float size = 0.10f + (float)random.NextDouble() * 0.16f;
-                int first = vertices.Count;
-                vertices.AddRange(new[] { p + Vector3.up * size, p + Vector3.down * size,
-                    p + Vector3.right * size, p + Vector3.forward * size,
-                    p + Vector3.left * size, p + Vector3.back * size });
-                for (int j = 0; j < 4; j++)
-                {
-                    int a = first + 2 + j;
-                    int b = first + 2 + (j + 1) % 4;
-                    indices.AddRange(new[] { first, b, a, first + 1, a, b });
-                }
+                double angle = trojan
+                    ? ((i % 2 == 0 ? 60 : -60) + (random.NextDouble() - .5) * 46) * Mathf.Deg2Rad
+                    : random.NextDouble() * 2 * Math.PI;
+                Vector3 p = Project(BeltPoint(belt, radius, angle), SystemScale);
+                p.y += (float)((random.NextDouble() - .5) * radius * SystemScale * .026);
+                float size = (float)belt.maximumSemiMajorAxisAu * SystemScale *
+                    Mathf.Lerp(.0012f, .007f, Mathf.Pow((float)random.NextDouble(), 2.4f));
+                Quaternion rotation = Quaternion.Euler(i*87.7f, i*53.1f, i*39.7f);
+                var shape = variants[i % variants.Length];
+                foreach (int index in shape.Indices)
+                    indices.Add(vertices.Count + index);
+                foreach (Vector3 point in shape.Points)
+                    vertices.Add(p + rotation * (point*size));
             }
 
-            var mesh = new Mesh { name = belt.name + " rock field" };
+            var mesh = new Mesh { name = belt.name + " porous fragments", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
@@ -258,7 +273,7 @@ namespace EternalGalaxy
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             root.gameObject.AddComponent<MeshRenderer>().sharedMaterial = rockMaterial;
             SetRenderLayer(root);
-            beltClouds.Add((root, belt.parent));
+            beltClouds.Add((belt.id, root, belt.parent));
         }
 
         private static Vector3 Project(ArrivalServer.HeliosVector point, float scale) =>
@@ -289,33 +304,78 @@ namespace EternalGalaxy
             double elapsed = Math.Min(RefreshSeconds, Time.unscaledTime - receivedAt) / SecondsPerYear;
             frames.TryGetValue(focus ?? "ABC", out var origin);
             bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+            bool inspecting = detail != null;
             float scale = local ? LocalScale : SystemScale;
             foreach (var pair in models)
             {
-                Vector3 position = FromOrigin(frames[pair.Key], origin, elapsed, scale);
-                pair.Value.localPosition = position;
-                bool overlapsFocus = focus != null && models.ContainsKey(focus) && pair.Key != focus &&
-                    !local && position.magnitude < (BodySize(focus) + BodySize(pair.Key)) * 0.6f;
-                pair.Value.gameObject.SetActive(position.sqrMagnitude < 1350f * 1350f && !overlapsFocus &&
-                    (local || pair.Key == focus || (pair.Key != "MERIDIAN" && pair.Key != "Moon_2_1")));
+                var body = frames[pair.Key];
+                bool station = pair.Key == "MERIDIAN";
+                Vector3 position = FromOrigin(body, origin, elapsed, scale);
+                float diameter = (float)(body.radiusKm * 2 * scale / KmPerAu);
+                pair.Value.localPosition = inspecting && detail == pair.Key ? Vector3.zero : position;
+                float size = inspecting ? station ? DetailDiameter / 176f : DetailDiameter : diameter;
+                pair.Value.localScale = Vector3.one * Mathf.Max(0.00001f, size);
+                pair.Value.gameObject.SetActive(inspecting ? detail == pair.Key :
+                    !station && diameter > cameraControls.Distance * .00018f && position.sqrMagnitude < 1350f*1350f);
+                if (pair.Value.gameObject.activeSelf && bodyMaterials.TryGetValue(pair.Key, out Material material))
+                {
+                    bool aroundC = pair.Key is "Planet_4" or "Planet_5" or "Belt_3_NOTABLE";
+                    var primary = frames[aroundC ? "Star_C" : "Star_A"];
+                    Vector3 sun = FromOrigin(primary, body, elapsed, 1).normalized;
+                    material.SetVector("_Sun", inspecting ? new Vector3(-.38f,.65f,-.64f) : sun);
+                }
             }
 
+            Vector3 trojanAxis = FromOrigin(frames["Planet_6"], frames["ABC"], elapsed, 1f);
+            float trojanRotation = Mathf.Atan2(trojanAxis.z, trojanAxis.x) * Mathf.Rad2Deg;
+            Quaternion trojanOrientation = Quaternion.Euler(0, -trojanRotation, 0);
             foreach (var plot in plots)
             {
-                bool show = !local || plot.ParentId == "Planet_2";
+                bool show = !inspecting && (!local || plot.ParentId == "Planet_2") &&
+                    (selectedBelt == null || plot.Id == selectedBelt);
                 plot.Line.enabled = show;
                 if (!show)
                     continue;
                 plot.Line.transform.localPosition = FromOrigin(frames[plot.ParentId], origin, elapsed, scale);
                 plot.Line.transform.localScale = Vector3.one * (scale / SystemScale);
-                plot.Line.widthMultiplier = Mathf.Lerp(0.09f, 0.70f, Mathf.InverseLerp(30, SystemDistance, cameraControls.Distance));
+                plot.Line.transform.localRotation = plot.Id == "Belt_2" ? trojanOrientation : Quaternion.identity;
+                plot.Line.widthMultiplier = Mathf.Clamp(cameraControls.Distance * .00085f, .007f, 1.8f);
             }
 
             foreach (var belt in beltClouds)
             {
-                belt.Root.gameObject.SetActive(!local);
-                if (!local)
-                    belt.Root.localPosition = FromOrigin(frames[belt.Parent], origin, elapsed, scale);
+                bool visible = !inspecting && !local && (selectedBelt == null || belt.Id == selectedBelt);
+                belt.Root.gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+                belt.Root.localPosition = FromOrigin(frames[belt.Parent], origin, elapsed, scale);
+                belt.Root.localRotation = belt.Id == "Belt_2" ? trojanOrientation : Quaternion.identity;
+            }
+        }
+
+        private void DrawMapMarkers()
+        {
+            Rect panel = Panel();
+            Rect safe = Screen.safeArea;
+            markerLabels.Clear();
+            foreach (var body in snapshot.stations.Concat(snapshot.massiveBodies))
+            {
+                Vector3 projected = view.WorldToScreenPoint(models[body.id].position);
+                if (projected.z <= view.nearClipPlane || !safe.Contains(new Vector2(projected.x, projected.y)))
+                    continue;
+                Vector2 pixel = new(projected.x, Screen.height - projected.y);
+                if (panel.Contains(pixel))
+                    continue;
+                var area = new Rect(pixel.x + 7, pixel.y - 11, 140, 21);
+                if (markerLabels.Any(rect => rect.Overlaps(area)))
+                    continue;
+                markerLabels.Add(new Rect(area.x, area.y, Mathf.Min(130, body.name.Length * 7f), area.height));
+                Color previous = GUI.color;
+                GUI.color = body.id.StartsWith("Star_", StringComparison.Ordinal)
+                    ? StarColor(body.id) : new Color(.63f,.83f,.94f);
+                GUI.DrawTexture(new Rect(pixel.x - 2, pixel.y - 2, 4, 4), Texture2D.whiteTexture);
+                GUI.Label(area, body.name);
+                GUI.color = previous;
             }
         }
 
@@ -335,6 +395,8 @@ namespace EternalGalaxy
             if (Time.smoothDeltaTime > 0)
                 GUI.Box(new Rect(safe.center.x - 50, Screen.height - safe.yMax + 8, 100, 25),
                     $"{Mathf.RoundToInt(1f / Time.smoothDeltaTime)} FPS");
+            if (snapshot != null && detail == null && Event.current.type == EventType.Repaint)
+                DrawMapMarkers();
             GUILayout.BeginArea(Panel(), GUI.skin.box);
             GUILayout.Label("Гелиос · Эфемерида сервера");
             if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
@@ -353,16 +415,39 @@ namespace EternalGalaxy
                 if (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f)
                     GUILayout.Label("Показан последний полученный снимок");
                 GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.");
-                GUILayout.Label("Размеры объектов увеличены. Пояса условны.");
+                if (detail != null)
+                {
+                    GUILayout.Label(frames[detail].name + " · осмотр модели");
+                    if (frames[detail].radiusKm > 0)
+                        GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км");
+                    if (GUILayout.Button("Положение на орбите"))
+                        FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
+                }
+                else
+                    GUILayout.Label(selectedBeltName ?? "Метки показывают положение. Пыль поясов схематична.");
                 if (GUILayout.Button("Вся система"))
                     FocusOn(null, SystemDistance);
                 listScroll = GUILayout.BeginScrollView(listScroll);
                 foreach (var body in Bodies())
-                    if (GUILayout.Button(body.name))
-                        FocusOn(body.id, body.id == "MERIDIAN" ? 11f : 20f);
+                    if (GUILayout.Button(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
+                    {
+                        if (body.id == "Planet_2" && showNewEden != null)
+                        {
+                            gameObject.SetActive(false);
+                            showNewEden();
+                            Destroy(gameObject);
+                        }
+                        else
+                            Inspect(body.id);
+                    }
                 foreach (var belt in snapshot.belts)
                     if (GUILayout.Button(belt.name))
-                        FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 4f, 17f, 400f));
+                    {
+                        bool trojan = belt.librationCenters?.Length == 2;
+                        FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 5.2f, 15f, 1500f));
+                        selectedBelt = belt.id;
+                        selectedBeltName = belt.name + (trojan ? " · скопления L4 и L5" : " · схематичное поле");
+                    }
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
@@ -371,7 +456,14 @@ namespace EternalGalaxy
         private void FocusOn(string id, float zoom)
         {
             focus = id;
+            detail = selectedBelt = selectedBeltName = null;
             cameraControls.SetView(30f, 44f, zoom);
+        }
+
+        private void Inspect(string id)
+        {
+            FocusOn(id, 9.5f);
+            detail = id;
         }
 
         private void OnDestroy()
