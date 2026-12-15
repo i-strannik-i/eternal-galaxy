@@ -159,6 +159,9 @@ internal sealed partial class AccountStore
 
             var active = state.Orders.Values.Where(RequiresProductionSlot)
                 .GroupBy(x => x.SiteId).ToDictionary(x => x.Key, x => x.Count(), StringComparer.Ordinal);
+            foreach (var group in data.ModuleProduction.Orders.Values.Where(x => x.State == "IN_PROGRESS")
+                .GroupBy(x => x.SiteId))
+                active[group.Key] = active.GetValueOrDefault(group.Key) + group.Count();
             var orders = state.Orders.Values
                 .Where(x => x.State is not ("REGISTERED" or "CANCELLED" or "FAILED"))
                 .OrderBy(x => x.CreatedAt).ThenBy(x => x.BuildOrderId).ToArray();

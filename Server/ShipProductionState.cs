@@ -93,7 +93,7 @@ internal sealed record ProductionShortfall(ProductionInput Input, decimal Availa
 internal sealed record ShipyardView(string SiteId, string? InputLocationId, bool Operational, string? Reason);
 internal sealed record ShipProductionResult(string? Error = null, BlueprintInstance? Blueprint = null,
     BlueprintListing? Listing = null, BlueprintTrade? Trade = null, BuildOrder? Order = null,
-    ProductionShortfall[]? Shortfalls = null);
+    ProductionShortfall[]? Shortfalls = null, ModuleProductionOrder? ModuleOrder = null);
 internal sealed record ShipProductionReceipt(string Fingerprint, ShipProductionResult Result, DateTimeOffset CreatedAt);
 
 internal sealed class ShipProductionState

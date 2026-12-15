@@ -50,6 +50,27 @@ internal static class ShipProductionEndpoints
             ShipProductionRequestId request, HttpContext ctx, AccountStore store, TimeProvider clock) =>
             WithCharacter(ctx, store, clock, (account, now) => Result(store.CancelShipBuild(account, id, orderId, request.RequestId, now))));
 
+        routes.MapGet("/module-catalog", (Guid id, HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, _) => !store.List(account).Any(character => character.Id == id)
+                ? Results.NotFound(new { error = "character-not-found" })
+                : Results.Ok(new
+                {
+                    modules = ShipModuleCatalog.All,
+                    fittingProfiles = ShipFittingCatalog.AllProfiles,
+                    blueprints = store.GetModuleProductionCatalog()
+                })));
+        routes.MapPost("/module-orders", (Guid id, ModuleBuildRequest request, HttpContext ctx,
+            AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, now) => Result(store.RequestModuleProduction(account, id, request, now))));
+        routes.MapGet("/module-orders", (Guid id, HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, _) => QueryResult(store.GetModuleProductionOrders(account, id))));
+        routes.MapGet("/module-orders/{orderId:guid}", (Guid id, Guid orderId, HttpContext ctx,
+            AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, _) => QueryResult(store.GetModuleProductionOrder(account, id, orderId))));
+        routes.MapPost("/module-orders/{orderId:guid}/cancel", (Guid id, Guid orderId,
+            ShipProductionRequestId request, HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, now) => Result(store.CancelModuleProduction(account, id, orderId, request.RequestId, now))));
+
         IResult WithCharacter(HttpContext context, AccountStore store, TimeProvider clock,
             Func<Guid, DateTimeOffset, IResult> action)
         {
@@ -65,7 +86,7 @@ internal static class ShipProductionEndpoints
     {
         null => Results.Ok(result),
         "invalid-request-id" or "invalid-blueprint-listing" or "wrong-production-site" => Results.BadRequest(result),
-        "character-not-found" or "blueprint-not-found" or "build-order-not-found" or "blueprint-offer-not-found"
+        "character-not-found" or "blueprint-not-found" or "build-order-not-found" or "module-order-not-found" or "blueprint-offer-not-found"
             or "blueprint-listing-not-found" => Results.NotFound(result),
         "organization-forbidden" => Results.Json(result, statusCode: StatusCodes.Status403Forbidden),
         _ => Results.Conflict(result)
