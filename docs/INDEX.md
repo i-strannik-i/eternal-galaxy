@@ -103,6 +103,7 @@
 - [Репутация](03_WORLD/SOCIAL/REPUTATION_SYSTEM.md).
 
 ### Визуальное направление
+- [Природа стартовой долины и фотоотчёт 0.2.7](reports/NEW_EDEN_VALLEY_NATURE_0_2_7.md).
 - [Визуальная библия Новой Эдем](03_WORLD/NEW_EDEN/VISUAL/VISUAL_BIBLE.md) — художественный стандарт и качество.
 - [Visual Development 1.0](03_WORLD/NEW_EDEN/VISUAL/VISUAL_DEVELOPMENT.md) — конкретный вертикальный срез стартовой долины.
 

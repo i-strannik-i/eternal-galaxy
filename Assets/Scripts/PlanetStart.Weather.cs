@@ -70,7 +70,9 @@ namespace EternalGalaxy
             sky.SetVector("_SunDirection", direction);
             sky.SetColor("_SunTint", sunlight);
             SetSurfaceCelestialSky(cycle, day, cloud, fog);
-            sky.SetVector("_Weather", new Vector4(light, cloud, (float)(elapsed % 1400 / 1400),
+            float cloudDrift = (float)(elapsed % 1400 / 1400);
+            Shader.SetGlobalVector("_EdenWaterWeather", new Vector4(cloudDrift, rainIntensity, light, 0));
+            sky.SetVector("_Weather", new Vector4(light, cloud, cloudDrift,
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.04f, 0.035f, direction.y)) * (1f - cloud * 0.90f)));
         }
 

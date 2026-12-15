@@ -212,19 +212,6 @@ namespace EternalGalaxy
             }
         }
 
-        private void BuildTree(Transform outpost, Vector3 position, float height, float turn, bool? broadleaf = null)
-        {
-            bool useBroadleaf = broadleaf ?? (Mathf.Abs(Mathf.RoundToInt(turn / 7f)) % 3 == 0);
-            Transform tree = Building(outpost, useBroadleaf ? "New Eden broadleaf" : "New Eden conifer", position);
-            tree.localRotation = Quaternion.Euler(0, turn, 0);
-            Part(tree, PrimitiveType.Cylinder, Vector3.up * (height * 0.42f),
-                new Vector3(height * 0.064f, height * 0.42f, height * 0.064f), Trunk);
-            if (useBroadleaf)
-                AddBroadleafCrown(tree, height, turn);
-            else
-                AddConiferCrown(tree, height, turn);
-        }
-
         private void AddSample(Transform outpost, Place place, Vector3 position)
         {
             var plant = new GameObject("Blue marsh plant").transform;

@@ -18,6 +18,7 @@ namespace EternalGalaxy
         private Material surface;
         private Material sky;
         private Shader colonyShader;
+        private const float ValleyViewDistance = 400f;
         private Texture2D groundTexture;
         private Texture2D concreteTexture;
         private ColonistAppearance preview;
@@ -83,7 +84,7 @@ namespace EternalGalaxy
             view.clearFlags = CameraClearFlags.Skybox;
             view.backgroundColor = new Color(0.49f, 0.68f, 0.74f);
             view.fieldOfView = 55f;
-            view.farClipPlane = 260f;
+            view.farClipPlane = ValleyViewDistance;
             BuildDawnLight();
             BuildOutpost();
             previewAnchor = new GameObject("Character preview").transform;
@@ -644,6 +645,8 @@ namespace EternalGalaxy
 
         private void OnDestroy()
         {
+            if (woodlandMaterial != null)
+                Destroy(woodlandMaterial);
             preview?.Dispose();
             appearance?.Dispose();
             DisposeResidents();

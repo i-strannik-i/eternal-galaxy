@@ -110,6 +110,9 @@ internal static class HeliosSurveyPlayModeValidation
         }
         else
             Call(game, "Spawn");
+        string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(valleyOutput))
+            CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
         Call(game, "StartAcademyFlight", false);
         float flightUntil = Time.realtimeSinceStartup + 20;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
@@ -213,6 +216,75 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+    }
+
+    private static void CheckValley(PlanetStart game, Camera camera, string output)
+    {
+        Transform valley = GameObject.Find("New Eden · Arrival Outpost").transform;
+        var river = valley.Find("New Eden winding valley river").GetComponent<MeshFilter>().sharedMesh;
+        Vector3[] banks = river.vertices;
+        float widest = 0;
+        float narrowest = float.MaxValue;
+        for (int i = 0; i < banks.Length; i += 2)
+        {
+            float width = banks[i + 1].x - banks[i].x;
+            widest = Mathf.Max(widest, width);
+            narrowest = Mathf.Min(narrowest, width);
+            float riverCenter = (banks[i].x + banks[i + 1].x) * .5f;
+            Require(PlanetStart.ExportTerrainHeight(riverCenter, banks[i].z) < banks[i].y - .45f,
+                "The visible water covered a raised section of its channel.");
+            if (i > 0)
+                Require(banks[i].y > banks[i - 2].y, "The river profile was not monotonic.");
+        }
+        Require(widest > narrowest * 1.65f, "The river does not widen at the backwater.");
+
+        int stands = 0;
+        int forestVertices = 0;
+        foreach (var renderer in valley.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!renderer.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
+                continue;
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            var foliage = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(foliage);
+            Require(mesh.vertexCount < ushort.MaxValue && foliage.GetTexture("_BranchAtlas") != null &&
+                !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
+                $"Invalid forest batch {renderer.name}, {mesh.vertexCount} vertices, texture " +
+                $"{foliage.GetTexture("_BranchAtlas")} and shader {renderer.sharedMaterial.shader.name}.");
+            forestVertices += mesh.vertexCount;
+            stands++;
+        }
+        Require(stands >= 25 && forestVertices > 12000 && forestVertices < 640000, "The valley forest was not generated.");
+
+        Vector3 oldPosition = camera.transform.position;
+        Quaternion oldRotation = camera.transform.rotation;
+        try
+        {
+            Call(game, "ApplyColonyWeather", 1440d * .655);
+            Capture(camera, output, "01-arrival");
+            CaptureValleyView(camera, output, "02-riverbank", new Vector3(37.8f, 3.8f, 3), new Vector3(48, 4.5f, 72));
+            CaptureValleyView(camera, output, "03-aerial", new Vector3(34, 57, 34), new Vector3(44, 8, 118));
+            var optics = new MaterialPropertyBlock();
+            valley.Find("New Eden winding valley river").GetComponent<Renderer>().GetPropertyBlock(optics);
+            Require(optics.GetFloat("_ReflectValley") > .5f && optics.GetTexture("_RiverReflection") is RenderTexture,
+                "The run-time river reflection was missing from an eligible camera.");
+            Call(game, "ApplyColonyWeather", 1440d * .34);
+            CaptureValleyView(camera, output, "04-rain", new Vector3(46, 4.1f, 22), new Vector3(41, 5, 68));
+        }
+        finally
+        {
+            camera.transform.SetPositionAndRotation(oldPosition, oldRotation);
+            typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+            Call(game, "UpdateColonyWeather");
+        }
+        Debug.Log($"[New Eden valley] {banks.Length / 2} river sections, {stands} forest batches, {forestVertices} foliage vertices.");
+    }
+
+    private static void CaptureValleyView(Camera camera, string output, string filename, Vector3 position, Vector3 point)
+    {
+        camera.transform.position = position;
+        camera.transform.LookAt(point);
+        Capture(camera, output, filename);
     }
 
     private static IEnumerator CheckStarlight(Component survey, Camera camera,

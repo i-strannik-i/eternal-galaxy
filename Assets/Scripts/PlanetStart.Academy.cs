@@ -164,7 +164,7 @@ namespace EternalGalaxy
             DestroyOrbit();
             HideOrbitSky();
             view.clearFlags = CameraClearFlags.Skybox;
-            view.farClipPlane = 260;
+            view.farClipPlane = ValleyViewDistance;
             nextWeatherUpdate = 0;
             UpdateColonyWeather();
             ArriveAtSpaceport();

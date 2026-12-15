@@ -44,8 +44,8 @@ Shader "EternalGalaxy/ColonySky"
             {
                 float3 ray = normalize(i.ray);
                 float2 uv = CelestialPanoramaUV(ray);
-                half3 light = tex2D(_MainTex, float2(frac(uv.x + _Weather.z), uv.y)).rgb * 0.31h;
-                half3 clouds = light / (0.80h + light);
+                half3 light = tex2D(_MainTex, float2(frac(uv.x + _Weather.z), uv.y)).rgb * 0.47h;
+                half3 clouds = light / (0.65h + light);
                 half horizon = 1 - smoothstep(-0.08h, 0.39h, ray.y);
                 float facing = saturate(dot(ray, normalize(_SunDirection)));
                 half3 sky = lerp(_Zenith.rgb, _Haze.rgb, horizon);
@@ -60,7 +60,7 @@ Shader "EternalGalaxy/ColonySky"
                     half3(1.02h, 0.93h, 0.76h), 0.76h, 0.034h, 0.63);
                 sky = lerp(sky, giant.rgb + sky * 0.56h, giant.a * transmission * night);
                 sky = lerp(sky, moon.rgb + sky * 0.46h, moon.a * transmission * lerp(0.54h, 1, night));
-                sky += clouds * lerp(0.039h, 0.31h, _Weather.x) * lerp(0.67h, 1.12h, _Weather.y);
+                sky += clouds * lerp(0.041h, 0.44h, _Weather.x) * lerp(0.67h, 1.12h, _Weather.y);
                 sky += pow(facing, 35) * _SunTint.rgb * _Weather.w * 0.26h;
                 sky += smoothstep(0.99951, 0.99972, facing) * _SunTint.rgb * _Weather.w * 1.25h;
                 return half4(sky, 1);

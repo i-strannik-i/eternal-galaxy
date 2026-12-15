@@ -9,24 +9,35 @@ namespace EternalGalaxy
         private const float TerrainStartZ = -82f;
         private const float TerrainStride = 2.45f;
         private const int TerrainRows = 107;
+        private const float RiverGrade = .008f;
         private Material riverMaterial;
 
-        private static float RiverCenter(float z) => 41f + 4f * Mathf.Sin(z * 0.045f) + Mathf.Sin(z * 0.094f + 1f);
-        private static float RiverHalfWidth(float z) => 3.8f + 0.45f * Mathf.Sin(z * 0.071f + 0.8f);
-        private static float RiverLevel(float z) => 0.45f + (z - TerrainStartZ) * 0.008f;
+        private static float Backwater(float z)
+        {
+            float distance = (z - 91f) / 18f;
+            return Mathf.Exp(-distance * distance);
+        }
+
+        private static float RiverCenter(float z) => 43f + 5.3f * Mathf.Sin(z * .038f)
+            + 1.4f * Mathf.Sin(z * .102f + 1f) + 4.2f * Backwater(z);
+        private static float RiverHalfWidth(float z) => 3.75f + .42f * Mathf.Sin(z * .071f + .8f)
+            + 5.6f * Backwater(z);
+        private static float RiverLevel(float z) => 0.45f + (z - TerrainStartZ) * RiverGrade;
         private static float DistanceFromRiverBank(float x, float z) => Mathf.Abs(x - RiverCenter(z)) - RiverHalfWidth(z);
 
         private static float ShapeRiverChannel(float x, float z, float terrain)
         {
-            if (x <= 28f)
+            if (x <= 28f && z < 44f)
                 return terrain;
 
             float bankDistance = DistanceFromRiverBank(x, z);
-            float bankBlend = Mathf.SmoothStep(0f, 1f, (bankDistance - 0.95f) / 3.2f);
-            float crossSection = Mathf.Clamp(bankDistance * 0.43f, -0.85f, 0.9f);
-            float bankHeight = RiverLevel(z) + crossSection;
-            return Mathf.Lerp(bankHeight, Mathf.Max(terrain, bankHeight), bankBlend)
-                + Mathf.Min(0f, terrain - bankHeight) * Mathf.SmoothStep(0f, 1f, (bankDistance - 2f) / 2.15f);
+            float bankBlend = Mathf.SmoothStep(0f, 1f, (bankDistance - 1.15f) / 24f);
+            float crossSection = Mathf.Clamp(bankDistance * .27f, -.94f, .62f);
+            float floodplain = RiverLevel(z) + crossSection;
+            float channel = Mathf.Lerp(floodplain, terrain, bankBlend);
+            float influence = Mathf.Max(Mathf.SmoothStep(0, 1, (x - 28) / 7),
+                Mathf.SmoothStep(0, 1, (z - 40) / 14));
+            return Mathf.Lerp(terrain, channel, influence);
         }
 
         private void BuildVisualDevelopmentPass(Transform outpost)
@@ -38,38 +49,41 @@ namespace EternalGalaxy
             BuildDistantRidge(outpost, 2, 222f, 1.48f,
                 new Color32(90, 110, 126, 255), new Color32(121, 142, 157, 255));
             BuildValleyRiver(outpost);
-            BuildRiverMargins(outpost);
             BuildRiverReeds(outpost);
             BuildRiverStones(outpost);
+            BuildRiverMeadows(outpost);
         }
 
         private void BuildDistantRidge(Transform parent, int layer, float depth, float heightScale,
             Color lowerColor, Color upperColor)
         {
-            const int columns = 65;
-            float[] depths = { -19f, -10f, -3f, 0f, 7f, 17f };
-            float[] profile = { 0f, 0.25f, 0.68f, 1f, 0.58f, 0f };
-            var vertices = new List<Vector3>(columns * depths.Length);
+            const int columns = 135;
+            const int rows = 23;
+            var vertices = new List<Vector3>(columns * rows);
             var colors = new List<Color>(vertices.Capacity);
-            var triangles = new List<int>((columns - 1) * (depths.Length - 1) * 6);
+            var triangles = new List<int>((columns - 1) * (rows - 1) * 6);
+            Color snow = new Color32(186, 196, 206, 255);
 
-            for (int row = 0; row < depths.Length; row++)
+            for (int row = 0; row < rows; row++)
             for (int col = 0; col < columns; col++)
             {
                 float t = col / (float)(columns - 1);
-                float x = Mathf.Lerp(-139f, 139f, t);
-                float crest = 1f - Mathf.Abs(Mathf.Sin(t * (layer == 0 ? 8.3f : 10.1f) + layer * 1.8f));
-                float strata = Mathf.PerlinNoise(t * 19f + layer * 13.1f, 0.37f + layer * 4.2f);
-                float shoulder = Mathf.PerlinNoise(t * 9f + layer * 6f, row * 0.81f);
-                float peak = (9f + crest * 22f + strata * 18f) * heightScale;
-                float z = depth + depths[row] + Mathf.Sin(t * 15f + layer) * 5f;
-                float toe = Mathf.Min(0f, 9f - GroundHeight(x, z));
-                float mountain = Mathf.Lerp(toe, 5f + peak * (0.82f + shoulder * 0.36f), profile[row]);
+                float cross = row / (float)(rows - 1);
+                float x = Mathf.Lerp(-226f, 226f, t);
+                float crest = 1f - Mathf.Abs(Mathf.Sin(t * 11.6f + layer * 1.59f));
+                float folds = 1 - Mathf.Abs(2 * Mathf.PerlinNoise(t * 17 + layer * 2.7f, cross * 2.1f) - 1);
+                float fissures = 1 - Mathf.Abs(2 * Mathf.PerlinNoise(t * 54f + cross * 4f, layer * 3f + cross * 4.1f) - 1);
+                float profile = Mathf.Pow(Mathf.Max(0, Mathf.Sin(cross * Mathf.PI)), 1.35f);
+                float pass = 1f - .66f * Mathf.Exp(-Mathf.Pow((x - 37f - layer * 6f) / 29f, 2));
+                float peaks = (14 + 31 * Mathf.Pow(crest, 2.7f) + 24 * folds + 9 * fissures) * heightScale * pass;
+                float z = depth + Mathf.Lerp(-36f, 23f, cross) + Mathf.Sin(t * 15f + layer) * 8f;
+                float mountain = Mathf.Lerp(-1f, peaks, profile);
                 vertices.Add(new Vector3(x, mountain, z));
-                Color stone = Color.Lerp(lowerColor, upperColor, profile[row]);
-                colors.Add(stone * (0.86f + strata * 0.23f));
+                Color stone = Color.Lerp(lowerColor, upperColor, Mathf.InverseLerp(8,38,mountain));
+                float snowline = Mathf.InverseLerp(46 + fissures * 17, 74 + fissures * 13, mountain);
+                colors.Add(Color.Lerp(stone * (.67f + fissures * .35f), snow, snowline * .84f));
 
-                if (row < depths.Length - 1 && col < columns - 1)
+                if (row < rows - 1 && col < columns - 1)
                     AddLandscapeQuad(triangles, row * columns + col, columns);
             }
 
@@ -77,7 +91,10 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            AddTerrainDetail(parent, mesh).receiveShadows = false;
+            MeshRenderer ridge = AddLandscapeMesh(parent, mesh, Color.white, concreteTexture, .14f);
+            ridge.shadowCastingMode = ShadowCastingMode.Off;
+            ridge.receiveShadows = false;
+            SetTerrainDetail(ridge, 2);
         }
 
         private void BuildValleyRiver(Transform parent)
@@ -109,68 +126,14 @@ namespace EternalGalaxy
             if (riverShader != null && riverShader.isSupported)
             {
                 riverMaterial = new Material(riverShader);
+                riverMaterial.SetTexture("_CloudReflection", sky.GetTexture("_MainTex"));
                 renderer.sharedMaterial = riverMaterial;
+                renderer.gameObject.AddComponent<NewEdenRiverReflection>().Initialize(view, renderer,
+                    new Vector3(0, RiverLevel(0), 0), RiverGrade);
             }
             else
             {
                 ApplySurface(renderer, new Color32(61, 110, 116, 255), gloss: 0.65f);
-            }
-        }
-
-        private void BuildRiverMargins(Transform parent)
-        {
-            const float marginWidth = 3.4f;
-            const float surfaceOffset = 0.025f;
-            Color dampSoil = new Color32(68, 78, 61, 255);
-            Color wetGrass = new Color32(105, 117, 78, 255);
-            Color dryGrass = new Color32(129, 139, 94, 255);
-
-            // Separate strips keep both banks correctly front-facing while following the actual terrain mesh.
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var vertices = new List<Vector3>(TerrainRows * 2);
-                var colors = new List<Color>(vertices.Capacity);
-                var triangles = new List<int>((TerrainRows - 1) * 6);
-
-                for (int row = 0; row < TerrainRows; row++)
-                {
-                    float z = TerrainStartZ + row * TerrainStride;
-                    float center = RiverCenter(z);
-                    float inner = RiverHalfWidth(z) + 2.45f;
-                    float outer = inner + marginWidth;
-                    float innerX = center + side * inner;
-                    float outerX = center + side * outer;
-                    vertices.Add(new Vector3(innerX, SampleLandscapeSurface(innerX, z) + surfaceOffset, z));
-                    vertices.Add(new Vector3(outerX, SampleLandscapeSurface(outerX, z) + surfaceOffset, z));
-                    colors.Add(dampSoil);
-                    colors.Add(Color.Lerp(wetGrass, dryGrass, 0.42f));
-
-                    if (row < TerrainRows - 1)
-                    {
-                        int first = row * 2;
-                        if (side > 0)
-                            AddLandscapeQuad(triangles, first, 2);
-                        else
-                        {
-                            int count = triangles.Count;
-                            AddLandscapeQuad(triangles, first, 2);
-                            for (int i = count; i < triangles.Count; i += 3)
-                            {
-                                int swap = triangles[i];
-                                triangles[i] = triangles[i + 2];
-                                triangles[i + 2] = swap;
-                            }
-                        }
-                    }
-                }
-
-                var mesh = new Mesh { name = side < 0 ? "New Eden west wet riverbank" : "New Eden east wet riverbank" };
-                mesh.SetVertices(vertices);
-                mesh.SetColors(colors);
-                mesh.SetTriangles(triangles, 0);
-                MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, gloss: 0.09f);
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
             }
         }
 
@@ -198,7 +161,7 @@ namespace EternalGalaxy
                 float x = RiverCenter(z) + side * bankDistance;
                 float radius = 0.18f + (float)random.NextDouble() * 0.42f;
                 float height = radius * (0.28f + (float)random.NextDouble() * 0.34f);
-                float y = SampleLandscapeSurface(x, z) + height * 0.42f;
+                float y = SampleLandscapeSurface(x, z) - height * .11f;
                 float rotation = (float)random.NextDouble() * Mathf.PI * 2f;
                 float firstRadius = radius * (0.72f + (float)random.NextDouble() * 0.48f);
                 int first = vertices.Count;
@@ -236,7 +199,7 @@ namespace EternalGalaxy
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, gloss: 0.12f);
+            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white, concreteTexture, 1.2f, .11f);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
         }

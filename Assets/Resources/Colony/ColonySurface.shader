@@ -14,6 +14,7 @@ Shader "EternalGalaxy/ColonySurface"
         _VertexTint ("Vertex tint", Float) = 0
         _SurveyLight ("Fixed space illumination", Range(0, 1)) = 0
         _HullDetail ("Hull surface detail", Float) = 0
+        _TerrainDetail ("Valley surface detail", Float) = 0
     }
     SubShader
     {
@@ -32,7 +33,7 @@ Shader "EternalGalaxy/ColonySurface"
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
             half _Gloss, _Glow, _SurveyLight;
-            half _VertexTint, _HullDetail;
+            half _VertexTint, _HullDetail, _TerrainDetail;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
 
             struct Varyings
@@ -84,6 +85,19 @@ Shader "EternalGalaxy/ColonySurface"
                     albedo *= (0.75h + seam * 0.25h) * brushed * tile;
                 }
 
+                if (_TerrainDetail > .5h)
+                {
+                    float2 p = i.world.xz;
+                    float warp = sin(p.x * .118 + sin(p.y * .211) * 1.9) * sin(p.y * .191 + p.x * .074);
+                    float flecks = tex2D(_MainTex, p * 1.83 + warp * .19).g;
+                    float fine = lerp(.68, 1.20, flecks);
+                    float exposed = 1 - smoothstep(.47, .83, n.y);
+                    half3 sod = lerp(half3(.83,.86,.78), half3(1.11,1.17,.92), warp * .5 + .5);
+                    float strata = sin(i.world.y * 1.7 + p.x * .62 + warp * 1.4);
+                    half3 rock = half3(.91,.97,1.04) * (.92 + strata * .11);
+                    albedo *= lerp(lerp(sod, rock, exposed), rock, step(1.5, _TerrainDetail) * .68) * fine;
+                }
+
                 if (_Clothing > 0.5)
                 {
                     float height = i.world.y - _Bottom;
@@ -109,7 +123,9 @@ Shader "EternalGalaxy/ColonySurface"
                 half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
                 lit += (_Gloss * glint * shadow * sunlight + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;
-                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a * (1 - _SurveyLight));
+                half elevation = lerp(1, .53, smoothstep(5, 65, i.world.y) * step(.5, _TerrainDetail));
+                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12)
+                    * _ColonyFog.a * elevation * (1 - _SurveyLight));
                 return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
             }
             ENDCG
