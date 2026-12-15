@@ -132,8 +132,7 @@ namespace EternalGalaxy
                     model.transform.SetParent(transform, false);
                     bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
                     bool gas = body.id == "Planet_6";
-                    bool rock = !star && !body.id.StartsWith("Planet_", StringComparison.Ordinal) &&
-                        !body.id.StartsWith("Moon_", StringComparison.Ordinal) && body.id != "Belt_4_NOTABLE";
+                    bool rock = !star && body.radiusKm > 0 && body.radiusKm < 300;
                     var mesh = HeliosBodyModels.Create(body.id, models.Count + 11, rock, gas, star);
                     owned.Add(mesh);
                     model.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -331,8 +330,13 @@ namespace EternalGalaxy
             Quaternion trojanOrientation = Quaternion.Euler(0, -trojanRotation, 0);
             foreach (var plot in plots)
             {
-                bool show = !inspecting && (!local || plot.ParentId == "Planet_2") &&
-                    (selectedBelt == null || plot.Id == selectedBelt);
+                bool inView = focus switch
+                {
+                    "AB" => plot.ParentId == "AB",
+                    "C" => plot.ParentId == "C",
+                    _ => !local || plot.ParentId == "Planet_2"
+                };
+                bool show = !inspecting && inView && (selectedBelt == null || plot.Id == selectedBelt);
                 plot.Line.enabled = show;
                 if (!show)
                     continue;
@@ -344,7 +348,8 @@ namespace EternalGalaxy
 
             foreach (var belt in beltClouds)
             {
-                bool visible = !inspecting && !local && (selectedBelt == null || belt.Id == selectedBelt);
+                bool filtered = focus is "AB" or "C" && belt.Parent != focus;
+                bool visible = !inspecting && !local && !filtered && (selectedBelt == null || belt.Id == selectedBelt);
                 belt.Root.gameObject.SetActive(visible);
                 if (!visible)
                     continue;
@@ -358,7 +363,10 @@ namespace EternalGalaxy
             Rect panel = Panel();
             Rect safe = Screen.safeArea;
             markerLabels.Clear();
-            foreach (var body in snapshot.stations.Concat(snapshot.massiveBodies))
+            bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+            var labelled = local ? snapshot.stations.Concat(snapshot.massiveBodies.Where(body => body.id is "Planet_2" or "Moon_2_1"))
+                : snapshot.massiveBodies.AsEnumerable();
+            foreach (var body in labelled)
             {
                 Vector3 projected = view.WorldToScreenPoint(models[body.id].position);
                 if (projected.z <= view.nearClipPlane || !safe.Contains(new Vector2(projected.x, projected.y)))
@@ -427,6 +435,12 @@ namespace EternalGalaxy
                     GUILayout.Label(selectedBeltName ?? "Метки показывают положение. Пыль поясов схематична.");
                 if (GUILayout.Button("Вся система"))
                     FocusOn(null, SystemDistance);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Подсистема AB"))
+                    FocusOn("AB", 19f);
+                if (GUILayout.Button("Подсистема C"))
+                    FocusOn("C", 12f);
+                GUILayout.EndHorizontal();
                 listScroll = GUILayout.BeginScrollView(listScroll);
                 foreach (var body in Bodies())
                     if (GUILayout.Button(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
