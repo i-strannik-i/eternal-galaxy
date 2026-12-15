@@ -165,3 +165,11 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Проверка локальной среды: dotnet отсутствует, локального checkout проекта нет. Release build, Server.Tests, fresh-server runtime, HTTP, persistence/restart здесь не выполнялись. APK 0.2.20 в BlueStacks и физическое ARM64 устройство не проверены. Actions не запускались.
 - Постоянное правило исполнения/фиксации добавлено: делать доступные аудиты и исправления; каждую блокировку записывать конкретно; каждый результат фиксировать с SHA и видом проверки; не подменять отсутствие runtime-проверки статическим чтением.
 - Следующий gate остаётся Issue #52 / fresh-server acceptance. Не переходить к Issue #51 до PASS.
+
+
+## Дополнительный аудит typed cargo и транспортной платформы · 15.12.2026
+
+- На integration SHA 6f481e816b7b85e06ef461e63255fcf9eda041d6 проверена цепочка Program bootstrap → AccountStore.AdvanceWorld → MeridianLogistics.Advance → Resource Ledger callbacks. Подключение typed cargo в исходниках подтверждено статически, runtime не подтверждён.
+- В 21 C# test-файле Server.Tests не найден отдельный typed-cargo test suite. MeridianOperationsTests содержит 12 тестов, но cargo сценарии в нём используют legacy ORE; в файле отсутствуют TypedItem/TypedCargo/VolumeM3. Не покрыты typed item config, inbound/outbound Ledger handoff, объёмный лимит, capacity wait, retry/idempotency/restart. Подробности и SHA — в CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md.
+- Статически обнаружено три blueprint одного класса TRANSPORTER: TRANSPORTER_GENERAL / TRANSPORTER_ORE / TRANSPORTER_GAS; отдельные cargo modules goods/ore/gas уже есть. Это расходится с утверждённой универсальной платформой. Исправление не внесено, поскольку нельзя выдумывать BOM базового корпуса. Требуется одна универсальная спецификация и cargo modules как сменные модули.
+- Gate A остаётся OPEN/BLOCKED. A2 также не может быть принят без typed-cargo тестов и подтверждённой конфигурации объёмов. Код, main/integration и production saves не изменялись; Actions не запускались.
