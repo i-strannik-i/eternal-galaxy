@@ -79,7 +79,7 @@ namespace EternalGalaxy
 
         private void BuildStation()
         {
-            GameObject station = MeridianStationBlockout.Create(orbit, OrbitalDestinations[StationIndex].Position);
+            GameObject station = MeridianStationVisual.Create(orbit, OrbitalDestinations[StationIndex].Position);
             station.transform.localScale = Vector3.one * 0.64f;
         }
 

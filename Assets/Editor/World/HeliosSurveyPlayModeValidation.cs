@@ -110,9 +110,13 @@ internal static class HeliosSurveyPlayModeValidation
         var cadet = Get<Transform>(game, "trainingShip");
         var camera = Get<Camera>(game, "view");
         Require(cadet != null && camera.enabled, "Training flight never reached its orbital scene.");
-        Require(Object.FindObjectsByType<MeridianStationBlockout>(FindObjectsSortMode.None).Length == 1,
-            "The toroidal blockout is missing from the training flight.");
-        Debug.Log("[Helios acceptance] Training Cadet and toroidal blockout reached in running PlanetStart.");
+        Require(Object.FindObjectsByType<MeridianStationVisual>(FindObjectsSortMode.None).Length == 1,
+            "The detailed station is missing from the training flight.");
+        Debug.Log("[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.");
+
+        string stationOutput = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(stationOutput))
+            Capture(camera, stationOutput, "07-training-flight");
 
         Vector3 positionBeforeSurvey = cadet.localPosition;
         yield return game.StartCoroutine((IEnumerator)Call(game, "OpenOrbitalTerrain"));
@@ -159,13 +163,16 @@ internal static class HeliosSurveyPlayModeValidation
         Require(models["Moon_2_1"].GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
             "The selected moon does not have a detailed surface mesh.");
         Debug.Log("[Helios acceptance] Isolated lunar inspection and climate raster verified.");
+        var station = models["MERIDIAN"].GetComponent<MeridianStationVisual>();
+        Camera surveyCamera = Get<Camera>(survey, "view");
+        yield return CheckMeridian(survey, station, surveyCamera, camera);
         Call(survey, "FocusOn", "MERIDIAN", 11f);
         yield return new WaitForSecondsRealtime(1.0f);
         Vector3 earthBefore = models["Planet_2"].localPosition;
         yield return new WaitForSecondsRealtime(2.0f);
         Require(Vector3.Distance(earthBefore, models["Planet_2"].localPosition) > 0.00001f,
             "The local server frame did not visibly advance relative to Meridian.");
-        Require(models["MERIDIAN"].GetComponent<MeridianStationBlockout>() != null,
+        Require(models["MERIDIAN"].GetComponent<MeridianStationVisual>() != null,
             "The authoritative station marker lacks the toroidal station model.");
         Debug.Log($"[Helios acceptance] Live authenticated snapshot drew {models.Count} bodies, virtual station and four belts. Motion verified.");
 
@@ -174,6 +181,45 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+    }
+
+    private static IEnumerator CheckMeridian(Component survey, MeridianStationVisual station, Camera camera, Camera flightCamera)
+    {
+        Require(station != null, "The detailed model is missing from the survey.");
+        string output = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
+        var flight = Object.FindObjectsByType<MeridianStationVisual>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Require(flight.Length == 2, "Training and survey must instantiate the same detailed station.");
+        foreach (var model in flight)
+        {
+            var renderers = model.GetComponentsInChildren<MeshRenderer>(true);
+            Require(renderers.Length >= 19 && renderers.Length <= 24
+                && model.GetComponentsInChildren<Collider>(true).Length == 0,
+                "Station detail batches or collision-free visual geometry are missing.");
+            foreach (var renderer in renderers)
+                Require(renderer.sharedMaterial.shader.name == "EternalGalaxy/Meridian Hull"
+                    && renderer.sharedMaterial.shader.isSupported, "Station shader is missing or unsupported.");
+        }
+        Require(!flightCamera.enabled, "Flight camera leaked into station inspection.");
+
+        Call(survey, "Inspect", "MERIDIAN");
+        yield return null;
+        Require(station.gameObject.activeSelf, "Station was not visible in inspection.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "01-meridian-overview");
+        Call(survey, "ViewStation", -2);
+        yield return null;
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "02-command-core");
+        for (int i = 0; i < 4; i++)
+        {
+            Call(survey, "ViewStation", i);
+            yield return null;
+            Require(camera.WorldToViewportPoint(Get<Transform>(survey, "cameraTarget").position).z > camera.nearClipPlane,
+                "Station hangar target is behind the camera.");
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, $"0{i + 3}-hangar");
+        }
+        Debug.Log("[Meridian visual] Both station instances, exterior material, command core and all four hangar cameras verified.");
     }
 
     private static IEnumerator CheckSettlements(NewEdenOrbitalVisualSlice terrain)

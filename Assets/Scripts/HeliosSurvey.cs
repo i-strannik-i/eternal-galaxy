@@ -27,6 +27,8 @@ namespace EternalGalaxy
         private ArrivalServer.HeliosSnapshot snapshot;
         private NewEdenMacroOrbitControls cameraControls;
         private Camera view;
+        private Transform cameraTarget;
+        private int stationSector = -1;
         private Action showNewEden;
         private string detail;
         private string selectedBelt;
@@ -45,8 +47,8 @@ namespace EternalGalaxy
         {
             close = onClose;
             showNewEden = openNewEden;
-            var target = new GameObject("Survey center").transform;
-            target.SetParent(transform, false);
+            cameraTarget = new GameObject("Survey center").transform;
+            cameraTarget.SetParent(transform, false);
 
             var rig = new GameObject("Survey camera");
             rig.SetActive(false);
@@ -59,7 +61,7 @@ namespace EternalGalaxy
             view.farClipPlane = 3500f;
             view.fieldOfView = 53f;
             cameraControls = rig.AddComponent<NewEdenMacroOrbitControls>();
-            cameraControls.SetTarget(target, 4.1f, 2200f);
+            cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
             rig.SetActive(true);
             cameraControls.Configure(11f, 85f, OverControls, true);
             cameraControls.SetView(30f, 44f, SystemDistance, true);
@@ -124,7 +126,7 @@ namespace EternalGalaxy
                 GameObject model;
                 if (body.id == "MERIDIAN")
                 {
-                    model = MeridianStationBlockout.Create(transform, Vector3.zero, true);
+                    model = MeridianStationVisual.Create(transform, Vector3.zero, true);
                 }
                 else
                 {
@@ -312,7 +314,7 @@ namespace EternalGalaxy
                 Vector3 position = FromOrigin(body, origin, elapsed, scale);
                 float diameter = (float)(body.radiusKm * 2 * scale / KmPerAu);
                 pair.Value.localPosition = inspecting && detail == pair.Key ? Vector3.zero : position;
-                float size = inspecting ? station ? DetailDiameter / 176f : DetailDiameter : diameter;
+                float size = inspecting ? station ? MeridianStationVisual.SurveyScale : DetailDiameter : diameter;
                 pair.Value.localScale = Vector3.one * Mathf.Max(0.00001f, size);
                 pair.Value.gameObject.SetActive(inspecting ? detail == pair.Key :
                     !station && diameter > cameraControls.Distance * .00018f && position.sqrMagnitude < 1350f*1350f);
@@ -428,6 +430,8 @@ namespace EternalGalaxy
                     GUILayout.Label(frames[detail].name + " · осмотр модели");
                     if (frames[detail].radiusKm > 0)
                         GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км");
+                    if (detail == "MERIDIAN")
+                        DrawStationViews();
                     if (GUILayout.Button("Положение на орбите"))
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
@@ -469,6 +473,9 @@ namespace EternalGalaxy
 
         private void FocusOn(string id, float zoom)
         {
+            cameraTarget.localPosition = Vector3.zero;
+            cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
+            stationSector = -1;
             focus = id;
             detail = selectedBelt = selectedBeltName = null;
             cameraControls.SetView(30f, 44f, zoom);
@@ -478,6 +485,41 @@ namespace EternalGalaxy
         {
             FocusOn(id, 9.5f);
             detail = id;
+            if (id == "MERIDIAN")
+                ViewStation(-1);
+        }
+
+        private void DrawStationViews()
+        {
+            if (stationSector != -1 && GUILayout.Button("Вся станция"))
+                ViewStation(-1);
+            if (stationSector != -2 && GUILayout.Button("Командный узел"))
+                ViewStation(-2);
+            GUILayout.Label(stationSector >= 0 ? MeridianStationVisual.Sectors[stationSector].Name : "Внутренние ангары");
+            for (int row = 0; row < 2; row++)
+            {
+                GUILayout.BeginHorizontal();
+                for (int col = 0; col < 2; col++)
+                {
+                    int sector = row * 2 + col;
+                    if (GUILayout.Button(MeridianStationVisual.Sectors[sector].Name))
+                        ViewStation(sector);
+                }
+                GUILayout.EndHorizontal();
+            }
+        }
+
+        private void ViewStation(int sector)
+        {
+            stationSector = sector;
+            cameraTarget.localPosition = sector >= 0 ? MeridianStationVisual.SurveyHangarPoint(sector) : Vector3.zero;
+            cameraControls.SetTarget(cameraTarget, sector == -1 ? 4.1f : .89f, 50f);
+            if (sector == -1)
+                cameraControls.SetView(31f, 38f, 6.18f, true);
+            else if (sector == -2)
+                cameraControls.SetView(12f, 32f, 2.92f, true);
+            else
+                cameraControls.SetView(MeridianStationVisual.Sectors[sector].Heading + 173f, 11f, 1.18f, true);
         }
 
         private void OnDestroy()
