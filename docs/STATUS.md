@@ -1,5 +1,7 @@
 # Статус проекта ETERNAL GALAXY
 
+> **Повторный аудит 15.12.2026:** Gate A по Issue #52 ещё не исполнен: ветка `codex/helios-meridian-fresh-server-acceptance-0-2-20` имеет 0 новых коммитов относительно базы `6f481e816b7b85e06ef461e63255fcf9eda041d6`. 226/226 Server.Tests и 24/24 topology tests — результаты, заявленные интеграционным отчётом, а не новый прогон этого аудита. APK 0.2.20 не подтверждён в BlueStacks; GitHub Actions заблокированы до запуска. Не начинать Issue #51 до PASS fresh-server Helios/Meridian. [Полный текущий план](reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
 [Актуальная сверка gate 0.2.20 от 15 декабря 2026](reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md). Следующий этап — fresh-server acceptance Helios/Meridian (Issue #52), затем реальное производство первого «Керна» из типизированных ресурсов (Issue #51) и сквозной рейс. Android 0.2.20 ещё не принят в BlueStacks; GitHub Actions заблокированы до запуска из-за billing/spending-limit. Планета и её визуальная приёмка не объявляются завершёнными.
 
 
