@@ -151,10 +151,18 @@ namespace EternalGalaxy
             }
             academyDisplay.gameObject.SetActive(true);
             BuildOrbit();
+            ActivateTrainingOrbitView(false);
+        }
+
+        private void ActivateTrainingOrbitView(bool preserveCamera)
+        {
             ShowOrbitSky();
             view.farClipPlane = 1250f;
-            view.transform.position = trainingShip.position + new Vector3(0, 3.4f, -12.6f);
-            view.transform.LookAt(trainingShip.position);
+            if (!preserveCamera)
+            {
+                view.transform.position = trainingShip.position + new Vector3(0, 3.4f, -12.6f);
+                view.transform.LookAt(trainingShip.position);
+            }
             FollowOfflineSky();
             Vector3 orbitLight = offlineSunlight ??
                 (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
@@ -175,6 +183,7 @@ namespace EternalGalaxy
             kernManualFlight = false;
             SetChatOpen(false);
             eskinOpen = false;
+            RestoreValleyAfterFlight();
             DestroyOrbit();
             HideOrbitSky();
             view.clearFlags = CameraClearFlags.Skybox;
@@ -183,6 +192,7 @@ namespace EternalGalaxy
             UpdateColonyWeather();
             ArriveAtSpaceport();
             Follow(true);
+            stationDocked = orbitalMapOpen = false;
             AddSystemLine("Вы вернулись в космопорт Новой Эдем.");
         }
 

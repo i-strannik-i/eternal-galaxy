@@ -26,7 +26,8 @@ namespace EternalGalaxy
 
         private void UpdateColonyWeather()
         {
-            if (inAcademyFlight || Time.unscaledTime < nextWeatherUpdate)
+            if ((inAcademyFlight && (!ValleyFlightActive || valleyFlightPhase == ValleyFlightPhase.Approach))
+                || Time.unscaledTime < nextWeatherUpdate)
                 return;
             nextWeatherUpdate = Time.unscaledTime + 0.20f;
             ApplyColonyWeather((DateTimeOffset.UtcNow - ColonyEpoch).TotalSeconds);
@@ -37,15 +38,18 @@ namespace EternalGalaxy
             double cycle = elapsed / ColonyDaySeconds;
             float day = (float)(cycle - Math.Floor(cycle));
             colonyMinutes = Mathf.FloorToInt(day * 1440f);
+            bool previewDay = ValleyFlightActive && valleyDaylight;
+            if (previewDay)
+                day = .47f;
             int step = (int)Math.Floor(elapsed / WeatherPeriodSeconds);
             int index = ((step % Forecast.Length) + Forecast.Length) % Forecast.Length;
             ColonyWeather incoming = Forecast[index];
             ColonyWeather outgoing = Forecast[(index + Forecast.Length - 1) % Forecast.Length];
             float blend = Mathf.SmoothStep(0f, 1f, (float)((elapsed - step * WeatherPeriodSeconds) / 22));
             weather = blend < 0.5f ? outgoing : incoming;
-            float cloud = Mathf.Lerp(CloudCover(outgoing), CloudCover(incoming), blend);
-            float fog = Mathf.Lerp(FogDensity(outgoing), FogDensity(incoming), blend);
-            rainIntensity = Mathf.Lerp(outgoing == ColonyWeather.Rain ? 1f : 0f, incoming == ColonyWeather.Rain ? 1f : 0f, blend);
+            float cloud = previewDay ? .18f : Mathf.Lerp(CloudCover(outgoing), CloudCover(incoming), blend);
+            float fog = previewDay ? FogDensity(ColonyWeather.Clear) : Mathf.Lerp(FogDensity(outgoing), FogDensity(incoming), blend);
+            rainIntensity = previewDay ? 0f : Mathf.Lerp(outgoing == ColonyWeather.Rain ? 1f : 0f, incoming == ColonyWeather.Rain ? 1f : 0f, blend);
 
             float angle = (day - 0.25f) * 2f * Mathf.PI;
             Vector3 direction = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle) * 0.82f, Mathf.Sin(angle) * 0.57f).normalized;

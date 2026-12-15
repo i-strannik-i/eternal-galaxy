@@ -37,6 +37,11 @@ namespace EternalGalaxy
 
         private void DrawFlightHud()
         {
+            if (ValleyFlightActive)
+            {
+                DrawValleyFlightHud();
+                return;
+            }
             if (departureCadet != null)
             {
                 DrawHudCard(FlightBrief, DialogueBrass);
@@ -486,13 +491,20 @@ namespace EternalGalaxy
                 PaintFlightPad(edge, "route", Aqua, false);
         }
 
-        private bool CanStartOrbitLook(Vector2 point) =>
+        private bool CanStartOrbitLook(Vector2 point)
+        {
+            if (ValleyFlightActive)
+                return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
+                    (!ValleyCommands.Contains(point) && !ValleyThrottle.Contains(point) &&
+                        !eskinPlacement.Area.Contains(point) && (!Application.isMobilePlatform || !OnJoystick(point))));
+            return
             flightAdjustment == FlightAdjustment.None &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&
             (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTools.Contains(point) && !FlightTargetChip.Contains(point)
             && (!flightActionsOpen || !FlightActions.Contains(point)) && !FlightReadout.Contains(point)
             && (!flightNavigatorOpen || !FlightNavigatorPanel.Contains(point))
             && !eskinPlacement.Area.Contains(point);
+        }
 
         private Vector2 ReadFlightStick()
         {
@@ -568,10 +580,11 @@ namespace EternalGalaxy
         private void RotateOrbitCamera(Vector2 delta)
         {
             orbitCameraYaw = Mathf.Repeat(orbitCameraYaw + delta.x * LookSensitivity, 360f);
-            orbitCameraPitch = Mathf.Clamp(orbitCameraPitch - delta.y * LookSensitivity, -65f, 70f);
+            orbitCameraPitch = Mathf.Clamp(orbitCameraPitch - delta.y * LookSensitivity, -65f,
+                ValleyFlightActive ? 82f : 70f);
         }
 
         private void ZoomOrbitCamera(float factor) =>
-            orbitCameraDistance = Mathf.Clamp(orbitCameraDistance * factor, 5f, 31f);
+            orbitCameraDistance = Mathf.Clamp(orbitCameraDistance * factor, 5.5f, ValleyFlightActive ? 54f : 31f);
     }
 }

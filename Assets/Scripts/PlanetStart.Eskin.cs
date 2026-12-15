@@ -32,6 +32,7 @@ namespace EternalGalaxy
         private string EskinConnection => EskinOffline ? "Автономно" : serverReachable ? "На связи" : "Связь недоступна";
         private Color EskinSignal => EskinOffline ? EskinBlue : serverReachable ? ServerOnline : ServerOffline;
         private string EskinLocation => stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
+            : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
             : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
 
         private void HandleEskin()
@@ -264,8 +265,9 @@ namespace EternalGalaxy
                     DrawEskinLink(297, "Перевозки «Керна»", () => OpenKernDispatcher());
                     break;
                 case EskinSection.Development:
-                    GUI.Label(new Rect(47, 203, 890, 32), inAcademyFlight
-                        ? $"Текущий этап · {FlightInstruction()}" : "Академия ВКС · Стартовая долина", eskinText);
+                    string lesson = ValleyFlightActive ? "Свободный полёт над Новой Эдем"
+                        : inAcademyFlight ? $"Текущий этап · {FlightInstruction()}" : "Академия ВКС · Стартовая долина";
+                    GUI.Label(new Rect(47, 203, 890, 32), lesson, eskinText);
                     DrawEskinLink(254, "Карта долины или маршрута", OpenEskinMap);
                     GUI.Label(new Rect(47, 307, 890, 26), "Навыки и импланты пока недоступны.", eskinDim);
                     break;
@@ -400,6 +402,8 @@ namespace EternalGalaxy
         {
             if (stationDocked || hangarPreview)
                 OpenSystemSurveyAt(true);
+            else if (ValleyFlightActive)
+                OpenSystemSurvey();
             else if (inAcademyFlight)
             {
                 orbitalMapOpen = true;

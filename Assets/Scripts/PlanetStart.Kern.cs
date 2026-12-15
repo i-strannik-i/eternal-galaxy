@@ -225,7 +225,7 @@ namespace EternalGalaxy
             if (DrawHudButton(new Rect(356, 324, 183, 34), "Перелёт", true))
                 DispatchKern(false);
             GUI.enabled = enabled && selectable && kernState.cargoLocation == kernState.locationId;
-            if (DrawHudButton(new Rect(547, 324, 187, 34), "Доставить контейнер"))
+            if (DrawHudButton(new Rect(547, 324, 187, 34), "Доставить груз"))
                 DispatchKern(true);
             GUI.enabled = enabled;
             if (route.Length > 1)
@@ -238,12 +238,12 @@ namespace EternalGalaxy
             if (IsLocalKern && !kernBusy)
             {
                 if (!surveySceneOpen && !inAcademyFlight &&
-                    DrawHudButton(new Rect(356, 409, 201, 31), "Ручной полёт на «Керне»"))
+                    DrawHudButton(new Rect(356, 409, 201, 31), "Полёт над долиной"))
                 {
                     kernPanel = false;
                     StartKernTestFlight();
                 }
-                if (DrawHudButton(new Rect(566, 409, 168, 31), "Тест потери корабля"))
+                if (DrawHudButton(new Rect(566, 409, 168, 31), "Тест потери"))
                     offlineKern.SimulateLoss();
             }
             else if (!IsLocalKern && !kernBusy && DrawHudButton(new Rect(356, 414, 378, 29), "Обновить состояние"))
@@ -270,7 +270,7 @@ namespace EternalGalaxy
 
         private void StartKernTestFlight()
         {
-            ConfigureFlight(true, true);
+            BeginValleyFlight();
         }
     }
 }

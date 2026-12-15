@@ -58,6 +58,11 @@ namespace EternalGalaxy
 
         private void TickAcademyFlight(float dt)
         {
+            if (ValleyFlightActive)
+            {
+                TickValleyFlight(dt);
+                return;
+            }
             if (departureCadet != null)
             {
                 departureElapsed += dt;
@@ -286,8 +291,8 @@ namespace EternalGalaxy
                 offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 smoothed = targetPosition + offset.normalized * Mathf.Max(0.35f, obstruction.distance - 0.15f);
             view.transform.position = smoothed;
-            view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
-                Quaternion.LookRotation(trainingShip.position - view.transform.position), smoothing);
+            Quaternion look = Quaternion.LookRotation(trainingShip.position - view.transform.position);
+            view.transform.rotation = ValleyFlightActive ? look : Quaternion.Slerp(view.transform.rotation, look, smoothing);
             FollowOfflineSky();
         }
 

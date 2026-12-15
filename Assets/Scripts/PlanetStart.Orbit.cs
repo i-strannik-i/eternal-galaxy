@@ -50,13 +50,15 @@ namespace EternalGalaxy
         private int orbitalTarget;
         private bool surveyRouteSet;
 
-        private void BuildOrbit()
+        private void BuildOrbit(Transform existingShip = null, Vector3? sectorOrigin = null)
         {
-            orbit = Building(transform, "Система Гелиос", new Vector3(0, 100, 2200));
+            orbit = Building(transform, "Система Гелиос", sectorOrigin ?? new Vector3(0, 100, 2200));
             orbitalTarget = StationIndex;
             surveyRouteSet = false;
-            trainingShip = kernManualFlight ? KernVisual.Create(orbit, Vector3.zero, 6.7f)
-                : BuildCadet(orbit, Vector3.zero, 1f);
+            trainingShip = existingShip ?? (kernManualFlight ? KernVisual.Create(orbit, Vector3.zero, 6.7f)
+                : BuildCadet(orbit, Vector3.zero, 1f));
+            if (existingShip != null)
+                trainingShip.SetParent(orbit, true);
             if (ArrivalServer.SignedIn)
             {
                 BuildOrbitalBody(0, HeliosRadius, null, 3f);
@@ -204,6 +206,7 @@ namespace EternalGalaxy
         {
             CloseDockedHangar(true);
             offlineSkyBodies = null;
+            offlineSkyCatalog.Clear();
             offlineSunlight = null;
             if (orbit != null)
             {

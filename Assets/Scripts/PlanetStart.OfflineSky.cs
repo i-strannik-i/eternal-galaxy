@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,6 +10,8 @@ namespace EternalGalaxy
         private const float OfflineSkyDepth = 925f;
         private Transform offlineSkyBodies;
         private Vector3? offlineSunlight;
+        private Vector3 offlineEdenOffset;
+        private readonly List<(Transform Model, Vector3 Offset, float RadiusAu)> offlineSkyCatalog = new();
 
         private void BuildOfflineFlightSky(ArrivalServer.HeliosSnapshot snapshot)
         {
@@ -19,6 +22,8 @@ namespace EternalGalaxy
             // Rotate the whole ephemeris together to set the training camera's initial heading.
             var orientation = Quaternion.FromToRotation(earthOffset.normalized,
                 new Vector3(.42f, -.24f, 1f).normalized);
+            offlineEdenOffset = orientation * earthOffset;
+            offlineSkyCatalog.Clear();
             offlineSkyBodies = Building(orbit, "Небесный фон · эфемерида J0.0", Vector3.zero);
             var light = new HeliosStarlight();
             float maximumFlux = 0f;
@@ -49,13 +54,9 @@ namespace EternalGalaxy
                 if (body.id.StartsWith("Star_", System.StringComparison.Ordinal))
                     continue;
 
-                Vector3 offset = HeliosSurvey.FromOrigin(body, meridian, 0, 1f);
-                float radiusAu = (float)(body.radiusKm / HeliosSurvey.KmPerAu);
-                float angularSine = radiusAu / offset.magnitude;
-                Vector3 position = orientation * offset.normalized * OfflineSkyDepth;
-                var model = Building(offlineSkyBodies, body.id, position);
-                // A sphere on the far shell subtends the same angle as the original catalog body.
-                model.localScale = Vector3.one * (2f * OfflineSkyDepth * angularSine);
+                Vector3 offset = orientation * HeliosSurvey.FromOrigin(body, meridian, 0, 1f);
+                var model = Building(offlineSkyBodies, body.id, Vector3.zero);
+                offlineSkyCatalog.Add((model, offset, (float)(body.radiusKm / HeliosSurvey.KmPerAu)));
                 var mesh = HeliosBodyModels.Create(body.id, 17, false, body.id == "Planet_6", false,
                     lowDetail: body.id != "Planet_2");
                 orbitMeshes.Add(mesh);
@@ -84,7 +85,20 @@ namespace EternalGalaxy
                     BuildAtmosphere(model, new Color(.15f, .45f, 1f, .87f), offlineSunlight.Value, 1.038f);
             }
 
+            UpdateOfflineSkyRange(1f);
             FollowOfflineSky();
+        }
+
+        private void UpdateOfflineSkyRange(float edenRangeFraction)
+        {
+            Vector3 observer = offlineEdenOffset * (1f - edenRangeFraction);
+            foreach (var body in offlineSkyCatalog)
+            {
+                Vector3 offset = body.Offset - observer;
+                // The distant render shell preserves the angular radius for the current observer.
+                body.Model.localPosition = offset.normalized * OfflineSkyDepth;
+                body.Model.localScale = Vector3.one * (2f * OfflineSkyDepth * body.RadiusAu / offset.magnitude);
+            }
         }
 
         private void FollowOfflineSky()

@@ -51,6 +51,9 @@ namespace EternalGalaxy.Editor
         public static void BuildHeliosScale() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.2.10.apk",
             "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.2.10", 13, lanAlpha: true);
 
+        public static void BuildValleyFlight() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.2.11.apk",
+            "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.2.11", 14, lanAlpha: true);
+
         private static void BuildPlayer(string output, string productName, string applicationId,
             string version, int? flightBuildNumber, bool lanAlpha = false)
         {

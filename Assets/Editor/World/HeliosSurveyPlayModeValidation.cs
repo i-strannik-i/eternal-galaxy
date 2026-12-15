@@ -122,6 +122,7 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SearchEskin");
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
+        yield return game.StartCoroutine(CheckValleyFlight(game));
         Call(game, "StartAcademyFlight", true);
         float flightUntil = Time.realtimeSinceStartup + 10;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
@@ -187,6 +188,75 @@ internal static class HeliosSurveyPlayModeValidation
             "The full view must preserve the AB–C separation with its linear AU scale.");
         Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
 
+    }
+
+    private static IEnumerator CheckValleyFlight(PlanetStart game)
+    {
+        Call(game, "StartKernTestFlight");
+        var ship = Get<Transform>(game, "trainingShip");
+        var camera = Get<Camera>(game, "view");
+        var outpost = Get<Transform>(game, "valleyOutpost");
+        Require(ship != null && ship.name.Contains("INDUSTRIAL_KERN") && outpost.gameObject.activeSelf,
+            "The player must launch the actual Kern into the rendered valley.");
+        Require(((IList)Get<object>(game, "valleyCanopies")).Count > 300,
+            "The existing forest must contribute canopy clearances.");
+        Call(game, "TickValleyFlight", 1.8f);
+        Vector3 launch = ship.position;
+        for (int step = 0; step < 90; step++)
+            Call(game, "StepValleyCruise", 1f / 30f, new Vector2(.35f, .22f));
+        Require(Vector3.Distance(launch, ship.position) > 20f && ship.position.y >= 10f,
+            "The flight must travel across the valley without following a fixed path.");
+        Require((float)Call(game, "ValleySafeHeight", ship.position) <= ship.position.y + .05f,
+            "Terrain, houses and canopies must bound the descent.");
+
+        float initialZoom = Get<float>(game, "orbitCameraDistance");
+        float initialPitch = Get<float>(game, "orbitCameraPitch");
+        float initialYaw = Get<float>(game, "orbitCameraYaw");
+        Call(game, "RotateOrbitCamera", new Vector2(63f, -72f));
+        game.GetType().GetField("pinchDistance", Instance).SetValue(game, 100f);
+        Call(game, "ApplyPinchDistance", 150f, true);
+        Call(game, "FollowTrainingShip", .05f);
+        Vector3 projected = camera.WorldToViewportPoint(ship.position);
+        Require(Get<float>(game, "orbitCameraDistance") < initialZoom &&
+            Get<float>(game, "orbitCameraPitch") > initialPitch && Get<float>(game, "orbitCameraYaw") != initialYaw &&
+            Mathf.Abs(projected.x - .5f) < .02f && Mathf.Abs(projected.y - .5f) < .02f,
+            "Orbit and pinch must rotate and zoom around the same ship focus.");
+
+        object overview = Enum.Parse(typeof(PlanetStart).GetNestedType("EskinSection", BindingFlags.NonPublic), "Overview");
+        Call(game, "OpenEskin", overview);
+        Require(EskinText(game, "EskinLocation").EndsWith("/ Полёт"), "Eskin must identify the atmospheric flight.");
+        Call(game, "OpenEskinMap");
+        Require(Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
+            "The atmospheric map must open the system view without activating the orbital flight HUD.");
+        Call(game, "CloseKernSystemView");
+        game.GetType().GetField("eskinOpen", Instance).SetValue(game, false);
+
+        Call(game, "BeginMeridianTransfer");
+        Call(game, "TickValleyFlight", 4f);
+        Require(ship.position.y > launch.y + 45f && outpost.gameObject.activeSelf,
+            "The first ascent segment must move the same ship upward while the valley is visible.");
+        Call(game, "TickValleyFlight", 4.49f);
+        Vector3 handoff = ship.position;
+        Call(game, "TickValleyFlight", .02f);
+        Require(ReferenceEquals(ship, Get<Transform>(game, "trainingShip")) &&
+            Vector3.Distance(handoff, ship.position) < 1f && !outpost.gameObject.activeSelf,
+            "The sector handoff must keep the original hull and world position.");
+        var eden = Get<Transform>(game, "offlineSkyBodies").Find("Planet_2");
+        Require(eden != null, "The orbital sector must render New Eden.");
+        float apparentSize = eden.localScale.x;
+        float stationRange = Vector3.Distance(ship.localPosition, new Vector3(0, 9, 281));
+        Call(game, "TickValleyFlight", 7f);
+        Require(eden.localScale.x < apparentSize && Vector3.Distance(ship.localPosition, new Vector3(0, 9, 281)) < stationRange * .68f,
+            "The planet must visibly recede while the ship closes on Meridian.");
+        Call(game, "TickValleyFlight", 7.1f);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "None" &&
+            Mathf.Abs(ship.localPosition.z - 209f) < .1f && Get<float>(game, "shipSpeed") == 0f,
+            "Transfer must stop on the existing local station approach.");
+        Call(game, "EndAcademyFlight");
+        Require(outpost.gameObject.activeSelf && !Get<bool>(game, "inAcademyFlight"),
+            "The valley and walking controls must return after flight.");
+        yield return null;
+        Debug.Log("[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.");
     }
 
     private static string EskinText(PlanetStart game, string property) =>
@@ -415,6 +485,10 @@ internal static class HeliosSurveyPlayModeValidation
             Require(hull != null && hull.name.Contains("INDUSTRIAL_KERN") &&
                 hull.GetComponentsInChildren<MeshRenderer>().Length >= 8,
                 "The physical offline flight used the wrong ship model.");
+            Call(game, "TickValleyFlight", 1.8f);
+            Call(game, "BeginMeridianTransfer");
+            Call(game, "TickValleyFlight", 8.5f);
+            Call(game, "TickValleyFlight", 14f);
             Call(game, "SelectOrbitalDestination", 3);
             Capture(Get<Camera>(game, "view"), output, "05-offline-free-flight");
             Vector3 positionBeforeWarp = hull.localPosition;
