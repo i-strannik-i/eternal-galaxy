@@ -17,8 +17,8 @@ namespace EternalGalaxy.Editor
         public static void Build() => BuildPlayer("Build/NewEden-Offline-Android.apk",
             "ETERNAL GALAXY - New Eden Offline", "com.eternalgalaxy.neweden.offline", "0.1.0", null);
 
-        public static void BuildFlightTest() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.1.1.apk",
-            "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.1.1", 1);
+        public static void BuildFlightTest() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.1.2.apk",
+            "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.1.2", 2);
 
         private static void BuildPlayer(string output, string productName, string applicationId,
             string version, int? flightBuildNumber)
