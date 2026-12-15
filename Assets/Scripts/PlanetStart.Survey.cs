@@ -63,6 +63,21 @@ namespace EternalGalaxy
             var root = new GameObject("Helios server survey");
             root.AddComponent<HeliosSurvey>().Initialize(RestoreFlightView);
         }
+        private void DrawExplorationMenu()
+        {
+            bool online = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
+            DrawHudCard(new Rect(27, 154, 290, online ? 160 : 82), Aqua);
+            GUI.Label(new Rect(40, 161, 264, 25), "Обзор мира", dialogueTitle);
+            if (DrawHudButton(new Rect(40, 191, 264, 32), "Новая Эдем · Рельеф и атмосфера"))
+                StartCoroutine(OpenOrbitalTerrain());
+            if (!online)
+                return;
+            if (DrawHudButton(new Rect(40, 230, 264, 32), "Гелиос · Пространственный обзор"))
+                OpenSystemSurvey();
+            if (DrawHudButton(new Rect(40, 269, 264, 32), "EGO · Реестр «Меридиана»"))
+                OpenMeridianEgo();
+        }
+
         private bool meridianEgoOpen;
         private bool meridianBusy;
         private ArrivalServer.MeridianShipStatus[] meridianShips;

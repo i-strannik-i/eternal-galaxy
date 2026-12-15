@@ -185,7 +185,7 @@ namespace EternalGalaxy.World.Orbital
             float x = panel.x + 8;
             float y = panel.y + 6;
             float w = panel.width - 16;
-            if (returnToFlight != null && GUI.Button(new Rect(x, y + 91, w, 22), "Вернуться к полёту", controlStyle))
+            if (returnToFlight != null && GUI.Button(new Rect(x, y + 91, w, 22), "Закрыть обзор", controlStyle))
             {
                 var action = returnToFlight;
                 returnToFlight = null;

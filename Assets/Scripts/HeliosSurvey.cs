@@ -319,7 +319,7 @@ namespace EternalGalaxy
         {
             GUILayout.BeginArea(Panel(), GUI.skin.box);
             GUILayout.Label("Гелиос · Эфемерида сервера");
-            if (GUILayout.Button("Вернуться к полёту") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
+            if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
             {
                 GUILayout.EndArea();
                 gameObject.SetActive(false);
