@@ -41,7 +41,7 @@ jobs:
         with:
           targetPlatform: StandaloneWindows64
           unityVersion: 6000.0.77f1
-          buildMethod: EternalGalaxy.Editor.World.UnityValidation.BuildWindows
+          buildMethod: ${{ startsWith(github.head_ref || github.ref_name, 'integration/flight-module-candidate-') && 'EternalGalaxy.Editor.World.UnityValidation.BuildWindowsIntegrationCandidate' || 'EternalGalaxy.Editor.World.UnityValidation.BuildWindows' }}
           allowDirtyBuild: true
       - uses: actions/upload-artifact@v4
         with:
