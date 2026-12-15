@@ -24,7 +24,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddHttpClient("yandex", client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<YandexLogin>();
-string storePath = lan?.StorePath ?? builder.Configuration["Storage:Path"]
+string storePath = builder.Configuration["Storage:Path"] ?? lan?.StorePath
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "players.json");
 var meridianBootstrapOptions = builder.Configuration.GetSection("Meridian")
     .Get<MeridianBootstrapOptions>() ?? new MeridianBootstrapOptions();
@@ -104,7 +104,9 @@ app.MapGet("/system/helios", (HttpContext context, AccountStore store, HeliosSys
 {
     if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is null)
         return Results.Unauthorized();
-    return Results.Ok(new { system = system.Current });
+    return context.Request.Query["geometry"] == "true"
+        ? Results.Ok(new { system = system.Current, orbitGuides = system.OrbitGuides })
+        : Results.Ok(new { system = system.Current });
 });
 
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new

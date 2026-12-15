@@ -313,32 +313,128 @@ namespace EternalGalaxy
 
         [Serializable] internal sealed class HeliosObject
         {
+            public string id;
             public string name;
             public HeliosVector positionAu;
+            public HeliosVector velocityAuPerYear;
+        }
+
+        [Serializable] internal sealed class HeliosBelt
+        {
+            public string id;
+            public string name;
+            public string parent;
+            public double minimumSemiMajorAxisAu;
+            public double maximumSemiMajorAxisAu;
+            public double meanInclinationDegrees;
+            public double meanEccentricity;
+            public double[] resonanceGapsAu;
+        }
+
+        [Serializable] internal sealed class HeliosOrbitGuide
+        {
+            public string id;
+            public string parentId;
+            public HeliosVector[] pointsAu;
         }
 
         [Serializable] internal sealed class HeliosSnapshot
         {
             public HeliosObject[] massiveBodies;
             public HeliosObject[] stations;
+            public HeliosObject[] tracers;
+            public HeliosObject[] referenceFrames;
+            public HeliosBelt[] belts;
             public double julianYearsFromEpoch;
         }
 
-        [Serializable] private sealed class HeliosReply
+        [Serializable] internal sealed class HeliosReply
         {
             public HeliosSnapshot system;
+            public HeliosOrbitGuide[] orbitGuides;
         }
 
-        internal static IEnumerator ReadHelios(Action<HeliosSnapshot> complete)
+        internal static IEnumerator ReadHelios(Action<HeliosSnapshot> complete) =>
+            ReadHelios(false, reply => complete(reply?.system));
+
+        internal static IEnumerator ReadHelios(bool geometry, Action<HeliosReply> complete)
         {
             if (!SignedIn)
             {
                 complete(null);
                 yield break;
             }
-            using var request = Request("GET", "/system/helios", null);
+            using var request = Request("GET", geometry ? "/system/helios?geometry=true" : "/system/helios", null);
+            request.Timeout = 10;
             yield return request.Send();
-            complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text)?.system : null);
+            complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text) : null);
+        }
+
+        [Serializable] internal sealed class MeridianShip
+        {
+            public string id;
+            public string displayName;
+            public string locationId;
+            public string locationKind;
+            public string operationalStatus;
+        }
+
+        [Serializable] internal sealed class MeridianOrder
+        {
+            public string id;
+            public string status;
+            public string berthId;
+            public int queuePosition;
+        }
+
+        [Serializable] internal sealed class MeridianShipStatus
+        {
+            public MeridianShip ship;
+            public MeridianOrder dockingOrder;
+        }
+
+        [Serializable] private sealed class MeridianOverview
+        {
+            public MeridianShipStatus[] ships;
+        }
+
+        [Serializable] private sealed class MeridianOverviewReply
+        {
+            public MeridianOverview overview;
+        }
+
+        [Serializable] private sealed class MeridianOrderReply
+        {
+            public MeridianOrder order;
+            public string error;
+        }
+
+        [Serializable] private sealed class MeridianOrderRequest
+        {
+            public string requestId;
+        }
+
+        internal static IEnumerator ReadMeridianShips(string characterId, Action<MeridianShipStatus[]> complete)
+        {
+            using var request = Request("GET", $"/characters/{characterId}/meridian/overview", null);
+            request.Timeout = 10;
+            yield return request.Send();
+            complete(request.Success ? JsonUtility.FromJson<MeridianOverviewReply>(request.Text)?.overview?.ships : null);
+        }
+
+        internal static IEnumerator SendMeridianOrder(string characterId, string shipId, string requestId,
+            bool departure, Action<MeridianOrder, string, bool> complete)
+        {
+            string operation = departure ? "undocking" : "docking";
+            string payload = departure ? "{}" : JsonUtility.ToJson(new MeridianOrderRequest { requestId = requestId });
+            using var request = Request("POST", $"/characters/{characterId}/ships/{shipId}/{operation}", payload);
+            request.Timeout = 10;
+            yield return request.Send();
+            var reply = !string.IsNullOrEmpty(request.Text) &&
+                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? JsonUtility.FromJson<MeridianOrderReply>(request.Text) : null;
+            complete(reply?.order, request.Success ? null : reply?.error ?? Explain(request),
+                request.ConnectionFailed || request.ResponseCode >= 500);
         }
 
         [Serializable] internal sealed class ChatMessage

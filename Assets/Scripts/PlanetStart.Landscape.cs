@@ -126,17 +126,47 @@ namespace EternalGalaxy
             BuildGroundCover(outpost);
             BuildGranite(outpost);
             BuildShrubLayer(outpost);
-            var rng = new System.Random(43);
-            for (int i = 0; i < 36; i++)
+            BuildWoodland(outpost);
+        }
+
+        private void BuildWoodland(Transform parent)
+        {
+            var random = new System.Random(43);
+            var positions = new List<Vector2>(58);
+            for (int attempt = 0; attempt < 720 && positions.Count < 58; attempt++)
             {
-                float x = (i % 2 == 0 ? -1 : 1) * rng.Next(18, 59);
-                float z = rng.Next(-18, 81);
-                if (x < -13 && z > 10 && z < 29)
+                float x = random.Next(-630, 630) * 0.1f;
+                float z = random.Next(-210, 840) * 0.1f;
+                if (Mathf.Abs(x) < 20f || (z > 7f && z < 40f && Mathf.Abs(x) < 32f))
                     continue;
-                float height = rng.Next(34, 69) * 0.1f;
-                int turn = rng.Next(360);
-                if (x <= 28f || DistanceFromRiverBank(x, z) > 2.5f)
-                    BuildTree(outpost, new Vector3(x, SampleLandscapeSurface(x, z) - 0.12f, z), height, turn);
+
+                float bank = x > 28f ? DistanceFromRiverBank(x, z) : 18f;
+                if (bank < 2.4f)
+                    continue;
+
+                float elevation = SampleLandscapeSurface(x, z);
+                float riseX = (GroundHeight(x + 1f, z) - GroundHeight(x - 1f, z)) * 0.5f;
+                float riseZ = (GroundHeight(x, z + 1f) - GroundHeight(x, z - 1f)) * 0.5f;
+                float slope = Mathf.Sqrt(riseX * riseX + riseZ * riseZ);
+                float canopy = Mathf.PerlinNoise(x * 0.031f + 41f, z * 0.031f + 16f);
+                float shelter = 1f - Mathf.InverseLerp(0.10f, 0.58f, slope);
+                float upland = Mathf.InverseLerp(7f, 21f, elevation);
+                float bankMoisture = 1f - Mathf.InverseLerp(5f, 15f, bank);
+                float probability = Mathf.InverseLerp(0.37f, 0.74f, canopy) * shelter
+                    * (0.65f + 0.35f * bankMoisture) * (1f - 0.65f * upland);
+                if (random.NextDouble() > probability)
+                    continue;
+
+                var location = new Vector2(x, z);
+                bool crowding = positions.Exists(tree => (tree - location).sqrMagnitude < 10f);
+                if (crowding)
+                    continue;
+
+                positions.Add(location);
+                float height = Mathf.Lerp(2.4f, 6.7f, (float)random.NextDouble() * (1f - 0.37f * upland));
+                float broadleafShare = Mathf.Lerp(0.17f, 0.67f, (1f - upland) * bankMoisture);
+                bool broadleaf = random.NextDouble() < broadleafShare;
+                BuildTree(parent, new Vector3(x, elevation - 0.10f, z), height, random.Next(360), broadleaf);
             }
         }
 

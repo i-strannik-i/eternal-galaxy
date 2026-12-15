@@ -11,7 +11,8 @@ namespace EternalGalaxy.Editor
         private static readonly string[] OfflineScenes =
         {
             "Assets/Scenes/ArrivalTitle.unity",
-            "Assets/Scenes/PlanetStart.unity"
+            "Assets/Scenes/PlanetStart.unity",
+            "Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity"
         };
 
         public static void Build() => BuildPlayer("Build/NewEden-Offline-Android.apk",
@@ -20,8 +21,11 @@ namespace EternalGalaxy.Editor
         public static void BuildFlightTest() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.1.2.apk",
             "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.1.2", 2);
 
+        public static void BuildVisualFlightTest() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.2.1.apk",
+            "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.2.1", 3, lanAlpha: true);
+
         private static void BuildPlayer(string output, string productName, string applicationId,
-            string version, int? flightBuildNumber)
+            string version, int? flightBuildNumber, bool lanAlpha = false)
         {
             foreach (string scene in OfflineScenes)
             {
@@ -29,6 +33,7 @@ namespace EternalGalaxy.Editor
                     throw new FileNotFoundException("Required New Eden offline gameplay scene is missing.", scene);
             }
 
+            World.NewEdenTerrainGridImporter.ImportFromRepository();
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.productName = productName;
@@ -52,6 +57,7 @@ namespace EternalGalaxy.Editor
                 scenes = OfflineScenes,
                 locationPathName = output,
                 target = BuildTarget.Android,
+                extraScriptingDefines = lanAlpha ? new[] { "ETERNAL_GALAXY_LAN_ALPHA" } : System.Array.Empty<string>(),
                 options = flightBuildNumber.HasValue ? BuildOptions.StrictMode : BuildOptions.None
             });
 

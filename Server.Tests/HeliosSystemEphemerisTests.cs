@@ -101,6 +101,32 @@ public sealed class HeliosSystemEphemerisTests
     }
 
     [Fact]
+    public void SurveyGuidesCoverCanonicalBodiesAndKeepMeridianInItsPlanetFrame()
+    {
+        HeliosSystemEphemeris ephemeris = HeliosSystemEphemeris.LoadDefault();
+        HeliosSystemSnapshot snapshot = ephemeris.At(0.125);
+        var guides = ephemeris.CreateOrbitGuides();
+        var bodyIds = snapshot.MassiveBodies.Concat(snapshot.Tracers).Select(body => body.Id)
+            .Concat(snapshot.Stations.Select(station => station.Id)).Order();
+        Assert.Equal(bodyIds, guides.Select(guide => guide.Id).Order());
+
+        var referenceIds = snapshot.ReferenceFrames.Select(frame => frame.Id)
+            .Concat(snapshot.MassiveBodies.Select(body => body.Id)).ToHashSet();
+        Assert.All(guides, guide =>
+        {
+            Assert.Contains(guide.ParentId, referenceIds);
+            Assert.Equal(128, guide.PointsAu.Count);
+            Assert.All(guide.PointsAu, point => Assert.True(point.IsFinite));
+        });
+
+        HeliosOrbitGuide meridian = Assert.Single(guides, guide => guide.Id == "MERIDIAN");
+        Assert.Equal("Planet_2", meridian.ParentId);
+        double radius = Assert.Single(snapshot.Stations).OrbitalRadiusKm;
+        Assert.All(meridian.PointsAu, point => Assert.Equal(radius,
+            Math.Sqrt(point.LengthSquared) * HeliosSystemEphemeris.AstronomicalUnitKm, 6));
+    }
+
+    [Fact]
     public void AegisHillRadiusUsesThePericentreConvention()
     {
         double radius = HeliosSystemEphemeris.CalculateHillRadiusAu(

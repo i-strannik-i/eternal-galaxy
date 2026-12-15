@@ -309,7 +309,7 @@ namespace EternalGalaxy
 
         private void UndockFromMeridian()
         {
-            stationDocked = stationMarketOpen = false;
+            stationDocked = false;
             trainingShip.localPosition = DockPoint - Vector3.forward * 18f;
             RefreshFlightTarget();
         }
@@ -317,6 +317,12 @@ namespace EternalGalaxy
 
         private void DrawOrbitalMap()
         {
+            if (meridianEgoOpen)
+            {
+                DrawMeridianEgo();
+                return;
+            }
+
             DrawHudCard(new Rect(24, 98, 315, 69 + OrbitalDestinations.Length * 32), Aqua);
             GUI.Label(new Rect(36, 105, 242, 26), "Гелиос · Карта системы", dialogueTitle);
             GUI.Label(new Rect(36, 137, 287, 22), "Учебный маршрут · локальные цели", hudCaption);
@@ -337,6 +343,13 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(200, y, 127, 28), entry.Kind, hudSmall);
             }
             DrawHeliosEphemeris();
+            if (DrawHudButton(new Rect(350, 452, 266, 32), "Новая Эдем · Рельеф и атмосфера"))
+                StartCoroutine(OpenOrbitalTerrain());
+            if (ArrivalServer.SignedIn && DrawHudButton(new Rect(624, 452, 276, 32), "Гелиос · Пространственный обзор"))
+                OpenSystemSurvey();
+            if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId) &&
+                DrawHudButton(new Rect(624, 489, 276, 32), "EGO · Реестр «Меридиана»"))
+                OpenMeridianEgo();
         }
 
         private void RefreshHeliosEphemeris()
@@ -398,37 +411,27 @@ namespace EternalGalaxy
             HandleEskin();
             DrawHudCard(new Rect(24, 23, 276, 69), DialogueBrass);
             GUI.Label(new Rect(36, 35, 249, 25), "КВ-01 «Кадет»", dialogueTitle);
-            GUI.Label(new Rect(36, 63, 249, 20), "Пристыкован · Ангар 01", hudCaption);
+            GUI.Label(new Rect(36, 63, 249, 20), "Учебная стыковка", hudCaption);
 
             DrawHudCard(new Rect(744, 23, 232, 247), Aqua);
             GUI.Label(new Rect(756, 31, 208, 26), "«Меридиан»", dialogueTitle);
-            GUI.Label(new Rect(756, 57, 208, 22), "Логистический терминал", hudCaption);
+            GUI.Label(new Rect(756, 57, 208, 22), "Тренажёр логистики", hudCaption);
             if (DrawHudButton(new Rect(756, 86, 208, 31), "Отстыковаться", true))
             {
                 UndockFromMeridian();
                 return;
-            }
-            if (DrawHudButton(new Rect(756, 122, 208, 31), "Торговый терминал", stationMarketOpen))
-            {
-                stationMarketOpen = !stationMarketOpen;
-                if (stationMarketOpen)
-                    SendEdenOrder();
             }
             if (flightStage == FlightStage.Freight && !trainingCargo &&
                 DrawHudButton(new Rect(756, 158, 208, 31), "Принять контейнер"))
                 LoadTrainingCargo();
             string cargoStatus = flightStage == FlightStage.Freight
                 ? (trainingCargo ? "Груз на борту · буй М-02" : "Контейнер готов к погрузке")
-                : "Транспорт и рынок колонии";
+                : "Учебная площадка";
             GUI.Label(new Rect(756, 193, 208, 27), cargoStatus, hudSmall);
             if (DrawHudButton(new Rect(756, 227, 208, 31), "В космопорт"))
             {
                 EndAcademyFlight();
                 return;
-            }
-            if (stationMarketOpen)
-            {
-                DrawMeridianMarket();
             }
             DrawChatAndEskin();
         }
@@ -465,27 +468,5 @@ namespace EternalGalaxy
             orbitalMapOpen = false;
         }
 
-        private void DrawMeridianMarket()
-        {
-            DrawHudCard(new Rect(291, 276, 410, 188), Aqua);
-            GUI.Label(new Rect(303, 285, 340, 26), "Рынок колонии", dialogueTitle);
-            if (DrawHudButton(new Rect(660, 283, 29, 28), "×"))
-            {
-                stationMarketOpen = false;
-                return;
-            }
-            if (string.IsNullOrEmpty(worldCharacterId))
-                GUI.Label(new Rect(303, 317, 386, 48), "Рынок колонии доступен после входа на сервер.", dialogueText);
-            else if (edenState != null)
-            {
-                GUI.Label(new Rect(303, 315, 386, 23), $"{edenState.credits} кр. · Руда {edenState.ore} · Сплав {edenState.alloy}", hudCaption);
-                bool enabled = GUI.enabled;
-                GUI.enabled = enabled && !edenWaiting;
-                DrawMarketRow(303, 341, "Руда", edenState.oreStock, edenState.buyOre, edenState.sellOre, "ore");
-                DrawMarketRow(303, 374, "Сплав", edenState.alloyStock, edenState.buyAlloy, edenState.sellAlloy, "alloy");
-                GUI.enabled = enabled;
-            }
-            GUI.Label(new Rect(303, 412, 386, 42), edenNotice, hudSmall);
-        }
     }
 }

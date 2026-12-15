@@ -141,6 +141,8 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            if (surveySceneOpen)
+                return;
             UpdateColonyWeather();
             TickResidentsAndPortrait();
             if (walker == null)
@@ -437,6 +439,8 @@ namespace EternalGalaxy
 
         private void OnGUI()
         {
+            if (surveySceneOpen)
+                return;
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 22 };
             Rect area = InterfaceArea(out float scale);

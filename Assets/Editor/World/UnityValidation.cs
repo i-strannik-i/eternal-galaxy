@@ -16,6 +16,7 @@ namespace EternalGalaxy.Editor.World
     {
         private const string Arrival = "Assets/Scenes/ArrivalTitle.unity";
         private const string Planet = "Assets/Scenes/PlanetStart.unity";
+        private const string OrbitalSlice = "Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity";
         private const string Flight = "Assets/Scenes/FlightPrototype.unity";
         private const string BasePreview = "Assets/Scenes/NewEdenPlanetPreview.unity";
         private const string CandidatePreview = "Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity";
@@ -26,6 +27,7 @@ namespace EternalGalaxy.Editor.World
             RequireSceneComponent<PlanetStart>(Planet);
             RequireSceneComponent<ArrivalTitle>(Arrival);
             RequireSceneComponent<FlightPrototype>(Flight);
+            RequireSceneComponent<EternalGalaxy.World.Orbital.NewEdenOrbitalVisualSlice>(OrbitalSlice);
             CheckPreview(BasePreview, "candidate_not_approved");
             CheckPreview(CandidatePreview, "candidate_relocation_not_approved");
             CheckPreview(BasePreview, "candidate_not_approved");
@@ -38,7 +40,7 @@ namespace EternalGalaxy.Editor.World
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { BasePreview, CandidatePreview, Flight, Arrival, Planet },
+                scenes = new[] { Arrival, Planet, OrbitalSlice, BasePreview, CandidatePreview, Flight },
                 locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.StrictMode

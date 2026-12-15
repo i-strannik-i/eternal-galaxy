@@ -13,7 +13,6 @@ namespace EternalGalaxy
         private bool inAcademyFlight;
         private bool orbitalMapOpen;
         private bool stationDocked;
-        private bool stationMarketOpen;
         private bool trainingCargo;
         private FlightStage flightStage;
         private int gateIndex;
@@ -105,7 +104,7 @@ namespace EternalGalaxy
             mouseLooking = mouseMoving = false;
             movementVelocity = Vector3.zero;
             joystickPosition = Vector2.zero;
-            stationDocked = stationMarketOpen = orbitalMapOpen = trainingCargo = false;
+            stationDocked = orbitalMapOpen = trainingCargo = false;
             CancelFlightAdjustment();
             orbitalRange = DefaultOrbitalRange;
             warpRange = 35f;

@@ -41,12 +41,18 @@ internal sealed record HeliosBeltSnapshot(
     IReadOnlyList<double> ResonanceGapsAu, IReadOnlyList<string> LibrationCenters,
     string? DynamicalStatus, string? ValidationNote);
 
+internal sealed record HeliosReferenceFrame(
+    string Id, HeliosVector3 PositionAu, HeliosVector3 VelocityAuPerYear);
+
+internal sealed record HeliosOrbitGuide(string Id, string ParentId, IReadOnlyList<HeliosVector3> PointsAu);
+
 internal sealed record HeliosSystemSnapshot(
     double JulianYearsFromEpoch,
     IReadOnlyList<HeliosBodySnapshot> MassiveBodies,
     IReadOnlyList<HeliosBodySnapshot> Tracers,
     IReadOnlyList<HeliosStationSnapshot> Stations,
-    IReadOnlyList<HeliosBeltSnapshot> Belts);
+    IReadOnlyList<HeliosBeltSnapshot> Belts,
+    IReadOnlyList<HeliosReferenceFrame> ReferenceFrames);
 
 /// <summary>
 /// Deterministic hierarchical Kepler ephemeris backed by the canonical Triad v4.1 data.
@@ -343,9 +349,7 @@ internal sealed class HeliosSystemEphemeris
                 throw new InvalidOperationException("Orbital stations must have zero gravitational mass.");
             HeliosBodySnapshot parent = massiveById[station.Parent];
             double radiusAu = station.RadiusKm / AstronomicalUnitKm;
-            double inclination = station.SpinAxisObliquityDegrees + station.InclinationToEquatorDegrees;
-            var stationOrbit = new OrbitDefinition(radiusAu, 0, inclination,
-                station.SpinAxisNodeDegrees, 0, station.PhaseDegrees);
+            OrbitDefinition stationOrbit = MakeStationOrbit(station);
             OrbitState relative = EvaluateOrbit(stationOrbit,
                 GravitationalConstantAu * parent.MassSolar, julianYearsFromEpoch);
             double calculatedPeriodHours = CalculatePeriodDays(radiusAu, parent.MassSolar) * 24;
@@ -370,7 +374,56 @@ internal sealed class HeliosSystemEphemeris
             x.ResonanceGapsAu, x.LibrationCenters, x.DynamicalStatus, x.ValidationNote)).ToArray();
 
         return new HeliosSystemSnapshot(julianYearsFromEpoch, massiveBodies,
-            tracers, stationSnapshots, beltSnapshots);
+            tracers, stationSnapshots, beltSnapshots,
+            adjustedParentCenters.Select(pair =>
+                new HeliosReferenceFrame(pair.Key, pair.Value.Position, pair.Value.Velocity)).ToArray());
+    }
+
+    internal IReadOnlyList<HeliosOrbitGuide> CreateOrbitGuides()
+    {
+        BodyDefinition a = stars.Single(star => star.Id == "Star_A");
+        BodyDefinition b = stars.Single(star => star.Id == "Star_B");
+        BodyDefinition c = stars.Single(star => star.Id == "Star_C");
+        double massAB = a.MassSolar + b.MassSolar;
+        double innerRadius = a.Orbit.SemiMajorAxisAu + b.Orbit.SemiMajorAxisAu;
+        double outerRadius = abBarycenterOrbit.SemiMajorAxisAu + c.Orbit.SemiMajorAxisAu;
+        var guides = new List<HeliosOrbitGuide>
+        {
+            SampleGuide(a.Id, "AB", a.Orbit with { SemiMajorAxisAu = innerRadius * b.MassSolar / massAB }),
+            SampleGuide(b.Id, "AB", a.Orbit with { SemiMajorAxisAu = innerRadius * a.MassSolar / massAB }, -1),
+            SampleGuide(c.Id, "ABC", abBarycenterOrbit with
+            {
+                SemiMajorAxisAu = outerRadius * massAB / (massAB + c.MassSolar)
+            })
+        };
+        foreach (BodyDefinition body in planets.Concat(moons).Concat(comets)
+            .Concat(belts.Where(belt => belt.NotableBody is not null).Select(belt => belt.NotableBody!)))
+        {
+            guides.Add(SampleGuide(body.Id, body.Parent, body.Orbit));
+        }
+        foreach (StationDefinition station in stations)
+            guides.Add(SampleGuide(station.Id, station.Parent, MakeStationOrbit(station)));
+        return guides;
+    }
+
+    private static OrbitDefinition MakeStationOrbit(StationDefinition station) =>
+        new(station.RadiusKm / AstronomicalUnitKm, 0,
+            station.SpinAxisObliquityDegrees + station.InclinationToEquatorDegrees,
+            station.SpinAxisNodeDegrees, 0, station.PhaseDegrees);
+
+    private static HeliosOrbitGuide SampleGuide(string id, string parent, OrbitDefinition orbit, double direction = 1)
+    {
+        const int pointCount = 128;
+        var points = new HeliosVector3[pointCount];
+        for (int i = 0; i < pointCount; i++)
+        {
+            // At the reference epoch, a sweep of mean anomaly traces the same
+            // parent-relative ellipse regardless of the period or parent mass.
+            var sample = orbit with { MeanAnomalyDegrees = 360d * i / pointCount };
+            points[i] = EvaluateOrbit(sample, GravitationalConstantAu, 0).Position * direction;
+        }
+
+        return new HeliosOrbitGuide(id, parent, points);
     }
 
     internal static double CalculatePeriodDays(double semiMajorAxisAu, double totalMassSolar) =>
@@ -503,6 +556,9 @@ internal sealed class HeliosSystemEphemeris
 internal sealed class HeliosSystemState(HeliosSystemEphemeris ephemeris)
 {
     private HeliosSystemSnapshot? current;
+    private readonly Lazy<IReadOnlyList<HeliosOrbitGuide>> orbitGuides = new(ephemeris.CreateOrbitGuides);
+
+    internal IReadOnlyList<HeliosOrbitGuide> OrbitGuides => orbitGuides.Value;
 
     internal HeliosSystemSnapshot Current =>
         Volatile.Read(ref current) ?? ephemeris.At(0);
