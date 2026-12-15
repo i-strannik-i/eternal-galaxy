@@ -1,6 +1,9 @@
 # Статус проекта ETERNAL GALAXY
 
 
+[Обзор городов и поселений 0.2.3 и фотоотчёт](reports/NEW_EDEN_SETTLEMENTS_0_2_3.md).
+Добавлено 13 проектных площадок с локальной застройкой и ландшафтом. В Unity Play Mode проверены все 13. APK 0.2.3 установлен и проверен в BlueStacks App Player 4.
+
 [Визуальное обновление 0.2.2 и фотоотчёт](reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Flight Alpha 0.2.1 · 15 декабря 2026

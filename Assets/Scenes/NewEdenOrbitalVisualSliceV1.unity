@@ -187,6 +187,9 @@ MonoBehaviour:
   spaceShader: {fileID: 4800000, guid: 21588271be4eed348b25c9f239c55de1, type: 3}
   partitionMask: {fileID: 4900000, guid: d7e4f5061a2b4c8d9e0f123456789abc, type: 3}
   relocationMask: {fileID: 4900000, guid: e5b7c8d90123456789abcdef01234567, type: 3}
+  settlementCatalog: {fileID: 4900000, guid: 9e3e4f1b2d4c6a8b0f3e5d7c9a1b2345, type: 3}
+  regionalShader: {fileID: 4800000, guid: c76126fc89d94724a7a937d8dfce3f27, type: 3}
+  regionalSurfaceAtlas: {fileID: 2800000, guid: 00c83291d3174b6ab8e5bb6aac28e7a5, type: 3}
   atmosphereDensity: 0.85
   cloudOpacity: 0.58
   reliefContrast: 2.85

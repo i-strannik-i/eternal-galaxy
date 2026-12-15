@@ -1,5 +1,7 @@
 # План разработки Eternal Galaxy
 
+[Обзор городов и поселений 0.2.3 и фотоотчёт](../reports/NEW_EDEN_SETTLEMENTS_0_2_3.md).
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Приёмка Flight Alpha 0.2

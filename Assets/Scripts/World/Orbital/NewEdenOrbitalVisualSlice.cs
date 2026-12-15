@@ -5,7 +5,7 @@ using UnityEngine;
 namespace EternalGalaxy.World.Orbital
 {
     [DisallowMultipleComponent]
-    public sealed class NewEdenOrbitalVisualSlice : MonoBehaviour
+    public sealed partial class NewEdenOrbitalVisualSlice : MonoBehaviour
     {
         internal const string SceneName = "NewEdenOrbitalVisualSliceV1";
 
@@ -85,7 +85,9 @@ namespace EternalGalaxy.World.Orbital
             demOptics.Apply(water, reliefContrast);
 
             HeliosSurvey.SetRenderLayer(transform);
-            sky.GetComponent<Camera>().cullingMask = 1 << HeliosSurvey.RenderLayer;
+            orbitCamera = sky.GetComponent<Camera>();
+            orbitCamera.cullingMask = 1 << HeliosSurvey.RenderLayer;
+            LoadSettlements();
             SetSun(54f, 15f);
             SetCoastMode(0);
             orbit.Configure(11f, 89.5f, OverControls, true);
@@ -128,6 +130,13 @@ namespace EternalGalaxy.World.Orbital
 
         private void Update()
         {
+            if (regionalView != null)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape))
+                    CloseSettlement();
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.C))
                 SetCoastMode((coastMode + 1) % CoastLabels.Length);
             if (Input.GetKeyDown(KeyCode.X))
@@ -155,12 +164,15 @@ namespace EternalGalaxy.World.Orbital
         {
             Rect safe = Screen.safeArea;
             float width = Mathf.Min(safe.width - 24f, 350f);
-            float height = returnToFlight != null ? 154f : 129f;
+            float height = regionalView != null ? 119f : returnToFlight != null ? 184f : 155f;
             return new Rect(safe.xMin + 12f, Screen.height - safe.yMin - height - 12f, width, height);
         }
 
-        private bool OverControls(Vector2 position) =>
-            Controls().Contains(new Vector2(position.x, Screen.height - position.y));
+        private bool OverControls(Vector2 position)
+        {
+            var guiPoint = new Vector2(position.x, Screen.height - position.y);
+            return Controls().Contains(guiPoint) || IsSettlementControl(guiPoint);
+        }
 
         private void OnGUI()
         {
@@ -179,18 +191,17 @@ namespace EternalGalaxy.World.Orbital
                 normal = { textColor = new Color(0.70f, 0.80f, 0.88f) }
             };
             controlStyle ??= new GUIStyle(GUI.skin.button) { fontSize = 12 };
-            if (Event.current.type == EventType.Repaint)
+            if (regionalView != null)
             {
-                Color previous = GUI.color;
-                GUI.color = new Color(0.036f, 0.070f, 0.112f, 0.94f);
-                GUI.DrawTexture(panel, Texture2D.whiteTexture);
-                GUI.color = previous;
+                DrawRegion();
+                return;
             }
+            PaintPanel(panel);
 
             float x = panel.x + 8;
             float y = panel.y + 6;
             float w = panel.width - 16;
-            if (returnToFlight != null && GUI.Button(new Rect(x, y + 121, w, 22), "Закрыть обзор", controlStyle))
+            if (returnToFlight != null && GUI.Button(new Rect(x, y + 150, w, 22), "Закрыть обзор", controlStyle))
             {
                 var action = returnToFlight;
                 returnToFlight = null;
@@ -227,10 +238,18 @@ namespace EternalGalaxy.World.Orbital
                     SetSun(region.Longitude - 33f, region.Latitude + 12f);
                 }
             }
+            if (settlements.Length > 0 && GUI.Button(new Rect(x, y + 121, w, 24),
+                $"Города и поселения ({settlements.Length})", controlStyle))
+                catalogueOpen = !catalogueOpen;
+
+            DrawSettlementMarkers();
+            if (catalogueOpen && regionalView == null)
+                DrawCatalogue();
         }
 
         private void OnDestroy()
         {
+            regionalView?.Dispose();
             coastlines?.Dispose();
             demOptics?.Dispose();
             shells?.Dispose();

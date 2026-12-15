@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.IO;
 using EternalGalaxy.World.Orbital;
 using EternalGalaxy;
 using UnityEditor;
@@ -127,6 +128,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(climate != null && climate.width == 360 && climate.height == 180,
             "The New Eden orbital materials did not bind the climate raster.");
         Debug.Log($"[Helios acceptance] Planetary DEM, clouds and atmosphere live, {visibleMeshes} mesh renderers.");
+        yield return CheckSettlements(terrain);
         Scene terrainScene = terrain.gameObject.scene;
         yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", terrainScene));
         Require(camera.enabled && !terrainScene.isLoaded, "Flight camera was not restored.");
@@ -172,6 +174,95 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+    }
+
+    private static IEnumerator CheckSettlements(NewEdenOrbitalVisualSlice terrain)
+    {
+        Require(terrain.SettlementCount == 13 && !terrain.OpenSettlement("UNKNOWN"),
+            "The orbital scene did not bind the 13 settlement anchors.");
+        Camera orbit = FindSurveyCamera(terrain);
+        string output = Environment.GetEnvironmentVariable("EG_REGIONAL_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(output))
+            Capture(orbit, output, "orbit");
+        string[] ids = { "NE-CITY-001", "NE-CITY-002", "NE-CITY-003", "NE-CITY-004", "NE-CITY-005",
+            "NE-CITY-006", "NE-CITY-007", "NE-CITY-008",
+            "NE-SET-001", "NE-SET-002", "NE-SET-003", "NE-SET-004", "NE-SET-005" };
+        foreach (string id in ids)
+        {
+            Require(terrain.OpenSettlement(id) && terrain.ActiveSettlementId == id && terrain.RegionalBuildingCount > 0,
+                "No visible settlement geometry for " + id);
+            yield return null;
+            Camera regional = FindSurveyCamera(terrain);
+            Require(!orbit.enabled && regional != orbit, "Regional camera isolation failed for " + id);
+            var ground = terrain.transform.Find("Regional landscape " + id + "/Terrain").GetComponent<MeshFilter>().sharedMesh;
+            Require(ground.vertexCount == 50625 && ground.bounds.size.y > 0.05f, "Local DEM relief is missing for " + id);
+            if (id == "NE-SET-001" || id == "NE-SET-005" || id == "NE-CITY-007")
+                Require(terrain.transform.Find("Regional landscape " + id + "/Regional hydrography") != null,
+                    "Regional water preview is missing at " + id);
+            if (!string.IsNullOrEmpty(output))
+            {
+                Capture(regional, output, id);
+                if (id == "NE-CITY-001" || id == "NE-CITY-005" || id == "NE-CITY-007" || id == "NE-SET-001")
+                {
+                    var view = Get<object>(terrain, "regionalView");
+                    Call(view, "ToggleScale");
+                    Capture(regional, output, id + "-wide");
+                    Call(view, "Rotate", 36f);
+                    Call(view, "ToggleScale");
+                }
+            }
+            Debug.Log($"[New Eden settlements] {id} rendered with {terrain.RegionalBuildingCount} structures.");
+        }
+        terrain.CloseSettlement();
+        yield return null;
+        Require(terrain.ActiveSettlementId == null && terrain.RegionalBuildingCount == 0 && orbit.enabled,
+            "Returning to the orbital camera failed.");
+        Debug.Log("[New Eden settlements] All 13 anchors, generated structures, water previews and return to orbit verified.");
+    }
+
+    private static Camera FindSurveyCamera(NewEdenOrbitalVisualSlice terrain)
+    {
+        var roots = terrain.gameObject.scene.GetRootGameObjects();
+        foreach (GameObject root in roots)
+            foreach (Camera camera in root.GetComponentsInChildren<Camera>())
+                if (camera.enabled)
+                    return camera;
+        throw new InvalidOperationException("Survey camera is missing.");
+    }
+
+    private static void Capture(Camera camera, string output, string filename)
+    {
+        Directory.CreateDirectory(output);
+        const int width = 1440, height = 810;
+        RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
+        RenderTexture previous = RenderTexture.active;
+        var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+        try
+        {
+            camera.targetTexture = target;
+            camera.Render();
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            pixels.Apply();
+            Color baseline = pixels.GetPixel(width / 2, height / 2);
+            int distinct = 0;
+            for (int x = 25; x < width; x += 67)
+            for (int y = 25; y < height; y += 59)
+            {
+                Color difference = pixels.GetPixel(x, y) - baseline;
+                if (Mathf.Abs(difference.r) + Mathf.Abs(difference.g) + Mathf.Abs(difference.b) > 0.07f)
+                    distinct++;
+            }
+            Require(distinct > 20, "Camera capture is blank for " + filename);
+            File.WriteAllBytes(Path.Combine(output, filename + ".jpg"), pixels.EncodeToJPG(90));
+        }
+        finally
+        {
+            camera.targetTexture = null;
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            Object.Destroy(pixels);
+        }
     }
 
     private static T Get<T>(object instance, string name) =>
