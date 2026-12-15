@@ -100,3 +100,32 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 4. Только затем завершать typed warehouse/routes и Issue #51.
 
 Не заявлять READY/VERIFIED до фактического Release build, тестов и fresh-server acceptance.
+
+## Ship modules and fitting 0.1 · исходная реализация
+
+- Исходная feature-ветка: `feature/ship-modules-fitting-production-0-1`.
+- Base branch: `feature/ship-production-blueprint-market-0-1`, base SHA: `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
+- Added runtime catalogs for 34 module/apparatus items, 19 component blueprints and 34 module blueprints (53 total). The 16 pre-existing component recipes are referenced from the existing ship BOM catalog; three new typed component recipes were added.
+- Added component/module manufacturing orders, shared blueprint-market acceptance, Ledger reservation/consumption and output credit.
+- Added fitting profiles for all 18 canonical classes, install/remove operations and hangar load/unload with HCU checks.
+- Added tests in `Server.Tests/ShipModuleFittingProductionTests.cs` for catalog coverage, module production, pre-start cancellation, blueprint market transfer, fitting conservation and hangar capacity. Report: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
+- Результаты серверной проверки последующей ветки приведены в разделе 0.2 ниже.
+- Production migration remains DISABLED. No GitHub Actions, Unity, PR, merge, main or integration changes.
+
+## Module production output recovery 0.1 · исходное исправление
+
+- Исходная ветка исправления: `fix/module-production-output-recovery-0-1`.
+- Base: `feature/ship-modules-fitting-production-0-1` at `322947bf040dc604a7b6ff48de3511acd2ec7ae8`.
+- Финальная ошибка Ledger CREDIT больше не переводит завершённый заказ в терминальный `FAILED`: заказ сохраняется как `OUTPUT_PENDING` и повторяет только выдачу результата.
+- Входные материалы и расходуемый чертёж уже потреблены один раз; retry не возвращается к старту производства. Повторный CREDIT использует тот же детерминированный RequestId.
+- Добавлен регрессионный тест конфликта категории, устранения конфликта, повторной выдачи, сохранности входов и отсутствия дубликата. Всего в целевом тестовом файле теперь 10 тестов.
+- Исходный отчёт 0.1 зафиксировал статическую проверку. Результаты сборки и тестов 0.2 приведены ниже.
+- Production migration остаётся DISABLED. Unity, PR, merge, `main` и `integration` не затронуты.
+- Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
+
+## Производство модулей и fitting 0.2 · VERIFIED локально
+
+- Ветка `codex/module-production-output-recovery-validation-0-2`. Проверенный серверный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`.
+- Восстановлены сборка, выпуск после паузы и повторный CREDIT из `OUTPUT_PENDING` и прежнего `FAILED` с подтверждённой завершённой работой. Исправлены проверки площадки, допуска и соответствия чертежа заказу.
+- Windows / .NET SDK 10.0.404: 38/38 целевых, 206/206 полный Debug, Release build без предупреждений и ошибок, 206/206 полный Release после сборки. Production migration выключена. Серверные тесты использовали синтетические сохранения.
+- Для игрового запуска предстоит проверить согласованную конфигурацию площадки и снабжения на тестовом окружении. [Release-проверка](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [исправления](../reports/MODULE_PRODUCTION_FIXES_0_2_REPORT.md).

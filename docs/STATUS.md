@@ -858,3 +858,17 @@ Issue #50 закрыта как завершённая по своему сер�
 Независимая N-body интеграция десяти массивных тел на 3 000 лет (шаг 0,00025 года) не выявила ухода основных тел с орбит или столкновений. Контрольные троянские трассеры оставались в либрации. Chiron Belt с e_max=0,28 классифицирован как динамическая рассеянная популяция, а не стабильное холодное кольцо. Это не доказывает миллионолетнюю устойчивость и не проверяет каждую частицу поясов.
 
 Важно: C# Release build и Server.Tests на этой ветке ещё не запускались; Unity не менялась. Meridian пока не прошёл fresh-server acceptance. Складская вместимость, typed cargo volume metadata и route edges не настроены. Issue #51 (геология, добыча, переработка, компоненты и первый «Керн») остаётся открытой. Unity — последний этап. Подробности: [отчёт реализации и повторного аудита](reports/HELIOS_MERIDIAN_WORKING_SYSTEM_0_1_REPORT.md).
+
+## Ship modules, component production and fitting · VERIFIED локально (0.2)
+
+- Ветка: `feature/ship-modules-fitting-production-0-1`, база `feature/ship-production-blueprint-market-0-1` HEAD `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
+- Добавлены 34 позиции модулей/аппаратов, 19 компонентных blueprint definitions и 34 модульных blueprint definitions.
+- 16 существующих компонентных рецептов переиспользуются напрямую из `ShipProductionCatalog`; добавлены 3 typed component recipes. Новые модульные BOM используют `COMP_*` в EA, typed materials в PU. Нет общего `ORE`/`ALLOY` в новых рецептах.
+- Component/module orders используют общий Blueprint Registry/market, escrow, расходный blueprint lifecycle и Resource Ledger. На завершении output зачисляется на configured delivery location.
+- Добавлены серверные fitting-профили для 18 корпусов; install/remove проверяют ownership, DOCKED/OPERATIONAL, группу/размер/роль слота, PWR/CPU/THR и атомарно списывают/возвращают модуль в Ledger.
+- Добавлены hangar load/unload для 2 типов дронов и 2 типов истребителей; проверяются HCU, тип ангара и складской остаток. Развёртывание, DC/FC, потери и обслуживание не реализованы.
+- Универсальный `TRANSPORTER` сохранён; товары/руда/газ — варианты сменных грузовых модулей.
+- Ветка `codex/module-production-output-recovery-validation-0-2`, проверенный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`. Локально целевые тесты 38/38, полный Debug 206/206, Release build без предупреждений и ошибок, полный Release 206/206.
+- В этом историческом прогоне migration оставалась DISABLED, GitHub Actions и Unity не запускались.
+- Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`; отчёт: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
+- Следующий серверный этап — настройка площадки и снабжения на тестовом окружении. [Release-проверка 0.2](reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md).
