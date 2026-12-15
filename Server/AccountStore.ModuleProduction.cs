@@ -113,8 +113,13 @@ internal sealed partial class AccountStore
                 {
                     if (CompleteModuleBuild(data, order, now) is { } retryError)
                     {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("OUTPUT_PENDING", now, retryError)
-                            with { CompletedTicks = order.WorkTicks, NextWorkAt = null };
+                        data.ModuleProduction.Orders[order.OrderId] = order with
+                        {
+                            UpdatedAt = now,
+                            Reason = retryError,
+                            CompletedTicks = order.WorkTicks,
+                            NextWorkAt = null
+                        };
                     }
                     else
                     {
