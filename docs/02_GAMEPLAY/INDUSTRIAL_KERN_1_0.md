@@ -83,6 +83,8 @@
 
 ## Ассеты и импорт
 
-[Исходник Blender](../../Art/Ships/Industrial/Kern/kern.blend), [GLB](../../Art/Ships/Industrial/Kern/kern.glb), [атлас](../../Art/Ships/Industrial/Kern/kern_livery.png), [метаданные](../../Art/Ships/Industrial/Kern/model.json). В исходнике 8 редактируемых групп. В GLB сохранены эти группы с общей геометрической привязкой, экспортированы PBR-материалы и атлас. Покадровая анимация, завязанные на игру коллизии и физические шарниры проектируются при интеграции. Для будущего Unity-импорта требуется glTF-импортёр с проверкой габаритов, направления правого борта, передачи эмиссии и Android GPU/CPU профиля. Визуальный файл находится вне `Assets`.
+[Исходник Blender](../../Art/Ships/Industrial/Kern/kern.blend) · [GLB](../../Art/Ships/Industrial/Kern/kern.glb) · [Unity FBX](../../Assets/Resources/Ships/Kern/Kern.fbx) · [Атлас](../../Art/Ships/Industrial/Kern/kern_livery.png) · [Метаданные](../../Art/Ships/Industrial/Kern/model.json).
 
-[Нос и правый борт](../../Art/Ships/Industrial/Kern/previews/01-bow-starboard.png) · [Корма и левый борт](../../Art/Ships/Industrial/Kern/previews/02-stern-port.png) · [Бур и опоры снизу](../../Art/Ships/Industrial/Kern/previews/03-drill-and-landing.png) · [Вид сверху](../../Art/Ships/Industrial/Kern/previews/04-dorsal.png)
+Изменения модели детализируют панели кабины и днища, створки шлюза, кожухи двигателей, крепёж, трубопроводы и амортизаторы опор. В Blender детали сгруппированы по материалам. GLB экспортируется с PBR-материалами и атласом. Игровая модель загружается из FBX общим компонентом `KernVisual`. Справочные размеры 360 × 180 × 90 м, отсеки и производственные параметры заданы исходной спецификацией. Посадочное поле в офлайн-стенде отображает границу прохода пилота около борта.
+
+Кадры исходной версии. [Нос и правый борт](../../Art/Ships/Industrial/Kern/previews/01-bow-starboard.png) · [Корма и левый борт](../../Art/Ships/Industrial/Kern/previews/02-stern-port.png) · [Бур и опоры снизу](../../Art/Ships/Industrial/Kern/previews/03-drill-and-landing.png) · [Вид сверху](../../Art/Ships/Industrial/Kern/previews/04-dorsal.png)

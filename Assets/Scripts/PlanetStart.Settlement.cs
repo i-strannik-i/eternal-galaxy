@@ -397,21 +397,22 @@ namespace EternalGalaxy
             if (serverRing == null)
                 serverRing = MakeControlDisc(true);
 
-            DrawStickTexture(joystickDisc, JoystickCenter, JoystickRadius, new Color32(9, 24, 35, 198));
-            DrawStickTexture(serverRing, JoystickCenter, JoystickRadius, new Color32(118, 178, 191, 170));
-            DrawStickTexture(serverRing, JoystickCenter, 45, new Color32(118, 178, 191, 80));
+            Vector2 centre = JoystickCenter;
+            DrawStickTexture(joystickDisc, centre, JoystickRadius, new Color32(9, 24, 35, 198));
+            DrawStickTexture(serverRing, centre, JoystickRadius, new Color32(118, 178, 191, 170));
+            DrawStickTexture(serverRing, centre, 45, new Color32(118, 178, 191, 80));
             for (int i = 0; i < 4; i++)
             {
                 float angle = i * Mathf.PI * 0.5f;
                 var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
                 var across = new Vector2(-axis.y, axis.x);
-                Vector2 tip = JoystickCenter + axis * 63;
+                Vector2 tip = centre + axis * 63;
                 Vector2 wings = tip - axis * 8;
                 Color arrow = Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230);
                 DrawCompassLine(wings + across * 7, tip, 2.4f, arrow);
                 DrawCompassLine(tip, wings - across * 7, 2.4f, arrow);
             }
-            Vector2 thumb = JoystickCenter + joystickPosition;
+            Vector2 thumb = centre + joystickPosition;
             DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
             DrawStickTexture(serverRing, thumb, 20, Aqua);
             DrawStickTexture(joystickDisc, thumb, 4, Aqua);

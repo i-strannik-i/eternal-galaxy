@@ -36,6 +36,7 @@ namespace EternalGalaxy.World.Orbital
         private Mesh groundCoverMesh;
         private readonly Frame edenValley;
         private readonly bool hasEdenValley;
+        private readonly bool wideWoodland;
         private Transform river;
         private Mesh riverMesh;
         private const float RiverReachKm = 14f;
@@ -171,10 +172,11 @@ namespace EternalGalaxy.World.Orbital
         }
 
         internal NewEdenPlanetFlight(Transform parent, NewEdenTerrainGridAsset grid, CityDefinition[] sites,
-            Vector3 worldOrigin, Vector3 direction, float heading)
+            Vector3 worldOrigin, Vector3 direction, float heading, bool wideWoodland = false)
         {
             this.grid = grid;
             this.sites = sites;
+            this.wideWoodland = wideWoodland;
             Up = direction.normalized;
             transportedNorth = NorthAt(Up);
             Forward = Quaternion.AngleAxis(heading, Up) * transportedNorth;
@@ -238,7 +240,10 @@ namespace EternalGalaxy.World.Orbital
         internal void RefreshPatch(float speedKmPerSecond)
         {
             // Keep the high-resolution centre ahead of a slow pilot without rebuilding at every frame.
-            if (!hasAnchor || DistanceKm(Up, anchor.Up) > Mathf.Max(.12f, speedKmPerSecond * .72f))
+            float patchSpacing = Mathf.Max(.12f, speedKmPerSecond * .72f);
+            if (wideWoodland)
+                patchSpacing = Mathf.Min(patchSpacing, 2.4f);
+            if (!hasAnchor || DistanceKm(Up, anchor.Up) > patchSpacing)
             {
                 anchor = new Frame(Up, transportedNorth);
                 hasAnchor = true;
@@ -246,7 +251,10 @@ namespace EternalGalaxy.World.Orbital
                 RefreshCities();
                 RefreshRiver();
             }
-            if (!hasFoliage || DistanceKm(Up, foliageFrame.Up) > Mathf.Max(.38f, speedKmPerSecond * .9f))
+            float groveSpacing = Mathf.Max(.38f, speedKmPerSecond * .9f);
+            if (wideWoodland)
+                groveSpacing = Mathf.Clamp(groveSpacing, 1.1f, 2.2f);
+            if (!hasFoliage || DistanceKm(Up, foliageFrame.Up) > groveSpacing)
             {
                 ClearNearWoodland();
                 foliageFrame = CurrentFrame;
@@ -531,7 +539,8 @@ namespace EternalGalaxy.World.Orbital
             var nearTrees = detailAtFoot ? new PlanetStart.WoodlandMesh() : null;
             Vector2 location = ToCoordinates(foliageFrame.Up);
             // A geographic grid keeps each trunk fixed when the render patch moves.
-            const float latitudeStep = .00043f;
+            // The higher route camera sees a wider patch, with the same vertex budget.
+            float latitudeStep = wideWoodland ? .00112f : .00043f;
             int centreY = Mathf.FloorToInt(location.y / latitudeStep);
             for (int y = -44; y <= 44; y++)
             {

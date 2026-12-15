@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.IO;
+using System.Linq;
 using EternalGalaxy.World.Orbital;
 using EternalGalaxy.World.Topology;
 using EternalGalaxy;
@@ -426,9 +427,33 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "DisembarkOnPlanet");
         var pilot = Get<Transform>(game, "planetWalker");
         Require(Zone() == "Walking" && pilot != null, "The pilot did not exit beside the ship.");
+        var field = GameObject.Find("Керн · посадочное поле");
+        Require(field != null && !ShaderUtil.ShaderHasError(field.GetComponent<MeshRenderer>().sharedMaterial.shader) &&
+            ship.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("graphite hardware")),
+            "The landed Kern needs its detailed render model and a compiled safety-field shader.");
+        Vector2 walkStart = Get<Vector2>(game, "planetWalkerOffset");
+        float walkYaw = Get<float>(game, "orbitCameraYaw");
+        typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, 0f);
+        try
+        {
+            for (int i = 0; i < 65; i++)
+                Call(game, "StepPlanetWalk", step, -walkStart.normalized);
+        }
+        finally
+        {
+            typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, walkYaw);
+        }
+        Require(Get<Vector2>(game, "planetWalkerOffset").magnitude is >= .102f and <= .17f &&
+            Get<string>(game, "planetFlightNotice") == "Посадочное поле «Керна»",
+            "The pilot must stop at the shield ellipse and see its contact feedback.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "04-kern-field-contact");
+        }
         Vector3 feet = pilot.position;
         Vector2 start = Get<Vector2>(game, "planetWalkerOffset");
-        for (int i = 0; i < 95; i++)
+        for (int i = 0; i < 130; i++)
             Tick(start.normalized);
         Require(Vector3.Distance(feet, pilot.position) > .08f && Vector3.Distance(ship.position, parked) < .001f,
             "Walking must move the pilot while leaving the ship parked.");
@@ -463,8 +488,44 @@ internal static class HeliosSurveyPlayModeValidation
     private static string EskinText(PlanetStart game, string property) =>
         (string)typeof(PlanetStart).GetProperty(property, Instance).GetValue(game);
 
+    private static void CheckWoodlandWindMesh()
+    {
+        Type meshType = typeof(PlanetStart).GetNestedType("WoodlandMesh", BindingFlags.NonPublic);
+        Vector3 root = new(7f, 2f, -3f);
+        foreach (bool broadleaf in new[] { false, true })
+        foreach (float height in new[] { .12f, 8f })
+        {
+            object woodland = Activator.CreateInstance(meshType, nonPublic: true);
+            Call(woodland, "Tree", root, height, broadleaf, new System.Random(15), true);
+            var mesh = (Mesh)Call(woodland, "Build", "Woodland wind regression");
+            try
+            {
+                var wind = new List<Vector2>();
+                mesh.GetUVs(1, wind);
+                Vector3[] vertices = mesh.vertices;
+                Color[] tints = mesh.colors;
+                Require(wind.Count == vertices.Length && Mathf.Approximately(wind[0].y, 0f),
+                    "The tree trunk should be planted at its base.");
+                Require(Mathf.Abs(wind[20].y - height) < .00001f && Array.Exists(tints, tint => tint.a > .9f),
+                    "The trunk tip and crown must both follow the shared tree sway.");
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Require(wind[i].x == wind[0].x &&
+                        Mathf.Abs(wind[i].y - Mathf.Max(0, vertices[i].y - root.y)) < .00001f,
+                        "Bark and foliage separated into different wind fields.");
+                }
+            }
+            finally
+            {
+                Object.Destroy(mesh);
+            }
+        }
+        Debug.Log("[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.");
+    }
+
     private static IEnumerator Scenario(PlanetStart game)
     {
+        CheckWoodlandWindMesh();
         var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
         string endpoint = Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT") ?? "http://127.0.0.1:17881";
         server.GetField("endpoint", Static).SetValue(null, endpoint);
@@ -615,29 +676,39 @@ internal static class HeliosSurveyPlayModeValidation
             game.GetType().GetField("kernDestination", Instance).SetValue(game, "NE-CITY-002");
             Call(game, "DispatchKern", true);
             float waitUntil = Time.realtimeSinceStartup + 6;
-            NewEdenOrbitalVisualSlice cityMap = null;
-            while (Time.realtimeSinceStartup < waitUntil)
-            {
-                cityMap = Object.FindFirstObjectByType<NewEdenOrbitalVisualSlice>();
-                if (cityMap != null && Get<Transform>(cityMap, "courier") != null)
-                    break;
+            while (Get<object>(game, "kernRideTerrain") == null && Time.realtimeSinceStartup < waitUntil)
                 yield return null;
-            }
-            Require(cityMap != null && Get<Transform>(cityMap, "courier")?.gameObject.activeSelf == true,
-                "The offline air route did not render the authored Kern in motion.");
-            var route = Get<LineRenderer>(cityMap, "track");
-            Require(route != null && route.positionCount == 49, "The planetary air corridor did not render.");
-            Capture(FindSurveyCamera(cityMap), output, "01-planetary-courier");
+            var terrain = Get<object>(game, "kernRideTerrain");
+            var ride = Get<Transform>(game, "kernRideShip");
+            var camera = Get<Camera>(game, "view");
+            Require(terrain != null && ride != null && camera.enabled &&
+                (int)terrain.GetType().GetProperty("PatchRevision", Instance).GetValue(terrain) > 0 && camera.transform.position.y > ride.position.y &&
+                Vector3.Dot(camera.transform.position - ride.position, ride.forward) < 0f,
+                "The route must open a terrain camera behind and above Kern.");
+            PropertyInfo up = terrain.GetType().GetProperty("Up", Instance);
+            Vector3 routeStart = (Vector3)up.GetValue(terrain);
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            Require(Vector3.Distance(routeStart, (Vector3)up.GetValue(terrain)) > 1e-6f,
+                "The camera route did not advance over geographic terrain.");
+            Capture(camera, output, "01-planetary-courier");
 
             object localService = Get<object>(game, "offlineKern");
             MethodInfo refresh = localService.GetType().GetMethod("Refresh", Instance);
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             refresh.Invoke(localService, new object[] { now + 30 });
             waitUntil = Time.realtimeSinceStartup + 5;
-            while (cityMap.ActiveSettlementId != "NE-CITY-002" && Time.realtimeSinceStartup < waitUntil)
+            NewEdenOrbitalVisualSlice cityMap = null;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                cityMap = Object.FindFirstObjectByType<NewEdenOrbitalVisualSlice>();
+                if (cityMap?.ActiveSettlementId == "NE-CITY-002")
+                    break;
                 yield return null;
-            Require(cityMap.ActiveSettlementId == "NE-CITY-002" && cityMap.RegionalBuildingCount > 40,
-                "Arrival did not open Asterion's inhabited regional scene.");
+            }
+            Require(cityMap != null && cityMap.ActiveSettlementId == "NE-CITY-002" && cityMap.RegionalBuildingCount > 40
+                && Get<object>(game, "kernRideTerrain") == null,
+                "Arrival did not close the ride camera and open Asterion's inhabited regional scene.");
             Capture(FindSurveyCamera(cityMap), output, "02-asterion");
             object regional = Get<object>(cityMap, "regionalView");
             Call(regional, "ToggleStreet");

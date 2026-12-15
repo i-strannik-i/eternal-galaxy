@@ -174,18 +174,34 @@ namespace EternalGalaxy.World.Orbital
         private Rect Controls()
         {
             Rect safe = Screen.safeArea;
-            float width = Mathf.Min(safe.width - 24f, 350f);
-            float height = regionalView != null ? 191f : returnToFlight != null ? 214f : 155f;
-            return new Rect(safe.xMin + 12f, Screen.height - safe.yMin - height - 12f, width, height);
+            float scale = HeliosSurvey.SurveyUiScale;
+            float width = Mathf.Min(safe.width / scale - 24f, 396f);
+            float height = regionalView != null ? 191f : returnToFlight != null ? 218f : 155f;
+            return new Rect(safe.xMin / scale + 12f, (Screen.height - safe.yMin) / scale - height - 12f, width, height);
         }
 
         private bool OverControls(Vector2 position)
         {
-            var guiPoint = new Vector2(position.x, Screen.height - position.y);
+            var guiPoint = new Vector2(position.x, Screen.height - position.y) / HeliosSurvey.SurveyUiScale;
             return Controls().Contains(guiPoint) || IsSettlementControl(guiPoint);
         }
 
         private void OnGUI()
+        {
+            float scale = HeliosSurvey.SurveyUiScale;
+            Matrix4x4 matrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            try
+            {
+                DrawOrbitalControls();
+            }
+            finally
+            {
+                GUI.matrix = matrix;
+            }
+        }
+
+        private void DrawOrbitalControls()
         {
             Rect panel = Controls();
             if (panel.width < 120 || panel.y < 0)
@@ -193,15 +209,15 @@ namespace EternalGalaxy.World.Orbital
 
             titleStyle ??= new GUIStyle(GUI.skin.label)
             {
-                alignment = TextAnchor.MiddleLeft, fontSize = 14, fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft, fontSize = 16, fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color(0.87f, 0.94f, 1f) }
             };
             infoStyle ??= new GUIStyle(GUI.skin.label)
             {
-                alignment = TextAnchor.MiddleLeft, fontSize = 12,
+                alignment = TextAnchor.MiddleLeft, fontSize = 14,
                 normal = { textColor = new Color(0.70f, 0.80f, 0.88f) }
             };
-            controlStyle ??= new GUIStyle(GUI.skin.button) { fontSize = 12 };
+            controlStyle ??= new GUIStyle(GUI.skin.button) { fontSize = 14, wordWrap = true, padding = new RectOffset(4, 4, 3, 3) };
             if (regionalView != null)
             {
                 DrawRegion();
@@ -231,9 +247,9 @@ namespace EternalGalaxy.World.Orbital
                 coastMode == 0 ? CoastLabels[0] : CoastLabels[coastMode] + " · кандидат", controlStyle))
                 SetCoastMode((coastMode + 1) % CoastLabels.Length);
             float button = (w - 8) / 3;
-            if (GUI.Button(new Rect(x, y + 66, button, 22), CloudsVisible ? "Скрыть облака" : "Показать облака", controlStyle))
+            if (GUI.Button(new Rect(x, y + 66, button, 22), CloudsVisible ? "Облака · вкл." : "Облака · выкл.", controlStyle))
                 SetClouds(!CloudsVisible);
-            if (GUI.Button(new Rect(x + button + 4, y + 66, button, 22), AtmosphereVisible ? "Скрыть воздух" : "Показать воздух", controlStyle))
+            if (GUI.Button(new Rect(x + button + 4, y + 66, button, 22), AtmosphereVisible ? "Воздух · вкл." : "Воздух · выкл.", controlStyle))
                 SetAtmosphere(!AtmosphereVisible);
             if (GUI.Button(new Rect(x + 2 * button + 8, y + 66, button, 22),
                 IsNearOrbit ? "Общий вид" : "Приблизить", controlStyle))

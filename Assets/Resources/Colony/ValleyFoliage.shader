@@ -5,6 +5,18 @@ Shader "EternalGalaxy/ValleyFoliage"
         _BranchAtlas ("Branches and bark", 2D) = "white" {}
         _Cutoff ("Silhouette cutoff", Range(0,1)) = 0.38
     }
+    CGINCLUDE
+    #include "UnityCG.cginc"
+
+    float4 WoodlandWind(float4 vertex, float2 tree)
+    {
+        float phase = _Time.y * 1.43 + tree.x;
+        float gust = sin(phase) * .75 + sin(phase * 2.1) * .25;
+        vertex.xz += float2(.032, .018) * (gust * tree.y);
+        return vertex;
+    }
+    ENDCG
+
     SubShader
     {
         Tags { "Queue" = "AlphaTest" "RenderType" = "TransparentCutout" }
@@ -17,7 +29,6 @@ Shader "EternalGalaxy/ValleyFoliage"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
-            #include "UnityCG.cginc"
             #include "AutoLight.cginc"
 
             sampler2D _BranchAtlas;
@@ -38,12 +49,9 @@ Shader "EternalGalaxy/ValleyFoliage"
             Varyings Vert(appdata_full v)
             {
                 Varyings o;
-                float3 anchor = mul(unity_ObjectToWorld, v.vertex).xyz;
-                float wind = sin(_Time.y * 1.43 + anchor.x * .38 + anchor.z * .16);
-                v.vertex.x += wind * v.color.a * .045;
-                v.vertex.z += wind * v.color.a * .025;
+                v.vertex = WoodlandWind(v.vertex, v.texcoord1.xy);
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.world = anchor;
+                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.uv = v.texcoord.xy;
                 o.tint = v.color;
@@ -77,15 +85,15 @@ Shader "EternalGalaxy/ValleyFoliage"
             #pragma vertex ShadowVertex
             #pragma fragment ShadowFragment
             #pragma multi_compile_shadowcaster
-            #include "UnityCG.cginc"
             sampler2D _BranchAtlas;
             half _Cutoff;
 
             struct ShadowVaryings { V2F_SHADOW_CASTER; float2 uv : TEXCOORD1; };
-            ShadowVaryings ShadowVertex(appdata_base v)
+            ShadowVaryings ShadowVertex(appdata_full v)
             {
                 ShadowVaryings o;
-                o.uv = v.texcoord;
+                o.uv = v.texcoord.xy;
+                v.vertex = WoodlandWind(v.vertex, v.texcoord1.xy);
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }

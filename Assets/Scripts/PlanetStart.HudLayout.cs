@@ -6,7 +6,7 @@ namespace EternalGalaxy
     {
         private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
         private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 110, 300, 333));
-        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin", new Rect(24, 208, 46, 46));
+        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner", new Rect(12, 12, 46, 46), insetFromTopLeft: true);
         private readonly HudPlacement chatPlacement = new HudPlacement("chat", new Rect(24, 108, 450, 264));
 
         private void UpdateHudPlacementBounds(Rect layout, float scale)
@@ -34,14 +34,19 @@ namespace EternalGalaxy
             private readonly int controlHint;
             private Rect bounds;
             private Vector2 preferredPosition;
+            private readonly bool insetFromTopLeft;
+            private bool hasSavedPosition;
+            private Vector2 RestingPosition => insetFromTopLeft && !hasSavedPosition
+                ? bounds.min + preferredPosition : preferredPosition;
             private Vector2 grab;
             private Vector2 pressPosition;
             private bool dragging;
             private bool moved;
             public Rect Area { get; private set; }
 
-            public HudPlacement(string name, Rect initial)
+            public HudPlacement(string name, Rect initial, bool insetFromTopLeft = false)
             {
+                this.insetFromTopLeft = insetFromTopLeft;
                 key = "new-eden.hud." + name;
                 controlHint = key.GetHashCode();
                 preferredPosition = initial.position;
@@ -50,9 +55,10 @@ namespace EternalGalaxy
 
             public void Load()
             {
+                hasSavedPosition = PlayerPrefs.HasKey(key + ".x");
                 preferredPosition = new Vector2(PlayerPrefs.GetFloat(key + ".x", preferredPosition.x),
                     PlayerPrefs.GetFloat(key + ".y", preferredPosition.y));
-                Move(preferredPosition);
+                Move(RestingPosition);
             }
 
             public void SetBounds(Rect value)
@@ -60,7 +66,7 @@ namespace EternalGalaxy
                 if (bounds.Equals(value))
                     return;
                 bounds = value;
-                Move(dragging ? Area.position : preferredPosition);
+                Move(dragging ? Area.position : RestingPosition);
             }
 
             public bool Drag(Rect handle)
@@ -119,6 +125,7 @@ namespace EternalGalaxy
                 dragging = false;
                 if (!moved)
                     return;
+                hasSavedPosition = true;
                 preferredPosition = Area.position;
                 PlayerPrefs.SetFloat(key + ".x", preferredPosition.x);
                 PlayerPrefs.SetFloat(key + ".y", preferredPosition.y);

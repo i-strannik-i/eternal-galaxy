@@ -94,12 +94,15 @@ namespace EternalGalaxy
             private readonly List<Vector3> normals = new();
             private readonly List<Vector2> uvs = new();
             private readonly List<Color> colors = new();
+            private readonly List<Vector2> wind = new();
+            private float windMargin;
             private readonly List<int> indices = new();
             internal int Count => vertices.Count;
 
             internal void Tree(Vector3 root, float height, bool broadleaf, Random rng, bool detailed)
             {
                 float rotation = Range(rng, 0, Mathf.PI * 2);
+                windMargin = Mathf.Max(windMargin, height * .05f);
                 Vector3 lean = new Vector3(Range(rng, -.09f, .09f), 0, Range(rng, -.09f, .09f)) * height;
                 Trunk(root, height, lean, rotation);
                 int tiers = detailed ? 14 : 9;
@@ -121,9 +124,11 @@ namespace EternalGalaxy
                         Vector3 end = start + outward * length + Vector3.up * (length * (broadleaf ? .38f : Mathf.Lerp(-.14f, .31f, ratio)));
                         float spread = length * (broadleaf ? .51f : .58f);
                         float shade = tone * Mathf.Lerp(.59f, 1.04f, ratio);
-                        Card(start, end, outward, spread, broadleaf, shade, .76f);
+                        if (detailed && tier % 4 == 0 && ratio < .75f)
+                            Branch(start, Vector3.Lerp(start, end, .73f), height, length, root, rotation);
+                        Card(start, end, outward, spread, broadleaf, shade, .76f, root, rotation);
                         if (detailed)
-                            Card(start, end, outward, spread * .9f, broadleaf, shade * .91f, -.96f);
+                            Card(start, end, outward, spread * .9f, broadleaf, shade * .91f, -.96f, root, rotation);
                     }
                 }
             }
@@ -143,35 +148,60 @@ namespace EternalGalaxy
                     normals.Add(normal);
                     uvs.Add(new Vector2(.012f + side / (float)sides * .474f, .018f + fraction * .469f));
                     colors.Add(new Color(.83f, .85f, .82f, 0));
+                    wind.Add(new Vector2(rotation, height * fraction));
                     if (ring < 2 && side < sides)
                         AddLandscapeQuad(indices, first + ring * (sides + 1) + side, sides + 1);
                 }
             }
 
+            private void Branch(Vector3 start, Vector3 end, float height, float length, Vector3 root, float phase)
+            {
+                const int sides = 4;
+                int first = vertices.Count;
+                Vector3 axis = (end - start).normalized;
+                Vector3 across = Vector3.Cross(Vector3.up, axis).normalized;
+                Vector3 above = Vector3.Cross(axis, across);
+                float baseRadius = Mathf.Min(height * .009f, length * .045f);
+                for (int ring = 0; ring < 2; ring++)
+                for (int side = 0; side <= sides; side++)
+                {
+                    float angle = side * 2f * Mathf.PI / sides;
+                    Vector3 normal = across * Mathf.Cos(angle) + above * Mathf.Sin(angle);
+                    float radius = baseRadius * (ring == 0 ? 1f : .16f);
+                    AddWoodlandVertex(Vector3.Lerp(start, end, ring) + normal * radius, normal,
+                        new Vector2(.012f + side / (float)sides * .474f, .018f + ring * .469f),
+                        new Color(.83f, .85f, .82f, 0), root, phase);
+                    if (ring == 0 && side < sides)
+                        AddLandscapeQuad(indices, first + side, sides + 1);
+                }
+            }
+
             private void Card(Vector3 start, Vector3 end, Vector3 outward, float width,
-                bool broadleaf, float shade, float twist)
+                bool broadleaf, float shade, float twist, Vector3 root, float phase)
             {
                 int first = vertices.Count;
                 Vector3 side = Quaternion.AngleAxis(twist * Mathf.Rad2Deg, outward) *
                     Vector3.Cross(Vector3.up, outward) * width;
-                vertices.Add(start - side);
-                vertices.Add(end - side);
-                vertices.Add(start + side);
-                vertices.Add(end + side);
                 Vector3 normal = (Vector3.up + outward * .48f).normalized;
                 Color baseColor = new Color(shade * .87f, shade * .94f, shade, .32f);
                 Color tipColor = new Color(shade, shade * 1.04f, shade * .97f, 1);
-                for (int corner = 0; corner < 4; corner++)
-                {
-                    normals.Add(normal);
-                    colors.Add(corner % 2 == 0 ? baseColor : tipColor);
-                }
                 float u = broadleaf ? .5f : 0f;
-                uvs.Add(new Vector2(u + .007f, .507f));
-                uvs.Add(new Vector2(u + .493f, .507f));
-                uvs.Add(new Vector2(u + .007f, .993f));
-                uvs.Add(new Vector2(u + .493f, .993f));
+                // Keep the base of each leaf fan close to the branch attachment.
+                AddWoodlandVertex(start - side * .11f, normal, new Vector2(u + .007f, .507f), baseColor, root, phase);
+                AddWoodlandVertex(start + side * .11f, normal, new Vector2(u + .007f, .993f), baseColor, root, phase);
+                AddWoodlandVertex(end - side, normal, new Vector2(u + .493f, .507f), tipColor, root, phase);
+                AddWoodlandVertex(end + side, normal, new Vector2(u + .493f, .993f), tipColor, root, phase);
                 AddLandscapeQuad(indices, first, 2);
+            }
+
+            private void AddWoodlandVertex(Vector3 vertex, Vector3 normal, Vector2 uv, Color color,
+                Vector3 root, float phase)
+            {
+                vertices.Add(vertex);
+                normals.Add(normal);
+                uvs.Add(uv);
+                colors.Add(color);
+                wind.Add(new Vector2(phase, Mathf.Max(0, vertex.y - root.y)));
             }
 
             internal Mesh Build(string name)
@@ -180,8 +210,12 @@ namespace EternalGalaxy
                 mesh.SetVertices(vertices);
                 mesh.SetNormals(normals);
                 mesh.SetUVs(0, uvs);
+                mesh.SetUVs(1, wind);
                 mesh.SetColors(colors);
                 mesh.SetTriangles(indices, 0);
+                Bounds bounds = mesh.bounds;
+                bounds.Expand(new Vector3(windMargin * 2f, 0f, windMargin * 2f));
+                mesh.bounds = bounds;
                 return mesh;
             }
         }

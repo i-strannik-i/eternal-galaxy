@@ -26,7 +26,7 @@ namespace EternalGalaxy
 
         private void UpdateColonyWeather()
         {
-            if ((inAcademyFlight && (!ValleyFlightActive || valleyFlightPhase == ValleyFlightPhase.Approach))
+            if ((kernRideTerrain == null && inAcademyFlight && (!ValleyFlightActive || valleyFlightPhase == ValleyFlightPhase.Approach))
                 || Time.unscaledTime < nextWeatherUpdate)
                 return;
             nextWeatherUpdate = Time.unscaledTime + 0.20f;
@@ -38,7 +38,7 @@ namespace EternalGalaxy
             double cycle = elapsed / ColonyDaySeconds;
             float day = (float)(cycle - Math.Floor(cycle));
             colonyMinutes = Mathf.FloorToInt(day * 1440f);
-            bool previewDay = ValleyFlightActive && valleyDaylight;
+            bool previewDay = kernRideTerrain != null ? kernRideDaylight : ValleyFlightActive && valleyDaylight;
             if (previewDay)
                 day = .47f;
             int step = (int)Math.Floor(elapsed / WeatherPeriodSeconds);

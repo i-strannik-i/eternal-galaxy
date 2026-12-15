@@ -56,7 +56,6 @@ namespace EternalGalaxy
         private string focus;
         private float receivedAt;
         private bool connected;
-        private Vector2 listScroll;
 
         internal void Initialize(Action onClose, Action openNewEden, Action openHangar, bool openStation, bool localPreview = false)
         {
@@ -502,17 +501,24 @@ namespace EternalGalaxy
                 Vector2 pixel = new(projected.x, Screen.height - projected.y);
                 if (panel.Contains(pixel))
                     continue;
-                var area = new Rect(pixel.x + 7, pixel.y - 11, 140, 21);
+                var name = new GUIContent(body.name);
+                Vector2 labelSize = mapLabel.CalcSize(name) + new Vector2(6f, 4f);
+                float left = pixel.x + 7f;
+                if (left + labelSize.x > safe.xMax)
+                    left = pixel.x - 7f - labelSize.x;
+                float top = Mathf.Clamp(pixel.y - labelSize.y * .5f,
+                    Screen.height - safe.yMax, Screen.height - safe.yMin - labelSize.y);
+                var area = new Rect(left, top, labelSize.x, labelSize.y);
                 Color previous = GUI.color;
                 bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
                 GUI.color = star ? HeliosStarlight.Tint(body.id) : new Color(.63f,.83f,.94f);
                 float pointSize = star ? 6f : 4f;
                 GUI.DrawTexture(new Rect(pixel.x - pointSize * .5f, pixel.y - pointSize * .5f, pointSize, pointSize),
                     Texture2D.whiteTexture);
-                if (!markerLabels.Any(rect => rect.Overlaps(area)))
+                if (area.xMin >= safe.xMin && !area.Overlaps(panel) && !markerLabels.Any(rect => rect.Overlaps(area)))
                 {
-                    markerLabels.Add(new Rect(area.x, area.y, Mathf.Min(130, body.name.Length * 7f), area.height));
-                    GUI.Label(area, body.name);
+                    markerLabels.Add(area);
+                    GUI.Label(area, name, mapLabel);
                 }
                 GUI.color = previous;
             }
@@ -540,18 +546,45 @@ namespace EternalGalaxy
             GUI.DrawTexture(new Rect(right - 2, y - 4, 2, 6), Texture2D.whiteTexture);
         }
 
+        internal static float SurveyUiScale => Mathf.Clamp(Screen.safeArea.height / 640f, .65f, 1.8f);
+
+        private GUIStyle surveyLabel;
+        private GUIStyle surveyButton;
+        private GUIStyle surveyTitle;
+        private GUIStyle mapLabel;
+        private Vector2 surveyScroll;
+
         private static Rect Panel()
         {
             Rect safe = Screen.safeArea;
-            return new Rect(safe.xMin + 8, Screen.height - safe.yMax + 8, Mathf.Min(270, safe.width * 0.40f),
-                Mathf.Min(500, safe.height - 16));
+            float scale = SurveyUiScale;
+            return new Rect(safe.xMin + 8, Screen.height - safe.yMax + 8,
+                Mathf.Min(304f * scale, safe.width * .42f), Mathf.Min(566f * scale, safe.height - 16f));
         }
+
+        private void EnsureSurveyStyles()
+        {
+            surveyLabel ??= new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14, wordWrap = true, normal = { textColor = new Color(.85f, .92f, .97f) }
+            };
+            surveyTitle ??= new GUIStyle(surveyLabel) { fontStyle = FontStyle.Bold, fontSize = 16 };
+            surveyButton ??= new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 14, wordWrap = true, fixedHeight = 0f, padding = new RectOffset(7, 7, 6, 6)
+            };
+            mapLabel ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft };
+            mapLabel.fontSize = Mathf.Max(12, Mathf.RoundToInt(13f * SurveyUiScale));
+        }
+
+        private bool SurveyButton(string text) => GUILayout.Button(text, surveyButton, GUILayout.MinHeight(31f));
 
         private static bool OverControls(Vector2 point) =>
             Panel().Contains(new Vector2(point.x, Screen.height - point.y));
 
         private void OnGUI()
         {
+            EnsureSurveyStyles();
             Rect safe = Screen.safeArea;
             if (Time.smoothDeltaTime > 0)
                 GUI.Box(new Rect(safe.center.x - 50, Screen.height - safe.yMax + 8, 100, 25),
@@ -561,9 +594,25 @@ namespace EternalGalaxy
                 DrawMapMarkers();
                 DrawMapScale();
             }
-            GUILayout.BeginArea(Panel(), GUI.skin.box);
-            GUILayout.Label(offline ? "Гелиос · Офлайн-снимок v4.1" : "Гелиос · Эфемерида сервера");
-            if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
+            Rect panel = Panel();
+            float scale = SurveyUiScale;
+            Matrix4x4 matrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(panel.x, panel.y), Quaternion.identity, new Vector3(scale, scale, 1f));
+            try
+            {
+                DrawSurveyPanel(new Rect(0f, 0f, panel.width / scale, panel.height / scale));
+            }
+            finally
+            {
+                GUI.matrix = matrix;
+            }
+        }
+
+        private void DrawSurveyPanel(Rect area)
+        {
+            GUILayout.BeginArea(area, GUI.skin.box);
+            GUILayout.Label(offline ? "Гелиос · Офлайн-снимок v4.1" : "Гелиос · Эфемерида сервера", surveyTitle);
+            if (SurveyButton("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
             {
                 GUILayout.EndArea();
                 gameObject.SetActive(false);
@@ -573,29 +622,31 @@ namespace EternalGalaxy
             }
 
             if (snapshot == null)
-                GUILayout.Label(connected ? "Загрузка…" : "Ожидаем серверную геометрию Гелиоса.");
+                GUILayout.Label(connected ? "Загрузка…" : "Ожидаем серверную геометрию Гелиоса.", surveyLabel);
             else
             {
+                surveyScroll = GUILayout.BeginScrollView(surveyScroll, false, true);
                 if (!offline && (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f))
-                    GUILayout.Label("Показан последний полученный снимок");
-                GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.");
-                if (openFreight != null && GUILayout.Button("Рейсы «Керна»"))
+                    GUILayout.Label("Показан последний полученный снимок", surveyLabel);
+                GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.", surveyLabel);
+                if (openFreight != null && SurveyButton("Рейсы «Керна»"))
                 {
                     string terminal = detail == "MERIDIAN" ? KernNetwork.Meridian
                         : detail == "Moon_2_1" ? KernNetwork.Selena : null;
                     openFreight(terminal);
                 }
                 if (routeJourney?.Invoke() is { status: "IN_TRANSIT" } trip)
-                    GUILayout.Label($"{(trip.cargo ? "Контейнер" : "Перелёт")} · {Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds())} с");
+                    GUILayout.Label($"{(trip.cargo ? "Контейнер" : "Перелёт")} · {Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds())} с", surveyLabel);
                 if (detail != null)
                 {
-                    GUILayout.Label(frames[detail].name + " · осмотр модели");
+                    GUILayout.Label(frames[detail].name + " · осмотр модели", surveyTitle);
                     if (frames[detail].radiusKm > 0)
-                        GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км");
+                        GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км", surveyLabel);
                     if (detail == "MERIDIAN")
                     {
-                        if (showHangar != null && GUILayout.Button("Осмотреть ангар изнутри"))
+                        if (showHangar != null && SurveyButton("Осмотреть ангар изнутри"))
                         {
+                            GUILayout.EndScrollView();
                             GUILayout.EndArea();
                             OpenHangar();
                             return;
@@ -603,26 +654,25 @@ namespace EternalGalaxy
                         DrawStationViews();
                     }
                     if (detail != "MERIDIAN" && !detail.StartsWith("Star_", StringComparison.Ordinal) &&
-                        GUILayout.Button(widePhase ? "Освещённая сторона" : "Звезда и фаза"))
+                        SurveyButton(widePhase ? "Освещённая сторона" : "Звезда и фаза"))
                         ViewBodyPhase(detail, !widePhase);
-                    if (GUILayout.Button("Положение на орбите"))
+                    if (SurveyButton("Положение на орбите"))
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
                 else
-                    GUILayout.Label(selectedBeltName ?? "Координаты и орбиты в масштабе. Пыль поясов схематична.");
-                if (GUILayout.Button("Вся система"))
+                    GUILayout.Label(selectedBeltName ?? "Координаты и орбиты в масштабе. Пыль поясов схематична.", surveyLabel);
+                if (SurveyButton("Вся система"))
                     FocusOn(null, SystemDistance);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Подсистема AB"))
+                if (SurveyButton("Подсистема AB"))
                     FocusOn("AB", InnerSubsystemDistance);
-                if (GUILayout.Button("Подсистема C"))
+                if (SurveyButton("Подсистема C"))
                     FocusOn("C", OuterSubsystemDistance);
                 GUILayout.EndHorizontal();
-                if (GUILayout.Button("Окрестности Новой Эдем"))
+                if (SurveyButton("Окрестности Новой Эдем"))
                     FocusOn("Planet_2", 190f);
-                listScroll = GUILayout.BeginScrollView(listScroll);
                 foreach (var body in Bodies())
-                    if (GUILayout.Button(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
+                    if (SurveyButton(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
                     {
                         if (body.id == "Planet_2" && showNewEden != null)
                         {
@@ -634,7 +684,7 @@ namespace EternalGalaxy
                             Inspect(body.id);
                     }
                 foreach (var belt in snapshot.belts)
-                    if (GUILayout.Button(belt.name))
+                    if (SurveyButton(belt.name))
                     {
                         bool trojan = belt.librationCenters?.Length == 2;
                         FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 5.2f, 15f, 1500f));
@@ -712,18 +762,18 @@ namespace EternalGalaxy
 
         private void DrawStationViews()
         {
-            if (stationSector != -1 && GUILayout.Button("Вся станция"))
+            if (stationSector != -1 && SurveyButton("Вся станция"))
                 ViewStation(-1);
-            if (stationSector != -2 && GUILayout.Button("Командный узел"))
+            if (stationSector != -2 && SurveyButton("Командный узел"))
                 ViewStation(-2);
-            GUILayout.Label(stationSector >= 0 ? MeridianStationVisual.Sectors[stationSector].Name : "Внутренние ангары");
+            GUILayout.Label(stationSector >= 0 ? MeridianStationVisual.Sectors[stationSector].Name : "Внутренние ангары", surveyLabel);
             for (int row = 0; row < 2; row++)
             {
                 GUILayout.BeginHorizontal();
                 for (int col = 0; col < 2; col++)
                 {
                     int sector = row * 2 + col;
-                    if (GUILayout.Button(MeridianStationVisual.Sectors[sector].Name))
+                    if (SurveyButton(MeridianStationVisual.Sectors[sector].Name))
                         ViewStation(sector);
                 }
                 GUILayout.EndHorizontal();

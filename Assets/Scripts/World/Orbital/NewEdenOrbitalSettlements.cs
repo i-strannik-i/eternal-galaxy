@@ -91,9 +91,10 @@ namespace EternalGalaxy.World.Orbital
         private Rect CatalogueRect()
         {
             Rect safe = Screen.safeArea;
-            float width = Mathf.Min(safe.width - 24f, 260f);
-            return new Rect(safe.xMax - width - 12f, Screen.height - safe.yMax + 14f, width,
-                Mathf.Min(510f, safe.height - 28f));
+            float scale = HeliosSurvey.SurveyUiScale;
+            float width = Mathf.Min(safe.width / scale - 24f, 306f);
+            return new Rect(safe.xMax / scale - width - 12f, (Screen.height - safe.yMax) / scale + 14f, width,
+                Mathf.Min(510f, safe.height / scale - 28f));
         }
 
         private void DrawCatalogue()
@@ -140,7 +141,7 @@ namespace EternalGalaxy.World.Orbital
         {
             markerStyle ??= new GUIStyle(GUI.skin.button)
             {
-                fontSize = 12,
+                fontSize = 14,
                 normal = { textColor = new Color(0.94f, 0.961f, 0.80f) }
             };
             Vector3 localCamera = transform.InverseTransformPoint(orbitCamera.transform.position);
@@ -149,6 +150,7 @@ namespace EternalGalaxy.World.Orbital
             Rect controls = Controls();
             Rect catalogue = CatalogueRect();
             markerControls.Clear();
+            float scale = HeliosSurvey.SurveyUiScale;
             foreach (CityDefinition site in settlements)
             {
                 Vector3 normal = Direction(site.longitude, site.latitude);
@@ -157,7 +159,7 @@ namespace EternalGalaxy.World.Orbital
                 NewEdenTerrainCell cell = AnchorCell(site);
                 float radius = terrain.planetRadius + Mathf.Max(0, cell.surfaceElevationMeters) * terrain.verticalScalePerMeter;
                 Vector3 screen = orbitCamera.WorldToScreenPoint(transform.TransformPoint(normal * radius));
-                var pin = new Rect(screen.x - 4f, Screen.height - screen.y - 4f, 8f, 8f);
+                var pin = new Rect(screen.x / scale - 4f, (Screen.height - screen.y) / scale - 4f, 8f, 8f);
                 if (screen.z <= 0f || !Screen.safeArea.Contains(new Vector2(screen.x, screen.y))
                     || controls.Overlaps(pin) || (catalogueOpen && catalogue.Overlaps(pin)))
                     continue;
@@ -171,7 +173,7 @@ namespace EternalGalaxy.World.Orbital
                 Rect click = showName
                     ? new Rect(pin.xMax + 3f, pin.y - 7f, markerStyle.CalcSize(new GUIContent(site.displayName)).x + 8f, 23f)
                     : new Rect(pin.x - 7f, pin.y - 7f, 22f, 22f);
-                if (click.xMax > Screen.safeArea.xMax || controls.Overlaps(click)
+                if (click.xMax > Screen.safeArea.xMax / scale || controls.Overlaps(click)
                     || (catalogueOpen && catalogue.Overlaps(click))
                     || markerControls.Exists(previousMarker => previousMarker.Overlaps(click)))
                     continue;
@@ -187,7 +189,7 @@ namespace EternalGalaxy.World.Orbital
             Rect panel = Controls();
             PaintPanel(panel);
             float x = panel.x + 8, y = panel.y + 6, w = panel.width - 16;
-            GUI.Label(new Rect(x, y, w, 22), activeSettlement.displayName + " · облёт", titleStyle);
+            GUI.Label(new Rect(x, y, w, 22), activeSettlement.displayName, titleStyle);
             string status = activeSettlement.isProvisionalAnchor ? "Проектная площадка" : "Площадка";
             GUI.Label(new Rect(x, y + 23, w, 19), $"{status} · {activeSettlement.latitude:0.0}°, {activeSettlement.longitude:0.0}°", infoStyle);
             GUI.Label(new Rect(x, y + 48, w, 18),

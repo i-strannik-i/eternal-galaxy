@@ -126,13 +126,15 @@ namespace EternalGalaxy
 
         private void DrawHangarHeader()
         {
-            DrawHudCard(new Rect(25, 30, 272, 135), DialogueBrass);
+            DrawHudCard(new Rect(77, 30, 220, 135), DialogueBrass);
             string pilot = string.IsNullOrWhiteSpace(creator.Nickname) ? "Пилот" : creator.Nickname;
-            GUI.Label(new Rect(37, 39, 248, 28), pilot, hangarPilotName);
-            GUI.Label(new Rect(37, 66, 248, 19), "Гелиос / Меридиан / Ангар", hudCaption);
-            FillPanel(new Rect(37, 89, 248, 1), HudRule);
+            GUI.Label(new Rect(88, 39, 199, 28), pilot, hangarPilotName);
+            GUI.Label(new Rect(88, 66, 199, 19), "Гелиос / Меридиан / Ангар", hudCaption);
+            FillPanel(new Rect(88, 89, 199, 1), HudRule);
 
-            var eskin = new Rect(33, 93, 46, 46);
+            Rect layout = InterfaceArea(out float scale);
+            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+            var eskin = new Rect(safe.xMin + 12, safe.yMin + 12, 46, 46);
             PaintEskinIcon(eskin);
             if (GUI.Button(eskin, new GUIContent("", "Эскин"), GUIStyle.none))
                 OpenEskin();
@@ -145,7 +147,7 @@ namespace EternalGalaxy
             if (!heliosPlayers.HasValue)
             {
                 string status = string.IsNullOrEmpty(worldCharacterId) ? "Автономный режим" : "Нет данных о присутствии";
-                GUI.Label(new Rect(37, 166, 240, 20), status, hudSmall);
+                GUI.Label(new Rect(88, 166, 205, 20), status, hudSmall);
             }
         }
 

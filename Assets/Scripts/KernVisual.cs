@@ -32,7 +32,10 @@ namespace EternalGalaxy
                 Finish(materialShader, new Color(.76f,.83f,.88f), .34f, 0f, survey),
                 Finish(materialShader, new Color(.035f, .29f, .40f), .87f, .09f, survey),
                 Finish(materialShader, new Color(.16f, .70f, 1f), .28f, .92f, survey),
-                Finish(materialShader, new Color(1f, .58f, .16f), .23f, .72f, survey)
+                Finish(materialShader, new Color(1f, .58f, .16f), .23f, .72f, survey),
+                Finish(materialShader, new Color(.32f, .40f, .46f), .67f, 0f, survey),
+                Finish(materialShader, new Color(.055f, .074f, .089f), .40f, 0f, survey),
+                Finish(materialShader, new Color(.58f, .63f, .64f), .48f, 0f, survey)
             };
             Texture2D livery = Resources.Load<Texture2D>("Ships/Kern/KernLivery");
             if (livery == null)
@@ -44,7 +47,16 @@ namespace EternalGalaxy
                 for (int i = 0; i < materials.Length; i++)
                 {
                     string name = materials[i] != null ? materials[i].name : "";
-                    int index = name.Contains("glazing") ? 1 : name.Contains("emitter") ? 2 : name.Contains("status") ? 3 : 0;
+                    int index = name switch
+                    {
+                        _ when name.Contains("glazing") => 1,
+                        _ when name.Contains("emitter") => 2,
+                        _ when name.Contains("status") => 3,
+                        _ when name.Contains("alloy hardware") => 4,
+                        _ when name.Contains("graphite hardware") => 5,
+                        _ when name.Contains("ceramic armor") => 6,
+                        _ => 0
+                    };
                     materials[i] = visual.finishes[index];
                 }
                 renderer.sharedMaterials = materials;

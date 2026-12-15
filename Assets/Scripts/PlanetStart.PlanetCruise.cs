@@ -47,6 +47,19 @@ namespace EternalGalaxy
         private Vector2 planetWalkVelocity;
         private Transform planetWalker;
         private ColonistAppearance planetWalkerAppearance;
+        private KernSafetyField kernSafetyField;
+        private Rect ActivePlanetCommands
+        {
+            get
+            {
+                if (planetSurfaceAction is not (SurfaceAction.Parked or SurfaceAction.Walking))
+                    return PlanetSurfacePanel;
+
+                Rect layout = InterfaceArea(out float scale);
+                Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+                return new Rect(safe.xMin + 10f, safe.yMax - 104f, 228f, 94f);
+            }
+        }
         private const float PlanetWalkUnitsPerMetre = NewEdenPlanetFlight.UnitsPerKm / 1000f;
         private float planetParkHeight;
         private const float PlanetParkHullScale = .039f;
@@ -301,6 +314,8 @@ namespace EternalGalaxy
             planetWalker = new GameObject("Пилот «Керна» на поверхности").transform;
             planetWalker.SetParent(transform, false);
             planetWalker.position = planetFlight.PointOnSurface(planetWalkerOffset);
+            kernSafetyField = new KernSafetyField(trainingShip, planetFlight.PointOnSurface(Vector2.zero));
+            kernSafetyField.Animate(0f, planetWalkerOffset.magnitude);
             planetWalkerAppearance = new ColonistAppearance(planetWalker, creator.Female, creator.Outfit, creator.Skin, colonyShader);
             // Scale the container after construction so appearance calibration uses normal character units.
             planetWalker.localScale = Vector3.one * PlanetWalkUnitsPerMetre;
@@ -331,6 +346,8 @@ namespace EternalGalaxy
             if (planetWalker != null)
                 Destroy(planetWalker.gameObject);
             planetWalker = null;
+            kernSafetyField?.Dispose();
+            kernSafetyField = null;
         }
 
         private void StepPlanetWalk(float dt, Vector2 steer)
@@ -338,9 +355,18 @@ namespace EternalGalaxy
             Vector3 direction = Quaternion.Euler(0, orbitCameraYaw, 0) * new Vector3(steer.x, 0f, steer.y);
             planetWalkVelocity = Vector2.MoveTowards(planetWalkVelocity, new Vector2(direction.x, direction.z) * 4.1f, dt * 19f);
             Vector2 previous = planetWalkerOffset;
-            Vector2 next = Vector2.ClampMagnitude(previous + planetWalkVelocity * PlanetWalkUnitsPerMetre * dt, 1.65f);
-            if (next.magnitude >= .125f && planetFlight.CanWalk(next))
+            Vector2 requested = previous + planetWalkVelocity * PlanetWalkUnitsPerMetre * dt;
+            Vector2 next = kernSafetyField.Constrain(Vector2.ClampMagnitude(requested, 1.65f), out bool contact);
+            bool walkable = planetFlight.CanWalk(next);
+            if (walkable)
                 planetWalkerOffset = next;
+            bool walkingInput = steer.sqrMagnitude > .01f;
+            planetFlightNotice = walkingInput
+                ? contact ? "Посадочное поле «Керна»"
+                    : requested.sqrMagnitude > 1.65f * 1.65f ? "Граница пешей зоны · 165 м"
+                    : !walkable ? "Преграда на поверхности" : null
+                : null;
+            kernSafetyField.Animate(dt, planetWalkerOffset.magnitude);
             Vector3 position = planetFlight.PointOnSurface(planetWalkerOffset);
             planetWalker.position = position;
             float distance = Vector2.Distance(previous, planetWalkerOffset) / PlanetWalkUnitsPerMetre;
@@ -355,26 +381,36 @@ namespace EternalGalaxy
 
         private void DrawPlanetSurfaceControls()
         {
+            Rect panel = ActivePlanetCommands;
             if (planetSurfaceAction == SurfaceAction.Align)
             {
-                if (DrawHudButton(new Rect(696, 63, 268, 36), "Отменить посадку"))
+                DrawHudCard(new Rect(panel.x, panel.y, panel.width, 84f), Aqua);
+                GUI.Label(new Rect(panel.x + 12, panel.y + 8, panel.width - 24, 23), "Посадка «Керна»", dialogueTitle);
+                if (DrawHudButton(new Rect(panel.x + 12, panel.y + 39, panel.width - 24, 34), "Отменить посадку"))
                     planetSurfaceAction = SurfaceAction.Flight;
             }
-            else if (planetSurfaceAction == SurfaceAction.Parked)
+            else if (planetSurfaceAction is SurfaceAction.Parked or SurfaceAction.Walking)
             {
-                if (DrawHudButton(new Rect(696, 63, 268, 36), "Выйти из корабля", primary: true))
-                    DisembarkOnPlanet();
-                else if (DrawHudButton(new Rect(696, 105, 268, 35), "Взлететь"))
-                    TakeOffFromPlanet();
-            }
-            else if (planetSurfaceAction == SurfaceAction.Walking)
-            {
-                float distance = planetWalkerOffset.magnitude / PlanetWalkUnitsPerMetre;
-                GUI.Label(new Rect(696, 64, 265, 33), $"До «Керна» · {distance:0} м", hudCaption);
-                if (CanBoardPlanetShip && DrawHudButton(new Rect(696, 105, 268, 35), "На борт", primary: true))
-                    BoardPlanetShip();
-                if (Application.isMobilePlatform)
-                    DrawJoystick();
+                DrawHudCard(panel, Aqua);
+                Rect first = new(panel.x + 8, panel.y + 29, panel.width - 16, 25);
+                Rect second = new(panel.x + 8, panel.y + 59, panel.width - 16, 27);
+                if (planetSurfaceAction == SurfaceAction.Parked)
+                {
+                    GUI.Label(new Rect(panel.x + 9, panel.y + 5, panel.width - 18, 22), "«Керн» · на стоянке", hudCaption);
+                    if (DrawHudButton(first, "Выйти из корабля", primary: true))
+                        DisembarkOnPlanet();
+                    else if (DrawHudButton(second, "Взлететь"))
+                        TakeOffFromPlanet();
+                }
+                else
+                {
+                    float distance = planetWalkerOffset.magnitude / PlanetWalkUnitsPerMetre;
+                    GUI.Label(first, $"До «Керна» · {distance:0} м", hudCaption);
+                    if (CanBoardPlanetShip && DrawHudButton(second, "На борт", primary: true))
+                        BoardPlanetShip();
+                    if (Application.isMobilePlatform)
+                        DrawJoystick();
+                }
             }
         }
 
@@ -387,7 +423,7 @@ namespace EternalGalaxy
                 planetTargetThrottle = slider;
             if (DrawHudButton(new Rect(631, 382, 101, 28), "Стоп"))
                 StopSurfaceFlight();
-            if (planetDestination != null && DrawHudButton(new Rect(631, 414, 101, 29), $"Маршрут ×{PlanetRates[planetRateIndex]:0}"))
+            if (planetDestination != null && DrawHudButton(new Rect(631, 414, 101, 29), $"Темп ×{PlanetRates[planetRateIndex]:0}"))
                 planetRateIndex = (planetRateIndex + 1) % PlanetRates.Length;
         }
 
@@ -473,13 +509,13 @@ namespace EternalGalaxy
         private void DrawPlanetCruiseDetails()
         {
             Vector2 point = planetFlight.Coordinates;
-            GUI.Label(new Rect(36, 92, 293, 24),
+            GUI.Label(new Rect(88, 92, 252, 24),
                 $"{Mathf.Abs(point.y):0.000}° {(point.y >= 0 ? "с. ш." : "ю. ш.")}   " +
                 $"{Mathf.Abs(point.x):0.000}° {(point.x >= 0 ? "в. д." : "з. д.")}", hudSmall);
             string status = planetFlightNotice ?? (planetDestination != null
                 ? $"{planetDestination.displayName} · {planetDistanceToTarget:0.#} км"
                 : planetCurrentSite?.displayName ?? "Ручной курс");
-            GUI.Label(new Rect(36, 116, 296, 26), status, hudSmall);
+            GUI.Label(new Rect(88, 116, 252, 26), status, hudSmall);
         }
 
         private void DrawPlanetCourse()

@@ -4,12 +4,48 @@
   "blueprint_id": "BP_INDUSTRIAL_KERN",
   "blueprint_version": 1,
   "unit": "m",
-  "axis": { "bow": "+X", "up": "+Y", "starboard": "+Z" },
-  "blender_axis": { "bow": "+X", "up": "+Z", "starboard": "-Y" },
-  "origin": { "type": "envelope_center", "xyz": [0, 0, 0] },
-  "dimensions": { "length": 360, "width": 180, "height": 90 },
-  "gltf_bounds": { "min_xyz": [-180, -45, -90], "max_xyz": [180, 45, 90] },
-  "gltf": { "mesh_nodes": 8, "primitives": 15, "triangles": 8592, "vertices": 17234, "materials": 4 },
+  "axis": {
+    "bow": "+X",
+    "up": "+Y",
+    "starboard": "+Z"
+  },
+  "blender_axis": {
+    "bow": "+X",
+    "up": "+Z",
+    "starboard": "-Y"
+  },
+  "origin": {
+    "type": "envelope_center",
+    "xyz": [
+      0,
+      0,
+      0
+    ]
+  },
+  "dimensions": {
+    "length": 360,
+    "width": 180,
+    "height": 90
+  },
+  "gltf_bounds": {
+    "min_xyz": [
+      -180,
+      -45,
+      -90
+    ],
+    "max_xyz": [
+      180,
+      45,
+      90
+    ]
+  },
+  "gltf": {
+    "mesh_nodes": 9,
+    "primitives": 9,
+    "triangles": 18264,
+    "vertices": 33974,
+    "materials": 9
+  },
   "cargo_m3": {
     "general_hold": 100,
     "industrial_limit": 4000,

@@ -535,9 +535,11 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
+            if (kernRideTerrain != null)
+                return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
             if (ValleyFlightActive)
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
-                    (!(HasPlanetCruise ? PlanetSurfacePanel : ValleyCommands).Contains(point) && !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
+                    (!(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) && !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
                         !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
                         && (!Application.isMobilePlatform || !OnJoystick(point))));
             if (OnDockCorridor)
@@ -630,6 +632,6 @@ namespace EternalGalaxy
         }
 
         private void ZoomOrbitCamera(float factor) =>
-            orbitCameraDistance = Mathf.Clamp(orbitCameraDistance * factor, 5.5f, ValleyFlightActive ? 54f : 31f);
+            orbitCameraDistance = Mathf.Clamp(orbitCameraDistance * factor, 5.5f, ValleyFlightActive || kernRideTerrain != null ? 54f : 31f);
     }
 }

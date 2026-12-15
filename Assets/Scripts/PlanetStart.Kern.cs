@@ -92,18 +92,27 @@ namespace EternalGalaxy
             {
                 KernJourney trip = kernState.trip;
                 bool orbital = KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo);
-                if (orbital && activeSystemSurvey == null)
+                if (orbital)
                 {
+                    CloseKernOverflight();
                     if (activePlanetSurvey != null)
                         yield return CloseOrbitalTerrain(activePlanetSurvey.gameObject.scene);
-                    OpenSystemSurvey();
+                    if (activeSystemSurvey == null)
+                        OpenSystemSurvey();
                 }
-                else if (!orbital)
+                else
                 {
                     CloseKernSystemView();
-                    if (activePlanetSurvey == null)
-                        yield return OpenOrbitalTerrain();
-                    activePlanetSurvey?.CloseSettlement();
+                    if (activePlanetSurvey != null)
+                        yield return CloseOrbitalTerrain(activePlanetSurvey.gameObject.scene);
+                    if (!kernTracking)
+                        yield break;
+                    if (!ShowKernOverflight(trip))
+                    {
+                        if (activePlanetSurvey == null)
+                            yield return OpenOrbitalTerrain();
+                        activePlanetSurvey?.CloseSettlement();
+                    }
                 }
 
                 yield return new WaitForSecondsRealtime(.8f);
@@ -111,6 +120,7 @@ namespace EternalGalaxy
                     yield return KernRequest(null);
             }
 
+            CloseKernOverflight();
             if (!kernTracking)
                 yield break;
             kernTracking = false;
@@ -204,7 +214,7 @@ namespace EternalGalaxy
             if (kernState.trip?.status == "IN_TRANSIT")
             {
                 GUI.Label(new Rect(356, 133, 378, 29), $"{KernPlace(kernState.trip.legFrom)} → {KernPlace(kernState.trip.legTo)}", hudCaption);
-                if (DrawHudButton(new Rect(356, 172, 378, 34), "Смотреть перелёт", true))
+                if (DrawHudButton(new Rect(356, 172, 378, 34), "Камера рейса", true))
                     FollowKernJourney();
                 if (!kernBusy && DrawHudButton(new Rect(356, 215, 378, 33), "Обновить статус"))
                     StartCoroutine(KernRequest(null));

@@ -7,7 +7,6 @@ namespace EternalGalaxy
         private static readonly Color Signal = new Color(1f, 0.71f, 0.26f);
         private static readonly Vector3 Arrival = new Vector3(0, 0, -13);
         private static readonly Vector3 Relay = new Vector3(0, 0, 14);
-        private static readonly Vector2 JoystickCenter = new Vector2(886, 375);
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
@@ -146,6 +145,8 @@ namespace EternalGalaxy
             if (surveySceneOpen || kernPanel)
                 return;
             UpdateColonyWeather();
+            if (kernRideTerrain != null)
+                return;
             TickResidentsAndPortrait();
             if (walker == null)
             {
@@ -392,6 +393,16 @@ namespace EternalGalaxy
             new Vector2((screen.x - area.x) / scale,
                 (Screen.height - screen.y - area.y) / scale);
 
+        private static Vector2 JoystickCenter
+        {
+            get
+            {
+                Rect layout = InterfaceArea(out float scale);
+                Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+                return safe.max - Vector2.one * (JoystickRadius + 10f);
+            }
+        }
+
         private static bool OnJoystick(Vector2 point) =>
             (point - JoystickCenter).sqrMagnitude <= JoystickRadius * JoystickRadius;
 
@@ -408,6 +419,11 @@ namespace EternalGalaxy
 
         private void LateUpdate()
         {
+            if (kernRideTerrain != null)
+            {
+                TickKernOverflight(Time.unscaledDeltaTime);
+                return;
+            }
             if (hangarPreview)
                 return;
             if (inAcademyFlight)
@@ -468,10 +484,10 @@ namespace EternalGalaxy
             GUI.matrix = Matrix4x4.TRS(new Vector3(area.x, area.y, 0), Quaternion.identity,
                 new Vector3(scale, scale, 1));
 
-            if (walker == null)
-            {
+            if (kernRideTerrain != null)
+                DrawKernOverflight();
+            else if (walker == null)
                 DrawCharacterEntry();
-            }
             else
                 DrawSettlementHud(area, scale);
 
@@ -659,6 +675,8 @@ namespace EternalGalaxy
 
         private void OnDestroy()
         {
+            kernRideTerrain?.Dispose();
+            kernSafetyField?.Dispose();
             if (woodlandMaterial != null)
                 Destroy(woodlandMaterial);
             preview?.Dispose();

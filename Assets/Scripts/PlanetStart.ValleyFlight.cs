@@ -13,7 +13,7 @@ namespace EternalGalaxy
         private const float ValleyMaxSpeed = 28f;
         private const float ValleyClearance = 5f;
         private const float ValleyCeiling = 105f;
-        private static readonly Rect ValleyFlightPanel = new Rect(24, 21, 322, 128);
+        private static readonly Rect ValleyFlightPanel = new Rect(77, 21, 273, 128);
         private static readonly Rect ValleyCommands = new Rect(684, 21, 292, 212);
         private static readonly Rect ValleyThrottle = new Rect(397, 406, 206, 49);
         private static readonly Vector3 ApproachStart = new Vector3(0, -117, -570);
@@ -306,29 +306,31 @@ namespace EternalGalaxy
                 ValleyFlightPhase.Approach => "Подход к «Меридиану»",
                 _ => "Полёт над долиной"
             };
-            GUI.Label(new Rect(36, 31, 300, 28), phase, dialogueTitle);
+            GUI.Label(new Rect(88, 31, 252, 28), phase, dialogueTitle);
             string data = valleyFlightPhase == ValleyFlightPhase.Approach
                 ? $"{Vector3.Distance(trainingShip.localPosition, DockEntry):0} м до зоны стыковки"
-                : $"{Mathf.Max(0, valleyAgl):0} м над рельефом";
-            GUI.Label(new Rect(36, 63, 300, 25), data, hudCaption);
+                : planetSurfaceAction is SurfaceAction.Parked or SurfaceAction.Walking
+                    ? "На поверхности"
+                    : $"{Mathf.Max(0, valleyAgl):0} м над рельефом";
+            GUI.Label(new Rect(88, 63, 252, 25), data, hudCaption);
             if (HasPlanetCruise)
                 DrawPlanetCruiseDetails();
             else
-                GUI.Label(new Rect(36, 93, 298, 45), planetFlightNotice ??
+                GUI.Label(new Rect(88, 93, 252, 45), planetFlightNotice ??
                     "Проведите пальцем для обзора\nДвумя пальцами меняйте зум", hudSmall);
             if (ValleyTransferActive)
                 return;
 
             HandleEskin();
             DrawChatAndEskin();
-            DrawHudCard(HasPlanetCruise ? PlanetSurfacePanel : ValleyCommands, Aqua);
-            GUI.Label(new Rect(696, 31, 268, 24), "Управление «Керном»", dialogueTitle);
             if (OnPlanetSurface)
             {
                 DrawPlanetSurfaceControls();
                 return;
             }
 
+            DrawHudCard(HasPlanetCruise ? PlanetSurfacePanel : ValleyCommands, Aqua);
+            GUI.Label(new Rect(696, 31, 268, 24), "Управление «Керном»", dialogueTitle);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
             if (DrawHudButton(new Rect(696, 63, 268, 36), "К станции «Меридиан»", primary: true))
@@ -378,7 +380,8 @@ namespace EternalGalaxy
             if (Application.isMobilePlatform)
             {
                 DrawJoystick();
-                GUI.Label(new Rect(795, 437, 192, 34), "Курс и высота", hudSmall);
+                Vector2 stick = JoystickCenter;
+                GUI.Label(new Rect(stick.x - 59, stick.y - JoystickRadius - 28, 118, 24), "Курс и высота", hudSmall);
             }
         }
 

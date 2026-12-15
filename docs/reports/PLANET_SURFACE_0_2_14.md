@@ -18,4 +18,6 @@ Unity 6000.0.77f1, `HeliosSurveyPlayModeValidation.RunEskinOffline`. Прове�
 
 Android Release 0.2.14, код 17, IL2CPP ARM64. Подпись пакета проверена. SHA-256 `28AEA80C60CB2346026ACECB34F7E15A3350A2EBC66A9FA17DC0EED14FE771A8`. ADB в BlueStacks App Player 4 прервал установку. Установленная в эмуляторе версия на момент проверки пакета — 0.2.12.
 
+Посадка, торможение и выход пилота позднее проверены в BlueStacks на 0.2.15. [Кадры BlueStacks и результаты](DAILY_ACCEPTANCE_2026-12-15.md#текущая-приёмка-в-bluestacks).
+
 [Управление полётом и посадкой](../02_GAMEPLAY/PLANET_START.md#свободный-полёт-керна-по-новой-эдем) · [Концепция средней долины Эдема](../03_WORLD/NEW_EDEN/PHYSICAL_RELIEF_PROPOSAL_0_1.md#33-средняя-долина--район-стартовой-колонии)
