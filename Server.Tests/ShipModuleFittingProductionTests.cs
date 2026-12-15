@@ -212,8 +212,13 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             Open().GetModuleProductionOrder(account, character, order.OrderId)!.State);
         Open().AdvanceModuleProduction(Now.AddSeconds(14));
 
-        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, definition.ProductItemId,
+        var outputLedger = Read().ResourceLedger;
+        Assert.Equal(1m, ResourceLedger.Available(outputLedger, definition.ProductItemId,
             "CHARACTER", character.ToString("N"), Delivery));
+        var outputBalance = outputLedger.Balances[ResourceLedgerState.Key(definition.ProductItemId,
+            "CHARACTER", character.ToString("N"), Delivery)];
+        Assert.Equal(definition.ProductCategory, outputBalance.Category);
+        Assert.Equal(definition.ProductUnit, outputBalance.Unit);
         AssertInputs(definition, reserved: false, consumed: true);
         Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
     }
