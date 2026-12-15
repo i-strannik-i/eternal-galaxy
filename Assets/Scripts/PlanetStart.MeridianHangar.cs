@@ -165,7 +165,7 @@ namespace EternalGalaxy
             DrawHudCard(new Rect(756, 30, 220, freight ? 198 : 144), Aqua);
             GUI.Label(new Rect(769, 40, 194, 25), kernManualFlight ? "«Керн»" : "КВ-01 «Кадет»", dialogueTitle);
             GUI.Label(new Rect(769, 66, 194, 20), "Учебная стоянка", hudCaption);
-            if (DrawHudButton(new Rect(769, 95, 194, 34), "Отстыковаться", primary: true))
+            if (DrawHudButton(new Rect(769, 95, 194, 34), "Выйти из дока", primary: true))
             {
                 UndockFromMeridian();
                 return true;

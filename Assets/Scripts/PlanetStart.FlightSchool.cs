@@ -5,7 +5,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const float MaximumSchoolSpeed = 46f;
-        private const float DockRange = 13f;
+        private const float DockRange = 3.2f;
         private const float DockSpeed = 4f;
         private const float DefaultOrbitalRange = 32f;
         private const int MinimumOrbitalRange = 16;
@@ -15,14 +15,33 @@ namespace EternalGalaxy
         private const int MinimumWarpRange = 20;
         private const int MaximumWarpRange = 120;
         private const float HoldingRange = 24f;
-        private static readonly Vector3 DockEntry = DockPoint - Vector3.forward * 29f;
+        private const float ManualAcceleration = 11f;
+        private const float FlightBraking = 29f;
+        private const float DockTransitSeconds = 9f;
+        private const float LocalSectorRadius = 1200f;
+        private static Vector3 DockEntry => MeridianCenter + MeridianBayRadial * 83f + Vector3.up * 24f;
         private enum FlightOrder { Stop, Manual, Approach, Orbit, Hold, Dock, Warp }
         private FlightOrder flightOrder;
         private float orbitalRange = DefaultOrbitalRange;
         private float flightSpeedLimit = MaximumSchoolSpeed;
         private float warpRange = 35f;
         private Vector3 warpExit;
-        private bool dockFinal;
+        private Vector3 flightVelocity;
+        private enum DockTransit { None, Arrival, Departure }
+        private DockTransit dockTransit;
+        private float dockTransitElapsed;
+        private bool OnDockCorridor => dockTransit != DockTransit.None;
+        private bool OnLocalOrbit => flightStage == FlightStage.FreeFlight && flightOrder == FlightOrder.Orbit;
+        private Vector3 LocalOrbitCenter => orbitalTarget == StationIndex
+            ? MeridianCenter + Vector3.up * 24f : OrbitalDestinations[orbitalTarget].Position;
+        private int OrbitMinimum => flightStage != FlightStage.FreeFlight ? MinimumOrbitalRange
+            : orbitalTarget == StationIndex ? 72
+            : Mathf.Max(MinimumOrbitalRange, Mathf.CeilToInt(OrbitalDestinations[orbitalTarget].VisualRadius + 14f));
+        private int OrbitMaximum => Mathf.Max(MaximumOrbitalRange, OrbitMinimum + 48);
+        private float OrbitRadius => Mathf.Clamp(orbitalRange, OrbitMinimum, OrbitMaximum);
+        private bool LocalOrbitEstablished => OnLocalOrbit
+            && Mathf.Abs(Vector3.ProjectOnPlane(trainingShip.localPosition - LocalOrbitCenter, Vector3.up).magnitude - OrbitRadius) < 3f
+            && Mathf.Abs(trainingShip.localPosition.y - LocalOrbitCenter.y) < 2f && shipSpeed > 2f;
         private float orbitCameraYaw;
         private float orbitCameraPitch;
         private float orbitCameraDistance;
@@ -33,8 +52,8 @@ namespace EternalGalaxy
         private Vector3 FlightTarget => flightStage switch
         {
             FlightStage.Gates => OrbitGates[gateIndex],
-            FlightStage.Dock => DockPoint,
-            FlightStage.Freight => trainingCargo ? FreightPoint : DockPoint,
+            FlightStage.Dock => DockEntry,
+            FlightStage.Freight => trainingCargo ? FreightPoint : DockEntry,
             FlightStage.Survey => OrbitalDestinations[MoonIndex].Approach,
             FlightStage.FreeFlight => OrbitalDestinations[orbitalTarget].Approach,
             _ => OrbitGates[0]
@@ -42,7 +61,7 @@ namespace EternalGalaxy
 
         private bool CanDock => !stationDocked && shipSpeed <= DockSpeed
             && Vector3.Distance(trainingShip.localPosition, DockPoint) <= DockRange
-            && Vector3.Dot(trainingShip.forward, Vector3.forward) > 0.90f;
+            && Vector3.Dot(trainingShip.forward, MeridianBayRadial) > 0.90f;
         private bool FlightRouteReady => flightStage != FlightStage.Survey || surveyRouteSet;
         private bool CanWarp => flightStage == FlightStage.FreeFlight &&
             Vector3.Distance(trainingShip.localPosition, FlightTarget) >= MinimumWarpRange + 55f;
@@ -53,7 +72,7 @@ namespace EternalGalaxy
         private void RefreshFlightTarget()
         {
             orbitMarker.localPosition = FlightTarget;
-            orbitMarker.gameObject.SetActive(!stationDocked && FlightRouteReady);
+            orbitMarker.gameObject.SetActive(!stationDocked && !OnDockCorridor && FlightRouteReady);
         }
 
         private void TickAcademyFlight(float dt)
@@ -71,6 +90,13 @@ namespace EternalGalaxy
                 departureCadet.rotation = Quaternion.Euler(-departureElapsed * 9f, 0, 0);
                 if (departureElapsed >= 2.4f)
                     EnterTrainingOrbit();
+                return;
+            }
+
+            if (OnDockCorridor)
+            {
+                ReadOrbitCamera();
+                TickDockCorridor(dt);
                 return;
             }
 
@@ -108,11 +134,12 @@ namespace EternalGalaxy
             if (warping && (position - warpExit).sqrMagnitude <= 4f)
             {
                 trainingShip.localPosition = warpExit;
-                shipSpeed = 0f;
+                ResetFlightVelocity();
                 BrakeTrainingShip();
                 return;
             }
             float wantedSpeed = 0f;
+            Vector3 orbitVelocity = Vector3.zero;
             if (flightOrder == FlightOrder.Manual)
             {
                 wantedSpeed = throttle * MaximumSchoolSpeed;
@@ -121,7 +148,14 @@ namespace EternalGalaxy
             }
             else if (flightOrder != FlightOrder.Stop)
             {
-                Vector3 aim = FlightGuidance(position, out wantedSpeed);
+                Vector3 aim;
+                if (OnLocalOrbit)
+                {
+                    orbitVelocity = LocalOrbitVelocity(position);
+                    aim = orbitVelocity;
+                }
+                else
+                    aim = FlightGuidance(position, out wantedSpeed);
                 if (aim.sqrMagnitude > 0.001f)
                 {
                     float yaw = Mathf.Atan2(aim.x, aim.z) * Mathf.Rad2Deg;
@@ -136,26 +170,41 @@ namespace EternalGalaxy
             if (!warping && flightOrder != FlightOrder.Dock)
                 wantedSpeed = Mathf.Min(wantedSpeed, flightSpeedLimit);
             trainingShip.localRotation = Quaternion.Euler(flightPitch, shipHeading, 0);
-            float acceleration = warping ? WarpAcceleration : flightOrder == FlightOrder.Manual ? 11f : 29f;
-            shipSpeed = Mathf.MoveTowards(shipSpeed, wantedSpeed, acceleration * dt);
-            Vector3 next = position + trainingShip.forward * (shipSpeed * dt);
+            Vector3 next;
+            if (OnLocalOrbit || flightOrder is FlightOrder.Manual or FlightOrder.Stop)
+            {
+                Vector3 requested = OnLocalOrbit ? orbitVelocity : trainingShip.forward * wantedSpeed;
+                float acceleration = flightOrder == FlightOrder.Manual && wantedSpeed >= shipSpeed
+                    ? ManualAcceleration : FlightBraking;
+                Vector3 oldVelocity = flightVelocity;
+                flightVelocity = Vector3.MoveTowards(flightVelocity, requested, acceleration * dt);
+                shipSpeed = flightVelocity.magnitude;
+                next = position + (oldVelocity + flightVelocity) * (.5f * dt);
+            }
+            else
+            {
+                float acceleration = warping ? WarpAcceleration : FlightBraking;
+                shipSpeed = Mathf.MoveTowards(shipSpeed, wantedSpeed, acceleration * dt);
+                flightVelocity = trainingShip.forward * shipSpeed;
+                next = position + flightVelocity * dt;
+            }
             if (warping && Vector3.Dot(warpExit - position, warpExit - next) <= 0f)
             {
                 trainingShip.localPosition = warpExit;
-                shipSpeed = 0f;
+                ResetFlightVelocity();
                 BrakeTrainingShip();
                 return;
             }
-            if (next.sqrMagnitude > 850f * 850f)
+            if (next.sqrMagnitude > LocalSectorRadius * LocalSectorRadius)
             {
                 BrakeTrainingShip();
-                shipSpeed = 0f;
+                ResetFlightVelocity();
                 return;
             }
             trainingShip.localPosition = next;
             UpdateLessonProgress(next);
-            if (flightOrder == FlightOrder.Dock && dockFinal && CanDock)
-                DockAtMeridian();
+            if (flightOrder == FlightOrder.Dock && shipSpeed <= DockSpeed && (next - DockEntry).sqrMagnitude <= 1f)
+                BeginDockCorridor(DockTransit.Arrival);
         }
 
         private Vector3 FlightGuidance(Vector3 position, out float speed)
@@ -185,19 +234,32 @@ namespace EternalGalaxy
                     return error >= 0f ? delta : -delta;
                 case FlightOrder.Dock:
                     Vector3 entry = DockEntry - position;
-                    if (entry.sqrMagnitude <= 16f)
-                        dockFinal = true;
-                    if (!dockFinal)
-                    {
-                        speed = Mathf.Min(26f, entry.magnitude * 1.15f);
-                        return entry;
-                    }
-                    speed = Mathf.Min(18f, Mathf.Max(0f, distance - 4f) * 1.1f);
-                    return distance < 8f ? Vector3.forward : delta;
+                    speed = Mathf.Min(23f, entry.magnitude * 1.65f);
+                    return entry;
                 default:
                     speed = Mathf.Min(32f, Mathf.Max(0f, distance - 4f) * 1.16f);
                     return delta;
             }
+        }
+
+        private Vector3 LocalOrbitVelocity(Vector3 position)
+        {
+            Vector3 offset = position - LocalOrbitCenter;
+            Vector3 radial = Vector3.ProjectOnPlane(offset, Vector3.up);
+            float radius = radial.magnitude;
+            radial = radius >= .1f ? radial / radius : Vector3.back;
+            float radiusError = OrbitRadius - radius;
+            float tangentSpeed = Mathf.Lerp(16f, 4f, Mathf.InverseLerp(6f, OrbitRadius * .5f, Mathf.Abs(radiusError)));
+            Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+            Vector3 desired = tangent * tangentSpeed + radial * Mathf.Clamp(radiusError * .85f, -23f, 23f)
+                - Vector3.up * Mathf.Clamp(offset.y * .85f, -18f, 18f);
+            return Vector3.ClampMagnitude(desired, flightSpeedLimit);
+        }
+
+        private void ResetFlightVelocity()
+        {
+            flightVelocity = Vector3.zero;
+            shipSpeed = 0f;
         }
 
         private void UpdateLessonProgress(Vector3 position)
@@ -253,11 +315,13 @@ namespace EternalGalaxy
         private void StartFlightOrder(FlightOrder order)
         {
             if (flightOrder == FlightOrder.Warp && order != FlightOrder.Warp)
-                shipSpeed = Mathf.Min(shipSpeed, MaximumSchoolSpeed);
+            {
+                flightVelocity = Vector3.ClampMagnitude(flightVelocity, MaximumSchoolSpeed);
+                shipSpeed = flightVelocity.magnitude;
+            }
             if (order != FlightOrder.Stop && flightSpeedLimit <= 0f)
                 flightSpeedLimit = MaximumSchoolSpeed;
             flightOrder = order;
-            dockFinal = false;
         }
 
         private void StartWarp(int range)
@@ -305,10 +369,9 @@ namespace EternalGalaxy
             stationDocked = true;
             orbitalMapOpen = false;
             BrakeTrainingShip();
-            shipSpeed = 0f;
+            ResetFlightVelocity();
             trainingShip.localPosition = DockPoint;
-            trainingShip.localRotation = Quaternion.identity;
-            shipHeading = flightPitch = 0;
+            FaceFlightDirection(MeridianBayRadial);
             if (flightStage == FlightStage.Dock)
                 CompleteFlightStage(FlightStage.Freight);
             RefreshFlightTarget();
@@ -320,12 +383,85 @@ namespace EternalGalaxy
 
         private void UndockFromMeridian()
         {
+            if (!stationDocked || OnDockCorridor)
+                return;
             stationDocked = false;
             CloseDockedHangar(true);
-            trainingShip.localPosition = DockPoint - Vector3.forward * 18f;
+            orbitCameraYaw = shipHeading;
+            orbitCameraPitch = 12f;
+            view.transform.position = trainingShip.position - MeridianBayRadial * 11f + Vector3.up * 2.3f;
+            view.transform.LookAt(trainingShip.position);
+            BeginDockCorridor(DockTransit.Departure);
+        }
+
+        private void BeginDockCorridor(DockTransit transit)
+        {
+            dockTransit = transit;
+            dockTransitElapsed = 0f;
+            BrakeTrainingShip();
+            ResetFlightVelocity();
+            ResetFlightCameraInput();
             RefreshFlightTarget();
         }
 
+        private void TickDockCorridor(float dt)
+        {
+            dockTransitElapsed = Mathf.Min(dockTransitElapsed + dt, DockTransitSeconds);
+            float progress = dockTransitElapsed / DockTransitSeconds;
+            bool departing = dockTransit == DockTransit.Departure;
+            float travel = departing ? progress * progress : 1f - Mathf.SmoothStep(0f, 1f, progress);
+            Vector3 position = DockCorridorPosition(travel);
+            flightVelocity = (position - trainingShip.localPosition) / Mathf.Max(dt, .001f);
+            shipSpeed = flightVelocity.magnitude;
+            trainingShip.localPosition = position;
+            if (travel > .30f || !departing)
+            {
+                Vector3 direction = !departing && travel < .30f ? MeridianBayRadial : flightVelocity;
+                if (travel > .94f && departing)
+                    direction = MeridianBayRadial;
+                if (direction.sqrMagnitude > .01f)
+                {
+                    Quaternion desired = Quaternion.LookRotation(direction);
+                    Quaternion heading = Quaternion.RotateTowards(trainingShip.localRotation, desired, 78f * dt);
+                    FaceFlightDirection(heading * Vector3.forward);
+                }
+            }
+            if (progress < 1f)
+                return;
+
+            dockTransit = DockTransit.None;
+            if (!departing)
+            {
+                FaceFlightDirection(MeridianBayRadial);
+                ResetFlightVelocity();
+                DockAtMeridian();
+                return;
+            }
+            FaceFlightDirection(MeridianBayRadial);
+            SetSchoolThrottle(shipSpeed / MaximumSchoolSpeed);
+            RefreshFlightTarget();
+        }
+
+        private static Vector3 DockCorridorPosition(float travel)
+        {
+            Vector3 throat = MeridianCenter + MeridianBayRadial * 25f;
+            if (travel <= .30f)
+                return Vector3.Lerp(DockPoint, throat, travel / .30f);
+
+            float t = (travel - .30f) / .70f;
+            Vector3 lift = MeridianCenter + MeridianBayRadial * 12f;
+            Vector3 clear = DockEntry - MeridianBayRadial * 34f;
+            Vector3 start = Vector3.Lerp(Vector3.Lerp(throat, lift, t), Vector3.Lerp(lift, clear, t), t);
+            Vector3 end = Vector3.Lerp(Vector3.Lerp(lift, clear, t), Vector3.Lerp(clear, DockEntry, t), t);
+            return Vector3.Lerp(start, end, t);
+        }
+
+        private void FaceFlightDirection(Vector3 direction)
+        {
+            shipHeading = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            flightPitch = -Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
+            trainingShip.localRotation = Quaternion.Euler(flightPitch, shipHeading, 0f);
+        }
 
         private void DrawOrbitalMap()
         {
@@ -440,9 +576,8 @@ namespace EternalGalaxy
 
         private void SelectOrbitalDestination(int index)
         {
-            if (flightOrder == FlightOrder.Warp)
-                BrakeTrainingShip();
             orbitalTarget = index;
+            orbitalRange = Mathf.Clamp(orbitalRange, OrbitMinimum, OrbitMaximum);
             surveyRouteSet |= index == MoonIndex;
             BrakeTrainingShip();
             RefreshFlightTarget();

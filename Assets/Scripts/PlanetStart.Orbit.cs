@@ -12,19 +12,23 @@ namespace EternalGalaxy
             public readonly string Kind;
             public readonly Vector3 Position;
             public readonly Vector3 Approach;
+            public readonly float VisualRadius;
 
-            public OrbitalDestination(string name, string kind, Vector3 position, Vector3 approach)
+            public OrbitalDestination(string name, string kind, Vector3 position, Vector3 approach, float visualRadius = 0f)
             {
                 Name = name;
                 Kind = kind;
                 Position = position;
                 Approach = approach;
+                VisualRadius = visualRadius;
             }
         }
 
         private const int StationIndex = 5;
         private const int MoonIndex = 3;
-        private static readonly Vector3 DockPoint = new Vector3(0, 9, 281);
+        private static readonly Vector3 MeridianCenter = new Vector3(0, 9, 305);
+        private static readonly Vector3 MeridianBayRadial = MeridianStationVisual.HangarRadial(3);
+        private static readonly Vector3 DockPoint = MeridianCenter + MeridianBayRadial * 42f;
         private static readonly Vector3 FreightPoint = new Vector3(55, 11, 236);
         private static readonly Vector3[] OrbitGates =
         {
@@ -34,12 +38,12 @@ namespace EternalGalaxy
         };
         private static readonly OrbitalDestination[] OrbitalDestinations =
         {
-            new OrbitalDestination("Гелиос", "Звезда", new Vector3(-376, 122, 760), new Vector3(-302, 100, 635)),
-            new OrbitalDestination("Пепел", "Каменистая планета", new Vector3(-286, -24, 528), new Vector3(-245, -17, 472)),
-            new OrbitalDestination("Новая Эдем", "Обитаемая планета", new Vector3(117, -130, 393), new Vector3(70, 5, 392)),
-            new OrbitalDestination("Селена", "Спутник Новой Эдем", new Vector3(-150, 49, 462), new Vector3(-120, 45, 431)),
-            new OrbitalDestination("Грань", "Газовый гигант", new Vector3(341, 170, 667), new Vector3(306, 134, 552)),
-            new OrbitalDestination("Меридиан", "Транспорт и торговля", new Vector3(0, 9, 305), DockPoint),
+            new OrbitalDestination("Гелиос", "Звезда", new Vector3(-376, 122, 760), new Vector3(-302, 100, 635), HeliosRadius),
+            new OrbitalDestination("Пепел", "Каменистая планета", new Vector3(-286, -24, 528), new Vector3(-245, -17, 472), 31f),
+            new OrbitalDestination("Новая Эдем", "Обитаемая планета", new Vector3(117, -130, 393), new Vector3(70, 5, 392), 126f),
+            new OrbitalDestination("Селена", "Спутник Новой Эдем", new Vector3(-150, 49, 462), new Vector3(-120, 45, 431), 22f),
+            new OrbitalDestination("Грань", "Газовый гигант", new Vector3(341, 170, 667), new Vector3(306, 134, 552), 88f),
+            new OrbitalDestination("Меридиан", "Транспорт и торговля", MeridianCenter, DockEntry),
             new OrbitalDestination("Каменный пояс", "Астероидное поле", new Vector3(-154, -45, 264), new Vector3(-120, -26, 220)),
             new OrbitalDestination("Дальний пояс", "Астероидное поле", new Vector3(270, -48, 539), new Vector3(229, -23, 505)),
             new OrbitalDestination("Врата Гелиоса", "Межсистемный портал", new Vector3(-73, 78, 620), new Vector3(-73, 78, 580))
@@ -52,6 +56,7 @@ namespace EternalGalaxy
 
         private void BuildOrbit(Transform existingShip = null, Vector3? sectorOrigin = null)
         {
+            ResetFlightVelocity();
             orbit = Building(transform, "Система Гелиос", sectorOrigin ?? new Vector3(0, 100, 2200));
             orbitalTarget = StationIndex;
             surveyRouteSet = false;
@@ -61,12 +66,12 @@ namespace EternalGalaxy
                 trainingShip.SetParent(orbit, true);
             if (ArrivalServer.SignedIn)
             {
-                BuildOrbitalBody(0, HeliosRadius, null, 3f);
-                BuildOrbitalBody(1, 31f, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: 0.21f);
-                BuildOrbitalBody(2, 126f, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
+                BuildOrbitalBody(0, null, 3f);
+                BuildOrbitalBody(1, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: 0.21f);
+                BuildOrbitalBody(2, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
                     new Color(0.15f, 0.45f, 1f, 0.91f), 0.57f);
-                BuildOrbitalBody(3, 22f, selenaMap, 0f, longitude: 0.22f);
-                BuildOrbitalBody(4, 88f, granMap, 2f, new Color(0.57f, 0.66f, 0.79f, 0.36f), 0.52f);
+                BuildOrbitalBody(3, selenaMap, 0f, longitude: 0.22f);
+                BuildOrbitalBody(4, granMap, 2f, new Color(0.57f, 0.66f, 0.79f, 0.36f), 0.52f);
             }
             BuildStation();
             if (ArrivalServer.SignedIn)
@@ -117,10 +122,11 @@ namespace EternalGalaxy
             }
         }
 
-        private void BuildOrbitalBody(int index, float radius, Texture2D texture, float style,
+        private void BuildOrbitalBody(int index, Texture2D texture, float style,
             Color atmosphere = default, float longitude = 0)
         {
             OrbitalDestination body = OrbitalDestinations[index];
+            float radius = body.VisualRadius;
             GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             sphere.name = body.Name;
             sphere.transform.SetParent(orbit, false);
@@ -204,6 +210,8 @@ namespace EternalGalaxy
 
         private void DestroyOrbit()
         {
+            dockTransit = DockTransit.None;
+            ResetFlightVelocity();
             CloseDockedHangar(true);
             DisposePlanetFlight();
             offlineSkyBodies = null;

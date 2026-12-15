@@ -92,6 +92,8 @@ namespace EternalGalaxy
                 AddTrafficGuides();
         }
 
+        internal static Vector3 HangarRadial(int index) => Radial(Sectors[index].Heading);
+
         internal static Vector3 SurveyHangarPoint(int index) =>
             Radial(Sectors[index].Heading) * (Major - Tube + 2.5f) * SurveyScale;
 

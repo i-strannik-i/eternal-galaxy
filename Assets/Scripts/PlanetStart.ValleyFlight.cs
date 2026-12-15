@@ -286,7 +286,7 @@ namespace EternalGalaxy
             };
             GUI.Label(new Rect(36, 31, 300, 28), phase, dialogueTitle);
             string data = valleyFlightPhase == ValleyFlightPhase.Approach
-                ? $"{Vector3.Distance(trainingShip.localPosition, DockPoint):0} м до зоны стыковки"
+                ? $"{Vector3.Distance(trainingShip.localPosition, DockEntry):0} м до зоны стыковки"
                 : $"{Mathf.Max(0, valleyAgl):0} м над рельефом";
             GUI.Label(new Rect(36, 63, 300, 25), data, hudCaption);
             if (HasPlanetCruise)

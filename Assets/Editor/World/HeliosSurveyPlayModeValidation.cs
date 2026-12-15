@@ -254,6 +254,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(Get<object>(game, "valleyFlightPhase").ToString() == "None" &&
             Mathf.Abs(ship.localPosition.z - 209f) < .1f && Get<float>(game, "shipSpeed") == 0f,
             "Transfer must stop on the existing local station approach.");
+        CheckSpaceFlight(game, ship, camera);
         Call(game, "EndAcademyFlight");
         Require(outpost.gameObject.activeSelf && !Get<bool>(game, "inAcademyFlight"),
             "The valley and walking controls must return after flight.");
@@ -757,6 +758,71 @@ internal static class HeliosSurveyPlayModeValidation
         Debug.Log("[Meridian hangar] Client presence received from the updated host: 1 player.");
     }
 
+    private static void CheckSpaceFlight(PlanetStart game, Transform ship, Camera camera)
+    {
+        const float step = 1f / 60f;
+        var type = typeof(PlanetStart);
+        var order = type.GetNestedType("FlightOrder", BindingFlags.NonPublic);
+        void SetOrder(string value) => Call(game, "StartFlightOrder", Enum.Parse(order, value));
+        void Tick() => Call(game, "TickAcademyFlight", step);
+
+        SetOrder("Dock");
+        for (int i = 0; i < 1800 && !Get<bool>(game, "stationDocked"); i++)
+            Tick();
+        Require(Get<bool>(game, "stationDocked") && !camera.enabled, "Kern did not enter the Meridian bay from the approach.");
+        Vector3 berth = ship.localPosition;
+        Vector3 bayRadial = (Vector3)type.GetField("MeridianBayRadial", Static).GetValue(null);
+        Call(game, "UndockFromMeridian");
+        Require(camera.enabled && ReferenceEquals(ship, Get<Transform>(game, "trainingShip"))
+            && Vector3.Distance(ship.localPosition, berth) < .001f, "Undocking teleported the hull.");
+        for (int i = 0; i < 120; i++)
+            Tick();
+        Require(Vector3.Dot(ship.localPosition - berth, bayRadial) < -2f && Get<float>(game, "shipSpeed") > 0f,
+            "Kern did not back out through the inner bay door.");
+        for (int i = 0; i < 480 && Get<object>(game, "dockTransit").ToString() != "None"; i++)
+            Tick();
+        Require(Get<object>(game, "dockTransit").ToString() == "None" && ship.localPosition.y > 30f
+            && Vector3.Dot(ship.localPosition - berth, bayRadial) > 39f, "Kern did not clear the station ring.");
+        float departureSpeed = Get<float>(game, "shipSpeed");
+        Call(game, "SetSchoolThrottle", 1f);
+        Tick();
+        Require(Get<float>(game, "shipSpeed") > departureSpeed && Get<float>(game, "shipSpeed") < 46f,
+            "Manual throttle should accelerate over multiple frames.");
+        for (int i = 0; i < 96; i++)
+            Tick();
+        float speed = Get<float>(game, "shipSpeed");
+        Vector3 brakingPoint = ship.localPosition;
+        Call(game, "BrakeTrainingShip");
+        Tick();
+        Require(Get<float>(game, "shipSpeed") is > 0f && Get<float>(game, "shipSpeed") < speed,
+            "The brake stopped the ship instantly or failed to slow down.");
+        for (int i = 0; i < 120; i++)
+            Tick();
+        Require(Get<float>(game, "shipSpeed") == 0f && Vector3.Distance(brakingPoint, ship.localPosition) > 20f,
+            "Kern did not finish its braking run.");
+        SetOrder("Orbit");
+        bool established = false;
+        Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
+        float travelledAngle = 0f;
+        Vector3 lastRadial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
+        for (int i = 0; i < 2700; i++)
+        {
+            Tick();
+            Vector3 radial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
+            if ((bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game))
+            {
+                established = true;
+                travelledAngle += Vector3.Angle(lastRadial, radial);
+            }
+            lastRadial = radial;
+        }
+        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - 72f) < 3f,
+            "The autopilot did not establish and complete a lap around Meridian.");
+        Call(game, "SetSchoolThrottle", .35f);
+        Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
+        Debug.Log("[Space flight] Kern docked, left via the bay corridor, accelerated, braked, completed a Meridian lap and returned to manual control.");
+    }
+
     private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)
     {
         string output = Environment.GetEnvironmentVariable("EG_HANGAR_CAPTURE_DIR");
@@ -774,8 +840,9 @@ internal static class HeliosSurveyPlayModeValidation
 
             stage.SetValue(game, Enum.Parse(stage.FieldType, "Dock"));
             Vector3 dock = (Vector3)type.GetField("DockPoint", Static).GetValue(null);
-            ship.localPosition = dock - Vector3.forward * 3f;
-            ship.localRotation = Quaternion.identity;
+            Vector3 bayRadial = (Vector3)type.GetField("MeridianBayRadial", Static).GetValue(null);
+            ship.localPosition = dock - bayRadial * 3f;
+            ship.localRotation = Quaternion.LookRotation(bayRadial);
             Call(game, "DockAtMeridian");
             yield return null;
             var hangar = Get<object>(game, "dockedHangar");
@@ -803,10 +870,14 @@ internal static class HeliosSurveyPlayModeValidation
             yield return null;
             Require(flight.enabled && !Get<bool>(game, "stationDocked") && Get<object>(game, "dockedHangar") == null,
                 "Undocking did not restore the orbital view.");
+            while (Get<object>(game, "dockTransit").ToString() != "None")
+                Call(game, "TickDockCorridor", .1f);
             Debug.Log("[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.");
         }
         finally
         {
+            Call(game, "BrakeTrainingShip");
+            Call(game, "ResetFlightVelocity");
             type.GetField("trainingCargo", Instance).SetValue(game, false);
             type.GetField("hangarInbox", Instance).SetValue(game, null);
             ship.localPosition = start;

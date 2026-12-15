@@ -8,6 +8,8 @@ namespace EternalGalaxy
         private static readonly Rect FlightTools = new Rect(105, 23, 199, 48);
         private static readonly Rect FlightTargetChip = new Rect(756, 23, 220, 48);
         private static readonly Rect FlightActions = new Rect(707, 74, 269, 51);
+        private static readonly Rect SpaceFlightStatus = new Rect(362, 300, 276, 35);
+        private static readonly Rect DockCorridorPanel = new Rect(105, 75, 358, 112);
         private static readonly Rect FlightReadout = new Rect(344, 346, 312, 120);
         private static readonly Rect FlightSpeedControl = new Rect(449, 353, 102, 102);
         private static readonly Vector2 SpeedDialCenter = FlightSpeedControl.center;
@@ -47,6 +49,16 @@ namespace EternalGalaxy
                 DrawHudCard(FlightBrief, DialogueBrass);
                 GUI.Label(new Rect(117, 87, 332, 26), kernManualFlight ? "«Керн»" : "КВ-01 «Кадет»", dialogueTitle);
                 GUI.Label(new Rect(117, 121, 332, 28), "Выход на орбиту", hudCaption);
+                return;
+            }
+            if (OnDockCorridor)
+            {
+                DrawHudCard(DockCorridorPanel, DialogueBrass);
+                string phase = dockTransit == DockTransit.Arrival ? "Вход в док"
+                    : dockTransitElapsed < DockTransitSeconds * .55f ? "Отход от причала" : "Выход из дока";
+                GUI.Label(new Rect(117, 85, 334, 26), phase, dialogueTitle);
+                GUI.Label(new Rect(117, 116, 334, 22), $"Скорость {shipSpeed:0} м/с", hudCaption);
+                GUI.Label(new Rect(117, 146, 334, 22), "Управление у диспетчера «Меридиана»", hudCaption);
                 return;
             }
             if (orbitalMapOpen)
@@ -109,7 +121,7 @@ namespace EternalGalaxy
             FlightStage.Freight => trainingCargo ? "Подойдите к бую М-02 и передайте груз."
                 : "Состыкуйтесь с «Меридианом» и возьмите груз.",
             FlightStage.Survey => surveyRouteSet ? "Подойдите к Селене." : "Выберите Селену в навигаторе.",
-            _ => "Выберите цель. Три стрелки — варп. Потяните их, чтобы задать дистанцию."
+            _ => "± меняют ход, «Стоп» тормозит. Выберите цель и нажмите значок орбиты."
         };
 
         private string FlightTargetName() => flightStage switch
@@ -178,6 +190,8 @@ namespace EternalGalaxy
             flightTargetText ??= new GUIStyle(dialogueTitle) { wordWrap = false, fontSize = 17 };
             GUI.Label(new Rect(768, 28, 173, 21), FlightTargetName(), flightTargetText);
             string distance = FlightRouteReady ? $"{Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м" : "Выбрать цель";
+            if (OnLocalOrbit)
+                distance = $"Радиус {OrbitRadius:0} м";
             GUI.Label(new Rect(768, 49, 175, 18), distance, hudCaption);
             DrawFlightIcon(new Vector2(955, 47), flightActionsOpen ? "collapse" : "expand", HudMuted);
         }
@@ -193,8 +207,8 @@ namespace EternalGalaxy
             GUI.enabled = enabled && FlightRouteReady;
             if (DrawFlightPad(approach, "approach", Aqua, flightOrder == FlightOrder.Approach))
                 StartFlightOrder(FlightOrder.Approach);
-            UpdateFlightAdjustment(FlightPadArea(orbitAction), FlightAdjustment.Orbit, Mathf.RoundToInt(orbitalRange),
-                MinimumOrbitalRange, MaximumOrbitalRange);
+            UpdateFlightAdjustment(FlightPadArea(orbitAction), FlightAdjustment.Orbit, Mathf.RoundToInt(OrbitRadius),
+                OrbitMinimum, OrbitMaximum);
             PaintFlightPad(orbitAction, "orbit", Aqua, flightOrder == FlightOrder.Orbit || flightAdjustment == FlightAdjustment.Orbit);
             if (DrawFlightPad(hold, "hold", Aqua, flightOrder == FlightOrder.Hold))
                 StartFlightOrder(FlightOrder.Hold);
@@ -232,6 +246,20 @@ namespace EternalGalaxy
             int currentSetting = Mathf.RoundToInt(flightOrder == FlightOrder.Stop ? shipSpeed : flightSpeedLimit);
             if (flightOrder != FlightOrder.Warp)
                 UpdateFlightAdjustment(FlightSpeedControl, FlightAdjustment.Speed, currentSetting, 0, (int)MaximumSchoolSpeed);
+            if (flightStage == FlightStage.FreeFlight)
+            {
+                float requestedSpeed = flightOrder == FlightOrder.Manual ? throttle * MaximumSchoolSpeed : 0f;
+                bool canSetSpeed = flightOrder != FlightOrder.Warp;
+                bool wasEnabled = GUI.enabled;
+                GUI.enabled = wasEnabled && canSetSpeed;
+                if (DrawHudButton(new Rect(399, 361, 45, 37), "−"))
+                    SetSchoolThrottle((requestedSpeed - 8f) / MaximumSchoolSpeed);
+                if (DrawHudButton(new Rect(556, 361, 45, 37), "+"))
+                    SetSchoolThrottle((requestedSpeed + 8f) / MaximumSchoolSpeed);
+                GUI.enabled = wasEnabled;
+                if (flightSystemDetail == null && !FlightAdjustmentPreview)
+                    DrawFlightHint(SpaceFlightStatus, SpaceFlightMode());
+            }
             DrawSpeedDial(SpeedDialCenter);
             flightSpeedText ??= new GUIStyle(hudButtonText) { wordWrap = false, fontSize = 27 };
             GUI.Label(new Rect(465, 385, 70, 33), $"{shipSpeed:0}", flightSpeedText);
@@ -242,11 +270,25 @@ namespace EternalGalaxy
             DrawFlightSystem(new Vector2(572, 422), "power", "Энергия", energy);
             if (DrawFlightPad(new Vector2(624, 431), "stop", new Color32(255, 147, 131, 255), flightOrder == FlightOrder.Stop))
                 BrakeTrainingShip();
+            if (flightStage == FlightStage.FreeFlight)
+                GUI.Label(new Rect(600, 452, 49, 18), "Стоп", hudButtonText);
             if (flightSystemDetail != null && Time.unscaledTime >= flightSystemDetailUntil)
                 flightSystemDetail = null;
             if (flightSystemDetail != null && !FlightAdjustmentPreview)
                 DrawFlightHint(new Rect(393, 311, 214, 33), flightSystemDetail);
         }
+
+        private string SpaceFlightMode() => flightOrder switch
+        {
+            FlightOrder.Stop => shipSpeed > .05f ? "Торможение" : "Корабль остановлен",
+            FlightOrder.Manual => shipSpeed < throttle * MaximumSchoolSpeed - .4f ? "Разгон"
+                : shipSpeed > throttle * MaximumSchoolSpeed + .4f ? "Торможение" : "Ручной полёт",
+            FlightOrder.Orbit => LocalOrbitEstablished ? "Орбита цели" : "Выход на орбиту цели",
+            FlightOrder.Dock => "Подход к шлюзу",
+            FlightOrder.Hold => "Удержание дистанции",
+            FlightOrder.Warp => "Варп",
+            _ => "Подход к цели"
+        };
 
         private void DrawFlightAdjustmentPreview()
         {
@@ -499,6 +541,8 @@ namespace EternalGalaxy
                         !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
                         && (!HasPlanetCruise || !new Rect(618, 411, 125, 38).Contains(point))
                         && (!Application.isMobilePlatform || !OnJoystick(point))));
+            if (OnDockCorridor)
+                return !DockCorridorPanel.Contains(point);
             return
             flightAdjustment == FlightAdjustment.None &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&
