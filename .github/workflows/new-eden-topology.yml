@@ -1,0 +1,39 @@
+name: New Eden topology validation
+
+on:
+  push:
+    branches:
+      - rebuild/new-eden-topology-foundation
+      - integration/eternal-galaxy-unified-review
+  pull_request:
+    branches:
+      - main
+      - integration/new-eden-consolidation
+      - integration/eternal-galaxy-unified-review
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  topology-data-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Validate land-water partition against terrain grid
+        run: python scripts/world/validate_new_eden_topology.py
+      - name: Check generated 0.5-degree topology mask
+        run: python scripts/world/build_new_eden_topology_mask.py --check
+      - name: Audit candidate topology connectivity
+        run: python scripts/world/audit_new_eden_topology_connectivity.py
+      - name: Audit Targon and Island Group 5 cell-footprint intersections
+        run: python scripts/world/audit_targon_island_group_5.py
+      - name: Check separate Island Group 5 relocation candidate
+        run: python scripts/world/build_new_eden_group5_relocation_candidate.py --check
+      - name: Audit relocated Island Group 5 topology
+        run: python scripts/world/audit_new_eden_topology_connectivity.py Assets/Resources/World/NEW_EDEN_TOPOLOGY_MASK_GROUP5_RELOCATION_CANDIDATE_0_1.json
+      - name: Run topology geometry unit tests
+        run: python -m unittest discover -s scripts/world -p "test_*.py" -v

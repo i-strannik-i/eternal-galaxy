@@ -1,0 +1,1333 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.IO;
+using System.Linq;
+using EternalGalaxy.World.Orbital;
+using EternalGalaxy.World.Topology;
+using EternalGalaxy;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Networking;
+using Object = UnityEngine.Object;
+
+[InitializeOnLoad]
+internal static class HeliosSurveyPlayModeValidation
+{
+    private const string Running = "HeliosSurveyPlayModeValidation.Running";
+    private const string EskinOnly = "HeliosSurveyPlayModeValidation.EskinOnly";
+    private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+    private static double deadline;
+    private static string runtimeError;
+
+    static HeliosSurveyPlayModeValidation()
+    {
+        if (SessionState.GetBool(Running, false))
+            EditorApplication.playModeStateChanged += RunInPlayMode;
+    }
+
+    public static void Run() => StartValidation(false);
+
+    public static void RunEskinOffline() => StartValidation(true);
+
+    private static void StartValidation(bool eskinOnly)
+    {
+        SessionState.SetBool(EskinOnly, eskinOnly);
+        EternalGalaxy.Editor.World.NewEdenTerrainGridImporter.ImportFromRepository();
+        SessionState.SetBool(Running, true);
+        EditorSceneManager.OpenScene("Assets/Scenes/PlanetStart.unity", OpenSceneMode.Single);
+        EditorApplication.playModeStateChanged -= RunInPlayMode;
+        EditorApplication.playModeStateChanged += RunInPlayMode;
+        EditorApplication.isPlaying = true;
+    }
+
+    private static void RunInPlayMode(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.EnteredPlayMode)
+            return;
+
+        deadline = EditorApplication.timeSinceStartup + 75;
+        EditorApplication.update += CheckDeadline;
+        Application.logMessageReceived += ReadLog;
+        var game = Object.FindFirstObjectByType<PlanetStart>();
+        if (game == null)
+        {
+            Finish("PlanetStart is missing.");
+            return;
+        }
+
+        game.StartCoroutine(Check(SessionState.GetBool(EskinOnly, false) ? EskinScenario(game) : Scenario(game)));
+    }
+
+    private static void ReadLog(string condition, string stack, LogType type)
+    {
+        if (type is LogType.Exception or LogType.Assert or LogType.Error)
+            runtimeError ??= condition;
+    }
+
+    private static void CheckDeadline()
+    {
+        if (EditorApplication.timeSinceStartup > deadline)
+            Finish("Play Mode timed out.");
+    }
+
+    private static IEnumerator Check(IEnumerator checks)
+    {
+        while (true)
+        {
+            object yielded;
+            try
+            {
+                if (runtimeError != null)
+                    throw new InvalidOperationException(runtimeError);
+                if (!checks.MoveNext())
+                    break;
+                yielded = checks.Current;
+            }
+            catch (Exception error)
+            {
+                Finish(error.ToString());
+                yield break;
+            }
+            yield return yielded;
+        }
+
+        Finish(null);
+    }
+
+    private static IEnumerator EskinScenario(PlanetStart game)
+    {
+        CheckSpeedSelection();
+        var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
+        server.GetProperty("OfflineMode", Static).SetValue(null, true);
+        Call(game, "Spawn");
+        yield return null;
+
+        var placement = Get<object>(game, "eskinPlacement");
+        var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
+        Require(hit.width == 46f && hit.height == 46f, "Eskin must retain a 46-unit touch target.");
+        Require(Resources.Load<Texture2D>("Colony/EskinPortrait") != null
+            && Resources.Load<Texture2D>("Colony/EskinPortraitBlink") != null, "Both Eskin portrait frames must be packaged.");
+
+        var section = typeof(PlanetStart).GetNestedType("EskinSection", BindingFlags.NonPublic);
+        object overview = Enum.Parse(section, "Overview");
+        Call(game, "OpenEskin", overview);
+        Require(Get<bool>(game, "eskinOpen") && !Get<bool>(game, "chatOpen"), "Eskin should open its dashboard independently of chat.");
+        yield return null;
+        Require(EskinText(game, "EskinLocation").Contains("Стартовая долина"), "The dashboard context should match the valley.");
+        Require(EskinText(game, "EskinConnection") == "Автономно", "Offline mode must be distinguishable from a failed connection.");
+
+        game.GetType().GetField("eskinSearch", Instance).SetValue(game, "Керн");
+        Call(game, "SearchEskin");
+        Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
+
+        yield return game.StartCoroutine(CheckValleyFlight(game));
+        yield return game.StartCoroutine(CheckPlanetFlight(game));
+        Call(game, "StartAcademyFlight", true);
+        float flightUntil = Time.realtimeSinceStartup + 10;
+        while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
+            yield return null;
+        Require(Get<object>(game, "trainingShip") != null, "The training flight must start.");
+        Call(game, "OpenEskin", overview);
+        Require(EskinText(game, "EskinLocation").Contains("Учебный полёт"), "The shared dashboard must show the flight context.");
+        yield return null;
+
+        Call(game, "OpenDockedHangar");
+        game.GetType().GetField("stationDocked", Instance).SetValue(game, true);
+        Call(game, "OpenEskin", Enum.Parse(section, "Social"));
+        Require(EskinText(game, "EskinLocation").Contains("Ангар") &&
+            Get<object>(game, "eskinSection").ToString() == "Social", "Hangar mail must open the shared communications section.");
+        yield return null;
+        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.");
+        object sky = Get<object>(game, "offlineSkyBodies");
+        Require(sky is Transform, "Offline flight must use the ephemeris sky.");
+        var catalogRoot = (Transform)sky;
+        var earth = catalogRoot.Find("Planet_2");
+        var moon = catalogRoot.Find("Moon_2_1");
+        Require(earth != null && moon != null, "Canonical New Eden and Selena must render in the offline sky.");
+        float earthAngularSine = earth.localScale.x / (earth.localPosition.magnitude * 2f);
+        float moonAngularSine = moon.localScale.x / (moon.localPosition.magnitude * 2f);
+        Require(earthAngularSine > .13f && earthAngularSine < .15f &&
+            moonAngularSine > .003f && moonAngularSine < .006f,
+            "The apparent diameters must use the catalog radii and distances from Meridian.");
+        float earthMoonAngle = Vector3.Angle(earth.localPosition, moon.localPosition);
+        Require(earthMoonAngle > 13f && earthMoonAngle < 15f,
+            "Rotation into the training view must preserve the catalog's Earth–Moon viewing angle.");
+        var material = Get<Material>(game, "orbitSky");
+        Vector4[] stars = material.GetVectorArray("_SkyStars");
+        Require(stars.Length == 3 && stars[2].w < stars[0].w * .05f,
+            "The distant third star must retain its much smaller angular radius.");
+
+        Call(game, "OpenSystemSurvey");
+        yield return null;
+        yield return null;
+        var survey = Get<object>(game, "activeSystemSurvey");
+        Require(survey != null && Get<string>(survey, "focus") == "AB",
+            "The offline overview must start at the inner subsystem scale.");
+        var models = Get<Dictionary<string, Transform>>(survey, "models");
+        Require(Vector3.Distance(models["Planet_1"].localPosition, models["Planet_2"].localPosition) > 2f,
+            "The inner system must keep its catalog orbital spacing.");
+        float systemDistance = (float)survey.GetType().GetField("SystemDistance", Static).GetRawConstantValue();
+        Call(survey, "FocusOn", null, systemDistance, true);
+        yield return null;
+        yield return null;
+        var camera = Get<Camera>(survey, "view");
+        foreach (var guide in ((Component)survey).GetComponentsInChildren<LineRenderer>())
+        {
+            if (guide.gameObject.name != "Belt_4 guide")
+                continue;
+            for (int i = 0; i < guide.positionCount; i++)
+            {
+                Vector3 point = camera.WorldToViewportPoint(guide.transform.TransformPoint(guide.GetPosition(i)));
+                Require(point.z > 0 && point.x is >= 0 and <= 1 && point.y is >= 0 and <= 1,
+                    "The outer belt must fit inside the initial whole-system frame.");
+            }
+        }
+        float starSeparation = Vector3.Distance(models["Star_A"].localPosition, models["Star_C"].localPosition);
+        Require(starSeparation > 155f && starSeparation < 160f,
+            "The full view must preserve the AB–C separation with its linear AU scale.");
+        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
+
+    }
+
+    private static IEnumerator CheckValleyFlight(PlanetStart game)
+    {
+        Call(game, "StartKernTestFlight");
+        var ship = Get<Transform>(game, "trainingShip");
+        var camera = Get<Camera>(game, "view");
+        var outpost = Get<Transform>(game, "valleyOutpost");
+        Require(ship != null && ship.name.Contains("INDUSTRIAL_KERN") && outpost.gameObject.activeSelf,
+            "The player must launch the actual Kern into the rendered valley.");
+        Require(((IList)Get<object>(game, "valleyCanopies")).Count > 300,
+            "The existing forest must contribute canopy clearances.");
+        Call(game, "TickValleyFlight", 1.8f);
+        Vector3 launch = ship.position;
+        for (int step = 0; step < 90; step++)
+            Call(game, "StepValleyCruise", 1f / 30f, new Vector2(.35f, .22f));
+        Require(Vector3.Distance(launch, ship.position) > 20f && ship.position.y >= 10f,
+            "The flight must travel across the valley without following a fixed path.");
+        Require((float)Call(game, "ValleySafeHeight", ship.position) <= ship.position.y + .05f,
+            "Terrain, houses and canopies must bound the descent.");
+
+        float initialZoom = Get<float>(game, "orbitCameraDistance");
+        float initialPitch = Get<float>(game, "orbitCameraPitch");
+        float initialYaw = Get<float>(game, "orbitCameraYaw");
+        Call(game, "RotateOrbitCamera", new Vector2(63f, -72f));
+        game.GetType().GetField("pinchDistance", Instance).SetValue(game, 100f);
+        Call(game, "ApplyPinchDistance", 150f, true);
+        Call(game, "FollowTrainingShip", .05f);
+        Vector3 projected = camera.WorldToViewportPoint(ship.position);
+        Require(Get<float>(game, "orbitCameraDistance") < initialZoom &&
+            Get<float>(game, "orbitCameraPitch") > initialPitch && Get<float>(game, "orbitCameraYaw") != initialYaw &&
+            Mathf.Abs(projected.x - .5f) < .02f && Mathf.Abs(projected.y - .5f) < .02f,
+            "Orbit and pinch must rotate and zoom around the same ship focus.");
+
+        object overview = Enum.Parse(typeof(PlanetStart).GetNestedType("EskinSection", BindingFlags.NonPublic), "Overview");
+        Call(game, "OpenEskin", overview);
+        Require(EskinText(game, "EskinLocation").EndsWith("/ Полёт"), "Eskin must identify the atmospheric flight.");
+        Call(game, "OpenEskinMap");
+        Require(Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
+            "The atmospheric map must open the system view without activating the orbital flight HUD.");
+        Call(game, "CloseKernSystemView");
+        game.GetType().GetField("eskinOpen", Instance).SetValue(game, false);
+
+        Call(game, "BeginMeridianTransfer");
+        Call(game, "TickValleyFlight", 4f);
+        Require(ship.position.y > launch.y + 45f && outpost.gameObject.activeSelf,
+            "The first ascent segment must move the same ship upward while the valley is visible.");
+        Call(game, "TickValleyFlight", 4.49f);
+        Vector3 handoff = ship.position;
+        Call(game, "TickValleyFlight", .02f);
+        Require(ReferenceEquals(ship, Get<Transform>(game, "trainingShip")) &&
+            Vector3.Distance(handoff, ship.position) < 1f && !outpost.gameObject.activeSelf,
+            "The sector handoff must keep the original hull and world position.");
+        var eden = Get<Transform>(game, "offlineSkyBodies").Find("Planet_2");
+        Require(eden != null, "The orbital sector must render New Eden.");
+        float apparentSize = eden.localScale.x;
+        float stationRange = Vector3.Distance(ship.localPosition, new Vector3(0, 9, 281));
+        Call(game, "TickValleyFlight", 7f);
+        Require(eden.localScale.x < apparentSize && Vector3.Distance(ship.localPosition, new Vector3(0, 9, 281)) < stationRange * .68f,
+            "The planet must visibly recede while the ship closes on Meridian.");
+        Call(game, "TickValleyFlight", 7.1f);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "None" &&
+            Mathf.Abs(ship.localPosition.z - 209f) < .1f && Get<float>(game, "shipSpeed") == 0f,
+            "Transfer must stop on the existing local station approach.");
+        CheckSpaceFlight(game, ship, camera);
+        Call(game, "EndAcademyFlight");
+        Require(outpost.gameObject.activeSelf && !Get<bool>(game, "inAcademyFlight"),
+            "The valley and walking controls must return after flight.");
+        yield return null;
+        Debug.Log("[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.");
+    }
+
+    private static IEnumerator CheckPlanetFlight(PlanetStart game)
+    {
+        Call(game, "StartKernTestFlight");
+        Call(game, "TickValleyFlight", 1.81f);
+        var ship = Get<Transform>(game, "trainingShip");
+        var type = typeof(PlanetStart);
+        type.GetField("valleyTargetSpeed", Instance).SetValue(game, 28f);
+        for (int i = 0; i < 80 && Get<object>(game, "valleyFlightPhase").ToString() == "Cruise"; ++i)
+            Call(game, "StepValleyCruise", .1f, Vector2.zero);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetDeparture",
+            "Flying past the former valley boundary must start the planetary handoff.");
+        Call(game, "TickValleyFlight", 2.41f);
+        object planet = Get<object>(game, "planetFlight");
+        Require(planet != null && ship == Get<Transform>(game, "trainingShip")
+            && !Get<Transform>(game, "valleyOutpost").gameObject.activeSelf,
+            "The original ship must carry on in the planet surface scene.");
+
+        var classType = planet.GetType();
+        Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
+        Vector2 start = At();
+        Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
+            "Planetary flight must begin at the canonical start coordinates.");
+        Vector3 ToDirection(Vector2 coordinates) =>
+            NewEdenOrbitalVisualSlice.Direction(coordinates.x, coordinates.y);
+        float DistanceKm(Vector3 a, Vector3 b) =>
+            (float)classType.GetMethod("DistanceKm", Static).Invoke(null, new object[] { a, b });
+
+        int revision = (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet);
+        Require((int)classType.GetProperty("TreeCount", Instance).GetValue(planet) > 40,
+            "The terrain near the reported starting coordinates should contain real tree geometry.");
+        Require(Get<Transform>(planet, "river") != null, "The Eden basin must render a separate visible water surface.");
+        Vector3 valley = ToDirection(new Vector2(13.5f, 38.5f));
+        Vector3 north = Vector3.ProjectOnPlane(Vector3.up, valley).normalized;
+        Vector3 east = Vector3.Cross(valley, north);
+        float centre = (float)classType.GetMethod("RiverEast", Static).Invoke(null, new object[] { 0f });
+        Vector3 channel = (valley * 6689.55f + east * centre).normalized;
+        Require((bool)classType.GetMethod("InValleyWater", Instance).Invoke(planet, new object[] { channel }),
+            "The landing and walk checks must classify the rendered river as water.");
+        type.GetField("planetTargetThrottle", Instance).SetValue(game, .21f);
+        float previousHeight = ship.position.y;
+        float maxVerticalStep = 0f;
+        for (int i = 0; i < 80; ++i)
+        {
+            Call(game, "StepPlanetCruise", .1f, new Vector2(.08f, 0f));
+            maxVerticalStep = Mathf.Max(maxVerticalStep, Mathf.Abs(ship.position.y - previousHeight));
+            previousHeight = ship.position.y;
+        }
+        float travelled = DistanceKm(ToDirection(start), ToDirection(At()));
+        Require(travelled is > .65f and < 2.1f && maxVerticalStep < .5f
+            && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
+            $"Manual flight speed or terrain continuity was incorrect ({travelled:F3} km, {maxVerticalStep:F3} vertical units per 100 ms).");
+        string pictures = Environment.GetEnvironmentVariable("EG_PLANET_SURFACE_CAPTURE_DIR");
+        var flightCamera = Get<Camera>(game, "view");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            type.GetField("valleyDaylight", Instance).SetValue(game, true);
+            type.GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+            Call(game, "UpdateColonyWeather");
+            var yawField = type.GetField("orbitCameraYaw", Instance);
+            var tiltField = type.GetField("orbitCameraPitch", Instance);
+            var distanceField = type.GetField("orbitCameraDistance", Instance);
+            object yaw = yawField.GetValue(game);
+            object tilt = tiltField.GetValue(game);
+            object radius = distanceField.GetValue(game);
+            yawField.SetValue(game, 49f);
+            tiltField.SetValue(game, 33f);
+            distanceField.SetValue(game, 33f);
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(flightCamera, pictures, "01-woodland-overflight");
+            yawField.SetValue(game, yaw);
+            tiltField.SetValue(game, tilt);
+            distanceField.SetValue(game, radius);
+        }
+        CheckSurfaceLanding(game, ship, classType, planet, pictures, flightCamera);
+
+        var cities = (Array)Get<object>(game, "kernCities");
+        object asterion = cities.GetValue(1);
+        Vector2 city = new((float)asterion.GetType().GetField("longitude").GetValue(asterion),
+            (float)asterion.GetType().GetField("latitude").GetValue(asterion));
+        type.GetField("planetRateIndex", Instance).SetValue(game, 3);
+        Call(game, "SetPlanetCourse", asterion, false);
+        for (int i = 0; i < 660 && Get<object>(game, "planetDestination") != null; ++i)
+            Call(game, "StepPlanetCruise", .12f, Vector2.zero);
+        Require(Get<object>(game, "planetDestination") == null &&
+            DistanceKm(ToDirection(city), ToDirection(At())) < .12f &&
+            (int)classType.GetProperty("VisibleCityCount", Instance).GetValue(planet) > 0,
+            "The ship must reach Asterion without changing scenes or skipping the intervening surface.");
+
+        var grid = Resources.Load<NewEdenTerrainGridAsset>("World/NewEdenTerrainGrid_1deg_0_1");
+        foreach (var checkpoint in new[] { (Longitude: 179.85f, Latitude: 0f, Course: 90f),
+                     (Longitude: 20f, Latitude: 89.85f, Course: 0f) })
+        {
+            Vector3 origin = NewEdenOrbitalVisualSlice.Direction(checkpoint.Longitude, checkpoint.Latitude);
+            var instance = (IDisposable)Activator.CreateInstance(classType, Instance, null,
+                new object[] { game.transform, grid, cities, Vector3.zero, origin, checkpoint.Course, false }, null);
+            using (instance)
+            {
+                if (checkpoint.Latitude == 0f)
+                {
+                    var warning = new object[] { null };
+                    Require(!(bool)classType.GetMethod("CanLand", Instance).Invoke(instance, warning)
+                        && ((string)warning[0]).Contains("воду"), "The landing check must reject ocean.");
+                }
+                Call(instance, "Advance", 70f);
+                Vector3 end = (Vector3)classType.GetProperty("Up", Instance).GetValue(instance);
+                Vector2 coordinates = (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(instance);
+                Require(Mathf.Abs(DistanceKm(origin, end) - 70f) < .1f && Mathf.Abs(end.magnitude - 1f) < .001f,
+                    "Crossing the pole or the date line must not change speed or leave the sphere.");
+                Require(checkpoint.Latitude == 0f ? coordinates.x < -179f : coordinates.x < -150f,
+                    "The chart must wrap naturally at the date line or pole.");
+            }
+        }
+
+        Call(game, "SetPlanetCourse", cities.GetValue(0), true);
+        for (int i = 0; i < 660 && Get<object>(game, "valleyFlightPhase").ToString() == "PlanetCruise"; ++i)
+            Call(game, "StepPlanetCruise", .12f, Vector2.zero);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetLanding",
+            $"The return flight must reach the starter site. At {At()}, {Get<float>(game, "planetDistanceToTarget"):F3} km away, {Get<float>(game, "shipSpeed"):F1} m/s.");
+        Call(game, "TickValleyFlight", 2.41f);
+        Require(Get<Transform>(game, "valleyOutpost").gameObject.activeSelf && Get<object>(game, "planetFlight") == null,
+            "The detailed valley must load again at the actual starter coordinates.");
+        Call(game, "EndAcademyFlight");
+        CheckRecordedRidge(game, classType, grid, cities, pictures);
+        yield return null;
+        Debug.Log("[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.");
+    }
+
+    private static void CheckSpeedSelection()
+    {
+        Type type = typeof(PlanetStart);
+        MethodInfo release = type.GetMethod("ResolveSpeedRelease", Static);
+        string Outcome(bool drag, bool cancel, bool preview, bool button) =>
+            release.Invoke(null, new object[] { drag, cancel, preview, button }).ToString();
+        Require(Outcome(false, false, false, true) == "Stop" &&
+            Outcome(true, false, true, false) == "Confirm" &&
+            Outcome(true, true, true, false) == "Cancel" &&
+            Outcome(false, false, true, true) == "Cancel",
+            "Speed input must distinguish a stop tap, an accepted drag, a drag outside and a hold without motion.");
+        Vector2 centre = (Vector2)type.GetProperty("SpeedSelectionCentre", Static).GetValue(null);
+        float radius = (float)type.GetField("SpeedSelectionRadius", Static).GetValue(null);
+        MethodInfo inside = type.GetMethod("InsideSpeedSelector", Static);
+        MethodInfo speed = type.GetMethod("SelectSpeed", Static);
+        Require((bool)inside.Invoke(null, new object[] { centre + Vector2.right * radius }) &&
+            !(bool)inside.Invoke(null, new object[] { centre + Vector2.right * (radius + 2f) }) &&
+            (float)speed.Invoke(null, new object[] { centre - Vector2.up * radius, 2400f }) == 2400f &&
+            (float)speed.Invoke(null, new object[] { centre + Vector2.up * radius, 2400f }) == 0f,
+            "The speed selector must clamp at both ends and reject releases outside the visible circle.");
+        Debug.Log("[Speed selector] Tap, drag, cancel, hold and radial bounds passed.");
+    }
+
+    private static void CheckRecordedRidge(PlanetStart game, Type terrainType, NewEdenTerrainGridAsset grid,
+        Array cities, string pictures)
+    {
+        Call(game, "StartKernTestFlight");
+        Call(game, "TickValleyFlight", 1.81f);
+        Call(game, "BeginPlanetDeparture");
+        Call(game, "TickValleyFlight", 2.41f);
+        var ship = Get<Transform>(game, "trainingShip");
+        var camera = Get<Camera>(game, "view");
+        object initial = Get<object>(game, "planetFlight");
+        var initialOrigin = (Vector3)terrainType.GetProperty("WorldOrigin", Instance).GetValue(initial);
+        ((IDisposable)initial).Dispose();
+        Vector3 position = NewEdenOrbitalVisualSlice.Direction(13.626f, 38.475f);
+        object terrain = Activator.CreateInstance(terrainType, Instance, null,
+            new object[] { game.transform, grid, cities, initialOrigin, position, 210f, false }, null);
+        Type type = typeof(PlanetStart);
+        void Set(string name, object value) => type.GetField(name, Instance).SetValue(game, value);
+        Set("planetFlight", terrain);
+        Set("planetAltitude", .086f);
+        Set("planetHeightKm", (float)terrainType.GetProperty("GroundKm", Instance).GetValue(terrain) + .086f);
+        Set("planetTargetThrottle", .295f);
+        Set("planetThrottle", .295f);
+        Set("planetTravelSpeed", .295f);
+        Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+        Vector3 previous = ship.position;
+        for (int i = 0; i < 302; i++)
+        {
+            Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+            Require(Get<float>(game, "valleyAgl") >= 63.8f &&
+                Mathf.Abs(ship.position.y - previous.y) < .30f &&
+                Get<float>(game, "shipSpeed") >= 0f,
+                "The route from the user's ridge recording must not penetrate terrain or rebound.");
+            previous = ship.position;
+            if (i == 250 && !string.IsNullOrEmpty(pictures))
+            {
+                Set("valleyDaylight", true);
+                Set("nextWeatherUpdate", 0f);
+                Call(game, "UpdateColonyWeather");
+                Set("orbitCameraYaw", Get<float>(game, "shipHeading") - 22f);
+                Set("orbitCameraPitch", 19f);
+                Set("orbitCameraDistance", 17f);
+                Call(game, "FollowTrainingShip", 1f);
+                Capture(camera, pictures, "06-ridge-low-flight");
+            }
+        }
+
+        Set("planetAltitude", .8f);
+        Set("planetTargetThrottle", 2.4f);
+        for (int i = 0; i < 220; i++)
+        {
+            Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+            Require(Get<float>(game, "valleyAgl") >= 63.8f &&
+                Mathf.Abs(ship.position.y - previous.y) < .30f, "Maximum speed must retain terrain clearance.");
+            previous = ship.position;
+        }
+        Require(Get<float>(game, "shipSpeed") > 2300f, "Full atmospheric throttle should reach 2.4 km/s when clear.");
+        Debug.Log("[Terrain cruise] Recording start 38.475°N 13.626°E crossed at 295 m/s; full throttle, clearance and bounded vertical steps passed.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Set("valleyDaylight", true);
+            Set("nextWeatherUpdate", 0f);
+            Call(game, "UpdateColonyWeather");
+            Vector3 local = ship.position;
+            camera.transform.position = local + new Vector3(3.2f, 4.9f, -7.8f);
+            camera.transform.LookAt(local + Vector3.forward * 3f);
+            Capture(camera, pictures, "05-ridge-flight");
+        }
+        Call(game, "EndAcademyFlight");
+    }
+
+    private static void CheckSurfaceLanding(PlanetStart game, Transform ship, Type terrainType, object planet,
+        string pictures, Camera camera)
+    {
+        const float step = .05f;
+        string Zone() => Get<object>(game, "planetSurfaceAction").ToString();
+        void Tick(Vector2 steer = default) => Call(game, "StepPlanetCruise", step, steer);
+        var terrainCheck = terrainType.GetMethod("CanLand", Instance);
+        float speed = Get<float>(game, "shipSpeed");
+        Call(game, "RequestPlanetLanding");
+        Tick();
+        Require(Zone() == "Align" && Get<float>(game, "shipSpeed") is > 0f
+            && Get<float>(game, "shipSpeed") < speed, "Landing must brake the moving hull before descending.");
+        for (int i = 0; i < 800 && Zone() is "Align" or "Descend"; i++)
+            Tick();
+
+        if (Zone() == "Flight")
+        {
+            // Search nearby land with the production landing check before retrying.
+            for (int i = 0; i < 45 && !(bool)terrainCheck.Invoke(planet, new object[] { null }); i++)
+            {
+                Call(planet, "Advance", .075f);
+                Call(planet, "RefreshPatch", 0f);
+            }
+            Call(game, "RequestPlanetLanding");
+            for (int i = 0; i < 800 && Zone() is "Align" or "Descend"; i++)
+                Tick();
+        }
+
+        Require(Zone() == "Parked" && Get<float>(game, "shipSpeed") == 0f && Get<float>(game, "valleyAgl") < 4f,
+            "The ship could not settle onto a suitable site: " + Get<string>(game, "planetFlightNotice"));
+        Vector3 parked = ship.position;
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "02-landed-kern");
+        }
+        Call(game, "DisembarkOnPlanet");
+        var pilot = Get<Transform>(game, "planetWalker");
+        Require(Zone() == "Walking" && pilot != null, "The pilot did not exit beside the ship.");
+        var field = GameObject.Find("Керн · посадочное поле");
+        Require(field != null && !ShaderUtil.ShaderHasError(field.GetComponent<MeshRenderer>().sharedMaterial.shader) &&
+            ship.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("graphite hardware")),
+            "The landed Kern needs its detailed render model and a compiled safety-field shader.");
+        Vector2 walkStart = Get<Vector2>(game, "planetWalkerOffset");
+        float walkYaw = Get<float>(game, "orbitCameraYaw");
+        typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, 0f);
+        try
+        {
+            for (int i = 0; i < 65; i++)
+                Call(game, "StepPlanetWalk", step, -walkStart.normalized);
+        }
+        finally
+        {
+            typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, walkYaw);
+        }
+        Require(Get<Vector2>(game, "planetWalkerOffset").magnitude is >= .102f and <= .17f &&
+            Get<string>(game, "planetFlightNotice") == "Посадочное поле «Керна»",
+            "The pilot must stop at the shield ellipse and see its contact feedback.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "04-kern-field-contact");
+        }
+        Vector3 feet = pilot.position;
+        Vector2 start = Get<Vector2>(game, "planetWalkerOffset");
+        for (int i = 0; i < 130; i++)
+            Tick(start.normalized);
+        Require(Vector3.Distance(feet, pilot.position) > .08f && Vector3.Distance(ship.position, parked) < .001f,
+            "Walking must move the pilot while leaving the ship parked.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            var yawField = typeof(PlanetStart).GetField("orbitCameraYaw", Instance);
+            var tiltField = typeof(PlanetStart).GetField("orbitCameraPitch", Instance);
+            float yaw = (float)yawField.GetValue(game);
+            float tilt = (float)tiltField.GetValue(game);
+            Vector3 backToShip = ship.position - pilot.position;
+            yawField.SetValue(game, Mathf.Atan2(backToShip.x, backToShip.z) * Mathf.Rad2Deg + 22f);
+            tiltField.SetValue(game, 12f);
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "03-on-foot");
+            yawField.SetValue(game, yaw);
+            tiltField.SetValue(game, tilt);
+        }
+        Call(game, "BoardPlanetShip");
+        Require(Zone() == "Walking", "Boarding should require approaching the ship.");
+        for (int i = 0; i < 155 && Get<Vector2>(game, "planetWalkerOffset").magnitude > .27f; i++)
+            Tick(-start.normalized);
+        Call(game, "BoardPlanetShip");
+        Require(Zone() == "Parked" && Get<Transform>(game, "planetWalker") == null, "Boarding did not restore ship controls.");
+        Call(game, "TakeOffFromPlanet");
+        for (int i = 0; i < 145; i++)
+            Tick();
+        Require(Zone() == "Flight" && Get<float>(game, "valleyAgl") > 50f && ship == Get<Transform>(game, "trainingShip"),
+            "The same Kern must lift off and return to flight.");
+        Debug.Log("[Planetary surface] Gradual stop, descent, parked hull, animated pilot, walk, return aboard and takeoff verified.");
+    }
+
+    private static string EskinText(PlanetStart game, string property) =>
+        (string)typeof(PlanetStart).GetProperty(property, Instance).GetValue(game);
+
+    private static void CheckWoodlandWindMesh()
+    {
+        Type meshType = typeof(PlanetStart).GetNestedType("WoodlandMesh", BindingFlags.NonPublic);
+        Vector3 root = new(7f, 2f, -3f);
+        foreach (bool broadleaf in new[] { false, true })
+        foreach (float height in new[] { .12f, 8f })
+        {
+            object woodland = Activator.CreateInstance(meshType, nonPublic: true);
+            Call(woodland, "Tree", root, height, broadleaf, new System.Random(15), true);
+            var mesh = (Mesh)Call(woodland, "Build", "Woodland wind regression");
+            try
+            {
+                var wind = new List<Vector2>();
+                mesh.GetUVs(1, wind);
+                Vector3[] vertices = mesh.vertices;
+                Color[] tints = mesh.colors;
+                Require(wind.Count == vertices.Length && Mathf.Approximately(wind[0].y, 0f),
+                    "The tree trunk should be planted at its base.");
+                Require(Mathf.Abs(wind[20].y - height) < .00001f && Array.Exists(tints, tint => tint.a > .9f),
+                    "The trunk tip and crown must both follow the shared tree sway.");
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Require(wind[i].x == wind[0].x &&
+                        Mathf.Abs(wind[i].y - Mathf.Max(0, vertices[i].y - root.y)) < .00001f,
+                        "Bark and foliage separated into different wind fields.");
+                }
+            }
+            finally
+            {
+                Object.Destroy(mesh);
+            }
+        }
+        Debug.Log("[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.");
+    }
+
+    private static IEnumerator Scenario(PlanetStart game)
+    {
+        CheckWoodlandWindMesh();
+        var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
+        string endpoint = Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT") ?? "http://127.0.0.1:17881";
+        server.GetField("endpoint", Static).SetValue(null, endpoint);
+        server.GetField("serverIdentity", Static).SetValue(null, "HeliosSurveyPlayModeValidation");
+        string signInError = null;
+        bool signedIn = false;
+        yield return game.StartCoroutine((IEnumerator)server.GetMethod("RegisterByNickname", Static).Invoke(null,
+            new object[] { "HeliosSurveyValidation", (Action)(() => signedIn = true),
+                (Action<string>)(error => signInError = error) }));
+        Require(signedIn, "Alpha sign-in failed: " + signInError);
+
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT")))
+        {
+            yield return ConnectTestPilot(game, server, endpoint);
+        }
+        else
+            Call(game, "Spawn");
+        string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(valleyOutput))
+            CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
+        Call(game, "StartAcademyFlight", false);
+        float flightUntil = Time.realtimeSinceStartup + 20;
+        while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
+            yield return null;
+        var cadet = Get<Transform>(game, "trainingShip");
+        var camera = Get<Camera>(game, "view");
+        Require(cadet != null && camera.enabled, "Training flight never reached its orbital scene.");
+        Require(Object.FindObjectsByType<MeridianStationVisual>(FindObjectsSortMode.None).Length == 1,
+            "The detailed station is missing from the training flight.");
+        Debug.Log("[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.");
+
+        string stationOutput = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
+        string starlightOutput = Environment.GetEnvironmentVariable("EG_STARLIGHT_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(stationOutput))
+            Capture(camera, stationOutput, "07-training-flight");
+
+        yield return CheckDockedHangar(game, cadet, camera);
+
+        Vector3 positionBeforeSurvey = cadet.localPosition;
+        yield return game.StartCoroutine((IEnumerator)Call(game, "OpenOrbitalTerrain"));
+        yield return null;
+        var terrain = Object.FindFirstObjectByType<NewEdenOrbitalVisualSlice>();
+        Require(terrain != null && terrain.CloudsVisible && terrain.AtmosphereVisible && !camera.enabled,
+            "The additive terrain presentation or its camera isolation failed.");
+        int visibleMeshes = terrain.GetComponentsInChildren<MeshRenderer>().Length;
+        Require(visibleMeshes >= 9, "The four-continent DEM meshes or optical shells are missing.");
+        var surface = Array.Find(terrain.GetComponentsInChildren<MeshRenderer>(),
+            renderer => renderer.sharedMaterial.HasProperty("_Climate"));
+        var climate = surface?.sharedMaterial.GetTexture("_Climate");
+        Require(climate != null && climate.width == 360 && climate.height == 180,
+            "The New Eden orbital materials did not bind the climate raster.");
+        Debug.Log($"[Helios acceptance] Planetary DEM, clouds and atmosphere live, {visibleMeshes} mesh renderers.");
+        if (!string.IsNullOrEmpty(starlightOutput))
+            Capture(FindSurveyCamera(terrain), starlightOutput, "04-new-eden");
+        yield return CheckSettlements(terrain);
+        Scene terrainScene = terrain.gameObject.scene;
+        yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", terrainScene));
+        Require(camera.enabled && !terrainScene.isLoaded, "Flight camera was not restored.");
+        Require((cadet.localPosition - positionBeforeSurvey).sqrMagnitude < 0.0001f,
+            "Survey displaced the training ship.");
+
+        Call(game, "OpenSystemSurvey");
+        GameObject surveyObject = GameObject.Find("Helios server survey");
+        var survey = surveyObject.GetComponent(typeof(PlanetStart).Assembly.GetType("EternalGalaxy.HeliosSurvey"));
+        var models = Get<Dictionary<string, Transform>>(survey, "models");
+        float surveyUntil = Time.realtimeSinceStartup + 20;
+        while (!models.ContainsKey("MERIDIAN") && Time.realtimeSinceStartup < surveyUntil)
+            yield return null;
+
+        Require(models.Count >= 14 && models.ContainsKey("Planet_2") && models.ContainsKey("Star_C"),
+            "The running client did not receive and draw the complete server body list.");
+        Require(survey.GetComponentsInChildren<LineRenderer>(true).Length == models.Count + 8,
+            "Canonical orbits or the four belt bands are missing.");
+        Camera surveyCamera = Get<Camera>(survey, "view");
+        IEnumerator starlightChecks = CheckStarlight(survey, surveyCamera, models, starlightOutput);
+        while (starlightChecks.MoveNext())
+            yield return starlightChecks.Current;
+        Call(survey, "Inspect", "Moon_2_1");
+        yield return null;
+        yield return null;
+        int visibleBodies = 0;
+        foreach (Transform model in models.Values)
+            if (model.gameObject.activeSelf)
+                visibleBodies++;
+        Require(visibleBodies == 1 && models["Moon_2_1"].gameObject.activeSelf,
+            "The close-up did not isolate the selected moon.");
+        Require(models["Moon_2_1"].GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+            "The selected moon does not have a detailed surface mesh.");
+        Debug.Log("[Helios acceptance] Isolated lunar inspection and climate raster verified.");
+        var station = models["MERIDIAN"].GetComponent<MeridianStationVisual>();
+        if (!string.IsNullOrEmpty(starlightOutput))
+            Capture(surveyCamera, starlightOutput, "03-selena");
+        yield return CheckMeridian(survey, station, surveyCamera, camera);
+        Call(survey, "FocusOn", "MERIDIAN", 11f, false);
+        yield return new WaitForSecondsRealtime(1.0f);
+        Vector3 earthBefore = models["Planet_2"].localPosition;
+        yield return new WaitForSecondsRealtime(2.0f);
+        Require(Vector3.Distance(earthBefore, models["Planet_2"].localPosition) > 0.00001f,
+            "The local server frame did not visibly advance relative to Meridian.");
+        Require(models["MERIDIAN"].GetComponent<MeridianStationVisual>() != null,
+            "The authoritative station marker lacks the toroidal station model.");
+        Debug.Log($"[Helios acceptance] Live authenticated snapshot drew {models.Count} bodies, virtual station and four belts. Motion verified.");
+
+        Call(survey, "Inspect", "MERIDIAN");
+        Call(survey, "OpenHangar");
+        yield return null;
+        Require(Get<bool>(game, "hangarPreview") && !Get<bool>(game, "stationDocked") && !camera.enabled,
+            "The public station inspection did not open the hangar preview.");
+        Call(game, "CloseMeridianHangarPreview");
+        yield return null;
+        var returnedRoot = GameObject.Find("Helios server survey");
+        var returnedSurvey = returnedRoot?.GetComponent(survey.GetType());
+        float restoreUntil = Time.realtimeSinceStartup + 10f;
+        while (returnedSurvey != null && Get<string>(returnedSurvey, "detail") != "MERIDIAN"
+            && Time.realtimeSinceStartup < restoreUntil)
+            yield return null;
+        Require(returnedSurvey != null && Get<string>(returnedSurvey, "detail") == "MERIDIAN",
+            "The preview did not return to Meridian's inspection view.");
+        Object.Destroy(returnedRoot);
+        Call(game, "RestoreFlightView");
+        Call(game, "EndAcademyFlight");
+        Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
+        Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+
+        string kernOutput = Environment.GetEnvironmentVariable("EG_KERN_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(kernOutput))
+        {
+            IEnumerator sandbox = CheckKernSandbox(game, server, kernOutput);
+            while (sandbox.MoveNext())
+                yield return sandbox.Current;
+        }
+    }
+
+    private static IEnumerator CheckKernSandbox(PlanetStart game, Type server, string output)
+    {
+        const string key = "new-eden.offline.kern-service.v1";
+        string previous = PlayerPrefs.GetString(key, "");
+        PlayerPrefs.DeleteKey(key);
+        var offlineMode = server.GetProperty("OfflineMode", Static);
+        offlineMode.SetValue(null, true);
+        try
+        {
+            Call(game, "OpenKernDispatcher", new object[] { null });
+            yield return game.StartCoroutine((IEnumerator)Call(game, "KernRequest", "claim", null));
+            object state = Get<object>(game, "kernState");
+            string starter = (string)state.GetType().GetField("shipId").GetValue(state);
+            Require(!string.IsNullOrEmpty(starter), "Offline Kern claim did not create a hull.");
+            game.GetType().GetField("kernDestination", Instance).SetValue(game, "NE-CITY-002");
+            Call(game, "DispatchKern", true);
+            float waitUntil = Time.realtimeSinceStartup + 6;
+            while (Get<object>(game, "kernRideTerrain") == null && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            var terrain = Get<object>(game, "kernRideTerrain");
+            var ride = Get<Transform>(game, "kernRideShip");
+            var camera = Get<Camera>(game, "view");
+            Require(terrain != null && ride != null && camera.enabled &&
+                (int)terrain.GetType().GetProperty("PatchRevision", Instance).GetValue(terrain) > 0 && camera.transform.position.y > ride.position.y &&
+                Vector3.Dot(camera.transform.position - ride.position, ride.forward) < 0f,
+                "The route must open a terrain camera behind and above Kern.");
+            PropertyInfo up = terrain.GetType().GetProperty("Up", Instance);
+            Vector3 routeStart = (Vector3)up.GetValue(terrain);
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            Require(Vector3.Distance(routeStart, (Vector3)up.GetValue(terrain)) > 1e-6f,
+                "The camera route did not advance over geographic terrain.");
+            Capture(camera, output, "01-planetary-courier");
+
+            object localService = Get<object>(game, "offlineKern");
+            MethodInfo refresh = localService.GetType().GetMethod("Refresh", Instance);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            refresh.Invoke(localService, new object[] { now + 30 });
+            waitUntil = Time.realtimeSinceStartup + 5;
+            NewEdenOrbitalVisualSlice cityMap = null;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                cityMap = Object.FindFirstObjectByType<NewEdenOrbitalVisualSlice>();
+                if (cityMap?.ActiveSettlementId == "NE-CITY-002")
+                    break;
+                yield return null;
+            }
+            Require(cityMap != null && cityMap.ActiveSettlementId == "NE-CITY-002" && cityMap.RegionalBuildingCount > 40
+                && Get<object>(game, "kernRideTerrain") == null,
+                "Arrival did not close the ride camera and open Asterion's inhabited regional scene.");
+            Capture(FindSurveyCamera(cityMap), output, "02-asterion");
+            object regional = Get<object>(cityMap, "regionalView");
+            Call(regional, "ToggleStreet");
+            yield return null;
+            yield return null;
+            Require((int)regional.GetType().GetProperty("VisibleResidents", Instance).GetValue(regional) > 0,
+                "Asterion street had no animated residents.");
+            Capture(FindSurveyCamera(cityMap), output, "03-asterion-street");
+
+            Call(game, "OpenKernDispatcher", "MERIDIAN_APPROACH");
+            Call(game, "DispatchKern", true);
+            refresh.Invoke(localService, new object[] { DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 19 });
+            Component review = null;
+            waitUntil = Time.realtimeSinceStartup + 8;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                var root = GameObject.Find("Helios server survey");
+                review = root?.GetComponent(typeof(PlanetStart).Assembly.GetType("EternalGalaxy.HeliosSurvey", true));
+                if (review != null && Get<Transform>(review, "routeMarker")?.gameObject.activeSelf == true)
+                    break;
+                yield return null;
+            }
+            Require(review != null && Get<bool>(review, "offline") &&
+                Get<Dictionary<string, Transform>>(review, "models").Count >= 14 &&
+                Get<Transform>(review, "routeMarker")?.gameObject.activeSelf == true,
+                "The offline epoch and orbital freight scene did not open from the city flight.");
+            Capture(Get<Camera>(review, "view"), output, "04-system-courier");
+            refresh.Invoke(localService, new object[] { DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 100 });
+            waitUntil = Time.realtimeSinceStartup + 6;
+            while (Get<string>(review, "detail") != "MERIDIAN" && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            Require(Get<string>(review, "detail") == "MERIDIAN" &&
+                (int)state.GetType().GetField("deliveries").GetValue(state) == 2,
+                "The system delivery did not arrive at Meridian.");
+            Call(game, "CloseKernSystemView");
+            Call(localService, "SimulateLoss");
+            Call(localService, "Claim");
+            Require((string)state.GetType().GetField("shipId").GetValue(state) != starter &&
+                (string)state.GetType().GetField("cargoLocation").GetValue(state) == "MERIDIAN_APPROACH",
+                "Offline replacement restored cargo or reused the lost hull.");
+            Call(game, "StartKernTestFlight");
+            waitUntil = Time.realtimeSinceStartup + 11;
+            while (Get<Transform>(game, "trainingShip") == null && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            var hull = Get<Transform>(game, "trainingShip");
+            Require(hull != null && hull.name.Contains("INDUSTRIAL_KERN") &&
+                hull.GetComponentsInChildren<MeshRenderer>().Length >= 8,
+                "The physical offline flight used the wrong ship model.");
+            Call(game, "TickValleyFlight", 1.8f);
+            Call(game, "BeginMeridianTransfer");
+            Call(game, "TickValleyFlight", 8.5f);
+            Call(game, "TickValleyFlight", 14f);
+            Call(game, "SelectOrbitalDestination", 3);
+            Capture(Get<Camera>(game, "view"), output, "05-offline-free-flight");
+            Vector3 positionBeforeWarp = hull.localPosition;
+            Call(game, "StartWarp", 35);
+            waitUntil = Time.realtimeSinceStartup + 6;
+            while (Vector3.Distance(positionBeforeWarp, hull.localPosition) < 20 &&
+                Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            Require(Vector3.Distance(positionBeforeWarp, hull.localPosition) >= 20,
+                "The offline ship was visible but could not travel toward Selena.");
+            Call(game, "EndAcademyFlight");
+            Debug.Log("[Kern sandbox] Free claim and replacement, moving relief corridor, Asterion street, orbital delivery and manual offline flight passed.");
+        }
+        finally
+        {
+            if (previous.Length == 0)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, previous);
+            PlayerPrefs.Save();
+            offlineMode.SetValue(null, false);
+        }
+    }
+
+    private static void CheckValley(PlanetStart game, Camera camera, string output)
+    {
+        Transform valley = GameObject.Find("New Eden · Arrival Outpost").transform;
+        var river = valley.Find("New Eden winding valley river").GetComponent<MeshFilter>().sharedMesh;
+        Vector3[] banks = river.vertices;
+        float widest = 0;
+        float narrowest = float.MaxValue;
+        for (int i = 0; i < banks.Length; i += 2)
+        {
+            float width = banks[i + 1].x - banks[i].x;
+            widest = Mathf.Max(widest, width);
+            narrowest = Mathf.Min(narrowest, width);
+            float riverCenter = (banks[i].x + banks[i + 1].x) * .5f;
+            Require(PlanetStart.ExportTerrainHeight(riverCenter, banks[i].z) < banks[i].y - .45f,
+                "The visible water covered a raised section of its channel.");
+            if (i > 0)
+                Require(banks[i].y > banks[i - 2].y, "The river profile was not monotonic.");
+        }
+        Require(widest > narrowest * 1.65f, "The river does not widen at the backwater.");
+
+        int stands = 0;
+        int forestVertices = 0;
+        foreach (var renderer in valley.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!renderer.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
+                continue;
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            var foliage = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(foliage);
+            Require(mesh.vertexCount < ushort.MaxValue && foliage.GetTexture("_BranchAtlas") != null &&
+                !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
+                $"Invalid forest batch {renderer.name}, {mesh.vertexCount} vertices, texture " +
+                $"{foliage.GetTexture("_BranchAtlas")} and shader {renderer.sharedMaterial.shader.name}.");
+            forestVertices += mesh.vertexCount;
+            stands++;
+        }
+        Require(stands >= 25 && forestVertices > 12000 && forestVertices < 640000, "The valley forest was not generated.");
+
+        Vector3 oldPosition = camera.transform.position;
+        Quaternion oldRotation = camera.transform.rotation;
+        try
+        {
+            Call(game, "ApplyColonyWeather", 1440d * .655);
+            Capture(camera, output, "01-arrival");
+            CaptureValleyView(camera, output, "02-riverbank", new Vector3(37.8f, 3.8f, 3), new Vector3(48, 4.5f, 72));
+            CaptureValleyView(camera, output, "03-aerial", new Vector3(34, 57, 34), new Vector3(44, 8, 118));
+            var optics = new MaterialPropertyBlock();
+            valley.Find("New Eden winding valley river").GetComponent<Renderer>().GetPropertyBlock(optics);
+            Require(optics.GetFloat("_ReflectValley") > .5f && optics.GetTexture("_RiverReflection") is RenderTexture,
+                "The run-time river reflection was missing from an eligible camera.");
+            Call(game, "ApplyColonyWeather", 1440d * .34);
+            CaptureValleyView(camera, output, "04-rain", new Vector3(46, 4.1f, 22), new Vector3(41, 5, 68));
+        }
+        finally
+        {
+            camera.transform.SetPositionAndRotation(oldPosition, oldRotation);
+            typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+            Call(game, "UpdateColonyWeather");
+        }
+        Debug.Log($"[New Eden valley] {banks.Length / 2} river sections, {stands} forest batches, {forestVertices} foliage vertices.");
+    }
+
+    private static void CaptureValleyView(Camera camera, string output, string filename, Vector3 position, Vector3 point)
+    {
+        camera.transform.position = position;
+        camera.transform.LookAt(point);
+        Capture(camera, output, filename);
+    }
+
+    private static IEnumerator CheckStarlight(Component survey, Camera camera,
+        Dictionary<string, Transform> models, string output)
+    {
+        var sky = camera.GetComponent<Skybox>().material;
+        Require(sky.GetTexture("_GalacticMap") != null && !ShaderUtil.ShaderHasError(sky.shader),
+            "The survey camera has no working galactic panorama shader.");
+        Call(survey, "FocusOn", null, 1110f, true);
+        yield return null;
+        yield return null;
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "00-helios-map");
+
+        Call(survey, "Inspect", "Star_A");
+        yield return null;
+        yield return null;
+        Vector4[] stars = sky.GetVectorArray("_SkyStars");
+        Require(stars.Length == 3 && stars[0].w > .2f && stars[1].w < .15f,
+            "The primary star's corona did not follow its enlarged inspection disc.");
+        var starSurface = models["Star_A"].GetComponent<MeshRenderer>().sharedMaterial;
+        Require(!ShaderUtil.ShaderHasError(starSurface.shader), "The photosphere shader had compile errors.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "01-helios-a");
+
+        Call(survey, "Inspect", "Planet_6");
+        yield return null;
+        yield return null;
+        var giant = models["Planet_6"].GetComponent<MeshRenderer>().sharedMaterial;
+        Vector4[] directions = giant.GetVectorArray("_StellarDirections");
+        Vector4[] colors = giant.GetVectorArray("_StellarColors");
+        Require(!ShaderUtil.ShaderHasError(giant.shader) && giant.GetFloat("_UseStellarLight") > .5f &&
+            directions.Length == 3 && colors.Length == 3 && directions[0].w > directions[1].w &&
+            directions[1].w > directions[2].w && colors[2].x > 0,
+            "Three distance-weighted stellar sources were not bound to Aegis.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "02-aegis");
+        Call(survey, "ViewBodyPhase", "Planet_6", true);
+        yield return new WaitForSecondsRealtime(2.4f);
+        stars = sky.GetVectorArray("_SkyStars");
+        Vector3 stellarPoint = camera.WorldToViewportPoint(camera.transform.position + (Vector3)stars[0] * 100f);
+        Require(stellarPoint.z > 0 && stellarPoint.x > .5f && stellarPoint.x < 1 &&
+            stellarPoint.y > 0 && stellarPoint.y < 1, "The crescent preset did not frame its primary star.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "05-aegis-and-star");
+
+        Call(survey, "Inspect", "Planet_4");
+        yield return null;
+        yield return null;
+        var planet = models["Planet_4"].GetComponent<MeshRenderer>().sharedMaterial;
+        Vector4[] rubin = planet.GetVectorArray("_StellarDirections");
+        Require(rubin[2].w > 10 * rubin[0].w,
+            "Rubin should receive its dominant light from the nearby Helios C.");
+        Debug.Log("[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.");
+    }
+
+    [Serializable]
+    private sealed class TestPilot
+    {
+        public string id;
+    }
+
+    [Serializable]
+    private sealed class TestRoster
+    {
+        public TestPilot[] characters;
+    }
+
+    private static IEnumerator ConnectTestPilot(PlanetStart game, Type server, string endpoint)
+    {
+        string token = (string)server.GetField("token", Static).GetValue(null);
+        string rosterUrl = endpoint + "/characters";
+        using var roster = UnityWebRequest.Get(rosterUrl);
+        roster.SetRequestHeader("Authorization", "Bearer " + token);
+        yield return roster.SendWebRequest();
+        Require(roster.result == UnityWebRequest.Result.Success, "Could not read the test pilot roster.");
+        TestPilot[] pilots = JsonUtility.FromJson<TestRoster>(roster.downloadHandler.text).characters;
+        string character = pilots != null && pilots.Length > 0 ? pilots[0].id : null;
+        if (string.IsNullOrEmpty(character))
+        {
+            using var create = UnityWebRequest.Post(rosterUrl,
+                "{\"name\":\"Hangar Tester\",\"female\":false,\"complexion\":0,\"uniform\":0,\"background\":0}", "application/json");
+            create.SetRequestHeader("Authorization", "Bearer " + token);
+            yield return create.SendWebRequest();
+            Require(create.result == UnityWebRequest.Result.Success, "Could not create the dedicated test pilot.");
+            character = JsonUtility.FromJson<TestPilot>(create.downloadHandler.text).id;
+        }
+        Require(!string.IsNullOrEmpty(character), "No test pilot ID.");
+        typeof(PlanetStart).GetField("worldCharacterId", Instance).SetValue(game, character);
+        Call(game, "Spawn");
+        float until = Time.realtimeSinceStartup + 8f;
+        while (!Get<int?>(game, "heliosPlayers").HasValue && Time.realtimeSinceStartup < until)
+            yield return null;
+        Require(Get<int?>(game, "heliosPlayers") == 1, "The client did not receive the one active account from the isolated server.");
+        Debug.Log("[Meridian hangar] Client presence received from the updated host: 1 player.");
+    }
+
+    private static void CheckSpaceFlight(PlanetStart game, Transform ship, Camera camera)
+    {
+        const float step = 1f / 60f;
+        var type = typeof(PlanetStart);
+        var order = type.GetNestedType("FlightOrder", BindingFlags.NonPublic);
+        void SetOrder(string value) => Call(game, "StartFlightOrder", Enum.Parse(order, value));
+        void Tick() => Call(game, "TickAcademyFlight", step);
+
+        SetOrder("Dock");
+        for (int i = 0; i < 1800 && !Get<bool>(game, "stationDocked"); i++)
+            Tick();
+        Require(Get<bool>(game, "stationDocked") && !camera.enabled, "Kern did not enter the Meridian bay from the approach.");
+        Vector3 berth = ship.localPosition;
+        Vector3 bayRadial = (Vector3)type.GetField("MeridianBayRadial", Static).GetValue(null);
+        Call(game, "UndockFromMeridian");
+        Require(camera.enabled && ReferenceEquals(ship, Get<Transform>(game, "trainingShip"))
+            && Vector3.Distance(ship.localPosition, berth) < .001f, "Undocking teleported the hull.");
+        for (int i = 0; i < 120; i++)
+            Tick();
+        Require(Vector3.Dot(ship.localPosition - berth, bayRadial) < -2f && Get<float>(game, "shipSpeed") > 0f,
+            "Kern did not back out through the inner bay door.");
+        for (int i = 0; i < 480 && Get<object>(game, "dockTransit").ToString() != "None"; i++)
+            Tick();
+        Require(Get<object>(game, "dockTransit").ToString() == "None" && ship.localPosition.y > 30f
+            && Vector3.Dot(ship.localPosition - berth, bayRadial) > 39f, "Kern did not clear the station ring.");
+        float departureSpeed = Get<float>(game, "shipSpeed");
+        Call(game, "SetSchoolThrottle", 1f);
+        Tick();
+        Require(Get<float>(game, "shipSpeed") > departureSpeed && Get<float>(game, "shipSpeed") < 46f,
+            "Manual throttle should accelerate over multiple frames.");
+        for (int i = 0; i < 96; i++)
+            Tick();
+        float speed = Get<float>(game, "shipSpeed");
+        Vector3 brakingPoint = ship.localPosition;
+        Call(game, "BrakeTrainingShip");
+        Tick();
+        Require(Get<float>(game, "shipSpeed") is > 0f && Get<float>(game, "shipSpeed") < speed,
+            "The brake stopped the ship instantly or failed to slow down.");
+        for (int i = 0; i < 120; i++)
+            Tick();
+        Require(Get<float>(game, "shipSpeed") == 0f && Vector3.Distance(brakingPoint, ship.localPosition) > 20f,
+            "Kern did not finish its braking run.");
+        SetOrder("Orbit");
+        bool established = false;
+        Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
+        float travelledAngle = 0f;
+        Vector3 lastRadial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
+        for (int i = 0; i < 2700; i++)
+        {
+            Tick();
+            Vector3 radial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
+            if ((bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game))
+            {
+                established = true;
+                travelledAngle += Vector3.Angle(lastRadial, radial);
+            }
+            lastRadial = radial;
+        }
+        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - 72f) < 3f,
+            "The autopilot did not establish and complete a lap around Meridian.");
+        Call(game, "SetSchoolThrottle", .35f);
+        Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
+        Debug.Log("[Space flight] Kern docked, left via the bay corridor, accelerated, braked, completed a Meridian lap and returned to manual control.");
+    }
+
+    private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)
+    {
+        string output = Environment.GetEnvironmentVariable("EG_HANGAR_CAPTURE_DIR");
+        var type = typeof(PlanetStart);
+        string key = (string)type.GetProperty("HangarMailKey", Instance).GetValue(game);
+        string mailBefore = PlayerPrefs.GetString(key, "");
+        Vector3 start = ship.localPosition;
+        Quaternion orientation = ship.localRotation;
+        var stage = type.GetField("flightStage", Instance);
+        object previousStage = stage.GetValue(game);
+        try
+        {
+            Call(game, "DockAtMeridian");
+            Require(!Get<bool>(game, "stationDocked"), "Docking succeeded outside the teaching approach.");
+
+            stage.SetValue(game, Enum.Parse(stage.FieldType, "Dock"));
+            Vector3 dock = (Vector3)type.GetField("DockPoint", Static).GetValue(null);
+            Vector3 bayRadial = (Vector3)type.GetField("MeridianBayRadial", Static).GetValue(null);
+            ship.localPosition = dock - bayRadial * 3f;
+            ship.localRotation = Quaternion.LookRotation(bayRadial);
+            Call(game, "DockAtMeridian");
+            yield return null;
+            var hangar = Get<object>(game, "dockedHangar");
+            Require(hangar != null && !flight.enabled && Get<bool>(game, "stationDocked"),
+                "Docked flight did not switch to the interior camera.");
+            var hangarType = hangar.GetType();
+            var camera = (Camera)hangarType.GetProperty("Camera", Instance).GetValue(hangar);
+            var root = (Transform)hangarType.GetProperty("Root", Instance).GetValue(hangar);
+            Require(camera.enabled && root.Find("КВ-01 «Кадет»") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+                "The bay geometry or docked ship is missing.");
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, "01-ship-in-hangar");
+            Call(hangar, "Rotate", 78f);
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, "02-hangar-alternate-view");
+
+            Call(game, "LoadTrainingCargo");
+            string mail = PlayerPrefs.GetString(key);
+            Require(Get<bool>(game, "trainingCargo") && mail.Contains("Стыковка подтверждена") && mail.Contains("Контейнер на борту"),
+                "The two completed dock actions did not persist their mail notices.");
+            Call(game, "LoadTrainingCargo");
+            Require(PlayerPrefs.GetString(key) == mail, "Repeating cargo load duplicated the notice.");
+
+            Call(game, "UndockFromMeridian");
+            yield return null;
+            Require(flight.enabled && !Get<bool>(game, "stationDocked") && Get<object>(game, "dockedHangar") == null,
+                "Undocking did not restore the orbital view.");
+            while (Get<object>(game, "dockTransit").ToString() != "None")
+                Call(game, "TickDockCorridor", .1f);
+            Debug.Log("[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.");
+        }
+        finally
+        {
+            Call(game, "BrakeTrainingShip");
+            Call(game, "ResetFlightVelocity");
+            type.GetField("trainingCargo", Instance).SetValue(game, false);
+            type.GetField("hangarInbox", Instance).SetValue(game, null);
+            ship.localPosition = start;
+            ship.localRotation = orientation;
+            stage.SetValue(game, previousStage);
+            if (mailBefore.Length == 0)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, mailBefore);
+            PlayerPrefs.Save();
+            Call(game, "RefreshFlightTarget");
+        }
+    }
+
+    private static IEnumerator CheckMeridian(Component survey, MeridianStationVisual station, Camera camera, Camera flightCamera)
+    {
+        Require(station != null, "The detailed model is missing from the survey.");
+        string output = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
+        var flight = Object.FindObjectsByType<MeridianStationVisual>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Require(flight.Length == 2, "Training and survey must instantiate the same detailed station.");
+        foreach (var model in flight)
+        {
+            var renderers = model.GetComponentsInChildren<MeshRenderer>(true);
+            Require(renderers.Length >= 19 && renderers.Length <= 24
+                && model.GetComponentsInChildren<Collider>(true).Length == 0,
+                "Station detail batches or collision-free visual geometry are missing.");
+            foreach (var renderer in renderers)
+                Require(renderer.sharedMaterial.shader.name == "EternalGalaxy/Meridian Hull"
+                    && renderer.sharedMaterial.shader.isSupported, "Station shader is missing or unsupported.");
+        }
+        Require(!flightCamera.enabled, "Flight camera leaked into station inspection.");
+
+        Call(survey, "Inspect", "MERIDIAN");
+        yield return null;
+        Require(station.gameObject.activeSelf, "Station was not visible in inspection.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "01-meridian-overview");
+        Call(survey, "ViewStation", -2);
+        yield return null;
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "02-command-core");
+        for (int i = 0; i < 4; i++)
+        {
+            Call(survey, "ViewStation", i);
+            yield return null;
+            Require(camera.WorldToViewportPoint(Get<Transform>(survey, "cameraTarget").position).z > camera.nearClipPlane,
+                "Station hangar target is behind the camera.");
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, $"0{i + 3}-hangar");
+        }
+        Debug.Log("[Meridian visual] Both station instances, exterior material, command core and all four hangar cameras verified.");
+    }
+
+    private static IEnumerator CheckSettlements(NewEdenOrbitalVisualSlice terrain)
+    {
+        Require(terrain.SettlementCount == 13 && !terrain.OpenSettlement("UNKNOWN"),
+            "The orbital scene did not bind the 13 settlement anchors.");
+        Camera orbit = FindSurveyCamera(terrain);
+        string output = Environment.GetEnvironmentVariable("EG_REGIONAL_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(output))
+            Capture(orbit, output, "orbit");
+        string[] ids = { "NE-CITY-001", "NE-CITY-002", "NE-CITY-003", "NE-CITY-004", "NE-CITY-005",
+            "NE-CITY-006", "NE-CITY-007", "NE-CITY-008",
+            "NE-SET-001", "NE-SET-002", "NE-SET-003", "NE-SET-004", "NE-SET-005" };
+        foreach (string id in ids)
+        {
+            Require(terrain.OpenSettlement(id) && terrain.ActiveSettlementId == id && terrain.RegionalBuildingCount > 0,
+                "No visible settlement geometry for " + id);
+            yield return null;
+            Camera regional = FindSurveyCamera(terrain);
+            Require(!orbit.enabled && regional != orbit, "Regional camera isolation failed for " + id);
+            var ground = terrain.transform.Find("Regional landscape " + id + "/Terrain").GetComponent<MeshFilter>().sharedMesh;
+            Require(ground.vertexCount == 50625 && ground.bounds.size.y > 0.05f, "Local DEM relief is missing for " + id);
+            if (id == "NE-SET-001" || id == "NE-SET-005" || id == "NE-CITY-007")
+                Require(terrain.transform.Find("Regional landscape " + id + "/Regional hydrography") != null,
+                    "Regional water preview is missing at " + id);
+            if (!string.IsNullOrEmpty(output))
+            {
+                Capture(regional, output, id);
+                if (id == "NE-CITY-001" || id == "NE-CITY-005" || id == "NE-CITY-007" || id == "NE-SET-001")
+                {
+                    var view = Get<object>(terrain, "regionalView");
+                    Call(view, "ToggleScale");
+                    Capture(regional, output, id + "-wide");
+                    Call(view, "Rotate", 36f);
+                    Call(view, "ToggleScale");
+                }
+            }
+            Debug.Log($"[New Eden settlements] {id} rendered with {terrain.RegionalBuildingCount} structures.");
+        }
+        terrain.CloseSettlement();
+        yield return null;
+        Require(terrain.ActiveSettlementId == null && terrain.RegionalBuildingCount == 0 && orbit.enabled,
+            "Returning to the orbital camera failed.");
+        Debug.Log("[New Eden settlements] All 13 anchors, generated structures, water previews and return to orbit verified.");
+    }
+
+    private static Camera FindSurveyCamera(NewEdenOrbitalVisualSlice terrain)
+    {
+        var roots = terrain.gameObject.scene.GetRootGameObjects();
+        foreach (GameObject root in roots)
+            foreach (Camera camera in root.GetComponentsInChildren<Camera>())
+                if (camera.enabled)
+                    return camera;
+        throw new InvalidOperationException("Survey camera is missing.");
+    }
+
+    private static void Capture(Camera camera, string output, string filename)
+    {
+        Directory.CreateDirectory(output);
+        const int width = 1440, height = 810;
+        RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
+        RenderTexture previous = RenderTexture.active;
+        var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+        try
+        {
+            camera.targetTexture = target;
+            camera.Render();
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            pixels.Apply();
+            Color baseline = pixels.GetPixel(width / 2, height / 2);
+            int distinct = 0;
+            for (int x = 25; x < width; x += 67)
+            for (int y = 25; y < height; y += 59)
+            {
+                Color difference = pixels.GetPixel(x, y) - baseline;
+                if (Mathf.Abs(difference.r) + Mathf.Abs(difference.g) + Mathf.Abs(difference.b) > 0.07f)
+                    distinct++;
+            }
+            Require(distinct > 20, "Camera capture is blank for " + filename);
+            File.WriteAllBytes(Path.Combine(output, filename + ".jpg"), pixels.EncodeToJPG(90));
+        }
+        finally
+        {
+            camera.targetTexture = null;
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            Object.Destroy(pixels);
+        }
+    }
+
+    private static T Get<T>(object instance, string name) =>
+        (T)instance.GetType().GetField(name, Instance).GetValue(instance);
+
+    private static object Call(object instance, string method, params object[] arguments) =>
+        instance.GetType().GetMethod(method, Instance).Invoke(instance, arguments);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    private static void Finish(string error)
+    {
+        SessionState.SetBool(Running, false);
+        Application.logMessageReceived -= ReadLog;
+        EditorApplication.update -= CheckDeadline;
+        if (error == null)
+            Debug.Log("[Helios acceptance] PLAY MODE PASS.");
+        else
+            Debug.LogError("[Helios acceptance] PLAY MODE FAIL. " + error);
+        EditorApplication.Exit(error == null ? 0 : 1);
+    }
+}

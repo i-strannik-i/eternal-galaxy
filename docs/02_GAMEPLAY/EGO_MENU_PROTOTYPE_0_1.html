@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Эскин · интерактивный прототип</title>
+<style>
+:root{color-scheme:dark;--base:#0a1019;--card:#111c2a;--raised:#162639;--line:#314962;--ink:#edf5fb;--dim:#a7bacd;--aqua:#63d7e8;--accent:#297d9b;--green:#73e0ad;--amber:#f6cb83;--radius:10px;font:15px/1.48 system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 68% 7%,#142a3e 0%,transparent 44%),var(--base);min-width:320px;min-height:100vh;display:flex;flex-direction:column}
+#workspace:not([hidden]){display:flex;flex:1;flex-direction:column}#workspace>.frame{width:100%;flex:1}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--card);text-align:left;padding:.64rem .92rem;min-height:46px}
+button:hover{background:#1b3245;border-color:#58758b}
+button:focus-visible,input:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}
+button:disabled{opacity:.52;cursor:default}
+.primary{border-color:#449eae;background:#1a586b;color:#f0fcff;font-weight:650}
+.quiet{border-color:transparent;background:transparent}
+.small{color:var(--dim);font-size:.87rem}
+.frame{max-width:1450px;margin:auto;padding:0 clamp(16px,4vw,48px)}
+.topbar{border-bottom:1px solid var(--line);background:#0d1521}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px;flex-wrap:wrap}
+.pilot{display:flex;align-items:center;gap:12px;min-width:240px;padding:8px 12px}
+.avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:8px;border:1px solid #347087;background:#173448;color:var(--aqua);font-weight:750}
+.pilot strong,.pilot small{display:block}.pilot small{color:var(--dim)}
+.topinfo{display:flex;gap:8px;flex-wrap:wrap}
+.topinfo button{white-space:nowrap}
+.topinfo b{color:var(--amber)}
+.page-head{display:flex;align-items:center;gap:14px;padding-block:26px 18px;flex-wrap:wrap}
+.page-head h1{font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.04em;margin:0}
+.page-head .tagline{margin:0;color:var(--dim)}
+.status{margin-left:auto;background:#122831;color:var(--green);padding:.38rem .72rem;border-radius:50px;font-weight:600}
+.status.away{color:var(--amber);background:#292719}
+.tabs{display:flex;gap:5px;border-bottom:1px solid var(--line);overflow:auto;padding:0 1px 5px}
+.tabs button{white-space:nowrap;background:transparent;border-color:transparent;color:var(--dim)}
+.tabs button[aria-current="page"]{color:var(--ink);background:#162e42;border-color:#315f75}
+main{padding-block:24px 32px}
+h2,h3,p{margin:0}
+h2{font-size:1.55rem;letter-spacing:-.03em}h2[tabindex="-1"]:focus{outline:none}
+h3{font-size:1.08rem}
+p+p{margin-top:.65rem}
+.lede{margin-top:.45rem;color:var(--dim);max-width:60ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(14px,2.4vw,24px)}
+.hero{background:linear-gradient(112deg,#12344a,#111d2b 61%);border-top-color:#46849a}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:18px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+.metric{display:grid;gap:5px;align-content:center;min-height:86px;background:#10273a;border-color:#395b75}
+.shortcuts{margin-top:18px}.shortcuts .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}.shortcuts button{min-height:56px}.shortcuts span{display:block;color:var(--dim);font-size:.84rem}.metric strong{font-size:1.13rem}.metric span{color:#bbd1df}
+.quick,.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.events{display:grid;gap:6px;margin-top:12px}
+.event{display:flex;justify-content:space-between;gap:12px;background:#122337}
+.event span:last-child{text-align:right}
+.section-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.detail-grid{display:grid;grid-template-columns:minmax(175px,250px) minmax(0,1fr);gap:16px}
+.subnav{display:grid;gap:6px;align-content:start}
+.subnav button,.items button{width:100%}
+.subnav button[aria-current="page"],.items button[aria-current="page"]{border-color:#3e8398;background:#163447;color:var(--ink)}
+.split{display:grid;grid-template-columns:minmax(155px,.75fr) minmax(0,1.25fr);gap:14px;margin-top:16px}
+.items{display:grid;gap:6px;align-content:start}
+.items button span{display:block;margin-top:3px}
+.record{background:#102031;border:1px solid var(--line);padding:16px;border-radius:8px}
+.record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:7px 12px;margin:12px 0 0}
+.record dt{color:var(--dim)}.record dd{margin:0}
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px;color:var(--dim)}
+.crumbs button{min-height:36px;padding:4px 8px}
+.callout{padding:10px 12px;border-left:3px solid var(--accent);background:#102437;margin-top:16px}
+.bottom{position:sticky;bottom:0;background:#0b1521;border-top:1px solid var(--line);padding-block:11px;z-index:2}
+.ask{display:flex;gap:8px;align-items:center}
+.ask input{min-width:0;flex:1;background:#0e1c2a;border:1px solid var(--line);border-radius:8px;padding:.68rem .82rem;min-height:46px}
+#reply{color:var(--aqua);min-height:1.4em;margin:.22rem 0 0}
+dialog{max-width:min(440px,calc(100vw - 32px));border:1px solid #41627a;border-radius:12px;background:var(--card);color:var(--ink);padding:22px}
+dialog::backdrop{background:#03060bb8}
+dialog p{margin-top:8px}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+:target{scroll-margin-block:14px}
+@media(max-width:820px){.overview-grid,.detail-grid{grid-template-columns:1fr}.subnav{display:flex;overflow:auto}.subnav button{white-space:nowrap;width:auto}.topinfo button{min-height:40px}}
+@media(max-width:560px){.split{grid-template-columns:1fr}.items{grid-template-columns:1fr 1fr}.metrics button{min-height:80px}.shortcuts .quick{grid-template-columns:repeat(2,minmax(0,1fr))}.status{margin-left:0}.page-head{padding-block:16px}.ask button{padding-inline:10px}.topinfo button{font-size:.86rem}.section-heading h2{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="frame topline">
+<button class="pilot" data-route="overview/pilot"><span class="avatar" aria-hidden="true">П</span><span><strong>Пилот</strong><small>Гелиос / Меридиан / Ангар</small></span></button>
+<div class="topinfo">
+<button data-route="finance/balance">Баланс <b id="header-money">2 400 кр.</b></button>
+<button data-route="overview/map">Карта Гелиоса</button>
+<button data-route="social/mail">Почта</button>
+<button data-route="settings/ui">Настройки</button>
+</div></div></header>
+<div id="workspace">
+<div class="frame">
+<section class="page-head"><div><h1>Эскин</h1><p class="tagline">Личный помощник · данные для примера</p></div><div class="status" id="status">На связи</div></section>
+<nav class="tabs" id="tabs" aria-label="Разделы Эскина"></nav>
+<main id="screen"></main></div>
+<footer class="bottom"><div class="frame">
+<form id="ask" class="ask"><label class="visually-hidden" for="query">Спросите Эскина</label><input id="query" placeholder="Спросите Эскина…" autocomplete="off"><button type="submit" class="primary">Открыть</button><button type="button" class="quiet" id="close-ego">Закрыть</button></form>
+<p id="reply" class="small" role="status" aria-live="polite"></p></div></footer>
+</div>
+<main id="closed" class="frame" hidden><div class="card"><h2>Эскин закрыт</h2><p class="lede">В игре открывается прежняя камера и сохраняется текущий контекст.</p><div class="actions"><button id="open-ego" class="primary">Открыть Эскина</button></div></div></main>
+<dialog id="confirmation" aria-labelledby="confirm-title"><h2 id="confirm-title">Запрос на отстыковку</h2><p>КВ-01 «Кадет» · «Меридиан». В игре заявку проверяет диспетчер станции.</p><p class="small">В прототипе меняется только состояние примера.</p><form method="dialog" class="actions"><button value="cancel">Отмена</button><button value="submit" class="primary">Подтвердить заявку</button></form></dialog>
+<script>
+"use strict";
+const sections = {
+  overview:{name:"Обзор", first:"home", pages:{home:"Сводка",pilot:"Персонаж",events:"События",map:"Карта и маршрут"}},
+  finance:{name:"Финансы", first:"balance", pages:{balance:"Баланс",operations:"Операции",future:"Ожидаемые выплаты"}},
+  assets:{name:"Имущество", first:"ships", pages:{ships:"Корабли",cargo:"Склады и грузы",yard:"Чертежи и верфь"}},
+  work:{name:"Контракты", first:"active", pages:{available:"Доступные",active:"Активные",finished:"Завершённые",deliveries:"Поставки и поручения"}},
+  progress:{name:"Развитие", first:"academy", pages:{skills:"Навыки",implants:"Импланты",academy:"Академия",assistant:"Развитие Эскина"}},
+  social:{name:"Общение", first:"channels", pages:{channels:"Каналы",mail:"Почта",players:"Игроки и организации"}},
+  settings:{name:"Настройки", first:"ui", pages:{ui:"Интерфейс",alerts:"Уведомления",permission:"Полномочия Эскина",link:"Связь"}}
+};
+const notes = [
+  {title:"Посадочный доступ подтверждён",label:"Станция",href:"assets/ships/cadet/services"},
+  {title:"Учебная поставка завершена",label:"Работы",href:"work/deliveries/training"},
+  {title:"Сводка по учебному контейнеру",label:"Почта",href:"social/mail/cargo"}
+];
+const ships = {
+  cadet:{name:"КВ-01 «Кадет»",kind:"Учебный корабль",place:"Меридиан · учебный ангар"},
+  kern:{name:"«Керн»",kind:"Промышленный корабль",place:"Новая Эдем · космопорт"}
+};
+const shipTabs={summary:"Сводка",gear:"Оснащение",team:"Экипаж",hold:"Трюм",services:"Сервисы"};
+const mail = {
+  dock:{title:"Стыковка подтверждена",text:"Диспетчер «Меридиана» перевёл «Кадет» на учебную стоянку.",url:"assets/ships/cadet/services",link:"Открыть карточку корабля"},
+  cargo:{title:"Сводка по учебному контейнеру",text:"Терминал подтвердил обработку учебной партии. Подробности сохранены в карточке поставки.",url:"work/deliveries/training",link:"Открыть поставку"}
+};
+const copy = {
+  "overview/pilot":["Профиль пилота и маршруты к связанным объектам.","Уровень и карьерные показатели показываются после получения данных игрового профиля."],
+  "overview/map":["Гелиос / Меридиан / Ангар","Гелиос — система. Новая Эдем — планета в системе. «Меридиан» — орбитальная станция."],
+  "finance/future":["Ожидаемые выплаты","Список появляется при наличии подтверждённых обязательств. Ожидаемые суммы живут отдельно от доступного баланса."],
+  "assets/yard":["Чертежи и верфь","Экземпляры чертежей, резервирование входов, стадия производства и результат заказа."],
+  "work/available":["Доступные контракты","При подключении сервиса здесь появляются условия, срок и требования контракта."],
+  "work/active":["Активные контракты","Активные заказы и связанные поставки отображаются после выбора договора."],
+  "work/finished":["Завершённые контракты","Карточки хранят итоговые статусы и ссылки на подтверждённые операции."],
+  "progress/skills":["Навыки персонажа","Направления, требования и прогресс из игрового профиля."],
+  "progress/implants":["Импланты","Слоты и установленные импланты появляются при подключении системы оснащения персонажа."],
+  "progress/academy":["Академия","Первый взлёт → Орбитальный коридор → Стандартный подход → Учебный рейс → Проверка навигации."],
+  "progress/assistant":["Развитие Эскина","Профессиональные знания и полученный опыт."],
+  "settings/ui":["Интерфейс","Настройки масштаба, упрощённого HUD и размещения панелей."],
+  "settings/alerts":["Уведомления","Категории сообщений, показ в HUD и звук."],
+  "settings/permission":["Полномочия Эскина","Доступные операции, назначенные корабли, лимиты и правила подтверждения задаются игровым сервером."]
+};
+const initial = "overview/home";
+const element = id => document.getElementById(id);
+let online = true;
+let requested = false;
+let closed = false;
+const read = new Set();
+const trail = [];
+const button = (label,href,kind="") => '<button class="'+kind+'" data-route="'+href+'">'+label+'</button>';
+const action = (label,key,kind="") => '<button class="'+kind+'" data-action="'+key+'">'+label+'</button>';
+const record = (items) => '<dl>'+items.map(([label,value])=>'<dt>'+label+'</dt><dd>'+value+'</dd>').join("")+'</dl>';
+const hint = text => '<p class="callout small">'+text+'</p>';
+const pageIntro = (title, lead) => '<h2 id="screen-title" tabindex="-1">'+title+'</h2><p class="lede">'+lead+'</p>';
+function parse(candidate) {
+  const [section,page,id,sub]=candidate.split("/");
+  if (!Object.hasOwn(sections,section)) return initial;
+  const root=sections[section];
+  if (!Object.hasOwn(root.pages,page)) return section+"/"+root.first;
+  const path=section+"/"+page;
+  if (path==="assets/ships" && id && Object.hasOwn(ships,id)) return path+"/"+id+"/"+(Object.hasOwn(shipTabs,sub)?sub:"summary");
+  if (path==="social/mail" && id && Object.hasOwn(mail,id)) return path+"/"+id;
+  if (["work/deliveries","assets/cargo","finance/operations"].includes(path) && id==="training") return path+"/training";
+  if (path==="social/channels" && ["local","rookies","system"].includes(id)) return path+"/"+id;
+  return path;
+}
+let route = parse(location.hash.slice(1) || initial);
+const setHash = () => history.replaceState(null,"","#"+route);
+function go(target, fromBack=false) {
+  const next=parse(target);
+  if (!fromBack && next!==route) trail.push(route);
+  route=next;
+  setHash();
+  render(true);
+}
+function up() {
+  const previous=trail.pop();
+  if(previous){go(previous,true);return;}
+  const parts=route.split("/");
+  if(parts.length>=3) go(parts.slice(0,2).join("/"),true);
+  else if(route!==initial) go(initial,true);
+}
+function navMarkup(items,current){
+  return items.map(([name,href])=>'<button data-route="'+href+'"'+(href===current?' aria-current="page"':'')+'>'+name+'</button>').join("");
+}
+function overview(){
+  const cards=[["Финансы",online?"2 400 кр.":"—","finance/balance"],["Имущество","2 корабля","assets/ships"],["Контракты","Поставки и поручения","work/deliveries"],["Уведомления","События и задачи","overview/events"]];
+  return '<div class="overview-grid"><section class="card hero">'+pageIntro("Сводка пилота","Корабль, ресурсы и текущие работы.")+
+    '<div class="metrics">'+cards.map(([label,value,href])=>button('<strong>'+label+'</strong><span>'+value+'</span>',href,"metric")).join("")+
+    '</div></section><section class="card"><div class="section-heading"><h3>События</h3>'+button("Все события","overview/events","quiet")+'</div>'+eventList()+'</section></div>'+
+    '<section class="card shortcuts"><h3>Быстрый доступ</h3><div class="quick">'+
+    button('Личное<span>Персонаж</span>',"overview/pilot")+button('Активы<span>Склады и грузы</span>',"assets/cargo")+
+    button('Общение<span>Каналы связи</span>',"social/channels")+button('Мир и развитие<span>Карта и маршрут</span>',"overview/map")+'</div></section>';
+}
+function eventList(){
+  return '<div class="events">'+notes.map(item=>button('<span>'+item.title+'</span><span class="small">'+item.label+'</span>',item.href,"event")).join("")+'</div>';
+}
+function shipsPage(id,sub) {
+  if (!id) return pageIntro("Корабли","Выберите корабль из реестра.")+
+    '<div class="items quick">'+Object.entries(ships).map(([key,item])=>button(item.name+'<span class="small">'+item.kind+' · '+item.place+'</span>',"assets/ships/"+key+"/summary")).join("")+'</div>';
+  const ship=ships[id];
+  const base="assets/ships/"+id+"/";
+  const list=Object.entries(ships).map(([key,item])=>[item.name,"assets/ships/"+key+"/"+sub]);
+  const statusValue=id==="cadet"?(requested?"Запрос отправлен":"Пристыкован"):"На стоянке";
+  const panels={
+    summary:record([["Тип",ship.kind],["Местоположение",ship.place],["Состояние",statusValue]])+'<div class="actions">'+button("Сервисы корабля",base+"services","primary")+'</div>',
+    gear:hint("Оснащение загружается из карточки серверного корабля."),
+    team:hint("Состав экипажа появится после подключения данных экипажа."),
+    hold:hint("Ёмкость и содержимое показываются для выбранного отсека при наличии данных."),
+    services:record([["Корабль",ship.name],["Статус",statusValue],["Станция",ship.place]])+
+      (id==="cadet" && online && !requested?'<div class="actions">'+action("Запросить отстыковку","depart","primary")+'</div>':
+        hint(!online?"Для станционных команд требуется связь.":requested&&id==="cadet"?"Ожидается ответ диспетчера.":"Для этого места станционное действие недоступно."))
+  };
+  return pageIntro("Корабли","Реестр и действия с выбранным кораблём.")+
+    '<div class="split"><div class="items">'+navMarkup(list,base+sub)+'</div><article class="record"><h3>'+ship.name+'</h3>'+
+    '<nav class="tabs quick" aria-label="Карточка корабля">'+navMarkup(Object.entries(shipTabs).map(([key,label])=>[label,base+key]),base+sub)+'</nav>'+panels[sub]+'</article></div>';
+}
+function mailPage(id){
+  const choices=Object.entries(mail).map(([key,item])=>[item.title+(read.has(key)?"":" · новое"),"social/mail/"+key]);
+  return pageIntro("Почта","Бортовые уведомления пилота.")+
+    '<div class="split"><div class="items">'+navMarkup(choices,id?"social/mail/"+id:"")+'</div>'+
+    (id?'<article class="record"><h3>'+mail[id].title+'</h3><p class="lede">'+mail[id].text+'</p><div class="actions">'+button(mail[id].link,mail[id].url,"primary")+
+    (read.has(id)?"":action("Отметить прочитанным","read-mail"))+'</div></article>':'<div class="record">Выберите письмо.</div>')+'</div>';
+}
+function content(path,id,sub,extra){
+  if(path==="assets/ships") return shipsPage(id,sub);
+  if(path==="social/mail") return mailPage(id);
+  if(path==="overview/events")return pageIntro("События","Подтверждённые сообщения и быстрые переходы.")+eventList();
+  if(path==="finance/balance")return pageIntro("Баланс",online?"Доступные средства в Credits.":"Нет свежего ответа сервера.")+
+    '<article class="record">'+record([["Доступно",online?"2 400 кр.":"—"],["Ожидаемые выплаты","—"]])+'</article>'+
+    '<div class="actions">'+button("История операций","finance/operations","primary")+button("Ожидаемые выплаты","finance/future")+'</div>';
+  if(path==="finance/operations")return pageIntro("Операции",id?"Операция по учебной поставке.":"Подтверждённые записи по средствам.")+
+    (id?'<article class="record">'+record([["Источник","Учебная поставка"],["Статус","Расчёт подтверждён"],["Сумма","300 кр."]])+
+      '<div class="actions">'+button("К поставке","work/deliveries/training")+'</div></article>':eventListFinance());
+  if(path==="work/deliveries" || path==="assets/cargo")return pageIntro(path==="assets/cargo"?"Склады и грузы":"Поставки и поручения","Статус связанной учебной партии.")+
+    (id?'<article class="record">'+record([["Партия","Учебный контейнер"],["Статус","Доставлен"],["Получатель","Орбитальный терминал"]])+
+      '<div class="actions">'+button("Финансовая запись","finance/operations/training")+'</div></article>':
+      '<div class="actions">'+button("Учебная поставка","work/deliveries/training","primary")+'</div>');
+  if(path==="social/channels"){
+    const labels={system:"Система",local:"Локальный",rookies:"Новички"};
+    return pageIntro("Каналы","В клиенте здесь открывается существующий чат.")+'<div class="actions">'+
+      navMarkup(Object.entries(labels).map(([key,label])=>[label,"social/channels/"+key]),id?"social/channels/"+id:"")+'</div>'+
+      (id?hint("Выбран канал «"+labels[id]+"»."):"");
+  }
+  if(path==="social/players")return pageIntro("Игроки и организации","Присутствие в Гелиосе.")+
+    '<article class="record">'+record([["Активные игроки",online?"1 · пример":"—"],["Окно активности","30 секунд"]])+'</article>';
+  if(path==="settings/link")return pageIntro("Связь","Проверьте отображение без данных сервера.")+
+    '<div class="actions">'+action(online?"Смоделировать потерю связи":"Восстановить связь","toggle-link","primary")+'</div>';
+  const [title,lead]=copy[path]||["Раздел","Выберите действие."];
+  return pageIntro(title,lead)+(extra?.length?'<div class="actions">'+extra.join("")+'</div>':"");
+}
+function eventListFinance() {
+  return '<div class="events">'+button('<span>Оплата по учебной поставке</span><span class="small">+300 кр.</span>',"finance/operations/training","event")+'</div>';
+}
+function render(focus=false){
+  const [section,page,id,sub]=route.split("/");
+  const current=sections[section];
+  const path=section+"/"+page;
+  element("status").classList.toggle("away",!online);
+  element("status").textContent=online?"На связи":"Нет связи";
+  element("header-money").textContent=online?"2 400 кр.":"—";
+  element("tabs").innerHTML=Object.entries(sections).map(([k,v])=>'<button data-route="'+k+'/'+v.first+'"'+(k===section?' aria-current="page"':'')+'>'+v.name+'</button>').join("");
+  if(route===initial){
+    element("screen").innerHTML=overview();
+  } else {
+    const extra={
+      "overview/pilot":[button("Корабли","assets/ships"),button("Навыки","progress/skills"),button("Импланты","progress/implants")],
+      "overview/map":[button("Корабль на станции","assets/ships/cadet/services")],
+      "work/active":[button("Поставки и поручения","work/deliveries")],
+      "progress/assistant":[button("Полномочия","settings/permission")]
+    };
+    element("screen").innerHTML='<div class="crumbs">'+action("← Назад","back")+button(current.name,section+"/"+current.first,"quiet")+
+      '<span aria-hidden="true">/</span><span>'+current.pages[page]+'</span></div><div class="detail-grid"><nav class="subnav card" aria-label="Подразделы">'+
+      navMarkup(Object.entries(current.pages).map(([k,v])=>[v,section+"/"+k]),path)+'</nav><section class="card">'+content(path,id,sub,extra[path])+'</section></div>';
+  }
+  if(focus){
+    const target=element("screen-title");
+    if(target) target.focus({preventScroll:true});
+  }
+}
+function setClosed(value){
+  closed=value;
+  element("workspace").hidden=value;
+  element("closed").hidden=!value;
+  document.querySelectorAll(".topinfo button,.pilot").forEach(control=>{control.disabled=value;});
+  if(value) element("open-ego").focus();
+  else element("close-ego").focus();
+}
+document.addEventListener("click", event=>{
+  const control=event.target.closest("button");
+  if(!control||closed||control.disabled)return;
+  if(control.dataset.route){go(control.dataset.route);return;}
+  switch(control.dataset.action){
+    case "back":up();break;
+    case "read-mail":read.add(route.split("/")[2]);render(true);break;
+    case "toggle-link":online=!online;render(true);break;
+    case "depart":element("confirmation").returnValue="";element("confirmation").showModal();break;
+  }
+});
+element("confirmation").addEventListener("close", ()=>{
+  if(element("confirmation").returnValue==="submit"){
+    requested=true;
+    render(true);
+    element("reply").textContent="Заявка на отстыковку отправлена в примере.";
+  }
+});
+element("ask").addEventListener("submit", event=>{
+  event.preventDefault();
+  const field=element("query");
+  const input=field.value.trim().toLowerCase();
+  const dictionary=[[/корабл|кадет/,"assets/ships"],[/баланс|финанс/,"finance/balance"],[/почт|письм/,"social/mail"],[/груз|поставк/,"work/deliveries"],[/карт|маршрут/,"overview/map"],[/отстык/,"assets/ships/cadet/services"]];
+  const match=dictionary.find(([pattern])=>pattern.test(input));
+  if(!match){element("reply").textContent="Попробуйте «корабли», «баланс», «почта», «поставки» или «карта».";return;}
+  field.value="";
+  element("reply").textContent="";
+  go(match[1]);
+});
+element("close-ego").addEventListener("click",()=>setClosed(true));
+element("open-ego").addEventListener("click",()=>setClosed(false));
+window.addEventListener("hashchange",()=>{const next=parse(location.hash.slice(1));route=next;trail.length=0;render(true);});
+window.addEventListener("keydown",event=>{
+  if(event.key!=="Escape"||element("confirmation").open)return;
+  if(closed){setClosed(false);return;}
+  if(route===initial)setClosed(true);
+  else up();
+});
+setHash();
+render();
+</script>
+</body>
+</html>

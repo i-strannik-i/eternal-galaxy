@@ -1,0 +1,43 @@
+name: New Eden economy validation
+
+on:
+  push:
+    branches:
+      - codex/new-eden-*
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server-and-economy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build server
+        run: dotnet build Server/EternalGalaxy.Server.csproj --configuration Release
+      - name: Run economy tests
+        run: dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+
+  windows-server-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Windows server
+        run: dotnet build Server/EternalGalaxy.Server.csproj --configuration Release
+      - name: Run economy and API tests on Windows
+        run: dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj --configuration Release --logger "console;verbosity=normal"
+      - name: Publish Windows x64 test package
+        run: dotnet publish Server/EternalGalaxy.Server.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/EternalGalaxy.Server.win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EternalGalaxy-Server-win-x64-test
+          path: artifacts/EternalGalaxy.Server.win-x64/
+          if-no-files-found: error

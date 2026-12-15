@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data/helios_triad_v4_1.json" LogicalName="EternalGalaxy.Server.Data.helios_triad_v4_1.json" />
+    <Content Remove="App_Data/**;updates/**;**/*.local.json" />
+    <Compile Include="../Assets/Scripts/KernNetwork.cs" Link="KernNetwork.cs" />
+    <Compile Include="../Assets/Scripts/LanPairingCode.cs" Link="LanPairingCode.cs" />
+    <Compile Include="../Assets/Scripts/LanServerProof.cs" Link="LanServerProof.cs" />
+  </ItemGroup>
+</Project>

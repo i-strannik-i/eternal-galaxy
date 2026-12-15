@@ -1,0 +1,171 @@
+{
+  "type": "FeatureCollection",
+  "name": "NEW_EDEN_COASTAL_TOPOLOGY_PROPOSAL_0_2",
+  "properties": {
+    "status": "DERIVED_PROPOSAL_NOT_APPROVED_CANON",
+    "source": "NEW_EDEN_PHYSICAL_MAP_0_3.geojson",
+    "coordinate_model": "longitude_latitude_planar_schematic",
+    "warning": "Proposed island relocations and strait corridor require user review; not a replacement for source geometry."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 2 — предложенное положение",
+        "feature_type": "island_group",
+        "source_feature": "Островная группа 2",
+        "status": "proposed_relocation_not_approved",
+        "reason": "Moved eastward off the Veres coastline; preserves an island-chain role between Veres and Eden."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -30,
+              25
+            ],
+            [
+              -26,
+              28
+            ],
+            [
+              -23,
+              24
+            ],
+            [
+              -26,
+              20
+            ],
+            [
+              -30,
+              25
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 4 — предложенное положение",
+        "feature_type": "island_group",
+        "source_feature": "Островная группа 4",
+        "status": "proposed_relocation_not_approved",
+        "reason": "Moved east of Targon to become an offshore island group rather than an inland polygon."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              100,
+              -18
+            ],
+            [
+              104,
+              -16
+            ],
+            [
+              107,
+              -20
+            ],
+            [
+              104,
+              -23
+            ],
+            [
+              100,
+              -18
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Островная группа 5 — предложенное положение",
+        "feature_type": "island_group",
+        "source_feature": "Островная группа 5",
+        "status": "proposed_relocation_not_approved",
+        "reason": "Moved east/southeast of Targon to clear the continental coastline."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              98,
+              -30
+            ],
+            [
+              102,
+              -27
+            ],
+            [
+              105,
+              -32
+            ],
+            [
+              101,
+              -35
+            ],
+            [
+              98,
+              -30
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Восточный пролив Внутреннего моря Эдема — коридор-кандидат",
+        "feature_type": "strait_corridor_candidate",
+        "status": "proposed_not_approved",
+        "centerline": [
+          [
+            20,
+            19
+          ],
+          [
+            31,
+            19
+          ]
+        ],
+        "buffer_half_width_degrees": 0.35,
+        "approx_half_width_km": 39,
+        "reason": "Candidate channel from the eastern edge of the inland sea through the eastern coastal ridge to open ocean; width is a provisional design parameter, not measured geography."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              20,
+              18.65
+            ],
+            [
+              31,
+              18.65
+            ],
+            [
+              31,
+              19.35
+            ],
+            [
+              20,
+              19.35
+            ],
+            [
+              20,
+              18.65
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

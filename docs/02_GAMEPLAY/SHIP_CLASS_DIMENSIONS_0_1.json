@@ -1,0 +1,462 @@
+{
+  "schema_version": "0.1",
+  "units": "m",
+  "axis_convention": {
+    "forward": "+X",
+    "up": "+Y",
+    "starboard": "+Z"
+  },
+  "measurement": "maximum standard hull envelope in docking configuration",
+  "derived_rules": {
+    "entrance_aperture_clear_width": "ceil_to_5m(1.5 * hull_width)",
+    "entrance_aperture_clear_height": "ceil_to_5m(1.5 * hull_height)",
+    "berth_clear_length": "ceil_to_5m(1.25 * hull_length)",
+    "berth_clear_width": "ceil_to_5m(1.5 * hull_width)",
+    "berth_clear_height": "ceil_to_5m(1.5 * hull_height)",
+    "maneuvering_reserve": [
+      "2 * hull_length",
+      "2 * hull_width",
+      "2 * hull_height"
+    ]
+  },
+  "station_zones": {
+    "SMALL_MEDIUM": "Grouped small/medium internal hangars",
+    "LARGE": "Independent large-ship internal hall",
+    "HEAVY": "Independent heavy-ship internal hall",
+    "CARGO_INDUSTRIAL": "Freight handling infrastructure; not a ship size class"
+  },
+  "classes": [
+    {
+      "class_id": "SHUTTLE",
+      "name": "Шаттл",
+      "hull_envelope_m": {
+        "length": 18,
+        "width": 12,
+        "height": 6
+      },
+      "entrance_aperture_clear_m": {
+        "width": 20,
+        "height": 10
+      },
+      "berth_clear_m": {
+        "length": 25,
+        "width": 20,
+        "height": 10
+      },
+      "maneuvering_reserve_m": {
+        "length": 36,
+        "width": 24,
+        "height": 12
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "FIGHTER",
+      "name": "Истребитель",
+      "hull_envelope_m": {
+        "length": 24,
+        "width": 18,
+        "height": 7
+      },
+      "entrance_aperture_clear_m": {
+        "width": 30,
+        "height": 15
+      },
+      "berth_clear_m": {
+        "length": 30,
+        "width": 30,
+        "height": 15
+      },
+      "maneuvering_reserve_m": {
+        "length": 48,
+        "width": 36,
+        "height": 14
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "INTERCEPTOR",
+      "name": "Перехватчик",
+      "hull_envelope_m": {
+        "length": 28,
+        "width": 20,
+        "height": 8
+      },
+      "entrance_aperture_clear_m": {
+        "width": 30,
+        "height": 15
+      },
+      "berth_clear_m": {
+        "length": 35,
+        "width": 30,
+        "height": 15
+      },
+      "maneuvering_reserve_m": {
+        "length": 56,
+        "width": 40,
+        "height": 16
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "CORVETTE",
+      "name": "Корвет",
+      "hull_envelope_m": {
+        "length": 65,
+        "width": 32,
+        "height": 16
+      },
+      "entrance_aperture_clear_m": {
+        "width": 50,
+        "height": 25
+      },
+      "berth_clear_m": {
+        "length": 85,
+        "width": 50,
+        "height": 25
+      },
+      "maneuvering_reserve_m": {
+        "length": 130,
+        "width": 64,
+        "height": 32
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "FRIGATE",
+      "name": "Фрегат",
+      "hull_envelope_m": {
+        "length": 150,
+        "width": 70,
+        "height": 35
+      },
+      "entrance_aperture_clear_m": {
+        "width": 105,
+        "height": 55
+      },
+      "berth_clear_m": {
+        "length": 190,
+        "width": 105,
+        "height": 55
+      },
+      "maneuvering_reserve_m": {
+        "length": 300,
+        "width": 140,
+        "height": 70
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "DESTROYER",
+      "name": "Эсминец",
+      "hull_envelope_m": {
+        "length": 240,
+        "width": 100,
+        "height": 48
+      },
+      "entrance_aperture_clear_m": {
+        "width": 150,
+        "height": 75
+      },
+      "berth_clear_m": {
+        "length": 300,
+        "width": 150,
+        "height": 75
+      },
+      "maneuvering_reserve_m": {
+        "length": 480,
+        "width": 200,
+        "height": 96
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "CRUISER",
+      "name": "Крейсер",
+      "hull_envelope_m": {
+        "length": 380,
+        "width": 150,
+        "height": 72
+      },
+      "entrance_aperture_clear_m": {
+        "width": 225,
+        "height": 110
+      },
+      "berth_clear_m": {
+        "length": 475,
+        "width": 225,
+        "height": 110
+      },
+      "maneuvering_reserve_m": {
+        "length": 760,
+        "width": 300,
+        "height": 144
+      },
+      "station_zone": "LARGE"
+    },
+    {
+      "class_id": "HEAVY_CRUISER",
+      "name": "Тяжёлый крейсер",
+      "hull_envelope_m": {
+        "length": 520,
+        "width": 200,
+        "height": 95
+      },
+      "entrance_aperture_clear_m": {
+        "width": 300,
+        "height": 145
+      },
+      "berth_clear_m": {
+        "length": 650,
+        "width": 300,
+        "height": 145
+      },
+      "maneuvering_reserve_m": {
+        "length": 1040,
+        "width": 400,
+        "height": 190
+      },
+      "station_zone": "LARGE"
+    },
+    {
+      "class_id": "BATTLESHIP",
+      "name": "Линкор",
+      "hull_envelope_m": {
+        "length": 700,
+        "width": 260,
+        "height": 125
+      },
+      "entrance_aperture_clear_m": {
+        "width": 390,
+        "height": 190
+      },
+      "berth_clear_m": {
+        "length": 875,
+        "width": 390,
+        "height": 190
+      },
+      "maneuvering_reserve_m": {
+        "length": 1400,
+        "width": 520,
+        "height": 250
+      },
+      "station_zone": "LARGE"
+    },
+    {
+      "class_id": "TRANSPORTER",
+      "name": "Транспортник",
+      "hull_envelope_m": {
+        "length": 180,
+        "width": 90,
+        "height": 45
+      },
+      "entrance_aperture_clear_m": {
+        "width": 135,
+        "height": 70
+      },
+      "berth_clear_m": {
+        "length": 225,
+        "width": 135,
+        "height": 70
+      },
+      "maneuvering_reserve_m": {
+        "length": 360,
+        "width": 180,
+        "height": 90
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "MINER",
+      "name": "Шахтёр",
+      "hull_envelope_m": {
+        "length": 110,
+        "width": 55,
+        "height": 28
+      },
+      "entrance_aperture_clear_m": {
+        "width": 85,
+        "height": 45
+      },
+      "berth_clear_m": {
+        "length": 140,
+        "width": 85,
+        "height": 45
+      },
+      "maneuvering_reserve_m": {
+        "length": 220,
+        "width": 110,
+        "height": 56
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "EXPLORER",
+      "name": "Исследовательский",
+      "hull_envelope_m": {
+        "length": 100,
+        "width": 45,
+        "height": 25
+      },
+      "entrance_aperture_clear_m": {
+        "width": 70,
+        "height": 40
+      },
+      "berth_clear_m": {
+        "length": 125,
+        "width": 70,
+        "height": 40
+      },
+      "maneuvering_reserve_m": {
+        "length": 200,
+        "width": 90,
+        "height": 50
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "SCIENCE",
+      "name": "Научный",
+      "hull_envelope_m": {
+        "length": 140,
+        "width": 65,
+        "height": 32
+      },
+      "entrance_aperture_clear_m": {
+        "width": 100,
+        "height": 50
+      },
+      "berth_clear_m": {
+        "length": 175,
+        "width": 100,
+        "height": 50
+      },
+      "maneuvering_reserve_m": {
+        "length": 280,
+        "width": 130,
+        "height": 64
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "ENGINEERING",
+      "name": "Инженерный",
+      "hull_envelope_m": {
+        "length": 170,
+        "width": 80,
+        "height": 42
+      },
+      "entrance_aperture_clear_m": {
+        "width": 120,
+        "height": 65
+      },
+      "berth_clear_m": {
+        "length": 215,
+        "width": 120,
+        "height": 65
+      },
+      "maneuvering_reserve_m": {
+        "length": 340,
+        "width": 160,
+        "height": 84
+      },
+      "station_zone": "SMALL_MEDIUM"
+    },
+    {
+      "class_id": "INDUSTRIAL",
+      "name": "Промышленный",
+      "hull_envelope_m": {
+        "length": 360,
+        "width": 180,
+        "height": 90
+      },
+      "entrance_aperture_clear_m": {
+        "width": 270,
+        "height": 135
+      },
+      "berth_clear_m": {
+        "length": 450,
+        "width": 270,
+        "height": 135
+      },
+      "maneuvering_reserve_m": {
+        "length": 720,
+        "width": 360,
+        "height": 180
+      },
+      "station_zone": "LARGE"
+    },
+    {
+      "class_id": "KBT",
+      "name": "Корабль большого тоннажа",
+      "hull_envelope_m": {
+        "length": 850,
+        "width": 340,
+        "height": 180
+      },
+      "entrance_aperture_clear_m": {
+        "width": 510,
+        "height": 270
+      },
+      "berth_clear_m": {
+        "length": 1065,
+        "width": 510,
+        "height": 270
+      },
+      "maneuvering_reserve_m": {
+        "length": 1700,
+        "width": 680,
+        "height": 360
+      },
+      "station_zone": "HEAVY"
+    },
+    {
+      "class_id": "CARRIER",
+      "name": "Авианосец",
+      "hull_envelope_m": {
+        "length": 1050,
+        "width": 420,
+        "height": 230
+      },
+      "entrance_aperture_clear_m": {
+        "width": 630,
+        "height": 345
+      },
+      "berth_clear_m": {
+        "length": 1315,
+        "width": 630,
+        "height": 345
+      },
+      "maneuvering_reserve_m": {
+        "length": 2100,
+        "width": 840,
+        "height": 460
+      },
+      "station_zone": "HEAVY"
+    },
+    {
+      "class_id": "DREADNOUGHT",
+      "name": "Дредноут / флагман",
+      "hull_envelope_m": {
+        "length": 1350,
+        "width": 500,
+        "height": 270
+      },
+      "entrance_aperture_clear_m": {
+        "width": 750,
+        "height": 405
+      },
+      "berth_clear_m": {
+        "length": 1690,
+        "width": 750,
+        "height": 405
+      },
+      "maneuvering_reserve_m": {
+        "length": 2700,
+        "width": 1000,
+        "height": 540
+      },
+      "station_zone": "HEAVY"
+    }
+  ]
+}
