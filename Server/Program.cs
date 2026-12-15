@@ -31,6 +31,8 @@ var meridianBootstrapOptions = builder.Configuration.GetSection("Meridian")
 var accountStore = new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
     builder.Configuration["Alpha:OwnerKeyHash"]);
 accountStore.InitializeMeridian(meridianBootstrapOptions, DateTimeOffset.UtcNow);
+accountStore.InitializeMeridianTypedCargo(builder.Configuration.GetSection("Meridian:TypedCargo")
+    .Get<MeridianTypedCargoOptions>() ?? new());
 var meridianNpcFleetOptions = builder.Configuration.GetSection("Meridian:NpcFleet")
     .Get<MeridianNpcFleetBootstrapOptions>() ?? new MeridianNpcFleetBootstrapOptions();
 MeridianNpcFleetBootstrap.Apply(meridianNpcFleetOptions, accountStore, DateTimeOffset.UtcNow);

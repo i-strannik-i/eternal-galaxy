@@ -86,7 +86,7 @@ internal static class ResourceLedgerMigration
         {
             if (shipment.Id == Guid.Empty || !shipmentIds.Add(shipment.Id)
                 || shipment.RequestId == Guid.Empty || !requestIds.Add(shipment.RequestId)
-                || shipment.CharacterId == Guid.Empty || shipment.Resource != "ORE"
+                || shipment.CharacterId == Guid.Empty || (shipment.TypedItem is null && shipment.Resource != "ORE")
                 || shipment.LedgerManaged || shipment.Quantity <= 0
                 || !MeridianLogistics.IsCargoStatusAtLeg(shipment.Direction, shipment.Status, shipment.RouteLeg))
                 return ("invalid-legacy-meridian-shipment", "", 0, 0);
@@ -201,7 +201,7 @@ internal static class ResourceLedgerMigration
             source.Batch.Resource = "LEGACY_ORE_MIX";
             source.Batch.LedgerManaged = true;
         }
-        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments)
+        foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments.Where(x => x.TypedItem is null))
             shipment.LedgerManaged = true;
         data.ResourceLedgerMigrationVersion = CurrentVersion;
         data.ResourceLedgerMigrationChecksum = checksum;
@@ -236,7 +236,7 @@ internal static class ResourceLedgerMigration
             "STATION", "MERIDIAN", "MERIDIAN_STATION_ORE_WAREHOUSE",
             data.MeridianCargo.StationOreWarehouse);
         foreach (MeridianCargoShipment shipment in data.MeridianCargo.Shipments
-            .Where(x => x.Status != "DELIVERED"))
+            .Where(x => x.TypedItem is null && x.Status != "DELIVERED"))
         {
             IReadOnlyList<string> route = MeridianLogistics.CargoRoute(shipment.Direction);
             string sourceKey = $"meridian-shipment:{shipment.Id:N}:{shipment.RequestId:N}:{shipment.CharacterId:N}:{shipment.Direction}:{shipment.RouteLeg}:{shipment.Status}";

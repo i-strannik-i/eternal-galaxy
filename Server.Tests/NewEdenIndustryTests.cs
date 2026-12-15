@@ -89,6 +89,60 @@ public sealed class NewEdenIndustryTests : IDisposable
             .Sum(x => x.Quantity));
         Assert.Equal(86, final.ModuleProduction.Orders.Count);
 
+        // Distinct volumes below are explicit fixture values, not the game's cargo catalog.
+        var cargoOptions = new MeridianTypedCargoOptions
+        {
+            StationWarehouseVolumeM3 = 1m,
+            PlanetWarehouseVolumeM3 = 10000m,
+            Items = final.ResourceLedger.Balances.Values.Where(x => x.Quantity > 0)
+                .Select(x => new MeridianCargoItemOptions
+                {
+                    ItemId = x.ItemId, Unit = x.Unit,
+                    VolumeM3PerUnit = x.ItemId == "MAT_MINERAL_TAILINGS" ? 0.6m : 2m
+                }).ToArray()
+        };
+        store.InitializeMeridianTypedCargo(cargoOptions);
+        var outbound = new MeridianCargoRequest(Guid.NewGuid(), 2, "MAT_MINERAL_TAILINGS");
+        var departure = store.ReserveMeridianCargo(account, character, outbound, true, time);
+        Assert.Null(departure.Error);
+        Assert.Equal("PU", departure.Shipment!.TypedItem!.Unit);
+        Assert.Equal(678, Balance(Read(), character, "MAT_MINERAL_TAILINGS"));
+        Assert.Equal("idempotency-conflict", store.ReserveMeridianCargo(account, character,
+            outbound with { ItemId = null }, true, time).Error);
+        for (int i = 0; i < 7; i++)
+            store.AdvanceWorld(time = time.AddSeconds(15));
+        var waiting = Assert.Single(store.GetMeridianLogistics(account, character).State!.Shipments);
+        Assert.Equal("ARRIVED_AWAITING_STATION_CAPACITY", waiting.Status);
+        Assert.Equal(MeridianLogistics.StationCargoTerminal, waiting.CurrentNode);
+        Assert.Equal(2, ResourceLedger.Available(Read().ResourceLedger, "MAT_MINERAL_TAILINGS", "SHIPMENT",
+            waiting.Id.ToString("N"), waiting.CurrentNode));
+        Assert.Equal(0, Balance(Read(), character, "MAT_MINERAL_TAILINGS", MeridianLogistics.StationCargoTerminal));
+
+        cargoOptions.StationWarehouseVolumeM3 = 1.2m;
+        store = Open(industry);
+        store.InitializeMeridianTypedCargo(cargoOptions);
+        for (int i = 0; i < 4; i++)
+            store.AdvanceWorld(time = time.AddSeconds(15));
+        Assert.Equal("DELIVERED", store.ReserveMeridianCargo(account, character, outbound, true, time).Shipment!.Status);
+        Assert.Equal(2, Balance(Read(), character, "MAT_MINERAL_TAILINGS", MeridianLogistics.StationCargoTerminal));
+        Assert.Contains(store.GetMeridianLogistics(account, character).State!.CargoWorkOrders,
+            order => order.Operation == "UNLOAD" && order.Status == "COMPLETED");
+
+        var inbound = new MeridianCargoRequest(Guid.NewGuid(), 2, "MAT_MINERAL_TAILINGS");
+        Assert.Null(store.ReserveMeridianCargo(account, character, inbound, false, time).Error);
+        for (int i = 0; i < 8; i++)
+            store.AdvanceWorld(time = time.AddSeconds(15));
+        Assert.Equal("DELIVERED", store.ReserveMeridianCargo(account, character, inbound, false, time).Shipment!.Status);
+        Assert.Contains(store.GetMeridianLogistics(account, character).State!.CargoWorkOrders,
+            order => order.Operation == "LOAD" && order.Status == "COMPLETED");
+        final = Read();
+        Assert.Equal(680, Balance(final, character, "MAT_MINERAL_TAILINGS"));
+        Assert.Equal(0, Balance(final, character, "MAT_MINERAL_TAILINGS", MeridianLogistics.StationCargoTerminal));
+        Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
+            balance => Assert.Equal(0, balance.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
+        Assert.Single(store.ListMeridianShips(account, character));
+
         BlueprintInstance Grant(string id, string version)
         {
             var granted = store.GrantBlueprintFromTrustedSystem(account, character,
@@ -215,8 +269,8 @@ public sealed class NewEdenIndustryTests : IDisposable
     private AccountStore.StoreData Read() =>
         JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path), Json)!;
 
-    private static decimal Balance(AccountStore.StoreData data, Guid character, string itemId) =>
-        ResourceLedger.Available(data.ResourceLedger, itemId, "CHARACTER", character.ToString("N"), Warehouse);
+    private static decimal Balance(AccountStore.StoreData data, Guid character, string itemId, string location = Warehouse) =>
+        ResourceLedger.Available(data.ResourceLedger, itemId, "CHARACTER", character.ToString("N"), location);
 
     public void Dispose()
     {

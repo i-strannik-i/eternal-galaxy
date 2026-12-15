@@ -328,7 +328,14 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             var meridianCargoBefore = ledgerMode
                 ? ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo)
                 : null;
-            changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now);
+            long cargoLedgerRevision = data.ResourceLedger.Revision;
+            changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now,
+                shipment => CanReceiveTypedCargo(data.ResourceLedger, shipment),
+                (shipment, fromLeg) => MoveTypedCargo(data.ResourceLedger, shipment, fromLeg, now),
+                shipment => ReceiveTypedCargo(data.ResourceLedger, shipment, now));
+            if (data.ResourceLedger.Revision != cargoLedgerRevision
+                && ResourceLedger.ValidateInvariants(data.ResourceLedger) is { } cargoError)
+                throw new InvalidDataException($"Typed Meridian cargo ledger is invalid: {cargoError}.");
             if (ledgerMode)
             {
                 string? meridianLedgerError = ResourceLedgerLegacyAdapter.CommitMeridianCargoTransitions(
@@ -1096,6 +1103,8 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             var data = Read();
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
+            if (request.ItemId is not null)
+                return ReserveTypedMeridianCargo(data, characterId, request, outbound, now);
             bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
             if (ledgerMode)
             {
