@@ -1,5 +1,7 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+> **Повторный аудит 15.12.2026:** текущая база — `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 и документационный PR #56 остаются Draft. Ветка Gate A `codex/helios-meridian-fresh-server-acceptance-0-2-20` пока идентична базе (0 commits ahead): fresh-server acceptance НЕ выполнен. Следующий шаг — только Issue #52 / Gate A; после него typed warehouse/routes → первый реально произведённый Kern → его грузовой рейс → полная визуальная приёмка Новой Эдем. Подробный план и аудит: [CURRENT GATES RECONCILIATION](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
 > **Актуальное состояние на 15.12.2026:** интеграционный кандидат Flight Test 0.2.20 находится в `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 остаётся Draft. По отчёту кандидата: 226 серверных тестов, 24 теста топологии, локальные Unity Play Mode сценарии и Windows build прошли; APK 0.2.20 собран, но установка в BlueStacks не подтверждена. Actions отклонены до запуска из-за billing/spending-limit.  
 > Следующий gate — Issue #52: fresh-server acceptance Helios/Meridian с проверкой виртуальных причалов, сохранения после restart и явной конфигурации склада/NPC. После него — Issue #51: реальный первый «Керн» из добытых ресурсов; далее реальный cargo run.  
 > Полная сверка доказательств, ограничений и порядка работ: [Current gates reconciliation 0.2.20](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
