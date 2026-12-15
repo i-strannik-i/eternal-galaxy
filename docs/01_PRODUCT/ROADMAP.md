@@ -222,3 +222,10 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Добавлены тестовые исходники для каталога, производства, рынка, fitting и hangar capacity. **Эта ветка ещё не собиралась и тесты не запускались.** Не переносить статус Issue #50 (187/187) на новые изменения.
 - Production migration остаётся DISABLED. GitHub Actions не запускались. `main` и `integration` не менялись; PR/merge не создавался.
 - Документ: [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md) · [отчёт реализации](../reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md). Следующий этап — локальная Release-сборка и полный Server.Tests, затем исправление всех найденных ошибок.
+
+
+## Module production output recovery 0.1 · SOURCE FIXED / VALIDATION PENDING
+
+В исправляющей ветке `fix/module-production-output-recovery-0-1` устранён путь безвозвратной потери результата при ошибке финального зачисления модуля в Resource Ledger. Заказ теперь сохраняется в `OUTPUT_PENDING`; следующий производственный тик повторяет только идемпотентное зачисление результата. Уже израсходованные материалы и чертёж не расходуются повторно, а повторный тик после успешной выдачи не создаёт копию предмета. Добавлен регрессионный тест на конфликт категории склада, восстановление, сохранность входов и отсутствие дубликата.
+
+**Статус остаётся SOURCE FIXED / VALIDATION PENDING:** тестовый исходник добавлен, но Release build и тесты не запускались. Доступный runner не содержит .NET SDK; Actions для HEAD не обнаружены. Не переносить результаты Issue #50 на этот код. Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
