@@ -64,7 +64,7 @@ namespace EternalGalaxy
             material.SetVectorArray(StellarColors, colors);
         }
 
-        internal void SetSkyStar(int index, Vector3 offset, float radius)
+        internal void SetSkyStar(int index, Vector3 offset, float radius, float intensity = 1f)
         {
             float distance = Mathf.Max(offset.magnitude, 0.001f);
             Vector3 direction = offset / distance;
@@ -72,7 +72,7 @@ namespace EternalGalaxy
             skyStars[index] = new Vector4(direction.x, direction.y, direction.z, angularRadius);
             Color tint = Tints[index];
             skyTints[index] = new Vector4(tint.r, tint.g, tint.b,
-                Mathf.Lerp(.64f, .92f, Mathf.InverseLerp(.04f, .75f, Luminosity[index])));
+                Mathf.Lerp(.64f, .92f, Mathf.InverseLerp(.04f, .75f, Luminosity[index])) * intensity);
         }
 
         internal void ApplySky(Material sky)

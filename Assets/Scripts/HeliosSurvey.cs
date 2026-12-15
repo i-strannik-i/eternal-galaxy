@@ -15,9 +15,12 @@ namespace EternalGalaxy
         private const double SecondsPerYear = 365.25636 * 86400;
         private const float RefreshSeconds = 15f;
         private const float SystemScale = 1.8f;
-        private const float SystemDistance = 1110f;
+        private const float SystemDistance = 2250f;
+        private const float MaximumMapDistance = 2500f;
         private const float LocalScale = 22000f;
-        private const double KmPerAu = 149597870.7;
+        private const float InnerSubsystemDistance = 19f;
+        private const float OuterSubsystemDistance = 12f;
+        internal const double KmPerAu = 149597870.7;
         private const float DetailDiameter = 5.3f;
         private const float SurveyFieldOfView = 53f;
         private readonly HeliosStarlight starlight = new();
@@ -82,7 +85,7 @@ namespace EternalGalaxy
             view.farClipPlane = 3500f;
             view.fieldOfView = SurveyFieldOfView;
             cameraControls = rig.AddComponent<NewEdenMacroOrbitControls>();
-            cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
+            cameraControls.SetTarget(cameraTarget, 4.1f, MaximumMapDistance);
             rig.SetActive(true);
             cameraControls.Configure(11f, 85f, OverControls, true);
             cameraControls.SetView(30f, 44f, SystemDistance, true);
@@ -122,6 +125,8 @@ namespace EternalGalaxy
                         Build(reply.orbitGuides);
                         if (startAtStation && models.ContainsKey("MERIDIAN"))
                             Inspect("MERIDIAN");
+                        else if (offline)
+                            FocusOn("AB", InnerSubsystemDistance, true);
                     }
                 }
                 if (offline)
@@ -307,7 +312,7 @@ namespace EternalGalaxy
         private static Vector3 Project(ArrivalServer.HeliosVector point, float scale) =>
             new((float)(point.x * scale), (float)(point.z * scale), (float)(point.y * scale));
 
-        private static Vector3 FromOrigin(ArrivalServer.HeliosObject item, ArrivalServer.HeliosObject origin,
+        internal static Vector3 FromOrigin(ArrivalServer.HeliosObject item, ArrivalServer.HeliosObject origin,
             double elapsedYears, float scale)
         {
             var position = item.positionAu;
@@ -498,16 +503,41 @@ namespace EternalGalaxy
                 if (panel.Contains(pixel))
                     continue;
                 var area = new Rect(pixel.x + 7, pixel.y - 11, 140, 21);
-                if (markerLabels.Any(rect => rect.Overlaps(area)))
-                    continue;
-                markerLabels.Add(new Rect(area.x, area.y, Mathf.Min(130, body.name.Length * 7f), area.height));
                 Color previous = GUI.color;
-                GUI.color = body.id.StartsWith("Star_", StringComparison.Ordinal)
-                    ? HeliosStarlight.Tint(body.id) : new Color(.63f,.83f,.94f);
-                GUI.DrawTexture(new Rect(pixel.x - 2, pixel.y - 2, 4, 4), Texture2D.whiteTexture);
-                GUI.Label(area, body.name);
+                bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
+                GUI.color = star ? HeliosStarlight.Tint(body.id) : new Color(.63f,.83f,.94f);
+                float pointSize = star ? 6f : 4f;
+                GUI.DrawTexture(new Rect(pixel.x - pointSize * .5f, pixel.y - pointSize * .5f, pointSize, pointSize),
+                    Texture2D.whiteTexture);
+                if (!markerLabels.Any(rect => rect.Overlaps(area)))
+                {
+                    markerLabels.Add(new Rect(area.x, area.y, Mathf.Min(130, body.name.Length * 7f), area.height));
+                    GUI.Label(area, body.name);
+                }
                 GUI.color = previous;
             }
+        }
+
+        private void DrawMapScale()
+        {
+            bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+            double kilometresPerUnit = KmPerAu / (local ? LocalScale : SystemScale);
+            Vector3 center = cameraTarget.position;
+            float pixelsPerUnit = (view.WorldToScreenPoint(center + view.transform.right) -
+                view.WorldToScreenPoint(center)).magnitude;
+            double unit = local ? 1d : KmPerAu;
+            double rough = 105 * kilometresPerUnit / (Mathf.Max(pixelsPerUnit, .0001f) * unit);
+            double decade = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+            double firstDigit = rough / decade;
+            double count = decade * (firstDigit >= 5 ? 5 : firstDigit >= 2 ? 2 : 1);
+            float width = (float)(count * unit / kilometresPerUnit * pixelsPerUnit);
+            Rect safe = Screen.safeArea;
+            float right = safe.xMax - 26f;
+            float y = Screen.height - safe.yMin - 24f;
+            GUI.Box(new Rect(right - 115, y - 25, 115, 21), local ? $"{count:N0} км" : $"{count:G} а. е.");
+            GUI.DrawTexture(new Rect(right - width, y, width, 2), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(right - width, y - 4, 2, 6), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(right - 2, y - 4, 2, 6), Texture2D.whiteTexture);
         }
 
         private static Rect Panel()
@@ -527,7 +557,10 @@ namespace EternalGalaxy
                 GUI.Box(new Rect(safe.center.x - 50, Screen.height - safe.yMax + 8, 100, 25),
                     $"{Mathf.RoundToInt(1f / Time.smoothDeltaTime)} FPS");
             if (snapshot != null && detail == null && Event.current.type == EventType.Repaint)
+            {
                 DrawMapMarkers();
+                DrawMapScale();
+            }
             GUILayout.BeginArea(Panel(), GUI.skin.box);
             GUILayout.Label(offline ? "Гелиос · Офлайн-снимок v4.1" : "Гелиос · Эфемерида сервера");
             if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
@@ -543,7 +576,7 @@ namespace EternalGalaxy
                 GUILayout.Label(connected ? "Загрузка…" : "Ожидаем серверную геометрию Гелиоса.");
             else
             {
-                if (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f)
+                if (!offline && (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f))
                     GUILayout.Label("Показан последний полученный снимок");
                 GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.");
                 if (openFreight != null && GUILayout.Button("Рейсы «Керна»"))
@@ -576,15 +609,17 @@ namespace EternalGalaxy
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
                 else
-                    GUILayout.Label(selectedBeltName ?? "Метки показывают положение. Пыль поясов схематична.");
+                    GUILayout.Label(selectedBeltName ?? "Координаты и орбиты в масштабе. Пыль поясов схематична.");
                 if (GUILayout.Button("Вся система"))
                     FocusOn(null, SystemDistance);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Подсистема AB"))
-                    FocusOn("AB", 19f);
+                    FocusOn("AB", InnerSubsystemDistance);
                 if (GUILayout.Button("Подсистема C"))
-                    FocusOn("C", 12f);
+                    FocusOn("C", OuterSubsystemDistance);
                 GUILayout.EndHorizontal();
+                if (GUILayout.Button("Окрестности Новой Эдем"))
+                    FocusOn("Planet_2", 190f);
                 listScroll = GUILayout.BeginScrollView(listScroll);
                 foreach (var body in Bodies())
                     if (GUILayout.Button(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
@@ -615,7 +650,7 @@ namespace EternalGalaxy
         {
             view.fieldOfView = SurveyFieldOfView;
             cameraTarget.localPosition = Vector3.zero;
-            cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
+            cameraControls.SetTarget(cameraTarget, 4.1f, MaximumMapDistance);
             stationSector = -1;
             focus = id;
             widePhase = false;

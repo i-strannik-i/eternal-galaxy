@@ -138,6 +138,55 @@ internal static class HeliosSurveyPlayModeValidation
             Get<object>(game, "eskinSection").ToString() == "Social", "Hangar mail must open the shared communications section.");
         yield return null;
         Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.");
+        object sky = Get<object>(game, "offlineSkyBodies");
+        Require(sky is Transform, "Offline flight must use the ephemeris sky.");
+        var catalogRoot = (Transform)sky;
+        var earth = catalogRoot.Find("Planet_2");
+        var moon = catalogRoot.Find("Moon_2_1");
+        Require(earth != null && moon != null, "Canonical New Eden and Selena must render in the offline sky.");
+        float earthAngularSine = earth.localScale.x / (earth.localPosition.magnitude * 2f);
+        float moonAngularSine = moon.localScale.x / (moon.localPosition.magnitude * 2f);
+        Require(earthAngularSine > .13f && earthAngularSine < .15f &&
+            moonAngularSine > .003f && moonAngularSine < .006f,
+            "The apparent diameters must use the catalog radii and distances from Meridian.");
+        float earthMoonAngle = Vector3.Angle(earth.localPosition, moon.localPosition);
+        Require(earthMoonAngle > 13f && earthMoonAngle < 15f,
+            "Rotation into the training view must preserve the catalog's Earth–Moon viewing angle.");
+        var material = Get<Material>(game, "orbitSky");
+        Vector4[] stars = material.GetVectorArray("_SkyStars");
+        Require(stars.Length == 3 && stars[2].w < stars[0].w * .05f,
+            "The distant third star must retain its much smaller angular radius.");
+
+        Call(game, "OpenSystemSurvey");
+        yield return null;
+        yield return null;
+        var survey = Get<object>(game, "activeSystemSurvey");
+        Require(survey != null && Get<string>(survey, "focus") == "AB",
+            "The offline overview must start at the inner subsystem scale.");
+        var models = Get<Dictionary<string, Transform>>(survey, "models");
+        Require(Vector3.Distance(models["Planet_1"].localPosition, models["Planet_2"].localPosition) > 2f,
+            "The inner system must keep its catalog orbital spacing.");
+        float systemDistance = (float)survey.GetType().GetField("SystemDistance", Static).GetRawConstantValue();
+        Call(survey, "FocusOn", null, systemDistance, true);
+        yield return null;
+        yield return null;
+        var camera = Get<Camera>(survey, "view");
+        foreach (var guide in ((Component)survey).GetComponentsInChildren<LineRenderer>())
+        {
+            if (guide.gameObject.name != "Belt_4 guide")
+                continue;
+            for (int i = 0; i < guide.positionCount; i++)
+            {
+                Vector3 point = camera.WorldToViewportPoint(guide.transform.TransformPoint(guide.GetPosition(i)));
+                Require(point.z > 0 && point.x is >= 0 and <= 1 && point.y is >= 0 and <= 1,
+                    "The outer belt must fit inside the initial whole-system frame.");
+            }
+        }
+        float starSeparation = Vector3.Distance(models["Star_A"].localPosition, models["Star_C"].localPosition);
+        Require(starSeparation > 155f && starSeparation < 160f,
+            "The full view must preserve the AB–C separation with its linear AU scale.");
+        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
+
     }
 
     private static string EskinText(PlanetStart game, string property) =>

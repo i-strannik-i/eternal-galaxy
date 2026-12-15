@@ -60,6 +60,7 @@
 ## 03 — World
 
 ### Галактика и система Гелиос
+- [Масштаб офлайн-Гелиоса 0.2.10](reports/HELIOS_OFFLINE_SCALE_0_2_10.md).
 - [Города, перевозки «Керна» и офлайн-перелёты 0.2.8](reports/NEW_EDEN_KERN_ROUTES_0_2_8.md).
 - [Звёздное освещение Гелиоса и фотоотчёт 0.2.6](reports/HELIOS_STARLIGHT_0_2_6.md).
 - [Паспорт Гелиоса / Триады](03_WORLD/HELIOS_SYSTEM.md) — тройная архитектура, Elysium / Новая Эдем, Selena-II / Селена и объекты системы. [Аудит орбитальных параметров и Unity](reports/HELIOS_TRIAD_STELLAR_SYSTEM_1_0_REPORT.md).

@@ -155,7 +155,11 @@ namespace EternalGalaxy
             view.farClipPlane = 1250f;
             view.transform.position = trainingShip.position + new Vector3(0, 3.4f, -12.6f);
             view.transform.LookAt(trainingShip.position);
-            Vector3 orbitLight = (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
+            FollowOfflineSky();
+            Vector3 orbitLight = offlineSunlight ??
+                (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
+            if (offlineSunlight.HasValue)
+                orbit.GetComponentInChildren<MeridianStationVisual>().ExteriorMaterial.SetVector("_Sun", orbitLight);
             colonySun.transform.rotation = Quaternion.LookRotation(-orbitLight);
             colonySun.intensity = 0.9f;
             colonySun.color = new Color(1f, 0.88f, 0.73f);

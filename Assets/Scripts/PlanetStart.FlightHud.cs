@@ -123,7 +123,7 @@ namespace EternalGalaxy
             DrawHudCard(panel, Aqua);
             float left = panel.x + 12;
             float top = panel.y;
-            GUI.Label(new Rect(left, top + 9, 190, 25), "Маршрут", dialogueTitle);
+            GUI.Label(new Rect(left, top + 9, 190, 25), "Учебные цели", dialogueTitle);
             if (DrawHudButton(new Rect(panel.xMax - 42, top + 8, 29, 28), "×"))
                 flightNavigatorOpen = false;
             if (flightStage == FlightStage.FreeFlight)

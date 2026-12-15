@@ -288,6 +288,7 @@ namespace EternalGalaxy
             view.transform.position = smoothed;
             view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
                 Quaternion.LookRotation(trainingShip.position - view.transform.position), smoothing);
+            FollowOfflineSky();
         }
 
         private void DockAtMeridian()

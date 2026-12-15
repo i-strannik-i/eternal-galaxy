@@ -63,8 +63,14 @@ namespace EternalGalaxy
                 flightSkybox = view.gameObject.AddComponent<Skybox>();
                 flightSkybox.material = orbitSky;
             }
-            Vector3 star = orbit.TransformPoint(OrbitalDestinations[0].Position);
-            orbitSky.SetVector("_HeliosPosition", new Vector4(star.x, star.y, star.z, HeliosRadius));
+            if (!ArrivalServer.SignedIn && ArrivalServer.OfflineHelios()?.system is { } snapshot)
+                BuildOfflineFlightSky(snapshot);
+            else
+            {
+                orbitSky.SetFloat("_UseSkyStars", 0f);
+                Vector3 star = orbit.TransformPoint(OrbitalDestinations[0].Position);
+                orbitSky.SetVector("_HeliosPosition", new Vector4(star.x, star.y, star.z, HeliosRadius));
+            }
             flightSkybox.enabled = true;
             view.clearFlags = CameraClearFlags.Skybox;
         }
