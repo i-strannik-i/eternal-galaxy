@@ -304,6 +304,43 @@ namespace EternalGalaxy
                 complete(null, Explain(request));
         }
 
+        [Serializable] internal sealed class HeliosVector
+        {
+            public double x;
+            public double y;
+            public double z;
+        }
+
+        [Serializable] internal sealed class HeliosObject
+        {
+            public string name;
+            public HeliosVector positionAu;
+        }
+
+        [Serializable] internal sealed class HeliosSnapshot
+        {
+            public HeliosObject[] massiveBodies;
+            public HeliosObject[] stations;
+            public double julianYearsFromEpoch;
+        }
+
+        [Serializable] private sealed class HeliosReply
+        {
+            public HeliosSnapshot system;
+        }
+
+        internal static IEnumerator ReadHelios(Action<HeliosSnapshot> complete)
+        {
+            if (!SignedIn)
+            {
+                complete(null);
+                yield break;
+            }
+            using var request = Request("GET", "/system/helios", null);
+            yield return request.Send();
+            complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text)?.system : null);
+        }
+
         [Serializable] internal sealed class ChatMessage
         {
             public long id;

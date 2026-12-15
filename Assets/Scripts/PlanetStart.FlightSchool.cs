@@ -26,6 +26,9 @@ namespace EternalGalaxy
         private float orbitCameraYaw;
         private float orbitCameraPitch;
         private float orbitCameraDistance;
+        private ArrivalServer.HeliosSnapshot heliosEphemeris;
+        private bool readingHeliosEphemeris;
+        private Vector2 heliosEphemerisScroll;
 
         private Vector3 FlightTarget => flightStage switch
         {
@@ -69,7 +72,8 @@ namespace EternalGalaxy
             if (stationDocked || orbitalMapOpen || chatOpen || eskinOpen)
             {
                 CancelFlightAdjustment();
-                lookFinger = -1;
+                lookFinger = movementFinger = -1;
+                joystickPosition = Vector2.zero;
                 mouseLooking = false;
                 ResetPinch();
                 if (!stationDocked)
@@ -84,7 +88,7 @@ namespace EternalGalaxy
                 SetSchoolThrottle(throttle - 0.25f);
             if (Input.GetKeyDown(KeyCode.Space))
                 BrakeTrainingShip();
-            var steer = new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
+            var steer = ReadFlightStick() + new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
                 - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0),
                 (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
             if (steer.sqrMagnitude > 0.015f && flightOrder != FlightOrder.Manual)
@@ -272,10 +276,16 @@ namespace EternalGalaxy
                 view.transform.LookAt(target);
                 return;
             }
-            Vector3 goal = trainingShip.position + Quaternion.Euler(orbitCameraPitch, orbitCameraYaw, 0) *
+            Vector3 targetPosition = trainingShip.position;
+            Vector3 goal = targetPosition + Quaternion.Euler(orbitCameraPitch, orbitCameraYaw, 0) *
                 (Vector3.back * orbitCameraDistance);
             float smoothing = 1 - Mathf.Exp(-8f * dt);
-            view.transform.position = Vector3.Lerp(view.transform.position, goal, smoothing);
+            Vector3 smoothed = Vector3.Lerp(view.transform.position, goal, smoothing);
+            Vector3 offset = smoothed - targetPosition;
+            if (Physics.SphereCast(targetPosition, 0.3f, offset.normalized, out var obstruction,
+                offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                smoothed = targetPosition + offset.normalized * Mathf.Max(0.35f, obstruction.distance - 0.15f);
+            view.transform.position = smoothed;
             view.transform.rotation = Quaternion.Slerp(view.transform.rotation,
                 Quaternion.LookRotation(trainingShip.position - view.transform.position), smoothing);
         }
@@ -294,7 +304,7 @@ namespace EternalGalaxy
             if (flightStage == FlightStage.Dock)
                 CompleteFlightStage(FlightStage.Freight);
             RefreshFlightTarget();
-            AddSystemLine("«Меридиан»: стыковка подтверждена.");
+            AddSystemLine("Учебный режим: стыковка с «Меридианом».");
         }
 
         private void UndockFromMeridian()
@@ -309,7 +319,7 @@ namespace EternalGalaxy
         {
             DrawHudCard(new Rect(24, 98, 315, 69 + OrbitalDestinations.Length * 32), Aqua);
             GUI.Label(new Rect(36, 105, 242, 26), "Гелиос · Карта системы", dialogueTitle);
-            GUI.Label(new Rect(36, 137, 287, 22), "Выберите пункт назначения", hudCaption);
+            GUI.Label(new Rect(36, 137, 287, 22), "Учебный маршрут · локальные цели", hudCaption);
             if (DrawHudButton(new Rect(298, 105, 29, 28), "×"))
                 orbitalMapOpen = false;
             for (int i = 0; i < OrbitalDestinations.Length; i++)
@@ -326,6 +336,61 @@ namespace EternalGalaxy
                 GUI.enabled = enabled;
                 GUI.Label(new Rect(200, y, 127, 28), entry.Kind, hudSmall);
             }
+            DrawHeliosEphemeris();
+        }
+
+        private void RefreshHeliosEphemeris()
+        {
+            if (readingHeliosEphemeris || !ArrivalServer.SignedIn)
+                return;
+            readingHeliosEphemeris = true;
+            StartCoroutine(ArrivalServer.ReadHelios(snapshot =>
+            {
+                heliosEphemeris = snapshot;
+                readingHeliosEphemeris = false;
+            }));
+        }
+
+        private void DrawHeliosEphemeris()
+        {
+            var panel = new Rect(350, 98, 550, 347);
+            DrawHudCard(panel, Aqua);
+            GUI.Label(new Rect(364, 106, 365, 28), "Гелиос · Серверная эфемерида", dialogueTitle);
+            if (ArrivalServer.SignedIn && !readingHeliosEphemeris &&
+                DrawHudButton(new Rect(778, 105, 107, 30), "Обновить"))
+                RefreshHeliosEphemeris();
+
+            var snapshot = ArrivalServer.SignedIn ? heliosEphemeris : null;
+            if (snapshot?.massiveBodies == null || snapshot.stations == null)
+            {
+                string status = readingHeliosEphemeris ? "Загрузка…" : ArrivalServer.SignedIn
+                    ? "Серверная эфемерида недоступна." : "Для серверной эфемериды войдите в аккаунт.";
+                GUI.Label(new Rect(364, 145, 506, 29), status, hudCaption);
+                return;
+            }
+
+            GUI.Label(new Rect(364, 139, 508, 23),
+                $"Барицентрические X, Y, Z в а.е. · {snapshot.julianYearsFromEpoch:F6} юлианского года от эпохи",
+                hudSmall);
+            int rowCount = snapshot.massiveBodies.Length + snapshot.stations.Length;
+            heliosEphemerisScroll = GUI.BeginScrollView(new Rect(364, 168, 520, 262), heliosEphemerisScroll,
+                new Rect(0, 0, 497, Mathf.Max(262, rowCount * 25)), false, rowCount * 25 > 262);
+            int row = 0;
+            foreach (var body in snapshot.massiveBodies)
+                DrawHeliosPosition(body, row++);
+            foreach (var station in snapshot.stations)
+                DrawHeliosPosition(station, row++);
+            GUI.EndScrollView();
+        }
+
+        private void DrawHeliosPosition(ArrivalServer.HeliosObject body, int row)
+        {
+            if (body?.positionAu == null)
+                return;
+            float y = row * 25f;
+            GUI.Label(new Rect(0, y, 143, 24), body.name, hudCaption);
+            var position = body.positionAu;
+            GUI.Label(new Rect(149, y, 345, 24), $"{position.x:G7}   {position.y:G7}   {position.z:G7}", hudSmall);
         }
 
         private void DrawMeridian()

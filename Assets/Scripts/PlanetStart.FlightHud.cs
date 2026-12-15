@@ -57,11 +57,16 @@ namespace EternalGalaxy
 
             HandleEskin();
             DrawFlightReadout();
+            if (Application.isMobilePlatform && !chatOpen && !eskinOpen)
+                DrawJoystick();
 
             if (DrawFlightPad(new Vector2(129, 47), "route", Aqua, flightNavigatorOpen))
                 flightNavigatorOpen = !flightNavigatorOpen;
             if (DrawFlightPad(new Vector2(179, 47), "map", Aqua, false))
+            {
                 orbitalMapOpen = true;
+                RefreshHeliosEphemeris();
+            }
             if (DrawFlightPad(new Vector2(229, 47), "help", DialogueBrass, flightBriefOpen))
                 flightBriefOpen = !flightBriefOpen;
             if (flightStage != FlightStage.FreeFlight)
@@ -483,10 +488,31 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point) =>
             flightAdjustment == FlightAdjustment.None &&
+            (!Application.isMobilePlatform || !OnJoystick(point)) &&
             (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTools.Contains(point) && !FlightTargetChip.Contains(point)
             && (!flightActionsOpen || !FlightActions.Contains(point)) && !FlightReadout.Contains(point)
             && (!flightNavigatorOpen || !FlightNavigatorPanel.Contains(point))
             && !eskinPlacement.Area.Contains(point);
+
+        private Vector2 ReadFlightStick()
+        {
+            joystickPosition = Vector2.zero;
+            if (!Application.isMobilePlatform)
+                return Vector2.zero;
+            Rect area = InterfaceArea(out float scale);
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                Vector2 point = InterfacePoint(touch.position, area, scale);
+                if (movementFinger < 0 && touch.phase == TouchPhase.Began && CanStartMovement(point))
+                    movementFinger = touch.fingerId;
+                if (touch.fingerId == movementFinger && IsActiveTouch(touch))
+                    return ReadJoystick(point);
+            }
+
+            movementFinger = -1;
+            return Vector2.zero;
+        }
 
         private void ReadOrbitCamera()
         {

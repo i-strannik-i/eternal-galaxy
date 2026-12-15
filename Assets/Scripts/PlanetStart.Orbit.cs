@@ -197,7 +197,6 @@ namespace EternalGalaxy
             sphere.transform.SetParent(orbit, false);
             sphere.transform.localPosition = body.Position;
             sphere.transform.localScale = Vector3.one * (radius * 2f);
-            Destroy(sphere.GetComponent<Collider>());
             var material = new Material(Resources.Load<Shader>("Colony/OrbitalBody"));
             orbitMaterials.Add(material);
             if (texture != null)
