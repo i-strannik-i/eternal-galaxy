@@ -271,3 +271,8 @@ Unity/Android полная интеграция системы, станции, 
 - Код не изменён: устранение BOM-конфликта требует переноса существующих модульных функций в одну базовую спецификацию без выдумывания состава корпуса; тесты не могут быть запущены в текущем runtime.
 - Gate A остаётся OPEN/BLOCKED до Release build, полного Server.Tests и fresh-server acceptance. Typed cargo остаётся неподтверждённым; отсутствие dedicated tests дополнительно блокирует A2/реальный грузовой рейс.
 - Проверка выполнена чтением GitHub tree и файлов на точном integration SHA; C# build/tests/runtime не запускались.
+
+
+### 7.5 Дополнительная проверка тестов производственных вариантов
+
+В Server.Tests/ShipProductionTests.cs (de2382ca5033c2e08a7d17c32bc5289a0dcd7e07) текущий тестовый сценарий выбирает Freighter как BP_TRANSPORTER_GENERAL v0.2; тест MeridianBuildRequiresItsSiteAndKeepsVariantAcrossRestart проверяет сохранение этого варианта после restart. Отдельных тестовых сценариев для BP_TRANSPORTER_ORE и BP_TRANSPORTER_GAS в этом файле нет. Тест CatalogAllVariantsUseVersionedFinishedUnitsAndExpandNestedRecipes проверяет общий каталог, но не снимает концептуальное расхождение трёх транспортных BOM с универсальной платформой. После корректировки каталога необходимо обновить production tests, blueprint market/ownership и ship registration assertions, а также проверить миграционную совместимость сохранённых экземпляров blueprint/заказов. Build и тесты не запускались.
