@@ -16,6 +16,7 @@ using Object = UnityEngine.Object;
 internal static class HeliosSurveyPlayModeValidation
 {
     private const string Running = "HeliosSurveyPlayModeValidation.Running";
+    private const string EskinOnly = "HeliosSurveyPlayModeValidation.EskinOnly";
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
     private static double deadline;
@@ -27,8 +28,13 @@ internal static class HeliosSurveyPlayModeValidation
             EditorApplication.playModeStateChanged += RunInPlayMode;
     }
 
-    public static void Run()
+    public static void Run() => StartValidation(false);
+
+    public static void RunEskinOffline() => StartValidation(true);
+
+    private static void StartValidation(bool eskinOnly)
     {
+        SessionState.SetBool(EskinOnly, eskinOnly);
         EternalGalaxy.Editor.World.NewEdenTerrainGridImporter.ImportFromRepository();
         SessionState.SetBool(Running, true);
         EditorSceneManager.OpenScene("Assets/Scenes/PlanetStart.unity", OpenSceneMode.Single);
@@ -52,7 +58,7 @@ internal static class HeliosSurveyPlayModeValidation
             return;
         }
 
-        game.StartCoroutine(Check(Scenario(game)));
+        game.StartCoroutine(Check(SessionState.GetBool(EskinOnly, false) ? EskinScenario(game) : Scenario(game)));
     }
 
     private static void ReadLog(string condition, string stack, LogType type)
@@ -90,6 +96,52 @@ internal static class HeliosSurveyPlayModeValidation
 
         Finish(null);
     }
+
+    private static IEnumerator EskinScenario(PlanetStart game)
+    {
+        var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
+        server.GetProperty("OfflineMode", Static).SetValue(null, true);
+        Call(game, "Spawn");
+        yield return null;
+
+        var placement = Get<object>(game, "eskinPlacement");
+        var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
+        Require(hit.width == 46f && hit.height == 46f, "Eskin must retain a 46-unit touch target.");
+        Require(Resources.Load<Texture2D>("Colony/EskinPortrait") != null
+            && Resources.Load<Texture2D>("Colony/EskinPortraitBlink") != null, "Both Eskin portrait frames must be packaged.");
+
+        var section = typeof(PlanetStart).GetNestedType("EskinSection", BindingFlags.NonPublic);
+        object overview = Enum.Parse(section, "Overview");
+        Call(game, "OpenEskin", overview);
+        Require(Get<bool>(game, "eskinOpen") && !Get<bool>(game, "chatOpen"), "Eskin should open its dashboard independently of chat.");
+        yield return null;
+        Require(EskinText(game, "EskinLocation").Contains("Стартовая долина"), "The dashboard context should match the valley.");
+        Require(EskinText(game, "EskinConnection") == "Автономно", "Offline mode must be distinguishable from a failed connection.");
+
+        game.GetType().GetField("eskinSearch", Instance).SetValue(game, "Керн");
+        Call(game, "SearchEskin");
+        Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
+
+        Call(game, "StartAcademyFlight", true);
+        float flightUntil = Time.realtimeSinceStartup + 10;
+        while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
+            yield return null;
+        Require(Get<object>(game, "trainingShip") != null, "The training flight must start.");
+        Call(game, "OpenEskin", overview);
+        Require(EskinText(game, "EskinLocation").Contains("Учебный полёт"), "The shared dashboard must show the flight context.");
+        yield return null;
+
+        Call(game, "OpenDockedHangar");
+        game.GetType().GetField("stationDocked", Instance).SetValue(game, true);
+        Call(game, "OpenEskin", Enum.Parse(section, "Social"));
+        Require(EskinText(game, "EskinLocation").Contains("Ангар") &&
+            Get<object>(game, "eskinSection").ToString() == "Social", "Hangar mail must open the shared communications section.");
+        yield return null;
+        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.");
+    }
+
+    private static string EskinText(PlanetStart game, string property) =>
+        (string)typeof(PlanetStart).GetProperty(property, Instance).GetValue(game);
 
     private static IEnumerator Scenario(PlanetStart game)
     {

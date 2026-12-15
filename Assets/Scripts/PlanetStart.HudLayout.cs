@@ -6,7 +6,7 @@ namespace EternalGalaxy
     {
         private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
         private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 110, 300, 333));
-        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin", new Rect(24, 208, 64, 64));
+        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin", new Rect(24, 208, 46, 46));
         private readonly HudPlacement chatPlacement = new HudPlacement("chat", new Rect(24, 108, 450, 264));
 
         private void UpdateHudPlacementBounds(Rect layout, float scale)

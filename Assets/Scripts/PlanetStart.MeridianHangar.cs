@@ -8,12 +8,8 @@ namespace EternalGalaxy
         private MeridianHangarInterior dockedHangar;
         private HangarInbox hangarInbox;
         private bool hangarPreview;
-        private bool hangarMailOpen;
-        private bool hangarEgoOpen;
-        private Vector2 hangarMailScroll;
         private GUIStyle hangarPilotName;
         private GUIStyle hangarActionText;
-        private GUIStyle hangarNoticeText;
         private const int HangarMailLimit = 24;
         private string HangarMailKey => "meridian.inbox." + (worldCharacterId ?? ("offline." + creator.Nickname));
 
@@ -70,8 +66,7 @@ namespace EternalGalaxy
                 if (restoreFlight && view != null)
                     view.enabled = true;
             }
-            hangarMailOpen = false;
-            hangarEgoOpen = false;
+            eskinOpen = false;
             meridianEgoOpen = false;
         }
 
@@ -109,12 +104,6 @@ namespace EternalGalaxy
 
         private void DrawMeridian()
         {
-            if (meridianEgoOpen)
-            {
-                DrawMeridianEgo();
-                return;
-            }
-
             hangarPilotName ??= new GUIStyle(dialogueTitle)
             {
                 fontSize = 21, richText = false, clipping = TextClipping.Clip
@@ -123,7 +112,6 @@ namespace EternalGalaxy
             {
                 alignment = TextAnchor.MiddleLeft, richText = false, wordWrap = false, fontSize = 15
             };
-            hangarNoticeText ??= new GUIStyle(dialogueText) { fontSize = 14, richText = false, wordWrap = true };
             DrawHangarHeader();
             if (DrawHangarServices())
                 return;
@@ -133,12 +121,7 @@ namespace EternalGalaxy
             if (DrawHudButton(new Rect(504, 420, 108, 34), "Камера ▶"))
                 dockedHangar?.Rotate(26f);
 
-            if (hangarMailOpen)
-                DrawHangarMail();
-            else if (hangarEgoOpen)
-                DrawHangarEgo();
-            else
-                DrawWorldChat();
+            DrawWorldChat();
         }
 
         private void DrawHangarHeader()
@@ -149,26 +132,16 @@ namespace EternalGalaxy
             GUI.Label(new Rect(37, 66, 248, 19), "Гелиос / Меридиан / Ангар", hudCaption);
             FillPanel(new Rect(37, 89, 248, 1), HudRule);
 
-            if (DrawHudButton(new Rect(37, 99, 248, 26), "EGO · Эскин", hangarEgoOpen))
-            {
-                SetChatOpen(false);
-                hangarEgoOpen = !hangarEgoOpen;
-                hangarMailOpen = false;
-            }
+            var eskin = new Rect(33, 93, 46, 46);
+            PaintEskinIcon(eskin);
+            if (GUI.Button(eskin, new GUIContent("", "Эскин"), GUIStyle.none))
+                OpenEskin();
 
-            int unread = 0;
-            foreach (HangarNotice notice in ReadHangarInbox().notices)
-                if (notice is { read: false })
-                    unread++;
+            int unread = EskinUnread();
             string players = heliosPlayers?.ToString() ?? "—";
-            GUI.Label(new Rect(37, 132, 164, 24), $"Игроки в системе · {players}", hangarActionText);
-            if (DrawHudButton(new Rect(207, 131, 78, 26), unread > 0 ? $"Почта · {unread}" : "Почта", hangarMailOpen))
-            {
-                SetChatOpen(false);
-                hangarMailOpen = !hangarMailOpen;
-                hangarEgoOpen = false;
-                hangarMailScroll = Vector2.zero;
-            }
+            GUI.Label(new Rect(83, 102, 194, 24), $"Игроки в системе · {players}", hangarActionText);
+            if (DrawHudButton(new Rect(83, 128, 202, 28), unread > 0 ? $"Почта · {unread}" : "Почта"))
+                OpenEskin(EskinSection.Social);
             if (!heliosPlayers.HasValue)
             {
                 string status = string.IsNullOrEmpty(worldCharacterId) ? "Автономный режим" : "Нет данных о присутствии";
@@ -211,57 +184,5 @@ namespace EternalGalaxy
             return true;
         }
 
-        private void DrawHangarEgo()
-        {
-            DrawHudCard(new Rect(25, 188, 252, 135), Aqua);
-            GUI.Label(new Rect(37, 197, 200, 26), "Эскин · стоянка", dialogueTitle);
-            if (DrawHudButton(new Rect(236, 196, 29, 26), "×"))
-                hangarEgoOpen = false;
-            bool server = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
-            if (server && DrawHudButton(new Rect(37, 231, 228, 30), "Реестр «Меридиана»"))
-            {
-                hangarEgoOpen = false;
-                OpenMeridianEgo();
-            }
-            if (DrawHudButton(new Rect(37, server ? 268 : 231, 228, 30), "Каналы связи"))
-            {
-                hangarEgoOpen = false;
-                SetChatOpen(true);
-            }
-        }
-
-        private void DrawHangarMail()
-        {
-            var panel = new Rect(25, 188, 298, 218);
-            DrawHudCard(panel, Aqua);
-            GUI.Label(new Rect(37, 195, 220, 30), "Почта", dialogueTitle);
-            if (DrawHudButton(new Rect(282, 195, 29, 27), "×"))
-                hangarMailOpen = false;
-            GUI.Label(new Rect(37, 225, 273, 21), "Бортовые уведомления", hudCaption);
-
-            var frame = new Rect(37, 253, 272, 142);
-            HangarNotice[] notices = ReadHangarInbox().notices;
-            if (notices.Length == 0)
-            {
-                GUI.Label(frame, "Сообщений пока нет", hangarNoticeText);
-                return;
-            }
-            hangarMailScroll = GUI.BeginScrollView(frame, hangarMailScroll,
-                new Rect(0, 0, frame.width - 18, notices.Length * 74), false, true);
-            int i = 0;
-            foreach (HangarNotice notice in notices)
-            {
-                if (notice == null)
-                    continue;
-                float y = i++ * 74;
-                if (DrawHudButton(new Rect(0, y, 250, 28), notice.subject, !notice.read) && !notice.read)
-                {
-                    notice.read = true;
-                    SaveHangarInbox();
-                }
-                GUI.Label(new Rect(5, y + 30, 240, 40), notice.content, hangarNoticeText);
-            }
-            GUI.EndScrollView();
-        }
     }
 }

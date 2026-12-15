@@ -182,12 +182,6 @@ namespace EternalGalaxy
 
         private void DrawEdenMap()
         {
-            if (meridianEgoOpen)
-            {
-                DrawMeridianEgo();
-                return;
-            }
-
             DrawExplorationMenu();
             Rect panel = mapPlacement.Area;
             mapPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 55, 39));

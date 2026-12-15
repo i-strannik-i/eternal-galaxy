@@ -290,6 +290,18 @@ namespace EternalGalaxy
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
+            if (eskinOpen)
+            {
+                DrawEskinDashboard();
+                return;
+            }
+
+            if (meridianEgoOpen)
+            {
+                DrawMeridianEgo();
+                return;
+            }
+
             if (hangarPreview)
             {
                 DrawMeridian();

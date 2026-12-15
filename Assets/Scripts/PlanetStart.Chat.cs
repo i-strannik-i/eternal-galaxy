@@ -174,8 +174,7 @@ namespace EternalGalaxy
             }
             if (DrawHudButton(new Rect(size.x - 147, 7, 103, 28), "Навигатор"))
             {
-                SetChatOpen(false);
-                eskinOpen = true;
+                OpenEskin();
                 return;
             }
 

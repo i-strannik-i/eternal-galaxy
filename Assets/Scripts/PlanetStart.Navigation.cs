@@ -14,7 +14,6 @@ namespace EternalGalaxy
         private const float WalkMaxZ = 34f;
         private const string RoutePreference = "new-eden.show-route";
         private const float MarkerSpacing = 1.12f;
-        private static readonly Rect EskinPanel = new Rect(99, 141, 245, 158);
         private static readonly Color ServerOnline = new Color32(75, 235, 123, 255);
         private static readonly Color ServerOffline = new Color32(251, 100, 91, 255);
 
@@ -42,7 +41,6 @@ namespace EternalGalaxy
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
         private int offeredClientVersion;
 #endif
-        private GUIStyle eskinCaption;
 
         private void PrepareGroundNavigation(Transform outpost)
         {
@@ -221,120 +219,6 @@ namespace EternalGalaxy
             if (serverReachable != reachable)
                 AddSystemLine(reachable ? "Связь с сервером установлена." : "Связь с сервером потеряна.");
             serverReachable = reachable;
-        }
-
-        private void HandleEskin()
-        {
-            if (!eskinPlacement.Drag(eskinPlacement.Area))
-                return;
-            eskinOpen = false;
-            SetChatOpen(!chatOpen);
-        }
-
-        private void DrawEskin()
-        {
-            Rect buttonArea = eskinPlacement.Area;
-            if (Event.current.type == EventType.Repaint)
-            {
-                bool flight = inAcademyFlight && !stationDocked;
-                if (flight)
-                    DrawFlightDisc(buttonArea.center, buttonArea.width * 0.5f, Aqua, chatOpen);
-                else
-                    DrawHudCard(buttonArea, chatOpen ? Aqua : default);
-                if (serverRing == null)
-                    serverRing = MakeControlDisc(true);
-                Color previous = GUI.color;
-                GUI.color = serverReachable ? ServerOnline : ServerOffline;
-                GUI.DrawTexture(buttonArea, serverRing);
-                GUI.color = previous;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-                if (offeredClientVersion > 0)
-                {
-                    var alert = new Rect(buttonArea.xMax - 17, buttonArea.y - 2, 20, 20);
-                    FillPanel(alert, DialogueBrass);
-                    GUI.Label(alert, "!", hudPrimaryText);
-                }
-#endif
-
-                Color icon = Aqua;
-                Vector2 center = buttonArea.center + Vector2.up * (flight ? 0f : -7f);
-                var left = center + Vector2.left * 16;
-                var right = center + Vector2.right * 16;
-                var top = center + Vector2.up * -8;
-                var bottom = center + Vector2.up * 8;
-                DrawCompassLine(left, top, 1.75f, icon);
-                DrawCompassLine(top, right, 1.75f, icon);
-                DrawCompassLine(right, bottom, 1.75f, icon);
-                DrawCompassLine(bottom, left, 1.75f, icon);
-                FillPanel(new Rect(center.x - 3, center.y - 3, 6, 6), icon);
-                if (!flight)
-                {
-                    eskinCaption ??= new GUIStyle(hudSmall) { alignment = TextAnchor.MiddleCenter };
-                    eskinCaption.normal.textColor = chatOpen ? icon : Color.white;
-                    GUI.Label(new Rect(buttonArea.x, buttonArea.y + 35, buttonArea.width, 22), "Эскин", eskinCaption);
-                }
-            }
-            if (!eskinOpen)
-                return;
-
-            DrawHudCard(EskinHitArea(), Aqua);
-            GUI.Label(new Rect(111, 148, 221, 21), serverReachable ? "Сервер в сети" : "Сервер недоступен", hudSmall);
-            GUI.Label(new Rect(111, 173, 190, 25), "Навигатор EGO", dialogueTitle);
-            if (DrawHudButton(new Rect(304, 172, 28, 27), "×"))
-                eskinOpen = false;
-            if (inAcademyFlight)
-            {
-                GUI.Label(new Rect(111, 203, 221, 23), $"Курс · {shipHeading:0}°", dialogueText);
-                GUI.Label(new Rect(111, 229, 221, 21), $"До маяка · {Vector3.Distance(trainingShip.localPosition, FlightTarget):0} м", hudCaption);
-                if (DrawHudButton(new Rect(111, 258, 221, 32), "Карта системы"))
-                {
-                    eskinOpen = false;
-                    orbitalMapOpen = true;
-                }
-                DrawEskinUpdate();
-                return;
-            }
-            bool hasGoal = TryNavigationGoal(out _, out string name, out _);
-            GUI.Label(new Rect(111, 203, 221, 23), hasGoal ? name : "Нет активной цели", dialogueText);
-            string status = !hasGoal ? "Выберите место на карте."
-                : goalNearby ? "Цель рядом"
-                : !showRoute ? "Маршрут скрыт"
-                : groundBake != null ? "Строю карту района…"
-                : routeFound ? $"{routeDistance:0} м по маршруту" : "Проход не найден";
-            GUI.Label(new Rect(111, 229, 221, 21), status, hudCaption);
-            if (DrawHudButton(new Rect(111, 258, 221, 32), showRoute ? "Скрыть маршрут" : "Показать маршрут"))
-            {
-                showRoute = !showRoute;
-                PlayerPrefs.SetInt(RoutePreference, showRoute ? 1 : 0);
-                routeAnchor = null;
-            }
-            DrawEskinUpdate();
-        }
-
-        private Rect EskinHitArea()
-        {
-            Rect panel = EskinPanel;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (offeredClientVersion > 0)
-                panel.yMin -= 64f;
-#endif
-            return panel;
-        }
-
-        private void DrawEskinUpdate()
-        {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (offeredClientVersion <= 0)
-                return;
-            GUI.Label(new Rect(111, 83, 221, 23), "Новая версия. Скачать?", hudCaption);
-            if (DrawHudButton(new Rect(111, 109, 105, 30), "Да", primary: true))
-                ArrivalClientUpdate.OpenReleases();
-            if (DrawHudButton(new Rect(223, 109, 109, 30), "Нет"))
-            {
-                ArrivalClientUpdate.Skip(offeredClientVersion);
-                offeredClientVersion = 0;
-            }
-#endif
         }
 
         private static Texture2D MakeControlDisc(bool outline)

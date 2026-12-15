@@ -70,6 +70,7 @@ namespace EternalGalaxy
             compassPlacement.Load();
             mapPlacement.Load();
             eskinPlacement.Load();
+            eskinInMotion = PlayerPrefs.GetInt(EskinMotionPreference, 1) != 0;
             chatPlacement.Load();
             colonyShader = Resources.Load<Shader>("Colony/ColonySurface");
             surface = new Material(colonyShader);
@@ -154,6 +155,7 @@ namespace EternalGalaxy
             }
 
             TickChat();
+            TickEskinSearch();
             if (hangarPreview)
                 return;
             if (inAcademyFlight)
@@ -161,9 +163,9 @@ namespace EternalGalaxy
                 TickAcademyFlight(Time.deltaTime);
                 return;
             }
-            if (!chatTyping && Input.GetKeyDown(KeyCode.E))
+            if (!eskinOpen && !meridianEgoOpen && !chatTyping && Input.GetKeyDown(KeyCode.E))
                 Interact();
-            if (activeDialogue != null || edenOpen != null || edenMapOpen)
+            if (eskinOpen || meridianEgoOpen || activeDialogue != null || edenOpen != null || edenMapOpen)
             {
                 lookFinger = -1;
                 movementFinger = -1;
@@ -368,13 +370,13 @@ namespace EternalGalaxy
         private bool CanStartLook(Vector2 point) =>
             !OnJoystick(point)
             && !eskinPlacement.Area.Contains(point)
-            && (!eskinOpen || !EskinHitArea().Contains(point))
+            && !eskinOpen
             && (!chatOpen || !ChatHitArea.Contains(point))
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
-            && (!chatOpen || !ChatHitArea.Contains(point)) && (!eskinOpen || !EskinHitArea().Contains(point))
+            && (!chatOpen || !ChatHitArea.Contains(point)) && !eskinOpen
             && !compassPlacement.Area.Contains(point);
 
         private void RotateView(Vector2 delta)

@@ -69,7 +69,7 @@ namespace EternalGalaxy
                 return;
             }
 
-            if (stationDocked || orbitalMapOpen || chatOpen || eskinOpen)
+            if (stationDocked || orbitalMapOpen || chatOpen || eskinOpen || meridianEgoOpen)
             {
                 CancelFlightAdjustment();
                 lookFinger = movementFinger = -1;
@@ -321,12 +321,6 @@ namespace EternalGalaxy
 
         private void DrawOrbitalMap()
         {
-            if (meridianEgoOpen)
-            {
-                DrawMeridianEgo();
-                return;
-            }
-
             DrawHudCard(new Rect(24, 98, 315, 69 + OrbitalDestinations.Length * 32), Aqua);
             GUI.Label(new Rect(36, 105, 242, 26), "Гелиос · Карта системы", dialogueTitle);
             GUI.Label(new Rect(36, 137, 287, 22), "Учебный маршрут · локальные цели", hudCaption);
