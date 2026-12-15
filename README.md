@@ -2,9 +2,11 @@
 
 Космическая 3D sandbox MMORPG для Android. Игрок начинает на планете вместе с личным ИИ EGO и зарабатывает на первый корабль.
 
-**Текущий рабочий этап: WORLD DEVELOPMENT — Новая Эдем, офлайн-прототип планетарной топологии и транспорта.** Интеграционный кандидат собран в ветке `integration/eternal-galaxy-unified-review` и рассматривается в [Draft PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36). `rebuild/new-eden-topology-foundation` — исходная ветка планетарного прототипа.
+**Текущий рабочий этап: New Eden / Meridian Flight Alpha 0.1.** Ветка `codex/new-eden-meridian-flight-alpha-0-1` включает проверенный сервер Гелиоса и «Меридиана», Ledger-цепочку «Керна» и грузовой маршрут на синтетической конфигурации. В BlueStacks App Player 4 проверены запуск 0.1.2, высадка и HUD. Учебный маршрут «Кадета» в Unity проверяется отдельно от полной серверной интеграции. [Скачать Flight Test 0.1.2](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/flight-test-alpha-0.1.2) · [Отчёт Android](docs/reports/ANDROID_FLIGHT_TEST_APK_0_1_REPORT.md) · [Матрица приёмки](docs/reports/PROJECT_COMPLETION_AND_NEXT_STEPS_0_1.md).
 
-## Актуальная сборка для проверки
+Исторический интеграционный кандидат остаётся в ветке `integration/eternal-galaxy-unified-review` ([Draft PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36)). `rebuild/new-eden-topology-foundation` — исходная ветка планетарного прототипа.
+
+## Историческая сборка Offline Planet Test
 
 **Новая Эдем Offline Planet Test 0.1.0 · Android ARM64 · без сервера**
 
@@ -21,16 +23,16 @@ APK собран из интеграционной ветки на `9bbd1ee`. И
 
 ## Серверные сборки
 
-Текущая офлайн-сборка выше **не использует сервер**. Для отдельной предыдущей сетевой альфа-ветки последним опубликованным комплектом остаются:
+Историческая офлайн-сборка выше работает без сервера. Для предыдущей сетевой альфы опубликованы:
 
 - [Windows x64 сервер Альфа 5.011](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v5.011/EternalGalaxy-Server-Alpha-5.011-Windows-x64.zip)
 - [Релиз Android Альфа 5.019](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v5.019)
 
 Это прежние сетевые сборки, не серверная часть Offline Planet Test 0.1.0. Новый сервер для текущего офлайн-прототипа не выпускался.
 
-## Дорожная карта: что сделано и что впереди
+## История офлайн-прототипа
 
-### Сделано в текущем этапе
+### Результаты офлайн-прототипа
 
 - Очищена активная ветка от 84 устаревших Unity-скриптов и связанных meta-файлов; сцены, документация и ресурсы сохранены.
 - Добавлен импортёр глобальной DEM/гидрологической сетки 1° в Unity ScriptableObject.
@@ -42,11 +44,11 @@ APK собран из интеграционной ветки на `9bbd1ee`. И
 - Автоматическая проверка данных топологии завершилась успешно.
 - В закреплённой Unity 6000.0.77f1 проверены компиляция, импорт DEM и Play Mode обеих preview-сцен. Unity Windows Player собран и запущен. [Матрица проверок](docs/PROJECT_MANAGEMENT/INTEGRATION_AUDIT_1_0.md).
 
-### Ближайшие задачи
+### Исторические планы офлайн-прототипа
 
 1. Установить APK на физический Android-телефон и проверить запуск, касания, вращение/зум планеты и оба режима транспорта.
 2. Исправить ошибки, выявленные при реальном запуске; отдельно проверить производительность и удобство управления.
-3. Рассмотреть [Draft PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42) с восстановлением `FlightPrototype` и определить объём восстановления `PlanetStart` и `ArrivalTitle`.
+3. Восстановление `FlightPrototype`, `PlanetStart` и `ArrivalTitle` перенесено через [PR #42](https://github.com/i-strannik-i/eternal-galaxy/pull/42), [PR #43](https://github.com/i-strannik-i/eternal-galaxy/pull/43) и [PR #45](https://github.com/i-strannik-i/eternal-galaxy/pull/45).
 4. Визуально проверить базовую и relocation-кандидатную топологию; выбрать и утвердить географическую основу. Кандидатные маски и координаты городов пока не являются утверждённым каноном.
 5. Перейти от постоянного радиуса к высотам рельефа и глубинам океана; затем уточнить береговую линию и локальную топографию стартовой долины.
 6. После принятия физической основы размещать города, поселения и инфраструктуру; затем разрабатывать дороги, наземную логистику, авиацию и космопорт.
