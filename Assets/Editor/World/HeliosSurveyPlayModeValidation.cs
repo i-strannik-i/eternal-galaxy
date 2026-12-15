@@ -216,6 +216,126 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+
+        string kernOutput = Environment.GetEnvironmentVariable("EG_KERN_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(kernOutput))
+        {
+            IEnumerator sandbox = CheckKernSandbox(game, server, kernOutput);
+            while (sandbox.MoveNext())
+                yield return sandbox.Current;
+        }
+    }
+
+    private static IEnumerator CheckKernSandbox(PlanetStart game, Type server, string output)
+    {
+        const string key = "new-eden.offline.kern-service.v1";
+        string previous = PlayerPrefs.GetString(key, "");
+        PlayerPrefs.DeleteKey(key);
+        var offlineMode = server.GetProperty("OfflineMode", Static);
+        offlineMode.SetValue(null, true);
+        try
+        {
+            Call(game, "OpenKernDispatcher", new object[] { null });
+            yield return game.StartCoroutine((IEnumerator)Call(game, "KernRequest", "claim", null));
+            object state = Get<object>(game, "kernState");
+            string starter = (string)state.GetType().GetField("shipId").GetValue(state);
+            Require(!string.IsNullOrEmpty(starter), "Offline Kern claim did not create a hull.");
+            game.GetType().GetField("kernDestination", Instance).SetValue(game, "NE-CITY-002");
+            Call(game, "DispatchKern", true);
+            float waitUntil = Time.realtimeSinceStartup + 6;
+            NewEdenOrbitalVisualSlice cityMap = null;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                cityMap = Object.FindFirstObjectByType<NewEdenOrbitalVisualSlice>();
+                if (cityMap != null && Get<Transform>(cityMap, "courier") != null)
+                    break;
+                yield return null;
+            }
+            Require(cityMap != null && Get<Transform>(cityMap, "courier")?.gameObject.activeSelf == true,
+                "The offline air route did not render the authored Kern in motion.");
+            var route = Get<LineRenderer>(cityMap, "track");
+            Require(route != null && route.positionCount == 49, "The planetary air corridor did not render.");
+            Capture(FindSurveyCamera(cityMap), output, "01-planetary-courier");
+
+            object localService = Get<object>(game, "offlineKern");
+            MethodInfo refresh = localService.GetType().GetMethod("Refresh", Instance);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            refresh.Invoke(localService, new object[] { now + 30 });
+            waitUntil = Time.realtimeSinceStartup + 5;
+            while (cityMap.ActiveSettlementId != "NE-CITY-002" && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            Require(cityMap.ActiveSettlementId == "NE-CITY-002" && cityMap.RegionalBuildingCount > 40,
+                "Arrival did not open Asterion's inhabited regional scene.");
+            Capture(FindSurveyCamera(cityMap), output, "02-asterion");
+            object regional = Get<object>(cityMap, "regionalView");
+            Call(regional, "ToggleStreet");
+            yield return null;
+            yield return null;
+            Require((int)regional.GetType().GetProperty("VisibleResidents", Instance).GetValue(regional) > 0,
+                "Asterion street had no animated residents.");
+            Capture(FindSurveyCamera(cityMap), output, "03-asterion-street");
+
+            Call(game, "OpenKernDispatcher", "MERIDIAN_APPROACH");
+            Call(game, "DispatchKern", true);
+            refresh.Invoke(localService, new object[] { DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 19 });
+            Component review = null;
+            waitUntil = Time.realtimeSinceStartup + 8;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                var root = GameObject.Find("Helios server survey");
+                review = root?.GetComponent(typeof(PlanetStart).Assembly.GetType("EternalGalaxy.HeliosSurvey", true));
+                if (review != null && Get<Transform>(review, "routeMarker")?.gameObject.activeSelf == true)
+                    break;
+                yield return null;
+            }
+            Require(review != null && Get<bool>(review, "offline") &&
+                Get<Dictionary<string, Transform>>(review, "models").Count >= 14 &&
+                Get<Transform>(review, "routeMarker")?.gameObject.activeSelf == true,
+                "The offline epoch and orbital freight scene did not open from the city flight.");
+            Capture(Get<Camera>(review, "view"), output, "04-system-courier");
+            refresh.Invoke(localService, new object[] { DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 100 });
+            waitUntil = Time.realtimeSinceStartup + 6;
+            while (Get<string>(review, "detail") != "MERIDIAN" && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            Require(Get<string>(review, "detail") == "MERIDIAN" &&
+                (int)state.GetType().GetField("deliveries").GetValue(state) == 2,
+                "The system delivery did not arrive at Meridian.");
+            Call(game, "CloseKernSystemView");
+            Call(localService, "SimulateLoss");
+            Call(localService, "Claim");
+            Require((string)state.GetType().GetField("shipId").GetValue(state) != starter &&
+                (string)state.GetType().GetField("cargoLocation").GetValue(state) == "MERIDIAN_APPROACH",
+                "Offline replacement restored cargo or reused the lost hull.");
+            Call(game, "StartKernTestFlight");
+            waitUntil = Time.realtimeSinceStartup + 11;
+            while (Get<Transform>(game, "trainingShip") == null && Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            var hull = Get<Transform>(game, "trainingShip");
+            Require(hull != null && hull.name.Contains("INDUSTRIAL_KERN") &&
+                hull.GetComponentsInChildren<MeshRenderer>().Length >= 8,
+                "The physical offline flight used the wrong ship model.");
+            Call(game, "SelectOrbitalDestination", 3);
+            Capture(Get<Camera>(game, "view"), output, "05-offline-free-flight");
+            Vector3 positionBeforeWarp = hull.localPosition;
+            Call(game, "StartWarp", 35);
+            waitUntil = Time.realtimeSinceStartup + 6;
+            while (Vector3.Distance(positionBeforeWarp, hull.localPosition) < 20 &&
+                Time.realtimeSinceStartup < waitUntil)
+                yield return null;
+            Require(Vector3.Distance(positionBeforeWarp, hull.localPosition) >= 20,
+                "The offline ship was visible but could not travel toward Selena.");
+            Call(game, "EndAcademyFlight");
+            Debug.Log("[Kern sandbox] Free claim and replacement, moving relief corridor, Asterion street, orbital delivery and manual offline flight passed.");
+        }
+        finally
+        {
+            if (previous.Length == 0)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, previous);
+            PlayerPrefs.Save();
+            offlineMode.SetValue(null, false);
+        }
     }
 
     private static void CheckValley(PlanetStart game, Camera camera, string output)

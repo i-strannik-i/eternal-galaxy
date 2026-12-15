@@ -1,0 +1,123 @@
+using System;
+using UnityEngine;
+
+namespace EternalGalaxy
+{
+    [Serializable]
+    internal sealed class KernServiceState
+    {
+        public string locationId = KernNetwork.Valley;
+        public string shipId;
+        public string shipStatus;
+        public string cargoLocation;
+        public int deliveries;
+        public KernJourney trip;
+    }
+
+    [Serializable]
+    internal sealed class KernJourney
+    {
+        public string id;
+        public string status, origin, destination, legFrom, legTo;
+        public long legStartUnix, legEndUnix;
+        public bool cargo;
+
+        internal float Progress(double unixNow) =>
+            Mathf.Clamp01((float)(unixNow - legStartUnix) / Math.Max(1L, legEndUnix - legStartUnix));
+    }
+
+    internal sealed class KernOfflineService
+    {
+        private const string Key = "new-eden.offline.kern-service.v1";
+
+        internal KernServiceState State { get; }
+
+        internal KernOfflineService()
+        {
+            string saved = PlayerPrefs.GetString(Key, "");
+            State = string.IsNullOrEmpty(saved) ? new KernServiceState()
+                : JsonUtility.FromJson<KernServiceState>(saved) ?? new KernServiceState();
+        }
+
+        internal void Claim()
+        {
+            if (!string.IsNullOrEmpty(State.shipId) && State.shipStatus != "DESTROYED")
+                return;
+            State.shipId = Guid.NewGuid().ToString();
+            State.shipStatus = "OPERATIONAL";
+            State.locationId = KernNetwork.Valley;
+            State.cargoLocation ??= KernNetwork.Valley;
+            Save();
+        }
+
+        internal string Dispatch(string destination, bool cargo, long now)
+        {
+            if (State.shipStatus != "OPERATIONAL" || State.trip?.status == "IN_TRANSIT")
+                return "kern-busy";
+            string[] route = KernNetwork.Plan(State.locationId, destination);
+            if (route.Length < 2)
+                return "kern-route-unavailable";
+            if (cargo && State.cargoLocation != State.locationId)
+                return "kern-cargo-unavailable";
+            State.trip = new KernJourney
+            {
+                id = Guid.NewGuid().ToString(), status = "IN_TRANSIT", origin = route[0],
+                destination = destination, legFrom = route[0], legTo = route[1], legStartUnix = now,
+                legEndUnix = now + KernNetwork.LegSeconds(route[0], route[1]), cargo = cargo
+            };
+            if (cargo)
+                State.cargoLocation = "ONBOARD";
+            Save();
+            return null;
+        }
+
+        internal void Refresh(long now)
+        {
+            KernJourney trip = State.trip;
+            if (trip?.status != "IN_TRANSIT" || now < trip.legEndUnix)
+                return;
+            while (trip.status == "IN_TRANSIT" && now >= trip.legEndUnix)
+            {
+                State.locationId = trip.legTo;
+                if (State.locationId == trip.destination)
+                {
+                    trip.status = "ARRIVED";
+                    if (trip.cargo)
+                    {
+                        State.cargoLocation = State.locationId;
+                        State.deliveries++;
+                    }
+                }
+                else
+                {
+                    string[] route = KernNetwork.Plan(State.locationId, trip.destination);
+                    trip.legFrom = route[0];
+                    trip.legTo = route[1];
+                    trip.legStartUnix = trip.legEndUnix;
+                    trip.legEndUnix += KernNetwork.LegSeconds(trip.legFrom, trip.legTo);
+                }
+            }
+            Save();
+        }
+
+        internal void SimulateLoss()
+        {
+            if (State.shipStatus != "OPERATIONAL")
+                return;
+            State.shipStatus = "DESTROYED";
+            if (State.trip?.status == "IN_TRANSIT")
+            {
+                if (State.trip.cargo)
+                    State.cargoLocation = State.trip.legFrom;
+                State.trip.status = "LOST";
+            }
+            Save();
+        }
+
+        private void Save()
+        {
+            PlayerPrefs.SetString(Key, JsonUtility.ToJson(State));
+            PlayerPrefs.Save();
+        }
+    }
+}

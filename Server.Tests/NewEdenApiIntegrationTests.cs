@@ -15,6 +15,56 @@ namespace EternalGalaxy.Server.Tests;
 public sealed class NewEdenApiIntegrationTests
 {
     [Fact]
+    public async Task KernRoutesAuthenticateAndExposeTheServerCargoReceipt()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eg-kern-http-{Guid.NewGuid():N}.json");
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var clock = new TestClock(now);
+            var store = new AccountStore(path, null);
+            var session = store.SignIn("kern-http-pilot", now);
+            Guid account = store.Authenticate(session.Token, now)!.Value;
+            Guid character = store.Create(account, new("KernHttpPilot", false, 0, 0, 0)).Result!.Id;
+            using var factory = StartTicker(path, clock);
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            string route = $"/characters/{character}/kern";
+            using var rejected = await client.PostAsJsonAsync(route + "/claim", new { });
+            Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+            using var claim = await client.PostAsJsonAsync(route + "/claim", new { });
+            claim.EnsureSuccessStatusCode();
+            var issued = await claim.Content.ReadFromJsonAsync<KernApiResponse>();
+            Assert.NotNull(issued!.State.ShipId);
+            using var dispatch = await client.PostAsJsonAsync(route + "/dispatch",
+                new KernDispatchRequest(Guid.NewGuid(), "MERIDIAN_APPROACH", true));
+            dispatch.EnsureSuccessStatusCode();
+            var loading = await dispatch.Content.ReadFromJsonAsync<KernApiResponse>();
+            Assert.Equal("ONBOARD", loading!.State.CargoLocation);
+
+            clock.SetUtcNow(now.AddMinutes(2));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+            KernApiResponse? transit;
+            do
+            {
+                transit = await client.GetFromJsonAsync<KernApiResponse>(route, timeout.Token);
+                if (transit!.State.Trip!.Status == "ARRIVED")
+                    break;
+                await Task.Delay(25, timeout.Token);
+            } while (true);
+            Assert.Equal("MERIDIAN_APPROACH", transit.State.CargoLocation);
+            Assert.Equal(1, transit.State.Deliveries);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    private sealed record KernApiResponse(KernServiceSnapshot State);
+
+    [Fact]
     public async Task FreshHostServesHeliosAndResumesMeridianDockingAcrossRestarts()
     {
         string path = Path.Combine(Path.GetTempPath(), $"eg-helios-meridian-{Guid.NewGuid():N}.json");

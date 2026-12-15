@@ -35,6 +35,12 @@ namespace EternalGalaxy
         private Action showNewEden;
         private Action showHangar;
         private bool startAtStation;
+        private bool offline;
+        private Transform routeMarker;
+        private Vector3 routeModelScale;
+        private Func<KernJourney> routeJourney;
+        private Action<string> openFreight;
+        private string framedFreightLeg;
         private string detail;
         private bool widePhase;
         private string selectedBelt;
@@ -49,12 +55,13 @@ namespace EternalGalaxy
         private bool connected;
         private Vector2 listScroll;
 
-        internal void Initialize(Action onClose, Action openNewEden, Action openHangar, bool openStation)
+        internal void Initialize(Action onClose, Action openNewEden, Action openHangar, bool openStation, bool localPreview = false)
         {
             close = onClose;
             showNewEden = openNewEden;
             showHangar = openHangar;
             startAtStation = openStation;
+            offline = localPreview;
             cameraTarget = new GameObject("Survey center").transform;
             cameraTarget.SetParent(transform, false);
 
@@ -93,7 +100,10 @@ namespace EternalGalaxy
             {
                 bool geometry = snapshot == null;
                 ArrivalServer.HeliosReply reply = null;
-                yield return ArrivalServer.ReadHelios(geometry, value => reply = value);
+                if (offline)
+                    reply = ArrivalServer.OfflineHelios();
+                else
+                    yield return ArrivalServer.ReadHelios(geometry, value => reply = value);
                 connected = reply?.system?.referenceFrames != null && reply.system.belts != null &&
                     reply.system.massiveBodies != null && reply.system.stations != null && reply.system.tracers != null &&
                     (!geometry || reply.orbitGuides != null);
@@ -114,6 +124,8 @@ namespace EternalGalaxy
                             Inspect("MERIDIAN");
                     }
                 }
+                if (offline)
+                    yield break;
                 yield return new WaitForSecondsRealtime(RefreshSeconds);
             }
         }
@@ -317,9 +329,22 @@ namespace EternalGalaxy
             if (snapshot == null)
                 return;
 
-            double elapsed = Math.Min(RefreshSeconds, Time.unscaledTime - receivedAt) / SecondsPerYear;
+            double elapsed = (offline ? Time.unscaledTime - receivedAt :
+                Math.Min(RefreshSeconds, Time.unscaledTime - receivedAt)) / SecondsPerYear;
             frames.TryGetValue(focus ?? "ABC", out var origin);
             bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+            KernJourney freight = routeJourney?.Invoke();
+            if (freight?.status == "IN_TRANSIT" && (KernNetwork.IsOrbital(freight.legFrom) || KernNetwork.IsOrbital(freight.legTo)))
+            {
+                string key = freight.legFrom + "/" + freight.legTo;
+                if (framedFreightLeg != key)
+                {
+                    framedFreightLeg = key;
+                    FocusOn("MERIDIAN", freight.legFrom == KernNetwork.Selena || freight.legTo == KernNetwork.Selena ? 125f : 34f, true);
+                    frames.TryGetValue("MERIDIAN", out origin);
+                    local = true;
+                }
+            }
             bool inspecting = detail != null;
             float scale = local ? LocalScale : SystemScale;
             foreach (var pair in models)
@@ -340,6 +365,7 @@ namespace EternalGalaxy
             }
 
             UpdateSky(origin, elapsed, scale);
+            UpdateFreightMarker(origin, elapsed, scale);
             Vector3 trojanAxis = FromOrigin(frames["Planet_6"], frames["ABC"], elapsed, 1f);
             float trojanRotation = Mathf.Atan2(trojanAxis.z, trojanAxis.x) * Mathf.Rad2Deg;
             Quaternion trojanOrientation = Quaternion.Euler(0, -trojanRotation, 0);
@@ -373,6 +399,59 @@ namespace EternalGalaxy
                 starlight.ApplyPositions(belt.Material);
                 belt.Root.localRotation = belt.Id == "Belt_2" ? trojanOrientation : Quaternion.identity;
             }
+        }
+
+        internal void AttachCourier(Func<KernJourney> source, Action<string> open)
+        {
+            routeJourney = source;
+            openFreight = open;
+        }
+
+        internal void InspectFreightTerminal(string location)
+        {
+            if (snapshot != null)
+                Inspect(KernFrame(location));
+            else
+                StartCoroutine(InspectWhenReady(location));
+        }
+
+        private IEnumerator InspectWhenReady(string location)
+        {
+            float until = Time.unscaledTime + 12;
+            while (snapshot == null && Time.unscaledTime < until)
+                yield return null;
+            if (snapshot != null)
+                Inspect(KernFrame(location));
+        }
+
+        private static string KernFrame(string terminal) => terminal == KernNetwork.Meridian ? "MERIDIAN"
+            : terminal == KernNetwork.Selena ? "Moon_2_1" : "Planet_2";
+
+        private void UpdateFreightMarker(ArrivalServer.HeliosObject origin, double elapsed, float scale)
+        {
+            KernJourney trip = routeJourney?.Invoke();
+            bool visible = detail == null && trip?.status == "IN_TRANSIT" &&
+                (KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo));
+            if (routeMarker != null)
+                routeMarker.gameObject.SetActive(visible);
+            if (!visible)
+                return;
+            if (routeMarker == null)
+            {
+                routeMarker = KernVisual.Create(transform, Vector3.zero, 14f, true);
+                routeModelScale = routeMarker.localScale;
+                SetRenderLayer(routeMarker);
+            }
+
+            var from = FromOrigin(frames[KernFrame(trip.legFrom)], origin, elapsed, scale);
+            var to = FromOrigin(frames[KernFrame(trip.legTo)], origin, elapsed, scale);
+            float progress = trip.Progress(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d);
+            Vector3 offset = Vector3.up * (Mathf.Sin(Mathf.PI * progress) * 9f + 1.5f);
+            routeMarker.localPosition = Vector3.Lerp(from, to, progress) + offset;
+            float size = Mathf.Clamp(cameraControls.Distance * .022f, .73f, 43f);
+            routeMarker.localScale = routeModelScale * (size / 14f);
+            if ((to - from).sqrMagnitude > .00001f)
+                routeMarker.localRotation = Quaternion.LookRotation(to - from);
         }
 
         private void LightFromStars(ArrivalServer.HeliosObject body, double elapsed, Material material)
@@ -450,7 +529,7 @@ namespace EternalGalaxy
             if (snapshot != null && detail == null && Event.current.type == EventType.Repaint)
                 DrawMapMarkers();
             GUILayout.BeginArea(Panel(), GUI.skin.box);
-            GUILayout.Label("Гелиос · Эфемерида сервера");
+            GUILayout.Label(offline ? "Гелиос · Офлайн-снимок v4.1" : "Гелиос · Эфемерида сервера");
             if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
             {
                 GUILayout.EndArea();
@@ -467,6 +546,14 @@ namespace EternalGalaxy
                 if (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f)
                     GUILayout.Label("Показан последний полученный снимок");
                 GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.");
+                if (openFreight != null && GUILayout.Button("Рейсы «Керна»"))
+                {
+                    string terminal = detail == "MERIDIAN" ? KernNetwork.Meridian
+                        : detail == "Moon_2_1" ? KernNetwork.Selena : null;
+                    openFreight(terminal);
+                }
+                if (routeJourney?.Invoke() is { status: "IN_TRANSIT" } trip)
+                    GUILayout.Label($"{(trip.cargo ? "Контейнер" : "Перелёт")} · {Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds())} с");
                 if (detail != null)
                 {
                     GUILayout.Label(frames[detail].name + " · осмотр модели");

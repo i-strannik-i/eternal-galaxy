@@ -190,15 +190,24 @@ namespace EternalGalaxy.World.Orbital
             GUI.Label(new Rect(x, y, w, 22), activeSettlement.displayName + " · облёт", titleStyle);
             string status = activeSettlement.isProvisionalAnchor ? "Проектная площадка" : "Площадка";
             GUI.Label(new Rect(x, y + 23, w, 19), $"{status} · {activeSettlement.latitude:0.0}°, {activeSettlement.longitude:0.0}°", infoStyle);
+            GUI.Label(new Rect(x, y + 48, w, 18),
+                $"Проектный штат · {KernNetwork.Residents(activeSettlement.id)}  |  На улице · {regionalView.VisibleResidents}", infoStyle);
             float button = (w - 8) / 3;
-            if (GUI.Button(new Rect(x, y + 46, button, 26), "Поворот влево", controlStyle))
+            if (GUI.Button(new Rect(x, y + 72, button, 27), "Поворот влево", controlStyle))
                 regionalView.Rotate(-36f);
-            if (GUI.Button(new Rect(x + button + 4, y + 46, button, 26), "Поворот вправо", controlStyle))
+            if (GUI.Button(new Rect(x + button + 4, y + 72, button, 27), "Поворот вправо", controlStyle))
                 regionalView.Rotate(36f);
-            if (GUI.Button(new Rect(x + 2 * button + 8, y + 46, button, 26),
+            if (GUI.Button(new Rect(x + 2 * button + 8, y + 72, button, 27),
                 regionalView.IsBroad ? "Застройка" : "Окрестности", controlStyle))
                 regionalView.ToggleScale();
-            if (GUI.Button(new Rect(x, y + 78, w, 26), "Вернуться на орбиту", controlStyle))
+            if (GUI.Button(new Rect(x, y + 105, (w - 4) * .5f, 27), regionalView.Street ? "Облёт" : "Улица", controlStyle))
+                regionalView.ToggleStreet();
+            if (regionalView.Street && GUI.RepeatButton(new Rect(x + (w + 4) * .5f, y + 105, (w - 4) * .5f, 27),
+                "Вдоль улицы", controlStyle))
+                regionalView.WalkStreet();
+            if (openFreight != null && GUI.Button(new Rect(x, y + 137, (w - 4) * .5f, 31), "Терминал «Керна»", controlStyle))
+                openFreight(activeSettlement.id);
+            if (GUI.Button(new Rect(x + (w + 4) * .5f, y + 137, (w - 4) * .5f, 31), "К планете", controlStyle))
                 CloseSettlement();
         }
 

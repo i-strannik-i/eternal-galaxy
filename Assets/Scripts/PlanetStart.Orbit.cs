@@ -55,7 +55,8 @@ namespace EternalGalaxy
             orbit = Building(transform, "Система Гелиос", new Vector3(0, 100, 2200));
             orbitalTarget = StationIndex;
             surveyRouteSet = false;
-            trainingShip = BuildCadet(orbit, Vector3.zero, 1f);
+            trainingShip = kernManualFlight ? KernVisual.Create(orbit, Vector3.zero, 6.7f)
+                : BuildCadet(orbit, Vector3.zero, 1f);
             BuildOrbitalBody(0, HeliosRadius, null, 3f);
             BuildOrbitalBody(1, 31f, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: 0.21f);
             BuildOrbitalBody(2, 126f, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,

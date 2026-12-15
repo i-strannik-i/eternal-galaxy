@@ -44,7 +44,14 @@ namespace EternalGalaxy
             {
                 if (root.TryGetComponent(out NewEdenOrbitalVisualSlice slice))
                 {
-                    slice.SetReturnAction(() => StartCoroutine(CloseOrbitalTerrain(scene)));
+                    activePlanetSurvey = slice;
+                    slice.SetTravelActions(OpenKernDispatcher, () => ActiveKernJourney);
+                    slice.SetReturnAction(() =>
+                    {
+                        kernTracking = false;
+                        StartCoroutine(CloseOrbitalTerrain(scene));
+                    });
+                    yield return null;
                     yield break;
                 }
             }
@@ -54,6 +61,7 @@ namespace EternalGalaxy
 
         private IEnumerator CloseOrbitalTerrain(Scene scene)
         {
+            activePlanetSurvey = null;
             yield return SceneManager.UnloadSceneAsync(scene);
             RestoreFlightView();
         }
@@ -62,29 +70,43 @@ namespace EternalGalaxy
 
         private void OpenSystemSurveyAt(bool station)
         {
-            if (surveySceneOpen || !ArrivalServer.SignedIn)
+            if (surveySceneOpen)
                 return;
 
             SuspendFlightView();
             var root = new GameObject("Helios server survey");
-            root.AddComponent<HeliosSurvey>().Initialize(RestoreFlightView, () =>
+            activeSystemSurvey = root.AddComponent<HeliosSurvey>();
+            activeSystemSurvey.Initialize(() =>
             {
+                activeSystemSurvey = null;
+                kernTracking = false;
+                RestoreFlightView();
+            }, () =>
+            {
+                activeSystemSurvey = null;
+                kernTracking = false;
                 RestoreFlightView();
                 StartCoroutine(OpenOrbitalTerrain());
-            }, OpenMeridianHangarPreview, station);
+            }, () =>
+            {
+                activeSystemSurvey = null;
+                kernTracking = false;
+                OpenMeridianHangarPreview();
+            }, station, !ArrivalServer.SignedIn);
+            activeSystemSurvey.AttachCourier(() => ActiveKernJourney, OpenKernDispatcher);
         }
         private void DrawExplorationMenu()
         {
             bool online = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
-            DrawHudCard(new Rect(27, 154, 290, online ? 160 : 82), Aqua);
+            DrawHudCard(new Rect(27, 154, 290, online ? 210 : 170), Aqua);
             GUI.Label(new Rect(40, 161, 264, 25), "Обзор мира", dialogueTitle);
             if (DrawHudButton(new Rect(40, 191, 264, 32), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
-            if (!online)
-                return;
             if (DrawHudButton(new Rect(40, 230, 264, 32), "Гелиос в 3D"))
                 OpenSystemSurvey();
-            if (DrawHudButton(new Rect(40, 269, 264, 32), "EGO · Реестр «Меридиана»"))
+            if (DrawHudButton(new Rect(40, 269, 264, 32), "Керн · города и перевозки"))
+                OpenKernDispatcher();
+            if (online && DrawHudButton(new Rect(40, 308, 264, 32), "EGO · Реестр «Меридиана»"))
                 OpenMeridianEgo();
         }
 

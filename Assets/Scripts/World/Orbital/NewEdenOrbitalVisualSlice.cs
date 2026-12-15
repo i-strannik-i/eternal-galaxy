@@ -139,8 +139,10 @@ namespace EternalGalaxy.World.Orbital
 
         private void Update()
         {
+            UpdateCourier();
             if (regionalView != null)
             {
+                regionalView.UpdateStreet();
                 if (Input.GetKeyDown(KeyCode.Escape))
                     CloseSettlement();
                 return;
@@ -173,7 +175,7 @@ namespace EternalGalaxy.World.Orbital
         {
             Rect safe = Screen.safeArea;
             float width = Mathf.Min(safe.width - 24f, 350f);
-            float height = regionalView != null ? 119f : returnToFlight != null ? 184f : 155f;
+            float height = regionalView != null ? 191f : returnToFlight != null ? 214f : 155f;
             return new Rect(safe.xMin + 12f, Screen.height - safe.yMin - height - 12f, width, height);
         }
 
@@ -251,6 +253,8 @@ namespace EternalGalaxy.World.Orbital
                 $"Города и поселения ({settlements.Length})", controlStyle))
                 catalogueOpen = !catalogueOpen;
 
+            if (openFreight != null && GUI.Button(new Rect(x, y + 176, w, 26), "Рейсы «Керна»", controlStyle))
+                openFreight(null);
             DrawSettlementMarkers();
             if (catalogueOpen && regionalView == null)
                 DrawCatalogue();

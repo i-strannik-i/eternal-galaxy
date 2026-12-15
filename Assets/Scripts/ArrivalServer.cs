@@ -372,6 +372,46 @@ namespace EternalGalaxy
             complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text) : null);
         }
 
+        private static HeliosReply offlineHelios;
+
+        internal static HeliosReply OfflineHelios()
+        {
+            if (offlineHelios == null)
+            {
+                TextAsset epoch = Resources.Load<TextAsset>("World/HeliosOfflineEpoch");
+                if (epoch != null)
+                    offlineHelios = JsonUtility.FromJson<HeliosReply>(epoch.text);
+            }
+            return offlineHelios;
+        }
+
+        [Serializable] private sealed class KernReply
+        {
+            public KernServiceState state;
+            public string error;
+        }
+
+        [Serializable] internal sealed class KernDispatch
+        {
+            public string requestId;
+            public string destination;
+            public bool cargo;
+        }
+
+        internal static IEnumerator ExchangeKern(string characterId, string operation, KernDispatch dispatch,
+            Action<KernServiceState, string> complete)
+        {
+            string suffix = operation == null ? "" : "/" + operation;
+            string payload = operation == null ? null : dispatch == null ? "{}" : JsonUtility.ToJson(dispatch);
+            using var request = Request(operation == null ? "GET" : "POST", $"/characters/{characterId}/kern{suffix}", payload);
+            request.Timeout = 8;
+            yield return request.Send();
+            KernReply reply = !string.IsNullOrEmpty(request.Text) &&
+                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                ? JsonUtility.FromJson<KernReply>(request.Text) : null;
+            complete(reply?.state, request.Success ? null : reply?.error ?? Explain(request));
+        }
+
         [Serializable] internal sealed class MeridianShip
         {
             public string id;

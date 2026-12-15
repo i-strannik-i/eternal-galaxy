@@ -204,6 +204,31 @@ app.MapGet("/characters/{id:guid}", (Guid id, HttpContext context, AccountStore 
     return character is null ? Results.NotFound() : Results.Ok(character);
 });
 
+app.MapGet("/characters/{id:guid}/kern", (Guid id, HttpContext context, AccountStore store, TimeProvider clock) =>
+{
+    var now = clock.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (state, _) = store.ReadKernService(owner, id, now);
+    return state is null ? Results.NotFound(new { error = "character-not-found" }) : Results.Ok(new { state });
+});
+app.MapPost("/characters/{id:guid}/kern/claim", (Guid id, HttpContext context, AccountStore store, TimeProvider clock) =>
+{
+    var now = clock.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.ClaimStarterKern(owner, id, now);
+    return state is null ? Results.BadRequest(new { error }) : Results.Ok(new { state });
+});
+app.MapPost("/characters/{id:guid}/kern/dispatch", (Guid id, KernDispatchRequest request, HttpContext context, AccountStore store, TimeProvider clock) =>
+{
+    var now = clock.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.DispatchStarterKern(owner, id, request, now);
+    return state is null ? Results.BadRequest(new { error }) : Results.Ok(new { state });
+});
+
 app.MapGet("/characters/{id:guid}/ships", (Guid id, HttpContext context, AccountStore store) =>
 {
     if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)

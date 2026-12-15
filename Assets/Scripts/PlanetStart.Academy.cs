@@ -93,9 +93,17 @@ namespace EternalGalaxy
                 StartAcademyFlight(free);
         }
 
-        private void StartAcademyFlight(bool free)
+        private void StartAcademyFlight(bool free) => ConfigureFlight(free, false);
+
+        private void ConfigureFlight(bool free, bool kern)
         {
-            bool fromPort = edenOpen?.Id == SpaceportId;
+            kernManualFlight = kern;
+            bool fromPort = kern || edenOpen?.Id == SpaceportId;
+            StartFlight(free, fromPort);
+        }
+
+        private void StartFlight(bool free, bool fromPort)
+        {
             academyRecord = PlayerPrefs.GetInt(AcademyPreference, 0);
             edenOpen = null;
             SetChatOpen(false);
@@ -125,12 +133,13 @@ namespace EternalGalaxy
             inAcademyFlight = true;
             departureElapsed = 0f;
             departurePoint = fromPort ? SpaceportPad : new Vector3(-17.6f, 0.96f, -11.65f);
-            departureCadet = BuildCadet(transform, departurePoint, 1f);
+            departureCadet = kernManualFlight ? KernVisual.Create(transform, departurePoint, 6.7f)
+                : BuildCadet(transform, departurePoint, 1f);
             if (!fromPort)
                 academyDisplay.gameObject.SetActive(false);
             view.transform.position = departurePoint + new Vector3(6, 3.8f, -8);
             view.transform.LookAt(departurePoint + Vector3.up);
-            AddSystemLine("«Кадет» выделен академией бесплатно.");
+            AddSystemLine(kernManualFlight ? "Офлайн-полёт на «Керне»." : "«Кадет» выделен академией бесплатно.");
         }
 
         private void EnterTrainingOrbit()
@@ -159,6 +168,7 @@ namespace EternalGalaxy
         {
             CancelFlightAdjustment();
             inAcademyFlight = false;
+            kernManualFlight = false;
             SetChatOpen(false);
             eskinOpen = false;
             DestroyOrbit();

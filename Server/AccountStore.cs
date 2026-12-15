@@ -1,3 +1,4 @@
+using EternalGalaxy;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -325,6 +326,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 data.MeridianServices, now);
             changed |= SyncMeridianQueueAssignments(data, now);
             changed |= MeridianAcquisitionNavigation.Advance(data.MeridianNavigation, data.MeridianShips, now);
+            changed |= AdvanceKernNetwork(data, now);
             var meridianCargoBefore = ledgerMode
                 ? ResourceLedgerLegacyAdapter.CaptureMeridianCargo(data.MeridianCargo)
                 : null;
@@ -489,6 +491,18 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
                 return (null, "ship-in-navigation");
 
+            if (data.KernServices.TryGetValue(ship.OwnerCharacterId, out var kern) && kern.ShipId == shipId)
+            {
+                if (ship.OperationalStatus == "DESTROYED" && normalizedStatus != "DESTROYED")
+                    return (null, "ship-destroyed");
+                if (normalizedStatus == "DESTROYED")
+                {
+                    if (LoseKernTrip(data, ship, now) is { } cargoError)
+                        return (null, cargoError);
+                }
+                else if (kern.Trips.LastOrDefault()?.Status == "IN_TRANSIT")
+                    return (null, "ship-in-navigation");
+            }
             ship.LocationId = locationId.Trim();
             ship.LocationKind = normalizedKind;
             ship.OperationalStatus = normalizedStatus;
@@ -746,8 +760,10 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
     private static MeridianShipSnapshot ToMeridianShipSnapshot(MeridianShipRecord ship)
     {
         MeridianShipClassProfile profile = MeridianShipClassCatalog.GetRequired(ship.ClassId);
+        bool kern = ship.VariantId == "INDUSTRIAL_KERN";
         return new MeridianShipSnapshot(ship.Id, ship.OwnerCharacterId, profile.ClassId,
-            profile.DisplayName, profile.HullEnvelope, ship.LocationId, ship.LocationKind,
+            kern ? "Керн" : profile.DisplayName, kern ? new MeridianShipDimensions(360, 180, 90) : profile.HullEnvelope,
+            ship.LocationId, ship.LocationKind,
             ship.OperationalStatus, ship.StationPresence, ship.ActiveDockingOrderId,
             ship.RegisteredAt, ship.UpdatedAt, ship.VariantId, ship.ProductionOrderId);
     }
@@ -945,6 +961,9 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 return (null, "ship-not-in-space");
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "ship-not-operational");
+            if (data.KernServices.GetValueOrDefault(characterId)?.ShipId == ship.Id &&
+                ship.ActiveDockingOrderId == null && ship.LocationId != KernNetwork.Meridian)
+                return (null, "kern-outside-meridian-approach");
             // The docking core handles same-request retries idempotently and rejects a
             // different request while this ship already has an active station flow.
             var result = MeridianDocking.Request(data.MeridianStation, requestId,
@@ -1325,6 +1344,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public MeridianBootstrapState MeridianBootstrap { get; set; } = new();
         public MeridianShipyardState MeridianShipyard { get; set; } = new();
         public MeridianNavigationState MeridianNavigation { get; set; } = new();
+        public Dictionary<Guid, KernServiceRecord> KernServices { get; set; } = [];
         public ShipProductionState ShipProduction { get; set; } = new();
         public ModuleProductionState ModuleProduction { get; set; } = new();
         public NewEdenIndustryState NewEdenIndustry { get; set; } = new();

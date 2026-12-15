@@ -103,7 +103,7 @@ SHA в таблице — Git blob SHA-1 содержимого на базов�
 | [PLANET_START.md](../02_GAMEPLAY/PLANET_START.md) | `909a98bd347c9126c02923e3f3672be269ac8505` | История и сценарий старта |
 | [UNITY_SCENE_REPAIR_1_2_REPORT.md](../PROJECT_MANAGEMENT/UNITY_SCENE_REPAIR_1_2_REPORT.md) | `5acd49b1890f3e864d99eb8d4a7b52c34b4064e1` | Историческая проверка сцен другой ветки |
 | [NEW_EDEN_TOPOLOGY_IMPORT_PIPELINE_0_1.md](../04_TECHNICAL/NEW_EDEN_TOPOLOGY_IMPORT_PIPELINE_0_1.md) | `d7be0d644e74d783ee83b7c1f6a8563d799ac1a7` | Связь геослоёв и инструментов импорта |
-| [new_eden_city_registry_0_1.json](../../Assets/Data/World/new_eden_city_registry_0_1.json) | `8c504b34a828cf5be4c904f4edb56ea198fce376` | Стабильные ID, специализации, якоря и старые диапазоны |
+| [new_eden_city_registry_0_1.json](../../Assets/Resources/World/new_eden_city_registry_0_1.json) | `8c504b34a828cf5be4c904f4edb56ea198fce376` | Стабильные ID, специализации, якоря и старые диапазоны |
 | [NEW_EDEN_CITIES_AND_SETTLEMENTS_0_1.geojson](../03_WORLD/NEW_EDEN/NEW_EDEN_CITIES_AND_SETTLEMENTS_0_1.geojson) | `e99d5f53d3b4243b403b8ef925c7db75d967e384` | Восемь уточнённых городских якорей |
 | [NEW_EDEN_SETTLEMENTS_CANDIDATE_0_1.geojson](../03_WORLD/NEW_EDEN/NEW_EDEN_SETTLEMENTS_CANDIDATE_0_1.geojson) | `b9f088e92feeb95a11f0e66aeda22ed9c65c3689` | Пять якорей малых поселений |
 | [NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv](../03_WORLD/NEW_EDEN/NEW_EDEN_TERRAIN_HYDROLOGY_GRID_1DEG_0_1.csv) | `57dc2a68de924e836e9a96a027dce0f2f36642ef` | Классы суши, материки и водосборы |

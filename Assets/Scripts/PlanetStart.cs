@@ -142,7 +142,7 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
-            if (surveySceneOpen)
+            if (surveySceneOpen || kernPanel)
                 return;
             UpdateColonyWeather();
             TickResidentsAndPortrait();
@@ -444,6 +444,18 @@ namespace EternalGalaxy
 
         private void OnGUI()
         {
+            if (kernPanel)
+            {
+                Matrix4x4 oldMatrix = GUI.matrix;
+                int depth = GUI.depth;
+                Rect safe = InterfaceArea(out float panelScale);
+                GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x, safe.y), Quaternion.identity, new Vector3(panelScale, panelScale, 1));
+                GUI.depth = -20;
+                DrawKernPanel();
+                GUI.depth = depth;
+                GUI.matrix = oldMatrix;
+                return;
+            }
             if (surveySceneOpen)
                 return;
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };

@@ -17,6 +17,8 @@ namespace EternalGalaxy.World.Orbital
         private readonly System.Random random;
 
         internal int BuildingCount { get; private set; }
+        internal float MainStreet { get; private set; }
+        internal Vector2 Project(Vector2 point) => Place(point);
 
         internal NewEdenRegionalStructures(NewEdenRegionalTerrain terrain, CityDefinition site)
         {
@@ -38,6 +40,7 @@ namespace EternalGalaxy.World.Orbital
             bool research = role.Contains("science") || role.Contains("biotechnology");
             int blocks = small ? 1 : central ? 5 : 3;
             float cell = small ? 0.102f : 0.222f;
+            MainStreet = cell * .5f;
             float edge = (blocks + 0.54f) * cell;
             Color asphalt = Tone(0.20f, 0.218f, 0.222f);
             Color verge = Tone(0.39f, 0.375f, 0.34f);
@@ -56,6 +59,8 @@ namespace EternalGalaxy.World.Orbital
                 float offset = (i - 0.5f) * cell;
                 Strip(new Vector2(-edge, offset), new Vector2(easternEdge, offset), 0.022f, verge, 0.003f);
                 Strip(new Vector2(-edge, offset), new Vector2(easternEdge, offset), 0.014f, asphalt, 0.004f);
+                if (i == 1)
+                    AddStreetFurniture(-edge, easternEdge, offset, small);
             }
 
             for (int z = -blocks; z <= blocks; z++)
@@ -70,6 +75,8 @@ namespace EternalGalaxy.World.Orbital
                 Vector2 block = new Vector2(x, z) * cell;
                 Vector2 world = Place(block);
                 if (terrain.HasChannel && terrain.RiverDistance(world.x, world.y) < terrain.WaterHalfWidth + 0.125f)
+                    continue;
+                if (x == -blocks && z == 1)
                     continue;
                 if ((farming && (x + z) % 2 == 0) || (!small && density < 0.43f && z > 0 && x > 0))
                     continue;
@@ -100,6 +107,7 @@ namespace EternalGalaxy.World.Orbital
 
             Strip(new Vector2(-edge, 0.5f * cell), new Vector2(-edge - (small ? 0.64f : 1.6f), 0.5f * cell),
                 0.014f, asphalt, 0.004f);
+            AddTerminal(new Vector2(-edge + cell * .5f, cell), cell, industrial);
             AddTrees(edge, easternEdge, farming);
 
             var mesh = new Mesh { name = "Roads, structures and surrounding land use", indexFormat = IndexFormat.UInt32 };
@@ -108,6 +116,25 @@ namespace EternalGalaxy.World.Orbital
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             return mesh;
+        }
+
+        private void AddTerminal(Vector2 point, float cell, bool industrial)
+        {
+            Color deck = Tone(.26f,.31f,.33f);
+            Color edge = Tone(.80f,.58f,.24f);
+            Vector2 world = Place(point);
+            float height = terrain.Height(world.x,world.y);
+            GroundQuad(point, cell * .86f, cell * .80f, deck, .0045f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 start = point + new Vector2(side * cell * .36f, -cell * .29f);
+                Strip(start, start + Vector2.up * cell * .58f, .0024f, edge, .0052f);
+                Box(point + new Vector2(side * cell * .29f, cell * .24f), height, cell * .13f, .018f, cell * .16f,
+                    industrial ? Tone(.56f,.31f,.20f) : Tone(.28f,.47f,.48f), Tone(.57f,.66f,.66f));
+            }
+            Box(point + Vector2.up * cell * .28f, height, cell * .38f, .025f, cell * .12f,
+                Tone(.43f,.50f,.53f), Tone(.64f,.69f,.70f));
+            Strip(point - Vector2.up * cell * .19f, point + Vector2.up * cell * .15f, .0031f, edge, .0052f);
         }
 
         private void AddFields(float edge, bool river)
@@ -162,7 +189,79 @@ namespace EternalGalaxy.World.Orbital
                     Box(point, baseY + band, width * 1.013f, 0.003f, length * 1.013f, glazing, glazing);
                 }
             }
+            AddFacade(point, baseY, width, length, height, works, civic, facade);
             BuildingCount++;
+        }
+
+        private void AddFacade(Vector2 point, float y, float width, float length, float height,
+            bool works, bool civic, Color facade)
+        {
+            Color framing = Color.Lerp(facade, Tone(.26f,.31f,.33f), .47f);
+            Color lit = civic ? Tone(.43f,.57f,.62f) : Tone(.32f,.42f,.46f);
+            Color shadow = Tone(.13f,.19f,.22f);
+            float eave = height * (works ? .62f : .76f);
+            Box(point, y + height * .11f, width * 1.032f, .0028f, length * 1.031f, framing, framing);
+            for (int face = 0; face < 4; face++)
+            {
+                bool sides = face >= 2;
+                float sign = face % 2 == 0 ? -1 : 1;
+                Vector2 across = sides ? Vector2.up : Vector2.right;
+                Vector2 front = sides ? Vector2.right : Vector2.up;
+                float span = sides ? length : width;
+                float depth = sides ? width : length;
+                Vector2 facadePoint = point + front * sign * (depth * .5f + .00045f);
+                int bays = span > .046f ? 5 : 3;
+                int floors = works ? 1 : Mathf.Clamp(Mathf.FloorToInt(height / .0115f), 1, 5);
+                for (int floor = 0; floor < floors; floor++)
+                for (int bay = 0; bay < bays; bay++)
+                {
+                    float strip = span * .79f / bays;
+                    Vector2 panel = facadePoint + across * ((bay - (bays - 1) * .5f) * strip);
+                    float band = eave / floors;
+                    float sill = y + band * (floor + .37f);
+                    float pane = strip * (works ? .56f : .71f);
+                    Color glass = (face + floor * 3 + bay) % 4 == 1 ? lit : shadow;
+                    Box(panel, sill, sides ? .0017f : pane, band * .42f, sides ? pane : .0017f,
+                        glass, framing);
+                }
+                if (face < 2)
+                {
+                    Vector2 door = facadePoint + across * (span * -.233f) + front * sign * .00078f;
+                    Box(door, y + .0021f, span * .14f, Mathf.Min(.011f, height * .48f), .0026f, shadow, lit);
+                    if (civic)
+                        Box(door, y + .013f, span * .30f, .0015f, .009f, framing, lit);
+                }
+            }
+        }
+
+        private void AddStreetFurniture(float left, float right, float street, bool small)
+        {
+            Color paving = Tone(.39f,.409f,.40f);
+            Color steel = Tone(.29f,.42f,.44f);
+            Color lamp = Tone(.75f,.76f,.57f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float sidewalk = street + side * .016f;
+                Strip(new Vector2(left, sidewalk), new Vector2(right, sidewalk), .010f, paving, .0057f);
+                for (float x = left + .035f; x < right; x += small ? .073f : .093f)
+                {
+                    Vector2 point = new Vector2(x, sidewalk + side * .0024f);
+                    Vector2 world = Place(point);
+                    float y = terrain.Height(world.x, world.y) + .0055f;
+                    Box(point, y, .00115f,.0145f,.00115f,steel,steel);
+                    Box(point - Vector2.up * .0025f * side, y + .0135f,
+                        .0025f,.0012f,.0072f,lamp,lamp);
+                    if (side == 1)
+                    {
+                        Vector2 planter = point + new Vector2(.014f,.004f);
+                        Box(planter, y, .0084f,.0028f,.0062f,paving,paving);
+                        Vector2 plant = Place(planter);
+                        Crown(plant, y + .0028f, .009f,.0042f,Tone(.24f,.40f,.25f));
+                    }
+                }
+            }
+            for (float x = left; x < right - .012f; x += .031f)
+                Strip(new Vector2(x, street), new Vector2(x + .012f, street), .0009f, lamp, .0058f);
         }
 
         private void AddTrees(float edge, float easternEdge, bool farming)

@@ -19,6 +19,10 @@ namespace EternalGalaxy.World.Orbital
         private readonly bool small;
         private float angle = -26f;
         private bool broadView;
+        private bool streetView;
+        private float streetStep;
+        private readonly NewEdenRegionalStructures settlement;
+        private readonly NewEdenStreetLife residents;
 
         internal Camera Camera { get; }
         internal int BuildingCount { get; }
@@ -42,9 +46,11 @@ namespace EternalGalaxy.World.Orbital
             if (terrain.HasChannel || terrain.HasWetland)
                 Show("Regional hydrography", CreateWater(), CreateMaterial(shader, "River and wetland", 2));
 
-            var settlement = new NewEdenRegionalStructures(terrain, site);
+            settlement = new NewEdenRegionalStructures(terrain, site);
             Show("Settlement", settlement.Build(site, Sun), CreateMaterial(shader, "Buildings and roads", 1));
             BuildingCount = settlement.BuildingCount;
+            residents = new NewEdenStreetLife(root.transform, RegionalLayer, shader, terrain,
+                settlement.Project, KernNetwork.Residents(site.id), settlement.MainStreet);
 
             var cameraObject = new GameObject("Regional survey camera");
             cameraObject.transform.SetParent(root.transform, false);
@@ -52,6 +58,16 @@ namespace EternalGalaxy.World.Orbital
             Camera.targetDisplay = orbitCamera.targetDisplay;
             Camera.clearFlags = CameraClearFlags.SolidColor;
             Camera.backgroundColor = new Color(0.52f, 0.65f, 0.75f);
+            var citySky = new Material(Resources.Load<Shader>("Colony/ColonySky")) { name = "New Eden regional sky" };
+            materials.Add(citySky);
+            citySky.SetTexture("_MainTex", Resources.Load<Texture2D>("Colony/DaySky"));
+            citySky.SetColor("_Zenith", new Color(.26f,.41f,.59f));
+            citySky.SetColor("_Haze", new Color(.55f,.665f,.73f));
+            citySky.SetVector("_Weather", new Vector4(.99f,.27f,.10f,.96f));
+            citySky.SetVector("_SunDirection", Sun);
+            citySky.SetColor("_SunTint", new Color(1f,.88f,.72f));
+            cameraObject.AddComponent<Skybox>().material = citySky;
+            Camera.clearFlags = CameraClearFlags.Skybox;
             Camera.cullingMask = 1 << RegionalLayer;
             Camera.depth = orbitCamera.depth;
             Camera.nearClipPlane = 0.018f;
@@ -63,11 +79,32 @@ namespace EternalGalaxy.World.Orbital
 
         internal void ToggleScale()
         {
+            if (streetView)
+                ToggleStreet();
             broadView = !broadView;
             Aim();
         }
 
         internal bool IsBroad => broadView;
+        internal bool Street => streetView;
+        internal int VisibleResidents => streetView ? residents.VisibleCount : 0;
+
+        internal void ToggleStreet()
+        {
+            streetView = !streetView;
+            residents.Visible(streetView);
+            Camera.nearClipPlane = streetView ? .00024f : .018f;
+            Camera.fieldOfView = streetView ? 64f : 47f;
+            Aim();
+        }
+
+        internal void WalkStreet()
+        {
+            streetStep = Mathf.Repeat(streetStep + Time.unscaledDeltaTime * .061f, .46f);
+            Aim();
+        }
+
+        internal void UpdateStreet() => residents.Update();
 
         internal void Rotate(float change)
         {
@@ -77,6 +114,18 @@ namespace EternalGalaxy.World.Orbital
 
         private void Aim()
         {
+            if (streetView)
+            {
+                float along = -.26f + Mathf.PingPong(streetStep, .23f);
+                Vector2 point = settlement.Project(new Vector2(along, settlement.MainStreet + .013f));
+                Vector2 next = settlement.Project(new Vector2(along + 1, settlement.MainStreet + .013f));
+                Vector2 forward = (next - point).normalized * (streetStep < .23f ? 1 : -1);
+                Vector3 position = new Vector3(point.x, terrain.Height(point.x, point.y) + .010f, point.y);
+                Vector3 direction = new Vector3(forward.x, .026f, forward.y);
+                Quaternion look = Quaternion.AngleAxis(angle + 26f, Vector3.up) * Quaternion.LookRotation(direction);
+                Camera.transform.SetPositionAndRotation(root.transform.TransformPoint(position), look);
+                return;
+            }
             float scale = broadView ? 3.2f : small ? 0.53f : 1.15f;
             Vector2 site = terrain.RiverAcross * terrain.BankOffset;
             Vector3 target = root.transform.TransformPoint(new Vector3(site.x, terrain.CentreElevation, site.y));
@@ -196,6 +245,7 @@ namespace EternalGalaxy.World.Orbital
         public void Dispose()
         {
             Camera.enabled = false;
+            residents.Dispose();
             Object.Destroy(root);
             foreach (Mesh mesh in meshes)
                 Object.Destroy(mesh);

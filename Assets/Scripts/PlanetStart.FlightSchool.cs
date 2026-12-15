@@ -306,7 +306,8 @@ namespace EternalGalaxy
             RefreshFlightTarget();
             OpenDockedHangar();
             AddSystemLine("Учебный режим: стыковка с «Меридианом».");
-            AddHangarNotice("Стыковка подтверждена", "Диспетчер «Меридиана» перевёл «Кадет» на учебную стоянку.");
+            AddHangarNotice("Стыковка подтверждена", kernManualFlight ? "Диспетчер «Меридиана» перевёл «Керн» на учебную стоянку."
+                : "Диспетчер «Меридиана» перевёл «Кадет» на учебную стоянку.");
         }
 
         private void UndockFromMeridian()
@@ -348,7 +349,7 @@ namespace EternalGalaxy
             DrawHeliosEphemeris();
             if (DrawHudButton(new Rect(350, 452, 266, 32), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
-            if (ArrivalServer.SignedIn && DrawHudButton(new Rect(624, 452, 276, 32), "Гелиос в 3D"))
+            if (DrawHudButton(new Rect(624, 452, 276, 32), "Гелиос в 3D"))
                 OpenSystemSurvey();
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId) &&
                 DrawHudButton(new Rect(624, 489, 276, 32), "EGO · Реестр «Меридиана»"))
@@ -357,7 +358,12 @@ namespace EternalGalaxy
 
         private void RefreshHeliosEphemeris()
         {
-            if (readingHeliosEphemeris || !ArrivalServer.SignedIn)
+            if (!ArrivalServer.SignedIn)
+            {
+                heliosEphemeris = ArrivalServer.OfflineHelios()?.system;
+                return;
+            }
+            if (readingHeliosEphemeris)
                 return;
             readingHeliosEphemeris = true;
             StartCoroutine(ArrivalServer.ReadHelios(snapshot =>
@@ -371,12 +377,12 @@ namespace EternalGalaxy
         {
             var panel = new Rect(350, 98, 550, 347);
             DrawHudCard(panel, Aqua);
-            GUI.Label(new Rect(364, 106, 365, 28), "Гелиос · Серверная эфемерида", dialogueTitle);
+            GUI.Label(new Rect(364, 106, 365, 28), ArrivalServer.SignedIn ? "Гелиос · Серверная эфемерида" : "Гелиос · Офлайн-снимок v4.1", dialogueTitle);
             if (ArrivalServer.SignedIn && !readingHeliosEphemeris &&
                 DrawHudButton(new Rect(778, 105, 107, 30), "Обновить"))
                 RefreshHeliosEphemeris();
 
-            var snapshot = ArrivalServer.SignedIn ? heliosEphemeris : null;
+            var snapshot = ArrivalServer.SignedIn ? heliosEphemeris : ArrivalServer.OfflineHelios()?.system;
             if (snapshot?.massiveBodies == null || snapshot.stations == null)
             {
                 string status = readingHeliosEphemeris ? "Загрузка…" : ArrivalServer.SignedIn
