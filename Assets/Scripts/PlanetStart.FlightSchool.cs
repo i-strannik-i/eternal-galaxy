@@ -345,9 +345,13 @@ namespace EternalGalaxy
                 view.transform.LookAt(target);
                 return;
             }
-            Vector3 targetPosition = trainingShip.position;
+            bool onFoot = planetWalker != null;
+            Vector3 targetPosition = onFoot ? planetWalker.position + Vector3.up * .016f : trainingShip.position;
+            float distance = onFoot ? orbitCameraDistance * .0034f
+                : HasPlanetCruise ? orbitCameraDistance * Mathf.Max(.031f, trainingShip.localScale.x / planetCruiseHullScale.x)
+                : orbitCameraDistance;
             Vector3 goal = targetPosition + Quaternion.Euler(orbitCameraPitch, orbitCameraYaw, 0) *
-                (Vector3.back * orbitCameraDistance);
+                (Vector3.back * distance);
             float smoothing = 1 - Mathf.Exp(-8f * dt);
             Vector3 smoothed = Vector3.Lerp(view.transform.position, goal, smoothing);
             Vector3 offset = smoothed - targetPosition;
@@ -355,9 +359,14 @@ namespace EternalGalaxy
                 offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 smoothed = targetPosition + offset.normalized * Mathf.Max(0.35f, obstruction.distance - 0.15f);
             if (planetFlight != null)
-                smoothed.y = Mathf.Max(smoothed.y, PlanetWorldGround + .7f);
+            {
+                Vector3 p = smoothed - planetFlight.WorldOrigin;
+                float floor = planetFlight.PointOnSurface(new Vector2(p.x, p.z)).y;
+                planetFlight.ApplyContactShadows(trainingShip.position, valleyAgl, planetWalker);
+                smoothed.y = Mathf.Max(smoothed.y, floor + (onFoot ? .012f : .024f));
+            }
             view.transform.position = smoothed;
-            Quaternion look = Quaternion.LookRotation(trainingShip.position - view.transform.position);
+            Quaternion look = Quaternion.LookRotation(targetPosition - view.transform.position);
             view.transform.rotation = ValleyFlightActive ? look : Quaternion.Slerp(view.transform.rotation, look, smoothing);
             FollowOfflineSky();
         }

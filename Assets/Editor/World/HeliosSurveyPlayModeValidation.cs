@@ -290,22 +290,63 @@ internal static class HeliosSurveyPlayModeValidation
             (float)classType.GetMethod("DistanceKm", Static).Invoke(null, new object[] { a, b });
 
         int revision = (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet);
-        for (int i = 0; i < 40; ++i)
-            Call(game, "StepPlanetCruise", .1f, new Vector2(.28f, .14f));
-        Require(DistanceKm(ToDirection(start), ToDirection(At())) > 12f
+        Require((int)classType.GetProperty("TreeCount", Instance).GetValue(planet) > 40,
+            "The terrain near the reported starting coordinates should contain real tree geometry.");
+        Require(Get<Transform>(planet, "river") != null, "The Eden basin must render a separate visible water surface.");
+        Vector3 valley = ToDirection(new Vector2(13.5f, 38.5f));
+        Vector3 north = Vector3.ProjectOnPlane(Vector3.up, valley).normalized;
+        Vector3 east = Vector3.Cross(valley, north);
+        float centre = (float)classType.GetMethod("RiverEast", Static).Invoke(null, new object[] { 0f });
+        Vector3 channel = (valley * 6689.55f + east * centre).normalized;
+        Require((bool)classType.GetMethod("InValleyWater", Instance).Invoke(planet, new object[] { channel }),
+            "The landing and walk checks must classify the rendered river as water.");
+        type.GetField("planetTargetThrottle", Instance).SetValue(game, .21f);
+        float previousHeight = ship.position.y;
+        float maxVerticalStep = 0f;
+        for (int i = 0; i < 80; ++i)
+        {
+            Call(game, "StepPlanetCruise", .1f, new Vector2(.08f, 0f));
+            maxVerticalStep = Mathf.Max(maxVerticalStep, Mathf.Abs(ship.position.y - previousHeight));
+            previousHeight = ship.position.y;
+        }
+        float travelled = DistanceKm(ToDirection(start), ToDirection(At()));
+        Require(travelled is > .65f and < 2.1f && maxVerticalStep < .5f
             && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
-            "A manual course must travel away from the starter region and refresh the loaded terrain.");
+            $"Manual flight speed or terrain continuity was incorrect ({travelled:F3} km, {maxVerticalStep:F3} vertical units per 100 ms).");
+        string pictures = Environment.GetEnvironmentVariable("EG_PLANET_SURFACE_CAPTURE_DIR");
+        var flightCamera = Get<Camera>(game, "view");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            type.GetField("valleyDaylight", Instance).SetValue(game, true);
+            type.GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+            Call(game, "UpdateColonyWeather");
+            var yawField = type.GetField("orbitCameraYaw", Instance);
+            var tiltField = type.GetField("orbitCameraPitch", Instance);
+            var distanceField = type.GetField("orbitCameraDistance", Instance);
+            object yaw = yawField.GetValue(game);
+            object tilt = tiltField.GetValue(game);
+            object radius = distanceField.GetValue(game);
+            yawField.SetValue(game, 49f);
+            tiltField.SetValue(game, 33f);
+            distanceField.SetValue(game, 33f);
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(flightCamera, pictures, "01-woodland-overflight");
+            yawField.SetValue(game, yaw);
+            tiltField.SetValue(game, tilt);
+            distanceField.SetValue(game, radius);
+        }
+        CheckSurfaceLanding(game, ship, classType, planet, pictures, flightCamera);
 
         var cities = (Array)Get<object>(game, "kernCities");
         object asterion = cities.GetValue(1);
         Vector2 city = new((float)asterion.GetType().GetField("longitude").GetValue(asterion),
             (float)asterion.GetType().GetField("latitude").GetValue(asterion));
-        type.GetField("planetRateIndex", Instance).SetValue(game, 2);
+        type.GetField("planetRateIndex", Instance).SetValue(game, 3);
         Call(game, "SetPlanetCourse", asterion, false);
         for (int i = 0; i < 660 && Get<object>(game, "planetDestination") != null; ++i)
             Call(game, "StepPlanetCruise", .12f, Vector2.zero);
         Require(Get<object>(game, "planetDestination") == null &&
-            DistanceKm(ToDirection(city), ToDirection(At())) < .6f &&
+            DistanceKm(ToDirection(city), ToDirection(At())) < .12f &&
             (int)classType.GetProperty("VisibleCityCount", Instance).GetValue(planet) > 0,
             "The ship must reach Asterion without changing scenes or skipping the intervening surface.");
 
@@ -318,6 +359,12 @@ internal static class HeliosSurveyPlayModeValidation
                 new object[] { game.transform, grid, cities, Vector3.zero, origin, checkpoint.Course }, null);
             using (instance)
             {
+                if (checkpoint.Latitude == 0f)
+                {
+                    var warning = new object[] { null };
+                    Require(!(bool)classType.GetMethod("CanLand", Instance).Invoke(instance, warning)
+                        && ((string)warning[0]).Contains("воду"), "The landing check must reject ocean.");
+                }
                 Call(instance, "Advance", 70f);
                 Vector3 end = (Vector3)classType.GetProperty("Up", Instance).GetValue(instance);
                 Vector2 coordinates = (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(instance);
@@ -337,7 +384,80 @@ internal static class HeliosSurveyPlayModeValidation
             "The detailed valley must load again at the actual starter coordinates.");
         Call(game, "EndAcademyFlight");
         yield return null;
-        Debug.Log("[Planetary flight] Former edge, manual heading, streamed DEM, Asterion, date line, pole and return passed.");
+        Debug.Log("[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.");
+    }
+
+    private static void CheckSurfaceLanding(PlanetStart game, Transform ship, Type terrainType, object planet,
+        string pictures, Camera camera)
+    {
+        const float step = .05f;
+        string Zone() => Get<object>(game, "planetSurfaceAction").ToString();
+        void Tick(Vector2 steer = default) => Call(game, "StepPlanetCruise", step, steer);
+        var terrainCheck = terrainType.GetMethod("CanLand", Instance);
+        float speed = Get<float>(game, "shipSpeed");
+        Call(game, "RequestPlanetLanding");
+        Tick();
+        Require(Zone() == "Align" && Get<float>(game, "shipSpeed") is > 0f
+            && Get<float>(game, "shipSpeed") < speed, "Landing must brake the moving hull before descending.");
+        for (int i = 0; i < 800 && Zone() is "Align" or "Descend"; i++)
+            Tick();
+
+        if (Zone() == "Flight")
+        {
+            // Search nearby land with the production landing check before retrying.
+            for (int i = 0; i < 45 && !(bool)terrainCheck.Invoke(planet, new object[] { null }); i++)
+            {
+                Call(planet, "Advance", .075f);
+                Call(planet, "RefreshPatch", 0f);
+            }
+            Call(game, "RequestPlanetLanding");
+            for (int i = 0; i < 800 && Zone() is "Align" or "Descend"; i++)
+                Tick();
+        }
+
+        Require(Zone() == "Parked" && Get<float>(game, "shipSpeed") == 0f && Get<float>(game, "valleyAgl") < 4f,
+            "The ship could not settle onto a suitable site: " + Get<string>(game, "planetFlightNotice"));
+        Vector3 parked = ship.position;
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "02-landed-kern");
+        }
+        Call(game, "DisembarkOnPlanet");
+        var pilot = Get<Transform>(game, "planetWalker");
+        Require(Zone() == "Walking" && pilot != null, "The pilot did not exit beside the ship.");
+        Vector3 feet = pilot.position;
+        Vector2 start = Get<Vector2>(game, "planetWalkerOffset");
+        for (int i = 0; i < 95; i++)
+            Tick(start.normalized);
+        Require(Vector3.Distance(feet, pilot.position) > .08f && Vector3.Distance(ship.position, parked) < .001f,
+            "Walking must move the pilot while leaving the ship parked.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            var yawField = typeof(PlanetStart).GetField("orbitCameraYaw", Instance);
+            var tiltField = typeof(PlanetStart).GetField("orbitCameraPitch", Instance);
+            float yaw = (float)yawField.GetValue(game);
+            float tilt = (float)tiltField.GetValue(game);
+            Vector3 backToShip = ship.position - pilot.position;
+            yawField.SetValue(game, Mathf.Atan2(backToShip.x, backToShip.z) * Mathf.Rad2Deg + 22f);
+            tiltField.SetValue(game, 12f);
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(camera, pictures, "03-on-foot");
+            yawField.SetValue(game, yaw);
+            tiltField.SetValue(game, tilt);
+        }
+        Call(game, "BoardPlanetShip");
+        Require(Zone() == "Walking", "Boarding should require approaching the ship.");
+        for (int i = 0; i < 155 && Get<Vector2>(game, "planetWalkerOffset").magnitude > .27f; i++)
+            Tick(-start.normalized);
+        Call(game, "BoardPlanetShip");
+        Require(Zone() == "Parked" && Get<Transform>(game, "planetWalker") == null, "Boarding did not restore ship controls.");
+        Call(game, "TakeOffFromPlanet");
+        for (int i = 0; i < 145; i++)
+            Tick();
+        Require(Zone() == "Flight" && Get<float>(game, "valleyAgl") > 50f && ship == Get<Transform>(game, "trainingShip"),
+            "The same Kern must lift off and return to flight.");
+        Debug.Log("[Planetary surface] Gradual stop, descent, parked hull, animated pilot, walk, return aboard and takeoff verified.");
     }
 
     private static string EskinText(PlanetStart game, string property) =>

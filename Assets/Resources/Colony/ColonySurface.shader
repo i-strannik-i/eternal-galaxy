@@ -7,6 +7,7 @@ Shader "EternalGalaxy/ColonySurface"
         _SkinTex ("Face", 2D) = "white" {}
         _SkinTint ("Complexion", Color) = (1,1,1,1)
         _Bottom ("Boot height", Float) = 0
+        _BodyScale ("Character scale", Float) = 1
         _Clothing ("Uniform", Float) = 0
         _WorldTile ("World tiling", Float) = 0
         _Gloss ("Specular", Range(0, 1)) = 0.06
@@ -31,7 +32,7 @@ Shader "EternalGalaxy/ColonySurface"
             #include "AutoLight.cginc"
             sampler2D _MainTex, _SkinTex;
             half4 _Color, _SkinTint;
-            float _Bottom, _Clothing, _WorldTile;
+            float _Bottom, _BodyScale, _Clothing, _WorldTile;
             half _Gloss, _Glow, _SurveyLight;
             half _VertexTint, _HullDetail, _TerrainDetail;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
@@ -100,7 +101,7 @@ Shader "EternalGalaxy/ColonySurface"
 
                 if (_Clothing > 0.5)
                 {
-                    float height = i.world.y - _Bottom;
+                    float height = (i.world.y - _Bottom) / max(.001, _BodyScale);
                     half3 face = tex2D(_SkinTex, i.uv).rgb * _SkinTint.rgb;
                     half3 suitColor = lerp(_Color.rgb * 0.55h, _Color.rgb, smoothstep(0.65, 1.15, height));
                     half band = step(0.88, height) * (1 - step(0.94, height));

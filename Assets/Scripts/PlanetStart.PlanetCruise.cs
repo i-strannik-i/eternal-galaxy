@@ -9,9 +9,13 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const float PlanetHandoffSeconds = 2.4f;
-        private const float PlanetMinAltitude = .30f;
+        private const float PlanetMinAltitude = .058f;
         private const float PlanetMaxAltitude = 40f;
-        private static readonly float[] PlanetRates = { 30f, 120f, 480f };
+        private static readonly float[] PlanetRates = { 1f, 30f, 120f, 480f };
+        private const float PlanetMaximumThrottle = .42f;
+        private const float PlanetClearanceKm = .045f;
+        private static readonly Rect PlanetSpeedPanel = new Rect(346, 374, 400, 80);
+        private static readonly Rect PlanetSurfacePanel = new Rect(684, 21, 292, 261);
         private static readonly Rect PlanetCoursePanel = new Rect(363, 21, 308, 283);
         private const string PlanetGridResource = "World/NewEdenTerrainGrid_1deg_0_1";
 
@@ -29,6 +33,24 @@ namespace EternalGalaxy
         private float planetTargetThrottle;
         private float planetThrottle;
         private float planetDistanceToTarget;
+        private float planetTravelSpeed;
+        private float planetHeightKm;
+        private float planetHeightDamp;
+        private Vector3 planetCruiseHullScale;
+        private float planetFlightNearClip;
+        private enum SurfaceAction { Flight, Align, Descend, Parked, Walking, Lift }
+        private SurfaceAction planetSurfaceAction;
+        private float planetSurfaceSeconds;
+        private float planetApproachHeight;
+        private float planetSurfaceDuration;
+        private Vector2 planetWalkerOffset;
+        private Vector2 planetWalkVelocity;
+        private Transform planetWalker;
+        private ColonistAppearance planetWalkerAppearance;
+        private const float PlanetWalkUnitsPerMetre = NewEdenPlanetFlight.UnitsPerKm / 1000f;
+        private float planetParkHeight;
+        private const float PlanetParkHullScale = .039f;
+        private bool OnPlanetSurface => HasPlanetCruise && planetSurfaceAction != SurfaceAction.Flight;
         private int planetRateIndex;
 
         private bool HasPlanetCruise => valleyFlightPhase == ValleyFlightPhase.PlanetCruise;
@@ -75,15 +97,21 @@ namespace EternalGalaxy
             Vector3 relative = trainingShip.position - SpaceportPad;
             Vector3 position = (anchor * NewEdenPlanetFlight.RadiusKm
                 + (east * relative.x + north * relative.z) * .001f).normalized;
-            planetAltitude = 1.65f;
+            planetAltitude = .32f;
+            planetCruiseHullScale = trainingShip.localScale;
+            planetFlightNearClip = view.nearClipPlane;
+            planetSurfaceAction = SurfaceAction.Flight;
+            planetHeightDamp = 0f;
+            planetTravelSpeed = 0f;
             planetFlight = new NewEdenPlanetFlight(transform, grid, kernCities, trainingShip.position, position, shipHeading);
             Vector3 handoff = trainingShip.position;
             // Keep the hull and the camera in the same position while changing terrain frames.
-            planetFlight.MoveOrigin(handoff - Vector3.up * (planetFlight.GroundKm + planetAltitude) * NewEdenPlanetFlight.UnitsPerKm);
+            planetHeightKm = planetFlight.GroundKm + planetAltitude;
+            planetFlight.MoveOrigin(handoff - Vector3.up * planetHeightKm * NewEdenPlanetFlight.UnitsPerKm);
             planetCurrentSite = planetStartSite;
             planetDestination = null;
             planetReturnToPort = false;
-            planetTargetThrottle = .45f;
+            planetTargetThrottle = .055f;
             planetThrottle = 0f;
             planetRateIndex = 0;
             valleyFlightElapsed = 0f;
@@ -95,6 +123,12 @@ namespace EternalGalaxy
 
         private void StepPlanetCruise(float dt, Vector2 steer)
         {
+            if (OnPlanetSurface && planetSurfaceAction != SurfaceAction.Align)
+            {
+                TickPlanetSurface(dt, steer);
+                return;
+            }
+
             float targetThrottle = planetTargetThrottle;
             Vector3 target = Vector3.zero;
             if (Mathf.Abs(steer.x) > .12f)
@@ -108,16 +142,11 @@ namespace EternalGalaxy
                 target = NewEdenOrbitalVisualSlice.Direction(planetDestination.longitude, planetDestination.latitude);
                 planetDistanceToTarget = planetFlight.DistanceTo(target);
                 planetFlight.SteerToward(target, 80f * dt);
-                if (planetDistanceToTarget > .45f)
-                {
-                    float acceleration = PlanetRates[planetRateIndex];
-                    targetThrottle = Mathf.Min(targetThrottle, Mathf.Max(.008f, planetDistanceToTarget / (acceleration * .55f)));
-                }
-                else
+                if (planetDistanceToTarget <= .060f && planetTravelSpeed <= .21f)
                 {
                     CityDefinition arrived = planetDestination;
                     planetDestination = null;
-                    planetTargetThrottle = planetThrottle = 0f;
+                    planetTargetThrottle = planetThrottle = planetTravelSpeed = 0f;
                     if (planetReturnToPort)
                     {
                         BeginPlanetLanding();
@@ -130,22 +159,236 @@ namespace EternalGalaxy
             else
                 planetFlight.Turn(steer.x * 72f * dt);
 
-            planetThrottle = Mathf.MoveTowards(planetThrottle, targetThrottle, .88f * dt);
-            float speed = planetThrottle * PlanetRates[planetRateIndex];
-            float distance = speed * dt;
+            bool aligning = planetSurfaceAction == SurfaceAction.Align;
+            if (aligning)
+                targetThrottle = 0f;
+            float effectiveRate = target != Vector3.zero ? PlanetRates[planetRateIndex] : 1f;
+            float turnDot = target != Vector3.zero
+                ? Vector3.Dot(planetFlight.Forward, Vector3.ProjectOnPlane(target, planetFlight.Up).normalized) : 1f;
             if (target != Vector3.zero)
-                distance = Mathf.Min(distance, planetDistanceToTarget * .7f);
-            planetFlight.Advance(distance);
-            planetFlight.RefreshPatch(speed);
-            planetAltitude = Mathf.Clamp(planetAltitude + steer.y * 1.45f * dt, PlanetMinAltitude, PlanetMaxAltitude);
-            trainingShip.position = planetFlight.WorldOrigin + Vector3.up *
-                ((planetFlight.GroundKm + planetAltitude) * NewEdenPlanetFlight.UnitsPerKm);
+                targetThrottle *= Mathf.InverseLerp(.2f, .92f, turnDot);
+            planetThrottle = Mathf.MoveTowards(planetThrottle, targetThrottle,
+                (targetThrottle < planetThrottle ? .14f : .087f) * dt);
+            float requestedTravel = planetThrottle * effectiveRate;
+            if (target != Vector3.zero)
+                requestedTravel = Mathf.Min(requestedTravel, Mathf.Max(0f, planetDistanceToTarget * 1.4f));
+            float oldTravel = planetTravelSpeed;
+            float travelResponse = target != Vector3.zero ? 3f : 5f;
+            planetTravelSpeed = Mathf.Lerp(oldTravel, requestedTravel, 1f - Mathf.Exp(-travelResponse * dt));
+            if (requestedTravel <= 0f && planetTravelSpeed < .0008f)
+                planetTravelSpeed = 0f;
+            float distance = (oldTravel + planetTravelSpeed) * .5f * dt;
+            if (target != Vector3.zero)
+                distance = Mathf.Min(distance, planetDistanceToTarget * .68f);
+            if (distance > .000001f)
+                planetFlight.Advance(distance);
+            planetFlight.RefreshPatch(planetTravelSpeed);
+
+            float climb = Mathf.Lerp(.040f, .78f, Mathf.InverseLerp(.16f, 3f, planetAltitude));
+            planetAltitude = Mathf.Clamp(planetAltitude + (aligning ? 0f : steer.y) * climb * dt,
+                PlanetMinAltitude, PlanetMaxAltitude);
+            float ground = planetFlight.GroundKm;
+            planetHeightKm = Mathf.SmoothDamp(planetHeightKm, ground + planetAltitude, ref planetHeightDamp,
+                .54f, 2.4f, dt);
+            planetHeightKm = Mathf.Max(ground + PlanetClearanceKm, planetHeightKm);
+            PositionPlanetHull();
             shipHeading = planetFlight.DisplayHeading;
-            flightPitch = Mathf.MoveTowards(flightPitch, -steer.y * 13f, 39f * dt);
-            trainingShip.rotation = Quaternion.Euler(flightPitch, shipHeading, -steer.x * 16f);
-            valleyAgl = planetAltitude * 1000f;
-            shipSpeed = planetThrottle * 1000f;
+            flightPitch = Mathf.MoveTowards(flightPitch, -steer.y * 11f, 36f * dt);
+            Quaternion attitude = Quaternion.Euler(flightPitch, shipHeading, -steer.x * 13f);
+            trainingShip.rotation = Quaternion.Slerp(trainingShip.rotation, attitude, 1f - Mathf.Exp(-8f * dt));
+            shipSpeed = planetTravelSpeed * 1000f;
             planetCurrentSite = NearestPlanetSite();
+            if (aligning && planetTravelSpeed == 0f)
+                BeginVerticalLanding();
+        }
+
+        private void PositionPlanetHull()
+        {
+            trainingShip.position = planetFlight.WorldOrigin + Vector3.up * (planetHeightKm * NewEdenPlanetFlight.UnitsPerKm);
+            valleyAgl = (planetHeightKm - planetFlight.GroundKm) * 1000f;
+            float scale = Mathf.Lerp(PlanetParkHullScale, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6f, 215f, valleyAgl)));
+            trainingShip.localScale = planetCruiseHullScale * scale;
+            view.nearClipPlane = Mathf.Lerp(.002f, planetFlightNearClip, scale);
+        }
+
+        private void RequestPlanetLanding()
+        {
+            if (planetSurfaceAction != SurfaceAction.Flight)
+                return;
+            StopSurfaceFlight();
+            planetCourseOpen = false;
+            planetSurfaceAction = SurfaceAction.Align;
+            planetFlightNotice = null;
+        }
+
+        private void BeginVerticalLanding()
+        {
+            if (!planetFlight.CanLand(out planetFlightNotice))
+            {
+                planetSurfaceAction = SurfaceAction.Flight;
+                return;
+            }
+
+            trainingShip.rotation = Quaternion.Euler(0, shipHeading, 0);
+            float lowest = trainingShip.position.y;
+            foreach (var renderer in trainingShip.GetComponentsInChildren<MeshRenderer>())
+                lowest = Mathf.Min(lowest, renderer.bounds.min.y);
+            float normalizedScale = trainingShip.localScale.x / planetCruiseHullScale.x;
+            planetParkHeight = (trainingShip.position.y - lowest) * PlanetParkHullScale
+                / (normalizedScale * NewEdenPlanetFlight.UnitsPerKm);
+            planetFlight.CentreLandingTerrain();
+            planetSurfaceAction = SurfaceAction.Descend;
+            planetApproachHeight = planetHeightKm;
+            planetSurfaceDuration = Mathf.Clamp(3.2f + Mathf.Sqrt(Mathf.Max(0f, valleyAgl)) * .19f, 4f, 16f);
+            planetSurfaceSeconds = 0f;
+        }
+
+        private void TickPlanetSurface(float dt, Vector2 steer)
+        {
+            if (planetSurfaceAction == SurfaceAction.Walking)
+            {
+                StepPlanetWalk(dt, steer);
+                return;
+            }
+            if (planetSurfaceAction == SurfaceAction.Parked)
+                return;
+
+            planetSurfaceSeconds += dt;
+            float progress = Mathf.Clamp01(planetSurfaceSeconds / planetSurfaceDuration);
+            float ground = planetFlight.GroundKm;
+            bool ascending = planetSurfaceAction == SurfaceAction.Lift;
+            float target = ground + (ascending ? PlanetMinAltitude : planetParkHeight);
+            planetHeightKm = Mathf.Lerp(planetApproachHeight, target, Mathf.SmoothStep(0f, 1f, progress));
+            trainingShip.rotation = Quaternion.Slerp(trainingShip.rotation, Quaternion.Euler(0, shipHeading, 0), 1f - Mathf.Exp(-4f * dt));
+            PositionPlanetHull();
+            if (progress < 1f)
+                return;
+            planetSurfaceAction = ascending ? SurfaceAction.Flight : SurfaceAction.Parked;
+            planetAltitude = PlanetMinAltitude;
+            planetHeightDamp = 0f;
+        }
+
+        private void TakeOffFromPlanet()
+        {
+            if (planetSurfaceAction != SurfaceAction.Parked)
+                return;
+            planetSurfaceAction = SurfaceAction.Lift;
+            planetApproachHeight = planetHeightKm;
+            planetSurfaceSeconds = 0f;
+            planetSurfaceDuration = 4.5f;
+            planetFlightNotice = null;
+        }
+
+        private void DisembarkOnPlanet()
+        {
+            if (planetSurfaceAction != SurfaceAction.Parked)
+                return;
+
+            Vector3 right = trainingShip.right;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 side = Quaternion.Euler(0, i * 45f, 0) * right;
+                planetWalkerOffset = new Vector2(side.x, side.z) * .205f;
+                if (planetFlight.CanWalk(planetWalkerOffset))
+                    break;
+                if (i == 7)
+                {
+                    planetFlightNotice = "У борта нет безопасного выхода";
+                    return;
+                }
+            }
+
+            planetWalker = new GameObject("Пилот «Керна» на поверхности").transform;
+            planetWalker.SetParent(transform, false);
+            planetWalker.position = planetFlight.PointOnSurface(planetWalkerOffset);
+            planetWalkerAppearance = new ColonistAppearance(planetWalker, creator.Female, creator.Outfit, creator.Skin, colonyShader);
+            // Scale the container after construction so appearance calibration uses normal character units.
+            planetWalker.localScale = Vector3.one * PlanetWalkUnitsPerMetre;
+            planetWalker.rotation = Quaternion.Euler(0, orbitCameraYaw + 180f, 0);
+            planetWalkerAppearance.Animate(planetWalker.position.y, 0f, 0f, 0f);
+            planetWalkVelocity = Vector2.zero;
+            planetSurfaceAction = SurfaceAction.Walking;
+            planetFlightNotice = null;
+            ResetFlightCameraInput();
+        }
+
+        private bool CanBoardPlanetShip => planetSurfaceAction == SurfaceAction.Walking && planetWalkerOffset.magnitude <= .31f;
+
+        private void BoardPlanetShip()
+        {
+            if (!CanBoardPlanetShip)
+                return;
+            DisposePlanetWalker();
+            planetSurfaceAction = SurfaceAction.Parked;
+            planetFlightNotice = null;
+            ResetFlightCameraInput();
+        }
+
+        private void DisposePlanetWalker()
+        {
+            planetWalkerAppearance?.Dispose();
+            planetWalkerAppearance = null;
+            if (planetWalker != null)
+                Destroy(planetWalker.gameObject);
+            planetWalker = null;
+        }
+
+        private void StepPlanetWalk(float dt, Vector2 steer)
+        {
+            Vector3 direction = Quaternion.Euler(0, orbitCameraYaw, 0) * new Vector3(steer.x, 0f, steer.y);
+            planetWalkVelocity = Vector2.MoveTowards(planetWalkVelocity, new Vector2(direction.x, direction.z) * 4.1f, dt * 19f);
+            Vector2 previous = planetWalkerOffset;
+            Vector2 next = Vector2.ClampMagnitude(previous + planetWalkVelocity * PlanetWalkUnitsPerMetre * dt, 1.65f);
+            if (next.magnitude >= .125f && planetFlight.CanWalk(next))
+                planetWalkerOffset = next;
+            Vector3 position = planetFlight.PointOnSurface(planetWalkerOffset);
+            planetWalker.position = position;
+            float distance = Vector2.Distance(previous, planetWalkerOffset) / PlanetWalkUnitsPerMetre;
+            if (distance > .0001f)
+            {
+                Vector2 path = planetWalkerOffset - previous;
+                float yaw = Mathf.Atan2(-path.x, -path.y) * Mathf.Rad2Deg;
+                planetWalker.rotation = Quaternion.RotateTowards(planetWalker.rotation, Quaternion.Euler(0, yaw, 0), 700f * dt);
+            }
+            planetWalkerAppearance.Animate(position.y, distance / Mathf.Max(.001f, 4.1f * dt), distance, dt);
+        }
+
+        private void DrawPlanetSurfaceControls()
+        {
+            if (planetSurfaceAction == SurfaceAction.Align)
+            {
+                if (DrawHudButton(new Rect(696, 63, 268, 36), "Отменить посадку"))
+                    planetSurfaceAction = SurfaceAction.Flight;
+            }
+            else if (planetSurfaceAction == SurfaceAction.Parked)
+            {
+                if (DrawHudButton(new Rect(696, 63, 268, 36), "Выйти из корабля", primary: true))
+                    DisembarkOnPlanet();
+                else if (DrawHudButton(new Rect(696, 105, 268, 35), "Взлететь"))
+                    TakeOffFromPlanet();
+            }
+            else if (planetSurfaceAction == SurfaceAction.Walking)
+            {
+                float distance = planetWalkerOffset.magnitude / PlanetWalkUnitsPerMetre;
+                GUI.Label(new Rect(696, 64, 265, 33), $"До «Керна» · {distance:0} м", hudCaption);
+                if (CanBoardPlanetShip && DrawHudButton(new Rect(696, 105, 268, 35), "На борт", primary: true))
+                    BoardPlanetShip();
+                if (Application.isMobilePlatform)
+                    DrawJoystick();
+            }
+        }
+
+        private void DrawPlanetSpeed()
+        {
+            DrawHudCard(PlanetSpeedPanel, Aqua);
+            GUI.Label(new Rect(359, 380, 248, 25), $"{shipSpeed:0} м/с · тяга {planetTargetThrottle / PlanetMaximumThrottle:P0}", hudCaption);
+            float slider = GUI.HorizontalSlider(new Rect(359, 416, 257, 21), planetTargetThrottle, 0f, PlanetMaximumThrottle);
+            if (!Mathf.Approximately(slider, planetTargetThrottle))
+                planetTargetThrottle = slider;
+            if (DrawHudButton(new Rect(631, 382, 101, 28), "Стоп"))
+                StopSurfaceFlight();
+            if (planetDestination != null && DrawHudButton(new Rect(631, 414, 101, 29), $"Маршрут ×{PlanetRates[planetRateIndex]:0}"))
+                planetRateIndex = (planetRateIndex + 1) % PlanetRates.Length;
         }
 
         private CityDefinition NearestPlanetSite()
@@ -168,7 +411,7 @@ namespace EternalGalaxy
         {
             planetDestination = destination;
             planetReturnToPort = returnToPort;
-            planetTargetThrottle = Mathf.Max(planetTargetThrottle, .47f);
+            planetTargetThrottle = Mathf.Max(planetTargetThrottle, .33f);
             planetDistanceToTarget = planetFlight.DistanceTo(
                 NewEdenOrbitalVisualSlice.Direction(destination.longitude, destination.latitude));
             planetCourseOpen = false;
@@ -213,7 +456,15 @@ namespace EternalGalaxy
 
         private void DisposePlanetFlight()
         {
-            planetFlight?.Dispose();
+            DisposePlanetWalker();
+            if (planetFlight != null)
+            {
+                if (trainingShip != null)
+                    trainingShip.localScale = planetCruiseHullScale;
+                view.nearClipPlane = planetFlightNearClip;
+                planetFlight.Dispose();
+            }
+            planetSurfaceAction = SurfaceAction.Flight;
             planetFlight = null;
             planetCourseOpen = false;
             planetDestination = null;

@@ -98,7 +98,9 @@ namespace EternalGalaxy
             float bob = 0.008f * breath * (1f - strideBlend)
                 + (0.5f - 0.5f * Mathf.Cos(phase * 2f)) * strideBlend * 0.042f;
             Root.localPosition = Vector3.up * bob;
-            uniform.SetFloat("_Bottom", footHeight + bob);
+            float scale = Root.parent.lossyScale.y;
+            uniform.SetFloat("_Bottom", footHeight + bob * scale);
+            uniform.SetFloat("_BodyScale", scale);
 
             chest.Pose(Root, -4.5f * strideBlend + breath * 1.2f,
                 Mathf.Sin(phase) * strideBlend * 4f, turnBank);

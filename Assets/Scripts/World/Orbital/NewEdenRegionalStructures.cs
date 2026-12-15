@@ -29,7 +29,7 @@ namespace EternalGalaxy.World.Orbital
             centre = right * terrain.BankOffset;
         }
 
-        internal Mesh Build(CityDefinition site, Vector3 sun)
+        internal Mesh Build(CityDefinition site, Vector3 sun, bool includeSurroundingGroves = true)
         {
             string role = site.specialization;
             bool small = site.kind != SettlementKind.City;
@@ -108,7 +108,8 @@ namespace EternalGalaxy.World.Orbital
             Strip(new Vector2(-edge, 0.5f * cell), new Vector2(-edge - (small ? 0.64f : 1.6f), 0.5f * cell),
                 0.014f, asphalt, 0.004f);
             AddTerminal(new Vector2(-edge + cell * .5f, cell), cell, industrial);
-            AddTrees(edge, easternEdge, farming);
+            if (includeSurroundingGroves)
+                AddTrees(edge, easternEdge, farming);
 
             var mesh = new Mesh { name = "Roads, structures and surrounding land use", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);

@@ -88,7 +88,7 @@ namespace EternalGalaxy
         private static float Range(Random rng, float from, float to) =>
             Mathf.Lerp(from, to, (float)rng.NextDouble());
 
-        private sealed class WoodlandMesh
+        internal sealed class WoodlandMesh
         {
             private readonly List<Vector3> vertices = new();
             private readonly List<Vector3> normals = new();
@@ -176,7 +176,7 @@ namespace EternalGalaxy
 
             internal Mesh Build(string name)
             {
-                var mesh = new Mesh { name = name };
+                var mesh = new Mesh { name = name, indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(vertices);
                 mesh.SetNormals(normals);
                 mesh.SetUVs(0, uvs);

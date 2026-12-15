@@ -88,15 +88,29 @@ namespace EternalGalaxy
                     Vector2 steer = Vector2.zero;
                     if (!eskinOpen && !chatOpen)
                     {
-                        if (Input.GetKeyDown(KeyCode.W)) ChangeValleySpeed(6f);
-                        if (Input.GetKeyDown(KeyCode.S)) ChangeValleySpeed(-6f);
-                        if (Input.GetKeyDown(KeyCode.Space)) StopSurfaceFlight();
-                        if (pinchFirstFinger < 0)
-                            steer = ReadFlightStick();
-                        steer.x += (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
-                            - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-                        steer.y += (Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
-                            - (Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+                        if (HasPlanetCruise && planetSurfaceAction == SurfaceAction.Walking)
+                        {
+                            if (pinchFirstFinger < 0)
+                                steer = ReadFlightStick();
+                            steer.x += (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+                            steer.y += (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+                            if (Input.GetKeyDown(KeyCode.E))
+                                BoardPlanetShip();
+                        }
+                        else if (!OnPlanetSurface)
+                        {
+                            float speedInput = (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f);
+                            ChangeValleySpeed(speedInput * 20f * dt);
+                            if (Input.GetKeyDown(KeyCode.Space)) StopSurfaceFlight();
+                            if (pinchFirstFinger < 0)
+                                steer = ReadFlightStick();
+                            steer.x += (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+                            steer.y += (Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                                - (Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+                        }
                     }
                     steer = Vector2.ClampMagnitude(steer, 1f);
                     if (HasPlanetCruise)
@@ -122,7 +136,7 @@ namespace EternalGalaxy
         private void ChangeValleySpeed(float delta)
         {
             if (HasPlanetCruise)
-                planetTargetThrottle = Mathf.Clamp(planetTargetThrottle + delta * .025f, 0f, .8f);
+                planetTargetThrottle = Mathf.Clamp(planetTargetThrottle + delta * .013f, 0f, PlanetMaximumThrottle);
             else
                 valleyTargetSpeed = Mathf.Clamp(valleyTargetSpeed + delta, 0f, ValleyMaxSpeed);
         }
@@ -278,7 +292,15 @@ namespace EternalGalaxy
             {
                 ValleyFlightPhase.Lift => "Взлёт с площадки",
                 ValleyFlightPhase.PlanetDeparture => "Выход на маршрут",
-                ValleyFlightPhase.PlanetCruise => "Планетарный полёт",
+                ValleyFlightPhase.PlanetCruise => planetSurfaceAction switch
+                {
+                    SurfaceAction.Align => "Торможение перед посадкой",
+                    SurfaceAction.Descend => "Посадка",
+                    SurfaceAction.Parked => "«Керн» на поверхности",
+                    SurfaceAction.Walking => "Прогулка по Новой Эдем",
+                    SurfaceAction.Lift => "Взлёт с поверхности",
+                    _ => "Планетарный полёт"
+                },
                 ValleyFlightPhase.PlanetLanding => "Возвращение в долину",
                 ValleyFlightPhase.Ascent => "Набор высоты",
                 ValleyFlightPhase.Approach => "Подход к «Меридиану»",
@@ -299,8 +321,14 @@ namespace EternalGalaxy
 
             HandleEskin();
             DrawChatAndEskin();
-            DrawHudCard(ValleyCommands, Aqua);
+            DrawHudCard(HasPlanetCruise ? PlanetSurfacePanel : ValleyCommands, Aqua);
             GUI.Label(new Rect(696, 31, 268, 24), "Управление «Керном»", dialogueTitle);
+            if (OnPlanetSurface)
+            {
+                DrawPlanetSurfaceControls();
+                return;
+            }
+
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
             if (DrawHudButton(new Rect(696, 63, 268, 36), "К станции «Меридиан»", primary: true))
@@ -328,20 +356,24 @@ namespace EternalGalaxy
                 return;
             }
 
-            DrawHudCard(ValleyThrottle, Aqua);
-            GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
-            if (DrawHudButton(new Rect(401, 411, 44, 38), "−"))
-                ChangeValleySpeed(-6f);
-            if (DrawHudButton(new Rect(555, 411, 44, 38), "+"))
-                ChangeValleySpeed(6f);
-            if (DrawHudButton(new Rect(450, 411, 100, 38), $"{shipSpeed:0} м/с"))
-                StopSurfaceFlight();
-            GUI.enabled = enabled;
             if (HasPlanetCruise)
             {
-                if (DrawHudButton(new Rect(618, 411, 125, 38), $"Темп ×{PlanetRates[planetRateIndex]:0}"))
-                    planetRateIndex = (planetRateIndex + 1) % PlanetRates.Length;
+                if (DrawHudButton(new Rect(696, 228, 268, 38), "Посадка", primary: true))
+                    RequestPlanetLanding();
+                DrawPlanetSpeed();
                 DrawPlanetCourse();
+            }
+            else
+            {
+                DrawHudCard(ValleyThrottle, Aqua);
+                GUI.enabled = enabled && valleyFlightPhase == ValleyFlightPhase.Cruise;
+                if (DrawHudButton(new Rect(401, 411, 44, 38), "−"))
+                    ChangeValleySpeed(-6f);
+                if (DrawHudButton(new Rect(555, 411, 44, 38), "+"))
+                    ChangeValleySpeed(6f);
+                if (DrawHudButton(new Rect(450, 411, 100, 38), $"{shipSpeed:0} м/с"))
+                    StopSurfaceFlight();
+                GUI.enabled = enabled;
             }
             if (Application.isMobilePlatform)
             {
