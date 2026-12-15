@@ -15,6 +15,7 @@ Shader "EternalGalaxy/Meridian Hull"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "UnityCG.cginc"
+            #include "StellarLighting.cginc"
 
             float3 _Sun;
             half _Fill;
@@ -65,7 +66,20 @@ Shader "EternalGalaxy/Meridian Hull"
                 half3 albedo = i.baseTone * (1 + grain * 0.13h + wear * 0.018h);
                 half3 fill = _Fill * bounce * half3(0.72h, 0.86h, 1);
                 half3 direct = ndl * half3(0.99h, 0.94h, 0.86h);
-                half3 lit = albedo * (fill + direct) + specular * (0.036h + metal * 0.19h) * ndl;
+                half3 reflection = specular * ndl;
+                if (_UseStellarLight > 0.5h)
+                {
+                    fill *= 0.60h;
+                    direct = StellarDiffuse(n, 1);
+                    reflection = 0;
+                    [unroll] for (int star = 0; star < 3; star++)
+                    {
+                        half3 direction = _StellarDirections[star].xyz;
+                        half shine = pow(saturate(dot(n, normalize(direction + eye))), lerp(12, 86, metal));
+                        reflection += _StellarColors[star].rgb * shine * saturate(dot(n, direction));
+                    }
+                }
+                half3 lit = albedo * (fill + direct) + reflection * (0.036h + metal * 0.19h);
                 lit += glancing * glancing * half3(0.065h, 0.085h, 0.11h) * (0.35h + metal * 0.65h);
                 lit = lerp(lit, albedo * 1.25h, saturate(i.surface.y));
                 return half4(lit, 1);

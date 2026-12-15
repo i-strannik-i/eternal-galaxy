@@ -81,6 +81,8 @@ namespace EternalGalaxy
         {
             GameObject station = MeridianStationVisual.Create(orbit, OrbitalDestinations[StationIndex].Position);
             station.transform.localScale = Vector3.one * 0.64f;
+            Vector3 sunlight = (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
+            station.GetComponent<MeridianStationVisual>().ExteriorMaterial.SetVector("_Sun", sunlight);
         }
 
         private static void MarkFlightHull(Transform assembly)

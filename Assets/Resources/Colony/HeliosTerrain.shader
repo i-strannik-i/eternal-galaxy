@@ -4,7 +4,9 @@ Shader "EternalGalaxy/HeliosTerrain"
     {
         _Color ("Terrain", Color) = (0.36,0.28,0.21,1)
         _Secondary ("Secondary surface", Color) = (0.62,0.49,0.35,1)
-        _Style ("Rock 0, ice 1, gas 2, regolith 3", Float) = 0
+        _Style ("Rock 0, ice 1, gas 2, regolith 3, Eden 4", Float) = 0
+        _SurfaceMap ("Mapped terrain", 2D) = "gray" {}
+        _CloudMap ("Mapped clouds", 2D) = "black" {}
         _Seed ("Terrain seed", Float) = 1
         _Sun ("Illumination", Vector) = (-0.4,0.6,-0.5,0)
     }
@@ -18,8 +20,13 @@ Shader "EternalGalaxy/HeliosTerrain"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "UnityCG.cginc"
+            #include "CelestialSky.cginc"
+            #include "StellarLighting.cginc"
+            sampler2D _SurfaceMap, _CloudMap;
             float4 _Color, _Secondary, _Sun;
             float _Style, _Seed;
+            float4 _StellarPositions[3];
+            half _UseStellarPositions;
             struct V { float4 clip:SV_POSITION; float3 local:TEXCOORD0; float3 normal:TEXCOORD1; float3 world:TEXCOORD2; };
             V Vert(appdata_base input)
             {
@@ -51,6 +58,30 @@ Shader "EternalGalaxy/HeliosTerrain"
             {
                 return 0.55*Noise(p) + 0.27*Noise(p*2.13) + 0.13*Noise(p*4.29) + 0.05*Noise(p*8.83);
             }
+            float Cyclone(float2 delta, float2 size)
+            {
+                float2 ellipse = delta / size;
+                float r = length(ellipse);
+                float phi = atan2(ellipse.y, ellipse.x + .00001);
+                return (1 - smoothstep(.08, 1.0, r)) * sin(14.5 * r + 2.0 * phi);
+            }
+
+            float3 BeltIllumination(float3 world, float3 normal)
+            {
+                float3 direct = 0;
+                float incidentFlux = 0;
+                [unroll] for (int star = 0; star < 3; star++)
+                {
+                    float3 offset = _StellarPositions[star].xyz - world;
+                    float reciprocalDistance = rsqrt(max(dot(offset, offset), 1e-8));
+                    float flux = _StellarPositions[star].w * reciprocalDistance * reciprocalDistance;
+                    float cosine = saturate(dot(normal, offset * reciprocalDistance));
+                    direct += _StellarColors[star].rgb * (flux * pow(cosine, .68));
+                    incidentFlux += flux;
+                }
+                return direct * (1.43 / max(incidentFlux, 1e-8));
+            }
+
             float4 Frag(V i):SV_Target
             {
                 float3 local = normalize(i.local);
@@ -61,10 +92,27 @@ Shader "EternalGalaxy/HeliosTerrain"
                 float3 color = lerp(_Color.rgb,_Secondary.rgb,tone);
                 if (_Style > 1.5 && _Style < 2.5)
                 {
-                    float turbulence = Fractal(p*13 + coarse*2.8);
-                    float bands = sin(local.y*46.0 + 1.65*turbulence + 1.4*coarse);
-                    color = lerp(_Color.rgb, _Secondary.rgb, smoothstep(-0.65,0.75,bands)) * (0.62+0.65*turbulence);
-                    color += 0.14*smoothstep(0.55,0.84,Fractal(p*float3(17,89,17)));
+                    float longitude = atan2(local.z, local.x);
+                    float2 jet = float2(longitude, local.y);
+                    float storms = Cyclone(float2(atan2(sin(jet.x - 0.82), cos(jet.x - 0.82)), jet.y + .23),
+                        float2(.42,.18));
+                    storms += Cyclone(float2(atan2(sin(jet.x + 2.52), cos(jet.x + 2.52)), jet.y - .30),
+                        float2(.32,.13));
+                    float wind = Fractal(p * float3(5, 23, 5) + coarse * 2.3);
+                    float flow = local.y + (wind - .5) * .12 + storms * .068;
+                    float bands = .60 * sin(flow * 33) + .27 * sin(flow * 72 + 2.4 * coarse)
+                        + .13 * sin(flow * 177 + 4.8 * wind);
+                    color = lerp(_Color.rgb, _Secondary.rgb, smoothstep(-.67, .65, bands));
+                    float warmer = smoothstep(.34, .70, coarse) * (1 - smoothstep(-.68, -.1, bands));
+                    color += warmer * float3(.19, .035, .003) + .10 * smoothstep(.48, .82, fine);
+                }
+                else if (_Style > 3.5)
+                {
+                    float2 uv = CelestialPanoramaUV(local);
+                    half3 terrain = tex2D(_SurfaceMap, uv).rgb;
+                    uv.x = frac(uv.x + _Time.y * .0008);
+                    half cloud = tex2D(_CloudMap, uv).r;
+                    color = lerp(terrain, half3(.81, .89, .95), cloud * .87);
                 }
                 else
                 {
@@ -78,11 +126,26 @@ Shader "EternalGalaxy/HeliosTerrain"
                 }
                 float3 normal = normalize(i.normal);
                 float3 eye = normalize(_WorldSpaceCameraPos.xyz-i.world);
-                float incidence = saturate(dot(normal,normalize(_Sun.xyz)));
-                float cap = pow(1-saturate(dot(normal,eye)),4);
-                float atmosphere = (_Style > 0.5 && _Style < 2.5) ? 0.42 : 0.07;
-                float3 radiance = color*(0.14+1.02*pow(incidence,0.61));
-                radiance += _Secondary.rgb*cap*atmosphere*smoothstep(0.0,0.5,incidence);
+                float incidence = saturate(dot(normal, normalize(_Sun.xyz)));
+                float3 illumination = pow(incidence, .68);
+                if (_UseStellarLight > .5h)
+                    illumination = StellarDiffuse(normal, .68h);
+                if (_UseStellarPositions > .5h)
+                    illumination = BeltIllumination(i.world, normal);
+                float cap = pow(1 - saturate(dot(normal, eye)), 3.6);
+                bool hasAir = (_Style > 1.5 && _Style < 2.5) || _Style > 3.5;
+                float3 scatter = _Style > 3.5 ? float3(.18, .45, .90) : float3(.28, .50, .72);
+                float3 radiance = color * (float3(.025, .034, .051) + illumination);
+                if (hasAir)
+                {
+                    float3 twilight = 0;
+                    [unroll] for (int star = 0; star < 3; star++)
+                    {
+                        float elevation = dot(normal, _StellarDirections[star].xyz);
+                        twilight += _StellarColors[star].rgb * smoothstep(-.18, .28, elevation);
+                    }
+                    radiance += cap * (scatter * (illumination * .36 + .045) + twilight * float3(.23, .15, .09));
+                }
                 return float4(radiance,1);
             }
             ENDCG

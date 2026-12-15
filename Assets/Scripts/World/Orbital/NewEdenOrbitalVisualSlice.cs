@@ -37,6 +37,7 @@ namespace EternalGalaxy.World.Orbital
             ("Таргон", 68.5f, 46.5f), ("Аурис", 25.5f, -39.5f)
         };
         private readonly List<Material> materials = new List<Material>();
+        private Material orbitSky;
         private Material land;
         private Material water;
         private NewEdenOrbitalDemOptics demOptics;
@@ -63,7 +64,12 @@ namespace EternalGalaxy.World.Orbital
                 return;
             }
 
-            sky.material = OwnMaterial(spaceShader, "New Eden space");
+            orbitSky = OwnMaterial(spaceShader, "New Eden space");
+            orbitSky.SetTexture("_GalacticMap", Resources.Load<Texture2D>("Colony/GalacticSky"));
+            Quaternion galacticTilt = Quaternion.Euler(97f, 172f, -23f);
+            orbitSky.SetVector("_GalacticRotation",
+                new Vector4(galacticTilt.x, galacticTilt.y, galacticTilt.z, galacticTilt.w));
+            sky.material = orbitSky;
             coastlines = new NewEdenOrbitalCoastlines(partitionMask, relocationMask);
             land = OwnMaterial(landShader, "DEM surface relief");
             water = OwnMaterial(oceanShader, "DEM optical water");
@@ -112,6 +118,9 @@ namespace EternalGalaxy.World.Orbital
         public void SetSun(float longitude, float latitude)
         {
             Vector3 direction = transform.TransformDirection(Direction(longitude, latitude));
+            // The offline inspection uses a controllable sun. Its disc follows that same light.
+            Vector3 position = transform.position + direction * 150000f;
+            orbitSky.SetVector("_HeliosPosition", new Vector4(position.x, position.y, position.z, 697f));
             foreach (Material material in materials)
                 if (material.HasProperty("_SunDirection"))
                     material.SetVector("_SunDirection", direction);

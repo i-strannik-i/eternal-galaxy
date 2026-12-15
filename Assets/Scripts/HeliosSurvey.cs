@@ -19,6 +19,9 @@ namespace EternalGalaxy
         private const float LocalScale = 22000f;
         private const double KmPerAu = 149597870.7;
         private const float DetailDiameter = 5.3f;
+        private const float SurveyFieldOfView = 53f;
+        private readonly HeliosStarlight starlight = new();
+        private Material skyMaterial;
 
         private readonly Dictionary<string, ArrivalServer.HeliosObject> frames = new();
         private readonly Dictionary<string, Transform> models = new();
@@ -33,6 +36,7 @@ namespace EternalGalaxy
         private Action showHangar;
         private bool startAtStation;
         private string detail;
+        private bool widePhase;
         private string selectedBelt;
         private string selectedBeltName;
         private readonly Dictionary<string, Material> bodyMaterials = new();
@@ -59,24 +63,23 @@ namespace EternalGalaxy
             rig.transform.SetParent(transform, false);
             view = rig.AddComponent<Camera>();
             view.cullingMask = 1 << RenderLayer;
-            view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = new Color(0.008f, 0.013f, 0.026f);
+            view.clearFlags = CameraClearFlags.Skybox;
+            skyMaterial = MaterialFor(Resources.Load<Shader>("Colony/OrbitSky"), Color.white);
+            skyMaterial.SetTexture("_GalacticMap", Resources.Load<Texture2D>("Colony/GalacticSky"));
+            Quaternion galacticTilt = Quaternion.Euler(97f, 172f, -23f);
+            skyMaterial.SetVector("_GalacticRotation",
+                new Vector4(galacticTilt.x, galacticTilt.y, galacticTilt.z, galacticTilt.w));
+            skyMaterial.SetFloat("_UseSkyStars", 1f);
+            rig.AddComponent<Skybox>().material = skyMaterial;
             view.nearClipPlane = 0.15f;
             view.farClipPlane = 3500f;
-            view.fieldOfView = 53f;
+            view.fieldOfView = SurveyFieldOfView;
             cameraControls = rig.AddComponent<NewEdenMacroOrbitControls>();
             cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
             rig.SetActive(true);
             cameraControls.Configure(11f, 85f, OverControls, true);
             cameraControls.SetView(30f, 44f, SystemDistance, true);
 
-            var lightObject = new GameObject("Survey illumination");
-            lightObject.transform.SetParent(transform, false);
-            lightObject.transform.localRotation = Quaternion.Euler(38f, -27f, 0f);
-            var light = lightObject.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.25f;
-            light.cullingMask = 1 << RenderLayer;
             lineMaterial = MaterialFor(Shader.Find("Sprites/Default"), Color.white);
             rockMaterial = MaterialFor(Resources.Load<Shader>("Colony/HeliosTerrain"), new Color(.26f,.21f,.17f));
             rockMaterial.SetColor("_Secondary", new Color(.51f,.46f,.40f));
@@ -135,6 +138,7 @@ namespace EternalGalaxy
                 if (body.id == "MERIDIAN")
                 {
                     model = MeridianStationVisual.Create(transform, Vector3.zero, true);
+                    bodyMaterials.Add(body.id, model.GetComponent<MeridianStationVisual>().ExteriorMaterial);
                 }
                 else
                 {
@@ -152,16 +156,24 @@ namespace EternalGalaxy
                     if (star)
                     {
                         material.SetFloat("_Style", 3f);
-                        material.SetColor("_StarTint", StarColor(body.id));
+                        material.SetColor("_StarTint", HeliosStarlight.Tint(body.id));
+                        material.SetFloat("_Longitude", Array.IndexOf(HeliosStarlight.Ids, body.id) * .27f);
                     }
                     else
                     {
                         material.SetFloat("_Style", surface.style);
                         material.SetFloat("_Seed", models.Count + 11);
                         material.SetColor("_Secondary", surface.highlights);
+                        if (body.id == "Planet_2")
+                        {
+                            material.SetTexture("_SurfaceMap", Resources.Load<Texture2D>("Colony/EdenSurface"));
+                            material.SetTexture("_CloudMap", Resources.Load<Texture2D>("Colony/EdenClouds"));
+                        }
                         bodyMaterials.Add(body.id, material);
                     }
-                    model.AddComponent<MeshRenderer>().sharedMaterial = material;
+                    var renderer = model.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = material;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
                 }
                 model.name = body.name;
                 SetRenderLayer(model.transform);
@@ -180,13 +192,6 @@ namespace EternalGalaxy
                 AddBeltParticles(belt);
             }
         }
-
-        private static Color StarColor(string id) => id switch
-        {
-            "Star_A" => new Color(1f, .97f, .84f),
-            "Star_B" => new Color(1f, .80f, .44f),
-            _ => new Color(1f, .54f, .37f)
-        };
 
         internal static void SetRenderLayer(Transform root)
         {
@@ -235,7 +240,7 @@ namespace EternalGalaxy
             };
         }
 
-        private readonly List<(string Id, Transform Root, string Parent)> beltClouds = new();
+        private readonly List<(string Id, Transform Root, string Parent, Material Material)> beltClouds = new();
 
         private void AddBeltParticles(ArrivalServer.HeliosBelt belt)
         {
@@ -280,9 +285,11 @@ namespace EternalGalaxy
             mesh.RecalculateNormals();
             owned.Add(mesh);
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            root.gameObject.AddComponent<MeshRenderer>().sharedMaterial = rockMaterial;
+            var renderer = root.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = new Material(rockMaterial);
+            owned.Add(renderer.sharedMaterial);
             SetRenderLayer(root);
-            beltClouds.Add((belt.id, root, belt.parent));
+            beltClouds.Add((belt.id, root, belt.parent, renderer.sharedMaterial));
         }
 
         private static Vector3 Project(ArrivalServer.HeliosVector point, float scale) =>
@@ -328,13 +335,11 @@ namespace EternalGalaxy
                     !station && diameter > cameraControls.Distance * .00018f && position.sqrMagnitude < 1350f*1350f);
                 if (pair.Value.gameObject.activeSelf && bodyMaterials.TryGetValue(pair.Key, out Material material))
                 {
-                    bool aroundC = pair.Key is "Planet_4" or "Planet_5" or "Belt_3_NOTABLE";
-                    var primary = frames[aroundC ? "Star_C" : "Star_A"];
-                    Vector3 sun = FromOrigin(primary, body, elapsed, 1).normalized;
-                    material.SetVector("_Sun", inspecting ? new Vector3(-.38f,.65f,-.64f) : sun);
+                    LightFromStars(body, elapsed, material);
                 }
             }
 
+            UpdateSky(origin, elapsed, scale);
             Vector3 trojanAxis = FromOrigin(frames["Planet_6"], frames["ABC"], elapsed, 1f);
             float trojanRotation = Mathf.Atan2(trojanAxis.z, trojanAxis.x) * Mathf.Rad2Deg;
             Quaternion trojanOrientation = Quaternion.Euler(0, -trojanRotation, 0);
@@ -363,9 +368,38 @@ namespace EternalGalaxy
                 belt.Root.gameObject.SetActive(visible);
                 if (!visible)
                     continue;
-                belt.Root.localPosition = FromOrigin(frames[belt.Parent], origin, elapsed, scale);
+                var parent = frames[belt.Parent];
+                belt.Root.localPosition = FromOrigin(parent, origin, elapsed, scale);
+                starlight.ApplyPositions(belt.Material);
                 belt.Root.localRotation = belt.Id == "Belt_2" ? trojanOrientation : Quaternion.identity;
             }
+        }
+
+        private void LightFromStars(ArrivalServer.HeliosObject body, double elapsed, Material material)
+        {
+            for (int i = 0; i < HeliosStarlight.Ids.Length; i++)
+                starlight.SetSource(i, FromOrigin(frames[HeliosStarlight.Ids[i]], body, elapsed, 1f));
+            starlight.Apply(material);
+        }
+
+        private void UpdateSky(ArrivalServer.HeliosObject origin, double elapsed, float scale)
+        {
+            for (int i = 0; i < HeliosStarlight.Ids.Length; i++)
+            {
+                string id = HeliosStarlight.Ids[i];
+                var star = frames[id];
+                Transform model = models[id];
+                bool closeup = detail == id;
+                float skyScale = detail != null ? 1f : scale;
+                Vector3 position = FromOrigin(star, origin, elapsed, skyScale);
+                Vector3 offset = closeup ? model.position - view.transform.position
+                    : detail != null ? transform.TransformDirection(position)
+                    : transform.TransformPoint(position) - view.transform.position;
+                float radius = closeup ? DetailDiameter * .5f : (float)(star.radiusKm * skyScale / KmPerAu);
+                starlight.SetSkyStar(i, offset, radius);
+                starlight.SetPosition(i, transform.TransformPoint(position));
+            }
+            starlight.ApplySky(skyMaterial);
         }
 
         private void DrawMapMarkers()
@@ -390,7 +424,7 @@ namespace EternalGalaxy
                 markerLabels.Add(new Rect(area.x, area.y, Mathf.Min(130, body.name.Length * 7f), area.height));
                 Color previous = GUI.color;
                 GUI.color = body.id.StartsWith("Star_", StringComparison.Ordinal)
-                    ? StarColor(body.id) : new Color(.63f,.83f,.94f);
+                    ? HeliosStarlight.Tint(body.id) : new Color(.63f,.83f,.94f);
                 GUI.DrawTexture(new Rect(pixel.x - 2, pixel.y - 2, 4, 4), Texture2D.whiteTexture);
                 GUI.Label(area, body.name);
                 GUI.color = previous;
@@ -448,6 +482,9 @@ namespace EternalGalaxy
                         }
                         DrawStationViews();
                     }
+                    if (detail != "MERIDIAN" && !detail.StartsWith("Star_", StringComparison.Ordinal) &&
+                        GUILayout.Button(widePhase ? "Освещённая сторона" : "Звезда и фаза"))
+                        ViewBodyPhase(detail, !widePhase);
                     if (GUILayout.Button("Положение на орбите"))
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
@@ -487,22 +524,61 @@ namespace EternalGalaxy
             GUILayout.EndArea();
         }
 
-        private void FocusOn(string id, float zoom)
+        private void FocusOn(string id, float zoom, bool immediate = false)
         {
+            view.fieldOfView = SurveyFieldOfView;
             cameraTarget.localPosition = Vector3.zero;
             cameraControls.SetTarget(cameraTarget, 4.1f, 2200f);
             stationSector = -1;
             focus = id;
+            widePhase = false;
             detail = selectedBelt = selectedBeltName = null;
-            cameraControls.SetView(30f, 44f, zoom);
+            cameraControls.SetView(30f, 44f, zoom, immediate);
         }
 
         private void Inspect(string id)
         {
-            FocusOn(id, 9.5f);
+            FocusOn(id, 9.5f, true);
             detail = id;
             if (id == "MERIDIAN")
+            {
                 ViewStation(-1);
+                return;
+            }
+            if (!id.StartsWith("Star_", StringComparison.Ordinal))
+                ViewBodyPhase(id, false);
+        }
+
+        private void ViewBodyPhase(string id, bool includeStar)
+        {
+            var body = frames[id];
+            Vector3 sunlight = Vector3.zero;
+            float strongest = 0f;
+            for (int i = 0; i < HeliosStarlight.Ids.Length; i++)
+            {
+                Vector3 offset = FromOrigin(frames[HeliosStarlight.Ids[i]], body, 0f, 1f);
+                float flux = HeliosStarlight.Flux(i, offset);
+                if (flux > strongest)
+                {
+                    strongest = flux;
+                    sunlight = offset.normalized;
+                }
+            }
+
+            // Offset from the source to frame both the crescent and its key star.
+            Vector3 tangent = Vector3.Cross(sunlight, Vector3.up).normalized;
+            if (includeStar)
+                tangent = -tangent; // Keep the star on the side opposite the survey controls.
+            widePhase = includeStar;
+            float phaseFieldOfView = 2f * Mathf.Atan(Mathf.Tan(53f * Mathf.Deg2Rad) / view.aspect) * Mathf.Rad2Deg;
+            view.fieldOfView = includeStar ? Mathf.Max(68f, phaseFieldOfView) : SurveyFieldOfView;
+            float angle = (includeStar ? 133f : 52f) * Mathf.Deg2Rad;
+            Vector3 viewpoint = (sunlight * Mathf.Cos(angle) + tangent * Mathf.Sin(angle)
+                + Vector3.up * (includeStar ? .08f : .32f)).normalized;
+            float longitude = Mathf.Atan2(viewpoint.z, viewpoint.x) * Mathf.Rad2Deg;
+            float latitude = Mathf.Asin(viewpoint.y) * Mathf.Rad2Deg;
+            float distance = id == "Planet_6" && !includeStar ? 7.6f : 9.5f;
+            cameraControls.SetView(longitude, latitude, distance, !includeStar);
         }
 
         private void OpenHangar()

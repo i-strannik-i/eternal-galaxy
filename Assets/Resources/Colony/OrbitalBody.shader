@@ -61,13 +61,21 @@ Shader "EternalGalaxy/OrbitalBody"
                 half facing = saturate(dot(normal, eye));
                 if (_Style > 2.5)
                 {
-                    float seed = SolarNoise(local * 39 + _Time.y * 0.008) * 0.69
-                        + SolarNoise(local * 122) * 0.31;
-                    half grain = smoothstep(0.13h, 0.83h, seed);
-                    half limb = sqrt(facing);
-                    half3 plasma = lerp(half3(0.79h, 0.28h, 0.09h), half3(1.0h, 0.87h, 0.56h),
-                        saturate(limb * 0.77h + grain * 0.38h));
-                    return half4(plasma * _StarTint.rgb * (0.82h + 0.49h * limb), 1);
+                    float3 convection = local + _Longitude * 17;
+                    float activity = SolarNoise(convection * 4.7);
+                    float drift = SolarNoise(convection * 12 + _Time.y * .022);
+                    float3 granulePosition = convection * 64 + float3(drift, activity, drift * activity) * 3.8;
+                    float granules = SolarNoise(granulePosition);
+                    float pores = SolarNoise(granulePosition * 2.71);
+                    half cell = smoothstep(.27, .73, granules * .83 + pores * .17);
+                    half activeRegion = smoothstep(.4, .85, drift * .55 + activity * .45);
+                    half spots = smoothstep(.38, .77, activity) * smoothstep(.53, .88, drift);
+                    half limb = pow(facing, .43h);
+                    half3 bright = lerp(_StarTint.rgb, half3(1, .99, .94), limb * .7h);
+                    half plasma = (.66h + .45h * limb) * (.83h + cell * .19h + activeRegion * .15h - spots * .36h);
+                    half3 surface = bright * plasma;
+                    surface += (1 - smoothstep(.0h, .19h, facing)) * bright * .21h;
+                    return half4(surface, 1);
                 }
 
                 float2 uv = CelestialPanoramaUV(local);

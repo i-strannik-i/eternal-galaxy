@@ -56,6 +56,7 @@ namespace EternalGalaxy
 
         private readonly List<Mesh> owned = new();
         private Material metal;
+        internal Material ExteriorMaterial => metal;
 
         public static GameObject Create(Transform parent, Vector3 localPosition, bool surveyLighting = false)
         {

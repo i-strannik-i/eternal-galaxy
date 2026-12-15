@@ -149,6 +149,8 @@ namespace EternalGalaxy
             Vector3 orbitLight = (OrbitalDestinations[0].Position - OrbitalDestinations[StationIndex].Position).normalized;
             colonySun.transform.rotation = Quaternion.LookRotation(-orbitLight);
             colonySun.intensity = 0.9f;
+            colonySun.color = new Color(1f, 0.88f, 0.73f);
+            Shader.SetGlobalVector("_ColonySunDirection", orbitLight);
             SetColonyLighting(new Color(0.32f, 0.41f, 0.54f), new Color(1.0f, 0.88f, 0.73f), Color.black, 0f);
             RefreshFlightTarget();
         }

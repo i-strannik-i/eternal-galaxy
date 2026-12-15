@@ -10,11 +10,11 @@ namespace EternalGalaxy
         internal static (Color baseColor, Color highlights, float style) Surface(string id) => id switch
         {
             "Planet_1" => (new Color(.23f,.16f,.12f), new Color(.69f,.38f,.23f), 0),
-            "Planet_2" => (new Color(.09f,.27f,.26f), new Color(.42f,.52f,.28f), 0),
+            "Planet_2" => (new Color(.09f,.27f,.26f), new Color(.42f,.52f,.28f), 4),
             "Planet_3" => (new Color(.20f,.34f,.45f), new Color(.78f,.87f,.88f), 1),
             "Planet_4" => (new Color(.25f,.095f,.071f), new Color(.64f,.30f,.22f), 0),
             "Planet_5" => (new Color(.31f,.23f,.18f), new Color(.77f,.65f,.43f), 0),
-            "Planet_6" => (new Color(.21f,.31f,.47f), new Color(.72f,.80f,.76f), 2),
+            "Planet_6" => (new Color(.32f,.22f,.19f), new Color(.76f,.79f,.75f), 2),
             "Moon_2_1" => (new Color(.22f,.23f,.24f), new Color(.56f,.55f,.52f), 3),
             "Belt_4_NOTABLE" => (new Color(.24f,.27f,.31f), new Color(.67f,.72f,.73f), 1),
             _ => (new Color(.18f,.15f,.14f), new Color(.50f,.43f,.34f), 3)

@@ -122,6 +122,7 @@ internal static class HeliosSurveyPlayModeValidation
         Debug.Log("[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.");
 
         string stationOutput = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
+        string starlightOutput = Environment.GetEnvironmentVariable("EG_STARLIGHT_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(stationOutput))
             Capture(camera, stationOutput, "07-training-flight");
 
@@ -141,6 +142,8 @@ internal static class HeliosSurveyPlayModeValidation
         Require(climate != null && climate.width == 360 && climate.height == 180,
             "The New Eden orbital materials did not bind the climate raster.");
         Debug.Log($"[Helios acceptance] Planetary DEM, clouds and atmosphere live, {visibleMeshes} mesh renderers.");
+        if (!string.IsNullOrEmpty(starlightOutput))
+            Capture(FindSurveyCamera(terrain), starlightOutput, "04-new-eden");
         yield return CheckSettlements(terrain);
         Scene terrainScene = terrain.gameObject.scene;
         yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", terrainScene));
@@ -160,6 +163,10 @@ internal static class HeliosSurveyPlayModeValidation
             "The running client did not receive and draw the complete server body list.");
         Require(survey.GetComponentsInChildren<LineRenderer>(true).Length == models.Count + 8,
             "Canonical orbits or the four belt bands are missing.");
+        Camera surveyCamera = Get<Camera>(survey, "view");
+        IEnumerator starlightChecks = CheckStarlight(survey, surveyCamera, models, starlightOutput);
+        while (starlightChecks.MoveNext())
+            yield return starlightChecks.Current;
         Call(survey, "Inspect", "Moon_2_1");
         yield return null;
         yield return null;
@@ -173,9 +180,10 @@ internal static class HeliosSurveyPlayModeValidation
             "The selected moon does not have a detailed surface mesh.");
         Debug.Log("[Helios acceptance] Isolated lunar inspection and climate raster verified.");
         var station = models["MERIDIAN"].GetComponent<MeridianStationVisual>();
-        Camera surveyCamera = Get<Camera>(survey, "view");
+        if (!string.IsNullOrEmpty(starlightOutput))
+            Capture(surveyCamera, starlightOutput, "03-selena");
         yield return CheckMeridian(survey, station, surveyCamera, camera);
-        Call(survey, "FocusOn", "MERIDIAN", 11f);
+        Call(survey, "FocusOn", "MERIDIAN", 11f, false);
         yield return new WaitForSecondsRealtime(1.0f);
         Vector3 earthBefore = models["Planet_2"].localPosition;
         yield return new WaitForSecondsRealtime(2.0f);
@@ -205,6 +213,60 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+    }
+
+    private static IEnumerator CheckStarlight(Component survey, Camera camera,
+        Dictionary<string, Transform> models, string output)
+    {
+        var sky = camera.GetComponent<Skybox>().material;
+        Require(sky.GetTexture("_GalacticMap") != null && !ShaderUtil.ShaderHasError(sky.shader),
+            "The survey camera has no working galactic panorama shader.");
+        Call(survey, "FocusOn", null, 1110f, true);
+        yield return null;
+        yield return null;
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "00-helios-map");
+
+        Call(survey, "Inspect", "Star_A");
+        yield return null;
+        yield return null;
+        Vector4[] stars = sky.GetVectorArray("_SkyStars");
+        Require(stars.Length == 3 && stars[0].w > .2f && stars[1].w < .15f,
+            "The primary star's corona did not follow its enlarged inspection disc.");
+        var starSurface = models["Star_A"].GetComponent<MeshRenderer>().sharedMaterial;
+        Require(!ShaderUtil.ShaderHasError(starSurface.shader), "The photosphere shader had compile errors.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "01-helios-a");
+
+        Call(survey, "Inspect", "Planet_6");
+        yield return null;
+        yield return null;
+        var giant = models["Planet_6"].GetComponent<MeshRenderer>().sharedMaterial;
+        Vector4[] directions = giant.GetVectorArray("_StellarDirections");
+        Vector4[] colors = giant.GetVectorArray("_StellarColors");
+        Require(!ShaderUtil.ShaderHasError(giant.shader) && giant.GetFloat("_UseStellarLight") > .5f &&
+            directions.Length == 3 && colors.Length == 3 && directions[0].w > directions[1].w &&
+            directions[1].w > directions[2].w && colors[2].x > 0,
+            "Three distance-weighted stellar sources were not bound to Aegis.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "02-aegis");
+        Call(survey, "ViewBodyPhase", "Planet_6", true);
+        yield return new WaitForSecondsRealtime(2.4f);
+        stars = sky.GetVectorArray("_SkyStars");
+        Vector3 stellarPoint = camera.WorldToViewportPoint(camera.transform.position + (Vector3)stars[0] * 100f);
+        Require(stellarPoint.z > 0 && stellarPoint.x > .5f && stellarPoint.x < 1 &&
+            stellarPoint.y > 0 && stellarPoint.y < 1, "The crescent preset did not frame its primary star.");
+        if (!string.IsNullOrEmpty(output))
+            Capture(camera, output, "05-aegis-and-star");
+
+        Call(survey, "Inspect", "Planet_4");
+        yield return null;
+        yield return null;
+        var planet = models["Planet_4"].GetComponent<MeshRenderer>().sharedMaterial;
+        Vector4[] rubin = planet.GetVectorArray("_StellarDirections");
+        Require(rubin[2].w > 10 * rubin[0].w,
+            "Rubin should receive its dominant light from the nearby Helios C.");
+        Debug.Log("[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.");
     }
 
     [Serializable]
