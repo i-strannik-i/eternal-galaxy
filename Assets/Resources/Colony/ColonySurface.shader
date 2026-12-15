@@ -12,6 +12,7 @@ Shader "EternalGalaxy/ColonySurface"
         _Gloss ("Specular", Range(0, 1)) = 0.06
         _Glow ("Emission", Range(0, 1)) = 0
         _VertexTint ("Vertex tint", Float) = 0
+        _SurveyLight ("Fixed space illumination", Range(0, 1)) = 0
         _HullDetail ("Hull surface detail", Float) = 0
     }
     SubShader
@@ -30,7 +31,7 @@ Shader "EternalGalaxy/ColonySurface"
             sampler2D _MainTex, _SkinTex;
             half4 _Color, _SkinTint;
             float _Bottom, _Clothing, _WorldTile;
-            half _Gloss, _Glow;
+            half _Gloss, _Glow, _SurveyLight;
             half _VertexTint, _HullDetail;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
 
@@ -102,12 +103,13 @@ Shader "EternalGalaxy/ColonySurface"
                 half3 eye = normalize(_WorldSpaceCameraPos.xyz - i.world);
                 half rim = pow(1 - saturate(dot(n, eye)), 3) * sky;
                 half shadow = SHADOW_ATTENUATION(i);
-                half3 ambient = _ColonyAmbient.rgb * lerp(0.56h, 1.0h, sky);
-                half3 lit = albedo * (ambient + diffuse * shadow * _ColonySunlight.rgb);
+                half3 ambient = lerp(_ColonyAmbient.rgb, half3(0.43h, 0.48h, 0.55h), _SurveyLight) * lerp(0.56h, 1.0h, sky);
+                half3 sunlight = lerp(_ColonySunlight.rgb, half3(1.0h, 0.93h, 0.82h), _SurveyLight);
+                half3 lit = albedo * (ambient + diffuse * shadow * sunlight);
                 half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
-                lit += (_Gloss * glint * shadow * _ColonySunlight.rgb + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
+                lit += (_Gloss * glint * shadow * sunlight + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;
-                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a);
+                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12) * _ColonyFog.a * (1 - _SurveyLight));
                 return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
             }
             ENDCG

@@ -11,12 +11,16 @@ namespace EternalGalaxy
     {
         private readonly List<Object> owned = new List<Object>();
 
-        public static GameObject Create(Transform parent, Vector3 localPosition)
+        private bool surveyIllumination;
+
+        public static GameObject Create(Transform parent, Vector3 localPosition, bool surveyLighting = false)
         {
             var root = new GameObject("Meridian — toroidal station blockout 0.3");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = localPosition;
-            root.AddComponent<MeridianStationBlockout>().Build();
+            var blockout = root.AddComponent<MeridianStationBlockout>();
+            blockout.surveyIllumination = surveyLighting;
+            blockout.Build();
             return root;
         }
 
@@ -97,6 +101,7 @@ namespace EternalGalaxy
         {
             Shader shader = Resources.Load<Shader>("Colony/ColonySurface");
             var material = new Material(shader) { color = color };
+            material.SetFloat("_SurveyLight", surveyIllumination ? 1f : 0f);
             owned.Add(material);
             return material;
         }

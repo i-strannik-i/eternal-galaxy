@@ -343,9 +343,9 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(200, y, 127, 28), entry.Kind, hudSmall);
             }
             DrawHeliosEphemeris();
-            if (DrawHudButton(new Rect(350, 452, 266, 32), "Новая Эдем · Рельеф и атмосфера"))
+            if (DrawHudButton(new Rect(350, 452, 266, 32), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
-            if (ArrivalServer.SignedIn && DrawHudButton(new Rect(624, 452, 276, 32), "Гелиос · Пространственный обзор"))
+            if (ArrivalServer.SignedIn && DrawHudButton(new Rect(624, 452, 276, 32), "Гелиос в 3D"))
                 OpenSystemSurvey();
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId) &&
                 DrawHudButton(new Rect(624, 489, 276, 32), "EGO · Реестр «Меридиана»"))

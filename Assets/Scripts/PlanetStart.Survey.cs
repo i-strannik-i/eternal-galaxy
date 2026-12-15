@@ -68,11 +68,11 @@ namespace EternalGalaxy
             bool online = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
             DrawHudCard(new Rect(27, 154, 290, online ? 160 : 82), Aqua);
             GUI.Label(new Rect(40, 161, 264, 25), "Обзор мира", dialogueTitle);
-            if (DrawHudButton(new Rect(40, 191, 264, 32), "Новая Эдем · Рельеф и атмосфера"))
+            if (DrawHudButton(new Rect(40, 191, 264, 32), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
             if (!online)
                 return;
-            if (DrawHudButton(new Rect(40, 230, 264, 32), "Гелиос · Пространственный обзор"))
+            if (DrawHudButton(new Rect(40, 230, 264, 32), "Гелиос в 3D"))
                 OpenSystemSurvey();
             if (DrawHudButton(new Rect(40, 269, 264, 32), "EGO · Реестр «Меридиана»"))
                 OpenMeridianEgo();

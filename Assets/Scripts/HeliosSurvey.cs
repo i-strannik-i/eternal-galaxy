@@ -15,6 +15,7 @@ namespace EternalGalaxy
         private const double SecondsPerYear = 365.25636 * 86400;
         private const float RefreshSeconds = 15f;
         private const float SystemScale = 1.8f;
+        private const float SystemDistance = 1110f;
         private const float LocalScale = 22000f;
 
         private readonly Dictionary<string, ArrivalServer.HeliosObject> frames = new();
@@ -45,13 +46,13 @@ namespace EternalGalaxy
             view.clearFlags = CameraClearFlags.SolidColor;
             view.backgroundColor = new Color(0.008f, 0.013f, 0.026f);
             view.nearClipPlane = 0.15f;
-            view.farClipPlane = 700f;
+            view.farClipPlane = 3500f;
             view.fieldOfView = 53f;
             cameraControls = rig.AddComponent<NewEdenMacroOrbitControls>();
-            cameraControls.SetTarget(target, 5f, 480f);
+            cameraControls.SetTarget(target, 5f, 1600f);
             rig.SetActive(true);
             cameraControls.Configure(11f, 85f, OverControls, true);
-            cameraControls.SetView(30f, 44f, 105f, true);
+            cameraControls.SetView(30f, 44f, SystemDistance, true);
 
             var lightObject = new GameObject("Survey illumination");
             lightObject.transform.SetParent(transform, false);
@@ -62,6 +63,7 @@ namespace EternalGalaxy
             light.cullingMask = 1 << RenderLayer;
             lineMaterial = MaterialFor(Shader.Find("Sprites/Default"), Color.white);
             rockMaterial = MaterialFor(Resources.Load<Shader>("Colony/ColonySurface"), new Color(0.66f, 0.58f, 0.48f));
+            rockMaterial.SetFloat("_SurveyLight", 1f);
             StartCoroutine(Refresh());
         }
 
@@ -109,16 +111,23 @@ namespace EternalGalaxy
                 GameObject model;
                 if (body.id == "MERIDIAN")
                 {
-                    model = MeridianStationBlockout.Create(transform, Vector3.zero);
+                    model = MeridianStationBlockout.Create(transform, Vector3.zero, true);
                 }
                 else
                 {
                     model = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     model.transform.SetParent(transform, false);
                     Destroy(model.GetComponent<Collider>());
-                    var material = MaterialFor(Resources.Load<Shader>("Colony/ColonySurface"), BodyColor(body.id));
-                    if (body.id.StartsWith("Star_", StringComparison.Ordinal))
-                        material.SetFloat("_Glow", 0.85f);
+                    bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
+                    var material = MaterialFor(Resources.Load<Shader>(star ? "Colony/OrbitalBody" : "Colony/ColonySurface"),
+                        BodyColor(body.id));
+                    if (star)
+                    {
+                        material.SetFloat("_Style", 3f);
+                        material.SetColor("_StarTint", BodyColor(body.id));
+                    }
+                    else
+                        material.SetFloat("_SurveyLight", 1f);
                     if (body.id == "Planet_2")
                         material.mainTexture = Resources.Load<Texture2D>("Colony/EdenSurface");
                     model.GetComponent<Renderer>().sharedMaterial = material;
@@ -283,7 +292,9 @@ namespace EternalGalaxy
             {
                 Vector3 position = FromOrigin(frames[pair.Key], origin, elapsed, scale);
                 pair.Value.localPosition = position;
-                pair.Value.gameObject.SetActive(position.sqrMagnitude < 650f * 650f &&
+                bool overlapsFocus = focus != null && models.ContainsKey(focus) && pair.Key != focus &&
+                    !local && position.magnitude < (BodySize(focus) + BodySize(pair.Key)) * 0.6f;
+                pair.Value.gameObject.SetActive(position.sqrMagnitude < 1350f * 1350f && !overlapsFocus &&
                     (local || pair.Key == focus || (pair.Key != "MERIDIAN" && pair.Key != "Moon_2_1")));
             }
 
@@ -295,6 +306,7 @@ namespace EternalGalaxy
                     continue;
                 plot.Line.transform.localPosition = FromOrigin(frames[plot.ParentId], origin, elapsed, scale);
                 plot.Line.transform.localScale = Vector3.one * (scale / SystemScale);
+                plot.Line.widthMultiplier = Mathf.Lerp(0.09f, 0.70f, Mathf.InverseLerp(30, SystemDistance, cameraControls.Distance));
             }
 
             foreach (var belt in beltClouds)
@@ -317,6 +329,10 @@ namespace EternalGalaxy
 
         private void OnGUI()
         {
+            Rect safe = Screen.safeArea;
+            if (Time.smoothDeltaTime > 0)
+                GUI.Box(new Rect(safe.center.x - 50, Screen.height - safe.yMax + 8, 100, 25),
+                    $"{Mathf.RoundToInt(1f / Time.smoothDeltaTime)} FPS");
             GUILayout.BeginArea(Panel(), GUI.skin.box);
             GUILayout.Label("Гелиос · Эфемерида сервера");
             if (GUILayout.Button("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
@@ -337,7 +353,7 @@ namespace EternalGalaxy
                 GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.");
                 GUILayout.Label("Размеры объектов увеличены. Пояса условны.");
                 if (GUILayout.Button("Вся система"))
-                    FocusOn(null, 105f);
+                    FocusOn(null, SystemDistance);
                 listScroll = GUILayout.BeginScrollView(listScroll);
                 foreach (var body in Bodies())
                     if (GUILayout.Button(body.name))

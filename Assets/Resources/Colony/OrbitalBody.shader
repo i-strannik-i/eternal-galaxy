@@ -5,6 +5,7 @@ Shader "EternalGalaxy/OrbitalBody"
         _MainTex ("Surface albedo", 2D) = "gray" {}
         _Clouds ("Cloud cover", 2D) = "black" {}
         _Atmosphere ("Atmosphere tint", Color) = (0,0,0,0)
+        _StarTint ("Stellar tint", Color) = (1,1,1,1)
         _Style ("Body type", Float) = 0
     }
     SubShader
@@ -20,7 +21,7 @@ Shader "EternalGalaxy/OrbitalBody"
             #include "UnityCG.cginc"
             #include "CelestialSky.cginc"
             sampler2D _MainTex, _Clouds;
-            half4 _Atmosphere;
+            half4 _Atmosphere, _StarTint;
             float _Style, _Longitude;
             float3 _LightDirection;
             struct Varyings
@@ -66,7 +67,7 @@ Shader "EternalGalaxy/OrbitalBody"
                     half limb = sqrt(facing);
                     half3 plasma = lerp(half3(0.79h, 0.28h, 0.09h), half3(1.0h, 0.87h, 0.56h),
                         saturate(limb * 0.77h + grain * 0.38h));
-                    return half4(plasma * (0.82h + 0.49h * limb), 1);
+                    return half4(plasma * _StarTint.rgb * (0.82h + 0.49h * limb), 1);
                 }
 
                 float2 uv = CelestialPanoramaUV(local);
