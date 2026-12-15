@@ -99,7 +99,9 @@ namespace EternalGalaxy
 
         private Material MaterialFor(Shader shader, Color color)
         {
-            var material = new Material(shader) { color = color };
+            var material = new Material(shader);
+            if (material.HasProperty("_Color"))
+                material.color = color;
             owned.Add(material);
             return material;
         }
