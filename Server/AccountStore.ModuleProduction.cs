@@ -61,8 +61,11 @@ internal sealed partial class AccountStore
         if (ApplyModuleInputs(data, order, "RELEASE", now) is { } error)
             return new(error);
         ChangeBlueprintState(data.ShipProduction, blueprint, "AVAILABLE");
-        data.ModuleProduction.Orders[orderId] = order = order.Move("CANCELLED", now)
-            with { SuspendedState = null, NextWorkAt = null };
+        data.ModuleProduction.Orders[orderId] = order = order.Move("CANCELLED", now) with
+        {
+            SuspendedState = null,
+            NextWorkAt = null
+        };
         return new(Blueprint: data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId], ModuleOrder: order);
     });
 
@@ -129,7 +132,7 @@ internal sealed partial class AccountStore
                     ? order.SuspendedState is "MATERIALS_RESERVED" or "QUEUED" or "IN_PROGRESS"
                         ? order.SuspendedState : order.StartedAt.HasValue ? "IN_PROGRESS" : "QUEUED"
                     : order.State;
-                if (issue is null && phase is "MATERIALS_RESERVED" or "QUEUED"
+                if (issue is null && (phase is "MATERIALS_RESERVED" or "QUEUED")
                     && (!OwnsCharacter(data, order.AccountId, order.CharacterId)
                         || !CanUseOrganization(data, order.AccountId, order.OrganizationId)))
                     issue = "build-owner-authorization-lost";
@@ -138,8 +141,11 @@ internal sealed partial class AccountStore
                 {
                     if (order.State != "BLOCKED" || order.Reason != issue || order.SuspendedState != phase)
                     {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now, issue)
-                            with { SuspendedState = phase, NextWorkAt = null };
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("BLOCKED", now, issue) with
+                        {
+                            SuspendedState = phase,
+                            NextWorkAt = null
+                        };
                         if (order.State == "IN_PROGRESS")
                             active[order.SiteId] = Math.Max(0, active.GetValueOrDefault(order.SiteId) - 1);
                         changed = true;
@@ -179,13 +185,18 @@ internal sealed partial class AccountStore
                     }
                     if (StartModuleBuild(data, order, now) is { } startError)
                     {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("FAILED", now, startError)
-                            with { SuspendedState = order.State };
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("FAILED", now, startError) with
+                        {
+                            SuspendedState = order.State
+                        };
                         changed = true;
                         continue;
                     }
-                    data.ModuleProduction.Orders[order.OrderId] = order.Move("IN_PROGRESS", now)
-                        with { StartedAt = now, NextWorkAt = now.AddSeconds(order.TickSeconds) };
+                    data.ModuleProduction.Orders[order.OrderId] = order.Move("IN_PROGRESS", now) with
+                    {
+                        StartedAt = now,
+                        NextWorkAt = now.AddSeconds(order.TickSeconds)
+                    };
                     active[order.SiteId] = active.GetValueOrDefault(order.SiteId) + 1;
                     changed = true;
                     continue;
@@ -196,7 +207,10 @@ internal sealed partial class AccountStore
                 if (!site.CoversWorkTick(due.AddSeconds(-order.TickSeconds), now))
                 {
                     data.ModuleProduction.Orders[order.OrderId] = order with
-                        { UpdatedAt = now, NextWorkAt = now.AddSeconds(order.TickSeconds) };
+                    {
+                        UpdatedAt = now,
+                        NextWorkAt = now.AddSeconds(order.TickSeconds)
+                    };
                     changed = true;
                     continue;
                 }

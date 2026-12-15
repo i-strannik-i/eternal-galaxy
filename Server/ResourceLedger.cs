@@ -191,8 +191,11 @@ internal static class ResourceLedger
         {
             destination = new ResourceBalance
             {
-                ItemId = source.ItemId, Category = source.Category, OwnerType = source.OwnerType,
-                OwnerId = source.OwnerId, LocationId = ResourceLedgerState.Normalize(destinationLocationId),
+                ItemId = source.ItemId,
+                Category = source.Category,
+                OwnerType = source.OwnerType,
+                OwnerId = source.OwnerId,
+                LocationId = ResourceLedgerState.Normalize(destinationLocationId),
                 Unit = source.Unit
             };
             ledger.Balances.Add(destinationKey, destination);
@@ -235,14 +238,23 @@ internal static class ResourceLedger
             Revision = source.Revision,
             Balances = source.Balances.ToDictionary(x => x.Key, x => new ResourceBalance
             {
-                ItemId = x.Value.ItemId, Category = x.Value.Category, OwnerType = x.Value.OwnerType,
-                OwnerId = x.Value.OwnerId, LocationId = x.Value.LocationId, Quantity = x.Value.Quantity,
-                Reserved = x.Value.Reserved, Unit = x.Value.Unit, Revision = x.Value.Revision
+                ItemId = x.Value.ItemId,
+                Category = x.Value.Category,
+                OwnerType = x.Value.OwnerType,
+                OwnerId = x.Value.OwnerId,
+                LocationId = x.Value.LocationId,
+                Quantity = x.Value.Quantity,
+                Reserved = x.Value.Reserved,
+                Unit = x.Value.Unit,
+                Revision = x.Value.Revision
             }, StringComparer.Ordinal),
             Transactions = source.Transactions.ToDictionary(x => x.Key, x => new ResourceLedgerTransaction
             {
-                RequestId = x.Value.RequestId, PayloadHash = x.Value.PayloadHash,
-                Operation = x.Value.Operation, CreatedAt = x.Value.CreatedAt, Result = x.Value.Result
+                RequestId = x.Value.RequestId,
+                PayloadHash = x.Value.PayloadHash,
+                Operation = x.Value.Operation,
+                CreatedAt = x.Value.CreatedAt,
+                Result = x.Value.Result
             })
         };
 
@@ -265,7 +277,10 @@ internal static class ResourceLedger
     {
         ledger.Transactions.Add(requestId, new ResourceLedgerTransaction
         {
-            RequestId = requestId, PayloadHash = hash, Operation = operation, CreatedAt = now
+            RequestId = requestId,
+            PayloadHash = hash,
+            Operation = operation,
+            CreatedAt = now
         });
         ledger.Revision++;
     }
@@ -273,9 +288,12 @@ internal static class ResourceLedger
     private static string Hash(params object[] values)
     {
         string payload = string.Join("\n", values.Select(value =>
-            value switch { DateTimeOffset date => date.ToUniversalTime().ToString("O"),
+            value switch
+            {
+                DateTimeOffset date => date.ToUniversalTime().ToString("O"),
                 decimal number => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                _ => value?.ToString() ?? "" }));
+                _ => value?.ToString() ?? ""
+            }));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }
 }

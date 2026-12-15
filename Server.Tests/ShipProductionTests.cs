@@ -688,8 +688,13 @@ public sealed class ShipProductionTests : IDisposable
 
     private static ProductionSiteOptions Site(ProductionBlueprint blueprint, string delivery) => new()
     {
-        SiteId = blueprint.SiteId, InputLocationId = InputLocation(blueprint), DeliveryLocationId = delivery,
-        EquipmentOperational = true, ConcurrentOrders = 1, WorkTicks = 2, TickSeconds = 5,
+        SiteId = blueprint.SiteId,
+        InputLocationId = InputLocation(blueprint),
+        DeliveryLocationId = delivery,
+        EquipmentOperational = true,
+        ConcurrentOrders = 1,
+        WorkTicks = 2,
+        TickSeconds = 5,
         StaffedShiftsUtc = [new() { StartMinute = 0, EndMinute = 1440 }]
     };
 
