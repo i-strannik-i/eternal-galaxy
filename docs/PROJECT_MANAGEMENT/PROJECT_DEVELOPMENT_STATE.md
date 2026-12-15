@@ -64,3 +64,19 @@
 ## Current next gate
 
 Run a local Release restore/build and the full `Server.Tests` on this exact branch. Fix compile/runtime/test failures, then run the end-to-end material → component → module → fitting and hangar conservation checks using synthetic data. Do not enable migration or use live saves.
+
+
+## Module production output recovery 0.1 · SOURCE FIXED / VALIDATION PENDING
+
+- Current corrective branch: `fix/module-production-output-recovery-0-1`.
+- Base: `feature/ship-modules-fitting-production-0-1` at `322947bf040dc604a7b6ff48de3511acd2ec7ae8`.
+- Финальная ошибка Ledger CREDIT больше не переводит завершённый заказ в терминальный `FAILED`: заказ сохраняется как `OUTPUT_PENDING` и повторяет только выдачу результата.
+- Входные материалы и расходуемый чертёж уже потреблены один раз; retry не возвращается к старту производства. Повторный CREDIT использует тот же детерминированный RequestId.
+- Добавлен регрессионный тест конфликта категории, устранения конфликта, повторной выдачи, сохранности входов и отсутствия дубликата. Всего в целевом тестовом файле теперь 10 тестов.
+- Release build, целевой тест и полный Server.Tests не запускались. В среде отсутствует .NET SDK; Actions для HEAD не обнаружены. **PASS не заявлен.**
+- Production migration остаётся DISABLED. Unity, PR, merge, `main` и `integration` не затронуты.
+- Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
+
+### Следующий gate
+
+Запустить на .NET 10 runner Release restore/build, новый recovery-тест и полный `Server.Tests`. До этого этап остаётся SOURCE FIXED / VALIDATION PENDING.
