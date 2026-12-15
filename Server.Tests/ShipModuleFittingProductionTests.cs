@@ -172,6 +172,53 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     }
 
     [Fact]
+    public void FailedModuleOutputCreditRemainsPendingAndRetriesWithoutRepeatingInputs()
+    {
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_CARGO_ORE_M", "0.1")!;
+        var store = Open();
+        var instance = store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), definition.BlueprintId, definition.Version, null,
+                new("CONTRACT", "module-output-recovery", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+        Supply(definition);
+
+        // Simulate a pre-existing incompatible ledger balance at the output location.
+        var data = Read();
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), definition.ProductItemId,
+            ResourceCategory.Component, "CHARACTER", character.ToString("N"), Delivery,
+            1, definition.ProductUnit, Now, "SYNTHETIC_CONFLICT"));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        var order = Open().RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), instance.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        Open().AdvanceModuleProduction(Now.AddSeconds(1));
+        Open().AdvanceModuleProduction(Now.AddSeconds(6));
+        Open().AdvanceModuleProduction(Now.AddSeconds(12));
+
+        var pending = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("OUTPUT_PENDING", pending.State);
+        Assert.Equal("resource-definition-conflict", pending.Reason);
+        Assert.Equal(order.WorkTicks, pending.CompletedTicks);
+        AssertInputs(definition, reserved: false, consumed: true);
+        Assert.Equal("CONSUMED", Read().ShipProduction.Blueprints[instance.BlueprintInstanceId].State);
+
+        // Resolve the external ledger conflict. The next world tick retries only the output credit.
+        data = Read();
+        data.ResourceLedger.Balances.Remove(ResourceLedgerState.Key(definition.ProductItemId,
+            "CHARACTER", character.ToString("N"), Delivery));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        Open().AdvanceModuleProduction(Now.AddSeconds(13));
+        Assert.Equal("COMPLETED",
+            Open().GetModuleProductionOrder(account, character, order.OrderId)!.State);
+        Open().AdvanceModuleProduction(Now.AddSeconds(14));
+
+        Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, definition.ProductItemId,
+            "CHARACTER", character.ToString("N"), Delivery));
+        AssertInputs(definition, reserved: false, consumed: true);
+        Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
+    }
+
+    [Fact]
     public void ModuleBlueprintOfferUsesTheExistingConsumableBlueprintMarket()
     {
         var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
