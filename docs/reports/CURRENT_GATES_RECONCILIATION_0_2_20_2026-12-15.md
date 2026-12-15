@@ -82,3 +82,7 @@ Keep this independent from server gates, but do not claim planet completion unti
 ## Current next action
 
 Execute Gate A on the integrated candidate. Do not return to visual polish, cargo delivery, or new ship classes ahead of the station/system acceptance and the first produced Kern.
+
+## Documentation discrepancy found and corrected in this branch
+
+The Meridian bootstrap implementation validates four zones, including `CARGO_INDUSTRIAL`, while the prior bootstrap configuration document listed only three. The document has been corrected to list all four. The same document now explicitly states that `Meridian:Warehouse:OreCapacity` is legacy ORE capacity only; it is not a typed PU/GU/EA warehouse-volume catalog and cannot be treated as complete station cargo capacity. This is a documentation correction, not a runtime code change.
