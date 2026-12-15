@@ -106,6 +106,25 @@ internal sealed partial class AccountStore
             {
                 if (now < order.UpdatedAt)
                     continue;
+
+                // Inputs and blueprint have already been consumed. A failed output credit
+                // must remain recoverable and must never restart or consume the build again.
+                if (order.State == "OUTPUT_PENDING")
+                {
+                    if (CompleteModuleBuild(data, order, now) is { } retryError)
+                    {
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("OUTPUT_PENDING", now, retryError)
+                            with { CompletedTicks = order.WorkTicks, NextWorkAt = null };
+                    }
+                    else
+                    {
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("COMPLETED", now)
+                            with { CompletedTicks = order.WorkTicks, NextWorkAt = null };
+                    }
+                    changed = true;
+                    continue;
+                }
+
                 if (!productionSites.TryGetValue(order.SiteId, out var site))
                 {
                     if (order.State != "BLOCKED" || order.Reason != "production-site-unconfigured")
@@ -176,8 +195,8 @@ internal sealed partial class AccountStore
                 {
                     if (CompleteModuleBuild(data, order, now) is { } outputError)
                     {
-                        data.ModuleProduction.Orders[order.OrderId] = order.Move("FAILED", now, outputError)
-                            with { CompletedTicks = completed };
+                        data.ModuleProduction.Orders[order.OrderId] = order.Move("OUTPUT_PENDING", now, outputError)
+                            with { CompletedTicks = completed, NextWorkAt = null };
                     }
                     else
                     {
