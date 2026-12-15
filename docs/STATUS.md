@@ -1,5 +1,10 @@
 # Статус проекта ETERNAL GALAXY
 
+
+## Flight Alpha 0.2.1 · 15 декабря 2026
+
+Ветка `codex/new-eden-visual-system-tour-0-2`. Подключены проектный рельеф Новой Эдем, живой обзор Гелиоса и реестр «Меридиана» через EGO. Полная приёмка 0.2 — BLOCKED. [Матрица проверок](reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).
+
 **Обновлено 15 декабря 2026 года.** Рабочая ветка `codex/new-eden-meridian-flight-alpha-0-1`. На SHA `1171bcec36ddb0851bbbaecc18d394edabc4a2ed` Release build прошёл без предупреждений и ошибок, полный набор тестов 222/222. Проверены Гелиос и виртуальные причалы, включая перезапуски хоста, и сквозной «Керн» с доставкой груза в обе стороны на синтетической конфигурации.
 
 Unity Editor, Windows Player и локальный учебный маршрут проверены. Единый маршрут физического полёта и подтверждение стыковки из Unity в серверный реестр остаются открыты. [Матрица приёмки](reports/PROJECT_COMPLETION_AND_NEXT_STEPS_0_1.md) · [Android](reports/ANDROID_FLIGHT_TEST_APK_0_1_REPORT.md) · [актуальный ROADMAP](01_PRODUCT/ROADMAP.md).
