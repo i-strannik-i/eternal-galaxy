@@ -1,5 +1,7 @@
 # План разработки Eternal Galaxy
 
+[Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+
 ## Приёмка Flight Alpha 0.2
 
 - **VERIFIED** — живой обзор Гелиоса и орбитальный DEM в Unity Play Mode.

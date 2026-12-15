@@ -6,6 +6,8 @@
 
 Исторический интеграционный кандидат остаётся в ветке `integration/eternal-galaxy-unified-review` ([Draft PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36)). `rebuild/new-eden-topology-foundation` — исходная ветка планетарного прототипа.
 
+[Визуальное обновление 0.2.2 и фотоотчёт](docs/reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+
 ## Flight Alpha 0.2.1
 
 В игровом клиенте доступны орбитальный рельеф Новой Эдем и пространственный обзор Гелиоса по серверной эфемериде. Итог полной приёмки 0.2 — BLOCKED. [Протокол и результаты](docs/reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).

@@ -1,6 +1,8 @@
 # Статус проекта ETERNAL GALAXY
 
 
+[Визуальное обновление 0.2.2 и фотоотчёт](reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+
 ## Flight Alpha 0.2.1 · 15 декабря 2026
 
 Ветка `codex/new-eden-visual-system-tour-0-2`. Подключены проектный рельеф Новой Эдем, живой обзор Гелиоса и реестр «Меридиана» через EGO. Полная приёмка 0.2 — BLOCKED. [Матрица проверок](reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).

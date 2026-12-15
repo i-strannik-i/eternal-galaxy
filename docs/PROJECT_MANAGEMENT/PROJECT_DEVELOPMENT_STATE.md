@@ -1,5 +1,7 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+[Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+
 ## Рабочая ветка Flight Alpha 0.2.1
 
 `codex/new-eden-visual-system-tour-0-2`. В Unity подключены орбитальный рельеф, эфемерида Гелиоса и реестр «Меридиана» в EGO. Приёмка 0.2 остаётся BLOCKED до региональных маршрутов по четырём материкам, сквозной траектории серверного «Кадета» и сделок на станции. [Текущая матрица](../reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).
