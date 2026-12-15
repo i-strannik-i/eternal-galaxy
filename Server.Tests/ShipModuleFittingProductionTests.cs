@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using EternalGalaxy.Server;
 using Xunit;
@@ -19,8 +21,8 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     public ShipModuleFittingProductionTests()
     {
         var store = new AccountStore(path, null);
-        character = CreatePilot(store, account);
-        buyerCharacter = CreatePilot(store, buyerAccount);
+        character = CreatePilot(store, account, "Module Builder");
+        buyerCharacter = CreatePilot(store, buyerAccount, "Module Buyer");
     }
 
     [Fact]
@@ -166,13 +168,20 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         var completed = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
         Assert.Equal("COMPLETED", completed.State);
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_CARGO_ORE_M",
+            "CHARACTER", character.ToString("N"), Delivery));
+        Assert.Equal(0m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_CARGO_ORE_M",
             "CHARACTER", character.ToString("N"), Input));
         AssertInputs(blueprintDefinition, reserved: false, consumed: true);
         Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
     }
 
-    [Fact]
-    public void FailedModuleOutputCreditRemainsPendingAndRetriesWithoutRepeatingInputs()
+    [Theory]
+    [InlineData(true, "EA", false, false, "resource-definition-conflict")]
+    [InlineData(false, "PU", false, false, "resource-definition-conflict")]
+    [InlineData(false, "EA", true, false, "resource-quantity-out-of-range")]
+    [InlineData(true, "EA", false, true, "resource-definition-conflict")]
+    public void FailedModuleOutputCreditRemainsPendingAndRetriesWithoutRepeatingInputs(
+        bool mismatchedCategory, string unit, bool atLimit, bool legacy, string error)
     {
         var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_CARGO_ORE_M", "0.1")!;
         var store = Open();
@@ -181,36 +190,72 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
                 new("CONTRACT", "module-output-recovery", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
         Supply(definition);
 
-        // Simulate a pre-existing incompatible ledger balance at the output location.
         var data = Read();
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), definition.ProductItemId,
-            ResourceCategory.Component, "CHARACTER", character.ToString("N"), Delivery,
-            1, definition.ProductUnit, Now, "SYNTHETIC_CONFLICT"));
+            mismatchedCategory ? ResourceCategory.Component : ResourceCategory.Module,
+            "CHARACTER", character.ToString("N"), Delivery,
+            atLimit ? decimal.MaxValue : 1m, unit, Now, "SYNTHETIC_CONFLICT"));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
 
-        var order = Open().RequestModuleProduction(account, character,
-            new(Guid.NewGuid(), instance.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        var request = new ModuleBuildRequest(Guid.NewGuid(), instance.BlueprintInstanceId, "MERIDIAN");
+        var order = Open().RequestModuleProduction(account, character, request, Now).ModuleOrder!;
         Open().AdvanceModuleProduction(Now.AddSeconds(1));
         Open().AdvanceModuleProduction(Now.AddSeconds(6));
         Open().AdvanceModuleProduction(Now.AddSeconds(12));
 
         var pending = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
         Assert.Equal("OUTPUT_PENDING", pending.State);
-        Assert.Equal("resource-definition-conflict", pending.Reason);
+        Assert.Equal(error, pending.Reason);
         Assert.Equal(order.WorkTicks, pending.CompletedTicks);
+        Assert.Null(pending.NextWorkAt);
         AssertInputs(definition, reserved: false, consumed: true);
-        Assert.Equal("CONSUMED", Read().ShipProduction.Blueprints[instance.BlueprintInstanceId].State);
+        data = Read();
+        var consumed = data.ShipProduction.Blueprints[instance.BlueprintInstanceId];
+        Assert.Equal("CONSUMED", consumed.State);
+        long ledgerRevision = data.ResourceLedger.Revision;
+        if (legacy)
+        {
+            data.ModuleProduction.Orders[order.OrderId] = pending with
+            {
+                State = "FAILED",
+                NextWorkAt = pending.UpdatedAt,
+                History = [.. pending.History.SkipLast(1), new("FAILED", pending.UpdatedAt, error)]
+            };
+            AccountStore.WriteSnapshot(path, data, overwrite: true);
+        }
 
-        // Resolve the external ledger conflict. The next world tick retries only the output credit.
+        Open().AdvanceModuleProduction(Now.AddSeconds(13));
+        var retried = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("OUTPUT_PENDING", retried.State);
+        Assert.Equal(error, retried.Reason);
+        Assert.Equal(order.WorkTicks, retried.CompletedTicks);
+        Assert.Equal(pending.StartedAt, retried.StartedAt);
+        Assert.Single(retried.History, x => x.State == "OUTPUT_PENDING");
+        Assert.Equal(ledgerRevision, Read().ResourceLedger.Revision);
+
+        var other = ShipModuleCatalog.FindBlueprint("BP_COMP_WEAPON_ASSEMBLY", "0.1")!;
+        Supply(other);
+        var otherOrder = Open().RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), Grant(Open(), other).BlueprintInstanceId, "MERIDIAN"), Now.AddSeconds(13)).ModuleOrder!;
+        Open().AdvanceModuleProduction(Now.AddSeconds(14));
+        Assert.Equal("IN_PROGRESS", Open().GetModuleProductionOrder(account, character, otherOrder.OrderId)!.State);
+
+        // Remove the synthetic conflict and verify that the deterministic output receipt is written once.
         data = Read();
         data.ResourceLedger.Balances.Remove(ResourceLedgerState.Key(definition.ProductItemId,
             "CHARACTER", character.ToString("N"), Delivery));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
 
-        Open().AdvanceModuleProduction(Now.AddSeconds(13));
-        Assert.Equal("COMPLETED",
-            Open().GetModuleProductionOrder(account, character, order.OrderId)!.State);
-        Open().AdvanceModuleProduction(Now.AddSeconds(14));
+        Open().AdvanceModuleProduction(Now.AddSeconds(15));
+        var completed = Open().GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("COMPLETED", completed.State);
+        Assert.Null(completed.Reason);
+        Assert.Equal(order.WorkTicks, completed.CompletedTicks);
+        Open().AdvanceModuleProduction(Now.AddSeconds(15));
+        Open().AdvanceModuleProduction(Now.AddSeconds(16));
+        var replay = Open().RequestModuleProduction(account, character, request, Now.AddSeconds(16));
+        Assert.Equal(order.OrderId, replay.ModuleOrder!.OrderId);
+        Assert.Equal("COMPLETED", Open().GetModuleProductionOrder(account, character, order.OrderId)!.State);
 
         var outputLedger = Read().ResourceLedger;
         Assert.Equal(1m, ResourceLedger.Available(outputLedger, definition.ProductItemId,
@@ -219,6 +264,9 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
             "CHARACTER", character.ToString("N"), Delivery)];
         Assert.Equal(definition.ProductCategory, outputBalance.Category);
         Assert.Equal(definition.ProductUnit, outputBalance.Unit);
+        var output = Assert.Single(outputLedger.Transactions.Values, x => x.Operation == "MODULE_PRODUCTION_OUTPUT");
+        Assert.Equal(ExpectedLedgerRequest(order.OrderId, "OUTPUT", definition.ProductItemId), output.RequestId);
+        Assert.Equal(consumed, Read().ShipProduction.Blueprints[instance.BlueprintInstanceId]);
         AssertInputs(definition, reserved: false, consumed: true);
         Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
     }
@@ -248,30 +296,41 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     [Fact]
     public void FittingInstallAndRemovalMoveTheSameModuleThroughResourceLedger()
     {
-        var store = Open();
+        var options = Options();
+        options.Sites[0].DeliveryLocationId = Input;
+        var store = Open(options);
         Guid shipId = Guid.NewGuid();
         Assert.Null(store.RegisterMeridianShipFromTrustedSystem(account, character, shipId,
             "TRANSPORTER", Delivery, "SPACE", Now).Error);
 
         var data = Read();
         data.MeridianShips.Ships[shipId].StationPresence = "DOCKED";
-        Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_ENGINE_S",
-            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Input, 1, "EA", Now));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
 
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition);
+        Supply(definition);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        store.AdvanceModuleProduction(Now);
+        store.AdvanceModuleProduction(Now.AddSeconds(5));
+        store.AdvanceModuleProduction(Now.AddSeconds(10));
+        Assert.Equal("COMPLETED", store.GetModuleProductionOrder(account, character, order.OrderId)!.State);
+
+        var fittingAt = Now.AddSeconds(11);
         var request = new ShipModuleInstallRequest(Guid.NewGuid(), "SMALL-01", "MODULE_ENGINE_S");
-        var installed = Open().InstallShipModule(account, character, shipId, request, Now);
+        var installed = Open().InstallShipModule(account, character, shipId, request, fittingAt);
         Assert.Null(installed.Error);
         Assert.Equal("MODULE_ENGINE_S", installed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
         Assert.Equal(0m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
             "CHARACTER", character.ToString("N"), Input));
 
-        var replay = Open().InstallShipModule(account, character, shipId, request, Now.AddSeconds(1));
+        var replay = Open().InstallShipModule(account, character, shipId, request, fittingAt.AddSeconds(1));
         Assert.Null(replay.Error);
         Assert.Equal(installed.Fitting!.Revision, replay.Fitting!.Revision);
 
         var removed = Open().RemoveShipModule(account, character, shipId,
-            new(Guid.NewGuid(), "SMALL-01"), Now.AddSeconds(2));
+            new(Guid.NewGuid(), "SMALL-01"), fittingAt.AddSeconds(2));
         Assert.Null(removed.Error);
         Assert.Null(removed.Fitting!.Slots.Single(x => x.SlotId == "SMALL-01").ItemId);
         Assert.Equal(1m, ResourceLedger.Available(Read().ResourceLedger, "MODULE_ENGINE_S",
@@ -289,9 +348,9 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         var data = Read();
         data.MeridianShips.Ships[shipId].StationPresence = "DOCKED";
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_FIGHTER_LIGHT",
-            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 3, "EA", Now));
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Input, 3, "EA", Now));
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), "MODULE_MINING_DRONE_S",
-            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Delivery, 4, "EA", Now));
+            ResourceCategory.Module, "CHARACTER", character.ToString("N"), Input, 4, "EA", Now));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
 
         var loaded = Open().LoadShipHangarUnit(account, character, shipId,
@@ -365,6 +424,203 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
         AssertInputs(definition, reserved: false, consumed: false);
     }
 
+    [Fact]
+    public async Task CompetingRequestsAndTicksCommitOnlyOneOrderAndOneOutput()
+    {
+        var first = Open();
+        var second = Open();
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(first, definition);
+        Supply(definition);
+        var request = new ModuleBuildRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN");
+
+        var results = await Task.WhenAll(
+            Task.Run(() => first.RequestModuleProduction(account, character, request, Now)),
+            Task.Run(() => second.RequestModuleProduction(account, character, request, Now)));
+        Assert.All(results, result => Assert.Null(result.Error));
+        var order = Assert.Single(first.GetModuleProductionOrders(account, character)!);
+        Assert.All(results, result => Assert.Equal(order.OrderId, result.ModuleOrder!.OrderId));
+        Assert.Equal("request-id-conflict", first.RequestModuleProduction(account, character,
+            request with { SiteId = "NEW_EDEN" }, Now).Error);
+        AssertInputs(definition, reserved: true, consumed: false);
+
+        foreach (var time in new[] { Now, Now.AddSeconds(5), Now.AddSeconds(10) })
+            await Task.WhenAll(Task.Run(() => first.AdvanceModuleProduction(time)),
+                Task.Run(() => second.AdvanceModuleProduction(time)));
+
+        Assert.Equal("COMPLETED", second.GetModuleProductionOrder(account, character, order.OrderId)!.State);
+        Assert.Equal("blueprint-unavailable", first.RequestModuleProduction(account, character,
+            request with { RequestId = Guid.NewGuid() }, Now.AddSeconds(11)).Error);
+        AssertInputs(definition, reserved: false, consumed: true);
+        Assert.Single(Read().ResourceLedger.Transactions.Values, x => x.Operation == "MODULE_PRODUCTION_OUTPUT");
+    }
+
+    [Fact]
+    public void MissingInputsAndInvalidBlueprintsLeaveOrdersAndLedgerUntouched()
+    {
+        var store = Open();
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition);
+        var request = new ModuleBuildRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN");
+        Assert.Equal("blueprint-not-found", store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), Guid.NewGuid(), "MERIDIAN"), Now).Error);
+        Assert.Equal("blueprint-not-found", store.RequestModuleProduction(buyerAccount, buyerCharacter,
+            request with { RequestId = Guid.NewGuid() }, Now).Error);
+        Assert.Equal("wrong-production-site", store.RequestModuleProduction(account, character,
+            request with { RequestId = Guid.NewGuid(), SiteId = "NEW_EDEN" }, Now).Error);
+        var shortage = store.RequestModuleProduction(account, character, request, Now);
+        Assert.Equal("production-inputs-missing", shortage.Error);
+        Assert.Equal(definition.Inputs.Count, shortage.Shortfalls!.Length);
+        var data = Read();
+        Assert.Equal("AVAILABLE", data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
+        data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId] = blueprint with { Version = "unknown" };
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        Assert.Equal("blueprint-version-not-found", store.RequestModuleProduction(account, character,
+            request with { RequestId = Guid.NewGuid() }, Now).Error);
+        Assert.Empty(Read().ModuleProduction.Orders);
+        Assert.Empty(Read().ResourceLedger.Transactions);
+    }
+
+    [Fact]
+    public void QueuedOrganizationOrderDoesNotSpendResourcesAfterOwnerLosesAccess()
+    {
+        var store = Open();
+        var org = store.CreateOrganization(account, new("Builders Guild", "shipbuilding", "New Eden"), Now).Organization!;
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition, org.Id);
+        var data = Read();
+        foreach (var input in definition.Inputs)
+            Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), input.ItemId, input.Category,
+                "ORGANIZATION", org.Id.ToString("N"), Input, input.Quantity, input.Unit, Now));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        data = Read();
+        var organization = Assert.Single(data.Organizations);
+        var member = Assert.Single(organization.Members);
+        organization.Members.Clear();
+        long ledgerRevision = data.ResourceLedger.Revision;
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        store.AdvanceModuleProduction(Now.AddSeconds(1));
+        data = Read();
+        Assert.Equal("build-owner-authorization-lost", data.ModuleProduction.Orders[order.OrderId].Reason);
+        Assert.Equal("RESERVED_FOR_BUILD", data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
+        Assert.Equal(ledgerRevision, data.ResourceLedger.Revision);
+        Assert.Single(data.Organizations).Members.Add(member);
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        store.AdvanceModuleProduction(Now.AddSeconds(2));
+        data = Read();
+        Assert.Equal("IN_PROGRESS", data.ModuleProduction.Orders[order.OrderId].State);
+        Assert.Equal("CONSUMED", data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
+        Assert.All(data.ResourceLedger.Balances.Values, balance => Assert.Equal(0m, balance.Quantity));
+    }
+
+    [Fact]
+    public void ChangedSiteAndShiftPreserveInProgressPhaseAndRestartOnlyTheTick()
+    {
+        var options = Options();
+        options.Sites[0].StaffedShiftsUtc =
+            [new() { StartMinute = 600, EndMinute = 601 }, new() { StartMinute = 602, EndMinute = 605 }];
+        var store = Open(options);
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition);
+        Supply(definition);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        store.AdvanceModuleProduction(Now.AddSeconds(50));
+        store.AdvanceModuleProduction(Now.AddSeconds(55));
+        store.AdvanceModuleProduction(Now.AddMinutes(1));
+        Assert.Equal("production-shift-unavailable", store.GetModuleProductionOrder(account, character, order.OrderId)?.Reason);
+
+        var unconfigured = Open(new());
+        unconfigured.AdvanceModuleProduction(Now.AddMinutes(2));
+        var relocated = Options();
+        relocated.Sites[0].DeliveryLocationId = "NEW_OUTPUT_LOCATION";
+        Open(relocated).AdvanceModuleProduction(Now.AddMinutes(2));
+        var blocked = store.GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("production-site-location-changed", blocked.Reason);
+        Assert.Equal("IN_PROGRESS", blocked.SuspendedState);
+        Assert.Equal(1, blocked.CompletedTicks);
+
+        var resumesAt = Now.AddMinutes(2);
+        store.AdvanceModuleProduction(resumesAt);
+        var resumed = Open(options).GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("IN_PROGRESS", resumed.State);
+        Assert.Equal(blocked.StartedAt, resumed.StartedAt);
+        Assert.Equal(resumesAt.AddSeconds(5), resumed.NextWorkAt);
+        store.AdvanceModuleProduction(resumesAt.AddSeconds(4));
+        Assert.Equal(1, store.GetModuleProductionOrder(account, character, order.OrderId)!.CompletedTicks);
+        store.AdvanceModuleProduction(resumesAt.AddSeconds(5));
+        Assert.Equal("COMPLETED", store.GetModuleProductionOrder(account, character, order.OrderId)!.State);
+        AssertInputs(definition, reserved: false, consumed: true);
+    }
+
+    [Fact]
+    public void FailedSnapshotWriteLeavesFinalTickAndCreditSafeToRetry()
+    {
+        var store = Open();
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition);
+        Supply(definition);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        store.AdvanceModuleProduction(Now);
+        store.AdvanceModuleProduction(Now.AddSeconds(5));
+        var failing = new AccountStore(path, null, beforeCommit: () => throw new IOException("Synthetic commit failure"));
+        failing.InitializeShipProduction(Options(), Now);
+
+        Assert.Throws<IOException>(() => failing.AdvanceModuleProduction(Now.AddSeconds(10)));
+        Assert.Equal(1, Open().GetModuleProductionOrder(account, character, order.OrderId)!.CompletedTicks);
+        Assert.DoesNotContain(Read().ResourceLedger.Transactions.Values, x => x.Operation == "MODULE_PRODUCTION_OUTPUT");
+        Open().AdvanceModuleProduction(Now.AddSeconds(10));
+        Assert.Equal("COMPLETED", store.GetModuleProductionOrder(account, character, order.OrderId)!.State);
+        Assert.Single(Read().ResourceLedger.Transactions.Values, x => x.Operation == "MODULE_PRODUCTION_OUTPUT");
+    }
+
+    [Fact]
+    public void ConflictingInputReceiptDiscardsTentativeConsumptionAndAllowsCancellation()
+    {
+        var store = Open();
+        var definition = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var blueprint = Grant(store, definition);
+        Supply(definition);
+        var order = store.RequestModuleProduction(account, character,
+            new(Guid.NewGuid(), blueprint.BlueprintInstanceId, "MERIDIAN"), Now).ModuleOrder!;
+        var data = Read();
+        Assert.Null(ResourceLedger.Credit(data.ResourceLedger,
+            ExpectedLedgerRequest(order.OrderId, "CONSUME", definition.Inputs[1].ItemId),
+            "SYNTHETIC_CONFLICT", ResourceCategory.Component, "CHARACTER",
+            character.ToString("N"), Delivery, 1, "EA", Now));
+        long ledgerRevision = data.ResourceLedger.Revision;
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+
+        store.AdvanceModuleProduction(Now.AddSeconds(1));
+        var failed = store.GetModuleProductionOrder(account, character, order.OrderId)!;
+        Assert.Equal("FAILED", failed.State);
+        Assert.Equal("idempotency-conflict", failed.Reason);
+        Assert.Null(failed.StartedAt);
+        Assert.Equal(ledgerRevision, Read().ResourceLedger.Revision);
+        AssertInputs(definition, reserved: true, consumed: false);
+        Assert.Equal("RESERVED_FOR_BUILD", Read().ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
+        var cancelled = store.CancelModuleProduction(account, character, order.OrderId, Guid.NewGuid(), Now.AddSeconds(2));
+        Assert.Null(cancelled.Error);
+        Assert.Equal("AVAILABLE", cancelled.Blueprint!.State);
+        AssertInputs(definition, reserved: false, consumed: false);
+    }
+
+    private static Guid ExpectedLedgerRequest(Guid orderId, string operation, string itemId)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"MODULE_PRODUCTION:{orderId:N}:{operation}:{itemId}"));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private BlueprintInstance Grant(AccountStore store, ModuleProductionBlueprint definition, Guid? organizationId = null) =>
+        store.GrantBlueprintFromTrustedSystem(account, character,
+            new(Guid.NewGuid(), definition.BlueprintId, definition.Version, organizationId,
+                new("CONTRACT", "module-test", Guid.NewGuid().ToString("N"))), Now).Blueprint!;
+
     private AccountStore Open(ShipProductionOptions? options = null)
     {
         var store = new AccountStore(path, null);
@@ -419,8 +675,12 @@ public sealed class ShipModuleFittingProductionTests : IDisposable
     private AccountStore.StoreData Read() =>
         JsonSerializer.Deserialize<AccountStore.StoreData>(File.ReadAllText(path), Json)!;
 
-    private static Guid CreatePilot(AccountStore store, Guid account) =>
-        store.Create(account, new("Module Builder", false, 0, 0, 0)).Result!.Id;
+    private static Guid CreatePilot(AccountStore store, Guid account, string name)
+    {
+        var (pilot, error) = store.Create(account, new(name, false, 0, 0, 0));
+        Assert.Null(error);
+        return pilot!.Id;
+    }
 
     public void Dispose()
     {

@@ -476,11 +476,21 @@ public sealed class ShipProductionTests : IDisposable
             new(Guid.NewGuid(), blueprint.BlueprintInstanceId, Freighter.SiteId), liveNow).Order!;
         var secondBlueprint = seeded.GrantBlueprintFromTrustedSystem(account, character, new(Guid.NewGuid(),
             Freighter.BlueprintId, Freighter.Version, null, new("RESEARCH", "test", "http-event-2")), liveNow).Blueprint!;
+        var module = ShipModuleCatalog.FindBlueprint("BP_MODULE_ENGINE_S", "0.1")!;
+        var moduleBlueprint = seeded.GrantBlueprintFromTrustedSystem(account, character, new(Guid.NewGuid(),
+            module.BlueprintId, module.Version, null, new("CONTRACT", "test", "http-module")), liveNow).Blueprint!;
+        var data = Read();
+        foreach (var input in module.Inputs)
+            Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), input.ItemId, input.Category,
+                "CHARACTER", character.ToString("N"), InputLocation(Freighter), input.Quantity, input.Unit, liveNow));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
         using var factory = StartProductionHost(Freighter, "MERIDIAN_ORBIT_TEST");
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         string endpoint = $"/characters/{character}/ship-production";
         using var unauthorized = await client.GetAsync($"{endpoint}/catalog");
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+        using var unauthorizedModules = await client.GetAsync($"{endpoint}/module-orders");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedModules.StatusCode);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
         using var workerDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (seeded.GetShipBuild(account, character, pending.BuildOrderId)!.State == "MATERIALS_RESERVED")
@@ -499,6 +509,20 @@ public sealed class ShipProductionTests : IDisposable
         var order = (await response.Content.ReadFromJsonAsync<ShipProductionResult>())!.Order!;
         using var fetched = await client.GetAsync($"{endpoint}/orders/{order.BuildOrderId}");
         Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
+        using var moduleCatalog = await client.GetFromJsonAsync<JsonDocument>($"{endpoint}/module-catalog");
+        Assert.Equal(53, moduleCatalog!.RootElement.GetProperty("blueprints").GetArrayLength());
+        var moduleRequest = new ModuleBuildRequest(Guid.NewGuid(), moduleBlueprint.BlueprintInstanceId, module.SiteId);
+        using var submittedModule = await client.PostAsJsonAsync($"{endpoint}/module-orders", moduleRequest);
+        submittedModule.EnsureSuccessStatusCode();
+        var moduleOrder = (await submittedModule.Content.ReadFromJsonAsync<ShipProductionResult>())!.ModuleOrder!;
+        using var repeatedModule = await client.PostAsJsonAsync($"{endpoint}/module-orders", moduleRequest);
+        repeatedModule.EnsureSuccessStatusCode();
+        Assert.Equal(moduleOrder.OrderId,
+            (await repeatedModule.Content.ReadFromJsonAsync<ShipProductionResult>())!.ModuleOrder!.OrderId);
+        var moduleOrders = await client.GetFromJsonAsync<ModuleProductionOrder[]>($"{endpoint}/module-orders");
+        Assert.Equal(moduleOrder.OrderId, Assert.Single(moduleOrders!).OrderId);
+        Assert.Equal(moduleOrder.OrderId, (await client.GetFromJsonAsync<ModuleProductionOrder>(
+            $"{endpoint}/module-orders/{moduleOrder.OrderId}"))!.OrderId);
         Assert.Equal(0, Read().ResourceLedgerMigrationVersion);
     }
 
