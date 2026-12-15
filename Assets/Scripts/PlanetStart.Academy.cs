@@ -179,6 +179,8 @@ namespace EternalGalaxy
         private void EndAcademyFlight()
         {
             CancelFlightAdjustment();
+            CancelSpeedSelection();
+            flightHudHidden = flightViewMenu = false;
             inAcademyFlight = false;
             kernManualFlight = false;
             SetChatOpen(false);

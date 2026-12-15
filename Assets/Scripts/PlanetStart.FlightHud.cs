@@ -22,7 +22,7 @@ namespace EternalGalaxy
         private GUIStyle flightBriefText;
         private GUIStyle flightSpeedText;
         private GUIStyle flightTargetText;
-        private enum FlightAdjustment { None, Orbit, Speed, Warp }
+        private enum FlightAdjustment { None, Orbit, Warp }
         private FlightAdjustment flightAdjustment;
         private int flightAdjustmentControl;
         private Vector2 flightAdjustmentStart;
@@ -39,9 +39,16 @@ namespace EternalGalaxy
 
         private void DrawFlightHud()
         {
+            if (flightHudHidden)
+            {
+                if (DrawHudButton(new Rect(426, 447, 148, 29), "Показать HUD"))
+                    flightHudHidden = false;
+                return;
+            }
             if (ValleyFlightActive)
             {
                 DrawValleyFlightHud();
+                DrawFlightViewMenu();
                 return;
             }
             if (departureCadet != null)
@@ -97,6 +104,7 @@ namespace EternalGalaxy
                 DrawFlightActions();
             DrawOrbitMarker();
             DrawFlightAdjustmentPreview();
+            DrawFlightViewMenu();
             DrawChatAndEskin();
         }
 
@@ -243,31 +251,19 @@ namespace EternalGalaxy
 
         private void DrawFlightReadout()
         {
-            int currentSetting = Mathf.RoundToInt(flightOrder == FlightOrder.Stop ? shipSpeed : flightSpeedLimit);
+            float currentSetting = flightOrder == FlightOrder.Stop ? shipSpeed : flightSpeedLimit;
             if (flightOrder != FlightOrder.Warp)
-                UpdateFlightAdjustment(FlightSpeedControl, FlightAdjustment.Speed, currentSetting, 0, (int)MaximumSchoolSpeed);
-            if (flightStage == FlightStage.FreeFlight)
-            {
-                float requestedSpeed = flightOrder == FlightOrder.Manual ? throttle * MaximumSchoolSpeed : 0f;
-                bool canSetSpeed = flightOrder != FlightOrder.Warp;
-                bool wasEnabled = GUI.enabled;
-                GUI.enabled = wasEnabled && canSetSpeed;
-                if (DrawHudButton(new Rect(399, 361, 45, 37), "−"))
-                    SetSchoolThrottle((requestedSpeed - 8f) / MaximumSchoolSpeed);
-                if (DrawHudButton(new Rect(556, 361, 45, 37), "+"))
-                    SetSchoolThrottle((requestedSpeed + 8f) / MaximumSchoolSpeed);
-                GUI.enabled = wasEnabled;
-                if (flightSystemDetail == null && !FlightAdjustmentPreview)
-                    DrawFlightHint(SpaceFlightStatus, SpaceFlightMode());
-            }
+                UpdateSpeedSelection(SpeedDialCenter, 55f, SpeedMode.Space, currentSetting, MaximumSchoolSpeed);
+            if (flightStage == FlightStage.FreeFlight && flightSystemDetail == null && !FlightAdjustmentPreview)
+                DrawFlightHint(SpaceFlightStatus, SpaceFlightMode());
             DrawSpeedDial(SpeedDialCenter);
             flightSpeedText ??= new GUIStyle(hudButtonText) { wordWrap = false, fontSize = 27 };
             GUI.Label(new Rect(465, 385, 70, 33), $"{shipSpeed:0}", flightSpeedText);
             GUI.Label(new Rect(473, 416, 54, 18), "м/с", hudButtonText);
-            Color energy = new Color32(189, 168, 255, 255);
-            DrawFlightSystem(new Vector2(376, 431), "shield", "Щиты", Aqua);
-            DrawFlightSystem(new Vector2(428, 422), "armor", "Броня", DialogueBrass);
-            DrawFlightSystem(new Vector2(572, 422), "power", "Энергия", energy);
+            DrawProtectionLegend(new Rect(353, 360, 85, 55));
+            DrawFlightViewButton(new Vector2(383, 440));
+            GUI.Label(new Rect(558, 389, 89, 17), "Энергия", hudSmall);
+            GUI.Label(new Rect(558, 405, 62, 17), "100%", hudSmall);
             if (DrawFlightPad(new Vector2(624, 431), "stop", new Color32(255, 147, 131, 255), flightOrder == FlightOrder.Stop))
                 BrakeTrainingShip();
             if (flightStage == FlightStage.FreeFlight)
@@ -294,20 +290,19 @@ namespace EternalGalaxy
         {
             if (!FlightAdjustmentPreview)
                 return;
-            bool speed = flightAdjustment == FlightAdjustment.Speed;
             bool warp = flightAdjustment == FlightAdjustment.Warp;
-            Vector2 center = speed ? new Vector2(500, 273) : new Vector2(845, 207);
+            Vector2 center = new(845, 207);
             Color color = warp ? new Color32(189, 168, 255, 255) : Aqua;
-            string value = speed ? $"{flightAdjustmentValue} м/с" : $"{flightAdjustmentValue} м";
+            string value = $"{flightAdjustmentValue} м";
             if (Event.current.type == EventType.Repaint)
             {
                 DrawFlightDisc(center, 75f, color, true);
                 DrawStickTexture(serverRing, center, 59f, Frame);
-                DrawFlightIcon(center + new Vector2(0, -32), speed ? "speed" : warp ? "warp" : "orbit", color);
+                DrawFlightIcon(center + new Vector2(0, -32), warp ? "warp" : "orbit", color);
             }
             GUI.Label(new Rect(center.x - 59, center.y - 17, 118, 35), value, flightSpeedText);
             GUI.Label(new Rect(center.x - 59, center.y + 21, 118, 24),
-                speed ? "Скорость" : warp ? "Варп" : "Орбита", hudButtonText);
+                warp ? "Варп" : "Орбита", hudButtonText);
         }
 
         private void UpdateFlightAdjustment(Rect area, FlightAdjustment kind, int value, int minimum, int maximum)
@@ -331,7 +326,7 @@ namespace EternalGalaxy
             if (type != EventType.MouseDrag && type != EventType.MouseUp)
                 return;
             Vector2 offset = flightAdjustmentStart - input.mousePosition;
-            float delta = kind != FlightAdjustment.Speed && Mathf.Abs(offset.x) > Mathf.Abs(offset.y) ? offset.x : offset.y;
+            float delta = Mathf.Abs(offset.x) > Mathf.Abs(offset.y) ? offset.x : offset.y;
             flightAdjustmentDragged |= Mathf.Abs(delta) >= 5f;
             if (flightAdjustmentDragged)
                 flightAdjustmentValue = Mathf.Clamp(flightAdjustmentInitialValue + Mathf.RoundToInt(delta / 3f), minimum, maximum);
@@ -345,10 +340,6 @@ namespace EternalGalaxy
                 }
                 else if (kind == FlightAdjustment.Warp && activate)
                     StartWarp(flightAdjustmentValue);
-                else if (kind == FlightAdjustment.Speed && flightAdjustmentDragged)
-                    SetFlightSpeed(flightAdjustmentValue);
-                else if (kind == FlightAdjustment.Speed && !FlightAdjustmentPreview && area.Contains(input.mousePosition))
-                    ToggleFlightDetail("Скорость · потяните шкалу");
                 CancelFlightAdjustment();
             }
             input.Use();
@@ -366,26 +357,20 @@ namespace EternalGalaxy
         private void OnApplicationFocus(bool focused)
         {
             if (!focused)
+            {
                 CancelFlightAdjustment();
+                CancelSpeedSelection();
+            }
         }
 
         private void DrawSpeedDial(Vector2 center)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
-            DrawFlightDisc(center, 57, Aqua, flightAdjustment == FlightAdjustment.Speed);
-            const int marks = 25;
+            DrawFlightDisc(center, 57, Aqua, speedMode == SpeedMode.Space);
             bool warping = flightOrder == FlightOrder.Warp;
-            float scale = warping ? MaximumWarpSpeed : MaximumSchoolSpeed;
-            int filled = Mathf.RoundToInt(marks * Mathf.Clamp01(shipSpeed / scale));
-            int limit = Mathf.RoundToInt((marks - 1) * flightSpeedLimit / MaximumSchoolSpeed);
-            for (int i = 0; i < marks; i++)
-            {
-                float angle = (146f + i * 10.3f) * Mathf.Deg2Rad;
-                var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                DrawCompassLine(center + axis * 38f, center + axis * 46f, i == limit ? 3f : 2f,
-                    i == limit && !warping ? DialogueBrass : i < filled ? Aqua : Frame);
-            }
+            DrawProtectionArcs(center, 46f);
+            DrawEnergyArc(center, 46f);
             DrawFlightIcon(center + new Vector2(0, -26), warping ? "warp" : "speed", Aqua);
         }
 
@@ -495,6 +480,11 @@ namespace EternalGalaxy
                 case "speed":
                     Stroke(-7, 5, -4, -2); Stroke(-4, -2, 4, -2); Stroke(4, -2, 7, 5); Stroke(0, 4, 5, -6);
                     break;
+                case "view":
+                    Stroke(-9, -6, 9, -6); Stroke(-9, -6, -9, 6);
+                    Stroke(9, -6, 9, 6); Stroke(-9, 6, 9, 6);
+                    Stroke(-4, 0, 4, 0); Stroke(0, -3, 0, 3);
+                    break;
                 case "shield":
                     Stroke(-7, -5, 0, -9); Stroke(0, -9, 7, -5); Stroke(7, -5, 6, 3);
                     Stroke(6, 3, 0, 9); Stroke(0, 9, -6, 3); Stroke(-6, 3, -7, -5);
@@ -502,6 +492,11 @@ namespace EternalGalaxy
                 case "armor":
                     Stroke(-8, -6, 0, -1); Stroke(0, -1, 8, -6);
                     Stroke(-8, 1, 0, 6); Stroke(0, 6, 8, 1);
+                    break;
+                case "hull":
+                    Stroke(-8, -4, 0, -8); Stroke(0, -8, 8, -4); Stroke(8, -4, 8, 5);
+                    Stroke(8, 5, 0, 9); Stroke(0, 9, -8, 5); Stroke(-8, 5, -8, -4);
+                    Stroke(-5, 1, 5, 1);
                     break;
                 case "power":
                     Stroke(1, -9, -5, 1); Stroke(-5, 1, 3, -1); Stroke(3, -1, -1, 9);
@@ -535,6 +530,8 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
+            if (speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
+                return false;
             if (kernRideTerrain != null)
                 return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
             if (ValleyFlightActive)

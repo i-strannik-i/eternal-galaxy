@@ -3,6 +3,7 @@ Shader "EternalGalaxy/New Eden Planet Flight"
     Properties
     {
         _MainTex ("Ground detail", 2D) = "white" {}
+        _ForestTex ("Forest canopy", 2D) = "white" {}
         _ShipContact ("Ship contact", Vector) = (0,0,1,0)
         _PilotContact ("Pilot contact", Vector) = (0,0,1,0)
     }
@@ -15,11 +16,11 @@ Shader "EternalGalaxy/New Eden Planet Flight"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            sampler2D _MainTex;
+            sampler2D _MainTex, _ForestTex;
             float4 _ColonyAmbient, _ColonySunlight, _ColonyFog, _ColonySunDirection;
             float4 _ShipContact, _PilotContact;
-            struct Input { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 tint : COLOR; float2 uv : TEXCOORD0; };
-            struct Output { float4 vertex : SV_POSITION; float3 world : TEXCOORD0; half3 normal : TEXCOORD1; float2 uv : TEXCOORD2; fixed4 tint : COLOR; };
+            struct Input { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 tint : COLOR; float2 uv : TEXCOORD0; float2 cover : TEXCOORD1; };
+            struct Output { float4 vertex : SV_POSITION; float3 world : TEXCOORD0; half3 normal : TEXCOORD1; float2 uv : TEXCOORD2; half canopy : TEXCOORD3; fixed4 tint : COLOR; };
             Output vert(Input v)
             {
                 Output o;
@@ -28,6 +29,7 @@ Shader "EternalGalaxy/New Eden Planet Flight"
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.tint = v.tint;
                 o.uv = v.uv;
+                o.canopy = v.cover.x;
                 return o;
             }
             half Contact(float2 p, float4 source)
@@ -57,6 +59,18 @@ Shader "EternalGalaxy/New Eden Planet Flight"
                 half3 naturalSoil = soil * lerp(half3(1.27, 1.39, 1.17), half3(1.36, 1.36, 1.34), scree) *
                     lerp(half3(.85,.89,.76), half3(1.1,1.11,1.05), saturate(i.tint.g * 2.4));
                 earth = lerp(earth, naturalSoil, .79 * useSoil);
+                // The terrain texture represents continuous canopy beyond the modeled tree stands.
+                half canopies = tex2D(_MainTex, i.uv * 21.3).g;
+                half clearings = smoothstep(.33, .72, broadDetail * .69 + canopies * .31);
+                half woodland = smoothstep(.16, .69, i.canopy + (clearings - .5h) * .30h) *
+                    smoothstep(.08, .68, distance) * (1 - water) * (1 - .7h * scree);
+                float2 crownUv = i.uv * 2.0;
+                half3 crowns = tex2D(_ForestTex, crownUv).rgb;
+                float2 rotated = float2(dot(crownUv, float2(.80,.60)), dot(crownUv, float2(-.60,.80)));
+                half3 alternate = tex2D(_ForestTex, rotated * .81 + .31).rgb;
+                half3 leafCover = lerp(crowns, alternate, smoothstep(.24h, .76h, broadDetail)) * 1.65h +
+                    half3(.012h,.025h,.010h);
+                earth = lerp(earth, leafCover, woodland * .93h);
                 half3 lit = earth * textureGain * (_ColonyAmbient.rgb * .87 + _ColonySunlight.rgb * (.13 + sun * .71));
                 half3 waveNormal = normalize(half3(ripples * .035, 1, sin(i.uv.y * 10 + _Time.y * .83) * .035));
                 half fresnel = pow(1 - saturate(dot(waveNormal, view)), 3.2);

@@ -352,10 +352,16 @@ namespace EternalGalaxy
                 : orbitCameraDistance;
             Vector3 goal = targetPosition + Quaternion.Euler(orbitCameraPitch, orbitCameraYaw, 0) *
                 (Vector3.back * distance);
+            if (planetFlight != null)
+            {
+                Vector3 p = goal - planetFlight.WorldOrigin;
+                float floor = planetFlight.PointOnSurface(new Vector2(p.x, p.z)).y;
+                goal.y = Mathf.Max(goal.y, floor + (onFoot ? .016f : .042f));
+            }
             float smoothing = 1 - Mathf.Exp(-8f * dt);
             Vector3 smoothed = Vector3.Lerp(view.transform.position, goal, smoothing);
             Vector3 offset = smoothed - targetPosition;
-            if (Physics.SphereCast(targetPosition, 0.3f, offset.normalized, out var obstruction,
+            if (planetFlight == null && Physics.SphereCast(targetPosition, 0.3f, offset.normalized, out var obstruction,
                 offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 smoothed = targetPosition + offset.normalized * Mathf.Max(0.35f, obstruction.distance - 0.15f);
             if (planetFlight != null)

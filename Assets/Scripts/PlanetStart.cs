@@ -474,7 +474,7 @@ namespace EternalGalaxy
                 GUI.matrix = oldMatrix;
                 return;
             }
-            if (surveySceneOpen)
+            if (surveySceneOpen || flightCapturePending)
                 return;
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 22 };
@@ -491,7 +491,8 @@ namespace EternalGalaxy
             else
                 DrawSettlementHud(area, scale);
 
-            if (Event.current.type == EventType.Repaint)
+            DrawSpeedSelector();
+            if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
                 DrawFrameRate();
             GUI.matrix = previous;
         }

@@ -133,6 +133,32 @@ namespace EternalGalaxy
                 }
             }
 
+            internal void AerialTree(Vector3 root, float height, bool broadleaf, Random rng)
+            {
+                float rotation = Range(rng, 0, Mathf.PI * 2f);
+                windMargin = Mathf.Max(windMargin, height * .05f);
+                Vector3 lean = new Vector3(Range(rng, -.07f, .07f), 0f, Range(rng, -.07f, .07f)) * height;
+                Trunk(root, height, lean, rotation);
+                float crownWidth = height * (broadleaf ? Range(rng, .27f, .38f) : Range(rng, .20f, .28f));
+                float tone = Range(rng, .76f, 1.04f);
+                for (int tier = 0; tier < 5; tier++)
+                {
+                    float ratio = tier * .25f;
+                    float level = Mathf.Lerp(broadleaf ? .38f : .23f, .93f, ratio);
+                    float width = crownWidth * (broadleaf
+                        ? .39f + .65f * Mathf.Sin((.12f + ratio * .80f) * Mathf.PI)
+                        : Mathf.Lerp(1f, .13f, ratio));
+                    for (int arm = 0; arm < 3; arm++)
+                    {
+                        float angle = rotation + tier * 1.31f + arm * (2f * Mathf.PI / 3f);
+                        Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                        Vector3 joint = root + (Vector3.up * height + lean) * level;
+                        Vector3 tip = joint + (outward + Vector3.up * (broadleaf ? .55f : .27f)) * width;
+                        Card(joint, tip, outward, width * .68f, broadleaf, tone, .8f, root, rotation);
+                    }
+                }
+            }
+
             private void Trunk(Vector3 root, float height, Vector3 lean, float rotation)
             {
                 const int sides = 6;

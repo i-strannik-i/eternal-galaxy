@@ -101,6 +101,7 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static IEnumerator EskinScenario(PlanetStart game)
     {
+        CheckSpeedSelection();
         var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
         server.GetProperty("OfflineMode", Static).SetValue(null, true);
         Call(game, "Spawn");
@@ -357,7 +358,7 @@ internal static class HeliosSurveyPlayModeValidation
         {
             Vector3 origin = NewEdenOrbitalVisualSlice.Direction(checkpoint.Longitude, checkpoint.Latitude);
             var instance = (IDisposable)Activator.CreateInstance(classType, Instance, null,
-                new object[] { game.transform, grid, cities, Vector3.zero, origin, checkpoint.Course }, null);
+                new object[] { game.transform, grid, cities, Vector3.zero, origin, checkpoint.Course, false }, null);
             using (instance)
             {
                 if (checkpoint.Latitude == 0f)
@@ -379,13 +380,108 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SetPlanetCourse", cities.GetValue(0), true);
         for (int i = 0; i < 660 && Get<object>(game, "valleyFlightPhase").ToString() == "PlanetCruise"; ++i)
             Call(game, "StepPlanetCruise", .12f, Vector2.zero);
-        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetLanding", "The return flight must reach the starter site.");
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetLanding",
+            $"The return flight must reach the starter site. At {At()}, {Get<float>(game, "planetDistanceToTarget"):F3} km away, {Get<float>(game, "shipSpeed"):F1} m/s.");
         Call(game, "TickValleyFlight", 2.41f);
         Require(Get<Transform>(game, "valleyOutpost").gameObject.activeSelf && Get<object>(game, "planetFlight") == null,
             "The detailed valley must load again at the actual starter coordinates.");
         Call(game, "EndAcademyFlight");
+        CheckRecordedRidge(game, classType, grid, cities, pictures);
         yield return null;
         Debug.Log("[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.");
+    }
+
+    private static void CheckSpeedSelection()
+    {
+        Type type = typeof(PlanetStart);
+        MethodInfo release = type.GetMethod("ResolveSpeedRelease", Static);
+        string Outcome(bool drag, bool cancel, bool preview, bool button) =>
+            release.Invoke(null, new object[] { drag, cancel, preview, button }).ToString();
+        Require(Outcome(false, false, false, true) == "Stop" &&
+            Outcome(true, false, true, false) == "Confirm" &&
+            Outcome(true, true, true, false) == "Cancel" &&
+            Outcome(false, false, true, true) == "Cancel",
+            "Speed input must distinguish a stop tap, an accepted drag, a drag outside and a hold without motion.");
+        Vector2 centre = (Vector2)type.GetProperty("SpeedSelectionCentre", Static).GetValue(null);
+        float radius = (float)type.GetField("SpeedSelectionRadius", Static).GetValue(null);
+        MethodInfo inside = type.GetMethod("InsideSpeedSelector", Static);
+        MethodInfo speed = type.GetMethod("SelectSpeed", Static);
+        Require((bool)inside.Invoke(null, new object[] { centre + Vector2.right * radius }) &&
+            !(bool)inside.Invoke(null, new object[] { centre + Vector2.right * (radius + 2f) }) &&
+            (float)speed.Invoke(null, new object[] { centre - Vector2.up * radius, 2400f }) == 2400f &&
+            (float)speed.Invoke(null, new object[] { centre + Vector2.up * radius, 2400f }) == 0f,
+            "The speed selector must clamp at both ends and reject releases outside the visible circle.");
+        Debug.Log("[Speed selector] Tap, drag, cancel, hold and radial bounds passed.");
+    }
+
+    private static void CheckRecordedRidge(PlanetStart game, Type terrainType, NewEdenTerrainGridAsset grid,
+        Array cities, string pictures)
+    {
+        Call(game, "StartKernTestFlight");
+        Call(game, "TickValleyFlight", 1.81f);
+        Call(game, "BeginPlanetDeparture");
+        Call(game, "TickValleyFlight", 2.41f);
+        var ship = Get<Transform>(game, "trainingShip");
+        var camera = Get<Camera>(game, "view");
+        object initial = Get<object>(game, "planetFlight");
+        var initialOrigin = (Vector3)terrainType.GetProperty("WorldOrigin", Instance).GetValue(initial);
+        ((IDisposable)initial).Dispose();
+        Vector3 position = NewEdenOrbitalVisualSlice.Direction(13.626f, 38.475f);
+        object terrain = Activator.CreateInstance(terrainType, Instance, null,
+            new object[] { game.transform, grid, cities, initialOrigin, position, 210f, false }, null);
+        Type type = typeof(PlanetStart);
+        void Set(string name, object value) => type.GetField(name, Instance).SetValue(game, value);
+        Set("planetFlight", terrain);
+        Set("planetAltitude", .086f);
+        Set("planetHeightKm", (float)terrainType.GetProperty("GroundKm", Instance).GetValue(terrain) + .086f);
+        Set("planetTargetThrottle", .295f);
+        Set("planetThrottle", .295f);
+        Set("planetTravelSpeed", .295f);
+        Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+        Vector3 previous = ship.position;
+        for (int i = 0; i < 302; i++)
+        {
+            Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+            Require(Get<float>(game, "valleyAgl") >= 63.8f &&
+                Mathf.Abs(ship.position.y - previous.y) < .30f &&
+                Get<float>(game, "shipSpeed") >= 0f,
+                "The route from the user's ridge recording must not penetrate terrain or rebound.");
+            previous = ship.position;
+            if (i == 250 && !string.IsNullOrEmpty(pictures))
+            {
+                Set("valleyDaylight", true);
+                Set("nextWeatherUpdate", 0f);
+                Call(game, "UpdateColonyWeather");
+                Set("orbitCameraYaw", Get<float>(game, "shipHeading") - 22f);
+                Set("orbitCameraPitch", 19f);
+                Set("orbitCameraDistance", 17f);
+                Call(game, "FollowTrainingShip", 1f);
+                Capture(camera, pictures, "06-ridge-low-flight");
+            }
+        }
+
+        Set("planetAltitude", .8f);
+        Set("planetTargetThrottle", 2.4f);
+        for (int i = 0; i < 220; i++)
+        {
+            Call(game, "StepPlanetCruise", .06f, Vector2.zero);
+            Require(Get<float>(game, "valleyAgl") >= 63.8f &&
+                Mathf.Abs(ship.position.y - previous.y) < .30f, "Maximum speed must retain terrain clearance.");
+            previous = ship.position;
+        }
+        Require(Get<float>(game, "shipSpeed") > 2300f, "Full atmospheric throttle should reach 2.4 km/s when clear.");
+        Debug.Log("[Terrain cruise] Recording start 38.475°N 13.626°E crossed at 295 m/s; full throttle, clearance and bounded vertical steps passed.");
+        if (!string.IsNullOrEmpty(pictures))
+        {
+            Set("valleyDaylight", true);
+            Set("nextWeatherUpdate", 0f);
+            Call(game, "UpdateColonyWeather");
+            Vector3 local = ship.position;
+            camera.transform.position = local + new Vector3(3.2f, 4.9f, -7.8f);
+            camera.transform.LookAt(local + Vector3.forward * 3f);
+            Capture(camera, pictures, "05-ridge-flight");
+        }
+        Call(game, "EndAcademyFlight");
     }
 
     private static void CheckSurfaceLanding(PlanetStart game, Transform ship, Type terrainType, object planet,

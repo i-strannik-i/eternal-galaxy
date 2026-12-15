@@ -15,7 +15,7 @@ namespace EternalGalaxy
         private const float ValleyCeiling = 105f;
         private static readonly Rect ValleyFlightPanel = new Rect(77, 21, 273, 128);
         private static readonly Rect ValleyCommands = new Rect(684, 21, 292, 212);
-        private static readonly Rect ValleyThrottle = new Rect(397, 406, 206, 49);
+        private static Rect ValleyThrottle => SurfaceSpeedHud();
         private static readonly Vector3 ApproachStart = new Vector3(0, -117, -570);
         private static readonly Vector3 ApproachEnd = new Vector3(0, 9, 209);
 
@@ -277,6 +277,7 @@ namespace EternalGalaxy
 
         private void ResetFlightCameraInput()
         {
+            CancelSpeedSelection();
             lookFinger = movementFinger = -1;
             mouseLooking = mouseMoving = false;
             ResetPinch();
@@ -369,12 +370,7 @@ namespace EternalGalaxy
             {
                 DrawHudCard(ValleyThrottle, Aqua);
                 GUI.enabled = enabled && valleyFlightPhase == ValleyFlightPhase.Cruise;
-                if (DrawHudButton(new Rect(401, 411, 44, 38), "−"))
-                    ChangeValleySpeed(-6f);
-                if (DrawHudButton(new Rect(555, 411, 44, 38), "+"))
-                    ChangeValleySpeed(6f);
-                if (DrawHudButton(new Rect(450, 411, 100, 38), $"{shipSpeed:0} м/с"))
-                    StopSurfaceFlight();
+                DrawSurfaceSpeedDial(SpeedMode.Valley, valleyTargetSpeed, ValleyMaxSpeed, ValleyThrottle);
                 GUI.enabled = enabled;
             }
             if (Application.isMobilePlatform)

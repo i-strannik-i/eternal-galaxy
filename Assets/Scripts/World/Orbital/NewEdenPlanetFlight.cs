@@ -42,6 +42,7 @@ namespace EternalGalaxy.World.Orbital
         private const float RiverReachKm = 14f;
         private readonly Vector3[] vertices = new Vector3[offsets.Length * offsets.Length];
         private readonly Vector2[] textureCoordinates = new Vector2[offsets.Length * offsets.Length];
+        private readonly Vector2[] terrainCover = new Vector2[offsets.Length * offsets.Length];
         private readonly Color[] colours = new Color[offsets.Length * offsets.Length];
         private readonly Dictionary<string, (Transform Root, Mesh Mesh, Frame Frame)> cities = new();
         private Frame anchor;
@@ -193,6 +194,7 @@ namespace EternalGalaxy.World.Orbital
             root.transform.position = worldOrigin;
             material = new Material(Resources.Load<Shader>("Colony/PlanetFlightSurface"));
             material.SetTexture("_MainTex", Resources.Load<Texture2D>("Colony/Ground"));
+            material.SetTexture("_ForestTex", Resources.Load<Texture2D>("Colony/EdenCanopy"));
             patch = new Mesh { name = "New Eden · moving DEM" };
             patch.MarkDynamic();
             landscape = CreateMeshObject("Surface", patch);
@@ -237,6 +239,53 @@ namespace EternalGalaxy.World.Orbital
             transportedNorth = Vector3.ProjectOnPlane(transport * transportedNorth, Up).normalized;
         }
 
+        private float GroundAhead(float distanceKm)
+        {
+            float angle = distanceKm / RadiusKm;
+            return Ground(Up * Mathf.Cos(angle) + Forward * Mathf.Sin(angle));
+        }
+
+        internal float RequiredCruiseHeight(float speed, float altitude, float climbRate)
+        {
+            const int samples = 14;
+            float lookAhead = Mathf.Clamp(speed * 5.5f + .3f, .35f, 64f);
+            float required = GroundKm + altitude;
+            for (int n = 1; n <= samples; n++)
+            {
+                float fraction = n / (float)samples;
+                float distance = lookAhead * fraction * fraction;
+                float time = distance / Mathf.Max(.12f, speed);
+                required = Mathf.Max(required, GroundAhead(distance) + altitude - climbRate * time * .48f);
+            }
+            return required;
+        }
+
+        internal float ClearTravel(float distance, float availableHeight, float clearance)
+        {
+            if (distance <= .000001f)
+                return 0f;
+            int samples = Mathf.Clamp(Mathf.CeilToInt(distance / .025f), 1, 48);
+            float previous = 0f;
+            for (int i = 1; i <= samples; i++)
+            {
+                float step = distance * i / samples;
+                if (GroundAhead(step) + clearance > availableHeight)
+                {
+                    for (int refinement = 0; refinement < 5; refinement++)
+                    {
+                        float middle = (previous + step) * .5f;
+                        if (GroundAhead(middle) + clearance > availableHeight)
+                            step = middle;
+                        else
+                            previous = middle;
+                    }
+                    return previous;
+                }
+                previous = step;
+            }
+            return distance;
+        }
+
         internal void RefreshPatch(float speedKmPerSecond)
         {
             // Keep the high-resolution centre ahead of a slow pilot without rebuilding at every frame.
@@ -253,7 +302,9 @@ namespace EternalGalaxy.World.Orbital
             }
             float groveSpacing = Mathf.Max(.38f, speedKmPerSecond * .9f);
             if (wideWoodland)
-                groveSpacing = Mathf.Clamp(groveSpacing, 1.1f, 2.2f);
+                groveSpacing = Mathf.Clamp(groveSpacing, .85f, 1.2f);
+            else
+                groveSpacing = Mathf.Min(groveSpacing, 1.05f);
             if (!hasFoliage || DistanceKm(Up, foliageFrame.Up) > groveSpacing)
             {
                 ClearNearWoodland();
@@ -277,9 +328,6 @@ namespace EternalGalaxy.World.Orbital
 
         internal void ApplyContactShadows(Vector3 hull, float altitudeMeters, Transform pilot)
         {
-            bool aerialGroves = nearWoodland == null || altitudeMeters > 145f;
-            if (foliage.gameObject.activeSelf != aerialGroves)
-                foliage.gameObject.SetActive(aerialGroves);
             float strength = .45f * (1f - Mathf.InverseLerp(6f, 35f, altitudeMeters));
             material.SetVector("_ShipContact", new Vector4(hull.x, hull.z, .19f, strength));
             Vector3 position = pilot != null ? pilot.position : Vector3.zero;
@@ -338,6 +386,8 @@ namespace EternalGalaxy.World.Orbital
                 int i = z * side + x;
                 vertices[i] = anchor.Project(direction, height);
                 colours[i] = Cover(cell, coordinates, elevation, detail);
+                float stands = elevation > .012f ? WoodlandDensity(direction, coordinates, cell, detail) : 0f;
+                terrainCover[i] = new Vector2(stands, 0f);
                 if (elevation > 0f && ValleyCoordinates(direction, out Vector2 location))
                 {
                     float distance = Mathf.Abs(location.x - RiverEast(location.y));
@@ -345,6 +395,7 @@ namespace EternalGalaxy.World.Orbital
                     float gravel = Mathf.InverseLerp(.18f, .0f, distance);
                     Color floodplain = Color.Lerp(new Color(.35f, .40f, .21f), new Color(.52f, .45f, .32f), gravel);
                     colours[i] = Color.Lerp(colours[i], floodplain, meadow * .53f);
+                    terrainCover[i].x *= 1f - .83f * meadow;
                 }
                 textureCoordinates[i] = texPhase + new Vector2(offsets[x], offsets[z]) * 2f;
             }
@@ -352,6 +403,7 @@ namespace EternalGalaxy.World.Orbital
             patch.vertices = vertices;
             patch.colors = colours;
             patch.uv = textureCoordinates;
+            patch.uv2 = terrainCover;
             if (PatchRevision == 0)
             {
                 var triangles = new int[(side - 1) * (side - 1) * 6];
@@ -530,13 +582,25 @@ namespace EternalGalaxy.World.Orbital
             return Color.Lerp(new Color(.49f, .43f, .33f), land, Mathf.InverseLerp(0f, .09f, elevation));
         }
 
+        private static float WoodlandDensity(Vector3 direction, Vector2 coordinates, NewEdenTerrainCell cell, float detail)
+        {
+            Color climate = NewEdenOrbitalDemOptics.ClimateFor(cell, coordinates.y, coordinates.x);
+            if (climate.r < .25f)
+                return 0f;
+            float stand = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.30f, .68f, Noise(direction, 4160f)));
+            float patches = Noise(direction, 240f) * .68f + Noise(direction, 1270f) * .32f;
+            return Mathf.InverseLerp(.42f, .83f, climate.g + (detail - .4f) * .46f
+                + (stand - .42f) * .29f + (patches - .48f) * .42f);
+        }
+
         private void BuildGroves(bool detailAtFoot = false)
         {
-            var points = new List<Vector3>(26000);
-            var tints = new List<Color>(26000);
-            var indices = new List<int>(41000);
+            var points = new List<Vector3>(detailAtFoot ? 26000 : 0);
+            var tints = new List<Color>(detailAtFoot ? 26000 : 0);
+            var indices = new List<int>(detailAtFoot ? 41000 : 0);
             trunks.Clear();
-            var nearTrees = detailAtFoot ? new PlanetStart.WoodlandMesh() : null;
+            var nearTrees = new PlanetStart.WoodlandMesh();
+            float detailedRadius = detailAtFoot ? 4.2f : wideWoodland ? 20f : 15f;
             Vector2 location = ToCoordinates(foliageFrame.Up);
             // A geographic grid keeps each trunk fixed when the render patch moves.
             // The higher route camera sees a wider patch, with the same vertex budget.
@@ -566,8 +630,7 @@ namespace EternalGalaxy.World.Orbital
                     if (height < .012f || InValleyWater(direction))
                         continue;
                     Color climate = NewEdenOrbitalDemOptics.ClimateFor(cell, coordinates.y, coordinates.x);
-                    float stand = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.30f, .68f, Noise(direction, 4160f)));
-                    float forestChance = Mathf.InverseLerp(.43f, .79f, climate.g + (detail - .39f) * .58f + (stand - .45f) * .31f);
+                    float forestChance = WoodlandDensity(direction, coordinates, cell, detail);
                     if (ValleyCoordinates(direction, out Vector2 valleyPoint))
                     {
                         float riparian = Mathf.Abs(valleyPoint.x - RiverEast(valleyPoint.y));
@@ -577,17 +640,23 @@ namespace EternalGalaxy.World.Orbital
                         continue;
                     Vector3 feet = RenderedSurfacePoint(direction, foliageFrame) - Vector3.up * .016f;
                     float size = Mathf.Lerp(.085f, .295f, Mathf.Pow(a, .73f));
-                    Color crown = Color.Lerp(new Color(.082f, .19f, .095f), new Color(.32f, .43f, .16f), b);
+                    Color crown = Color.Lerp(new Color(.08f, .23f, .10f), new Color(.28f, .44f, .15f), b);
                     trunks.Add(direction);
                     bool conifer = climate.r + .24f * b < .59f + height * .09f;
-                    if (nearTrees != null && feet.x * feet.x + feet.z * feet.z < 17.64f)
-                        nearTrees.Tree(feet, size, !conifer, new System.Random((int)seed), detailed: true);
-                    else
+                    if (feet.x * feet.x + feet.z * feet.z < detailedRadius * detailedRadius && nearTrees.Count < 57000)
+                    {
+                        var treeRandom = new System.Random((int)seed);
+                        if (detailAtFoot)
+                            nearTrees.Tree(feet, size, !conifer, treeRandom, detailed: true);
+                        else
+                            nearTrees.AerialTree(feet, size, !conifer, treeRandom);
+                    }
+                    else if (detailAtFoot)
                         AddCrown(points, tints, indices, feet, size, crown, a + b, conifer);
                 }
             }
 
-            if (nearTrees != null && nearTrees.Count > 0)
+            if (nearTrees.Count > 0)
             {
                 if (nearWoodlandMaterial == null)
                 {
