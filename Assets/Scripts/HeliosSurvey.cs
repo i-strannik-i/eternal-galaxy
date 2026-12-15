@@ -30,6 +30,8 @@ namespace EternalGalaxy
         private Transform cameraTarget;
         private int stationSector = -1;
         private Action showNewEden;
+        private Action showHangar;
+        private bool startAtStation;
         private string detail;
         private string selectedBelt;
         private string selectedBeltName;
@@ -43,10 +45,12 @@ namespace EternalGalaxy
         private bool connected;
         private Vector2 listScroll;
 
-        internal void Initialize(Action onClose, Action openNewEden)
+        internal void Initialize(Action onClose, Action openNewEden, Action openHangar, bool openStation)
         {
             close = onClose;
             showNewEden = openNewEden;
+            showHangar = openHangar;
+            startAtStation = openStation;
             cameraTarget = new GameObject("Survey center").transform;
             cameraTarget.SetParent(transform, false);
 
@@ -101,7 +105,11 @@ namespace EternalGalaxy
                     foreach (var item in Bodies().Concat(snapshot.referenceFrames))
                         frames.Add(item.id, item);
                     if (first)
+                    {
                         Build(reply.orbitGuides);
+                        if (startAtStation && models.ContainsKey("MERIDIAN"))
+                            Inspect("MERIDIAN");
+                    }
                 }
                 yield return new WaitForSecondsRealtime(RefreshSeconds);
             }
@@ -431,7 +439,15 @@ namespace EternalGalaxy
                     if (frames[detail].radiusKm > 0)
                         GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км");
                     if (detail == "MERIDIAN")
+                    {
+                        if (showHangar != null && GUILayout.Button("Осмотреть ангар изнутри"))
+                        {
+                            GUILayout.EndArea();
+                            OpenHangar();
+                            return;
+                        }
                         DrawStationViews();
+                    }
                     if (GUILayout.Button("Положение на орбите"))
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
@@ -487,6 +503,13 @@ namespace EternalGalaxy
             detail = id;
             if (id == "MERIDIAN")
                 ViewStation(-1);
+        }
+
+        private void OpenHangar()
+        {
+            gameObject.SetActive(false);
+            showHangar?.Invoke();
+            Destroy(gameObject);
         }
 
         private void DrawStationViews()

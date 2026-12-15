@@ -447,10 +447,17 @@ namespace EternalGalaxy
             public string text;
         }
 
+        [Serializable] internal sealed class SystemPresence
+        {
+            public string systemId;
+            public int players;
+        }
+
         [Serializable] internal sealed class ChatFeed
         {
             public string stream;
             public ChatMessage[] messages;
+            public SystemPresence presence;
         }
 
         [Serializable] internal sealed class ChatDraft

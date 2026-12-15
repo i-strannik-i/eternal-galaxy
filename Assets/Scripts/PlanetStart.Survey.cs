@@ -14,12 +14,16 @@ namespace EternalGalaxy
         {
             surveySceneOpen = true;
             view.enabled = false;
+            if (dockedHangar != null)
+                dockedHangar.Camera.enabled = false;
         }
 
         private void RestoreFlightView()
         {
             surveySceneOpen = false;
-            view.enabled = true;
+            view.enabled = dockedHangar == null;
+            if (dockedHangar != null)
+                dockedHangar.Camera.enabled = true;
         }
 
         private IEnumerator OpenOrbitalTerrain()
@@ -54,7 +58,9 @@ namespace EternalGalaxy
             RestoreFlightView();
         }
 
-        private void OpenSystemSurvey()
+        private void OpenSystemSurvey() => OpenSystemSurveyAt(false);
+
+        private void OpenSystemSurveyAt(bool station)
         {
             if (surveySceneOpen || !ArrivalServer.SignedIn)
                 return;
@@ -65,7 +71,7 @@ namespace EternalGalaxy
             {
                 RestoreFlightView();
                 StartCoroutine(OpenOrbitalTerrain());
-            });
+            }, OpenMeridianHangarPreview, station);
         }
         private void DrawExplorationMenu()
         {

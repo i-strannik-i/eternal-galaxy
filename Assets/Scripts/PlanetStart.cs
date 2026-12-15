@@ -153,6 +153,8 @@ namespace EternalGalaxy
             }
 
             TickChat();
+            if (hangarPreview)
+                return;
             if (inAcademyFlight)
             {
                 TickAcademyFlight(Time.deltaTime);
@@ -403,6 +405,8 @@ namespace EternalGalaxy
 
         private void LateUpdate()
         {
+            if (hangarPreview)
+                return;
             if (inAcademyFlight)
                 FollowTrainingShip(Time.deltaTime);
             else if (walker != null)

@@ -9,6 +9,8 @@ internal sealed class ColonyChat
     private readonly object gate = new();
     private readonly Guid stream = Guid.NewGuid();
     private readonly List<Entry> messages = new();
+    private readonly Dictionary<Guid, DateTimeOffset> activeAccounts = new();
+    private static readonly TimeSpan PresenceWindow = TimeSpan.FromSeconds(30);
     private long nextId;
 
     internal sealed record Draft(string? Channel, string? Text, Guid ClientId);
@@ -20,11 +22,12 @@ internal sealed class ColonyChat
     {
         var chat = new ColonyChat();
         var route = app.MapGroup("/characters/{id:guid}/chat");
-        route.MapGet("", (Guid id, Guid? stream, long? after, HttpContext context, AccountStore store) =>
+        route.MapGet("", (Guid id, Guid? stream, long? after, HttpContext context, AccountStore store, TimeProvider time) =>
         {
-            if (store.Authenticate(bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+            var now = time.GetUtcNow();
+            if (store.Authenticate(bearer(context), now) is not { } owner)
                 return Results.Unauthorized();
-            return store.List(owner).Any(profile => profile.Id == id) ? chat.Read(stream, after ?? 0L) : Results.NotFound();
+            return store.List(owner).Any(profile => profile.Id == id) ? chat.Read(owner, stream, after ?? 0L, now) : Results.NotFound();
         });
         route.MapPost("", (Guid id, Draft draft, HttpContext context, AccountStore store) =>
         {
@@ -36,12 +39,22 @@ internal sealed class ColonyChat
         });
     }
 
-    private IResult Read(Guid? cursorStream, long after)
+    private IResult Read(Guid owner, Guid? cursorStream, long after, DateTimeOffset now)
     {
         lock (gate)
         {
             long cursor = cursorStream == stream && after >= 0 && after <= nextId ? after : 0L;
-            return Results.Ok(new { stream, messages = messages.Where(message => message.Id > cursor).ToArray() });
+            // This alpha serves one star system. Repeated polls or two characters on one
+            // account represent one active player. Old clients can ignore the added object.
+            activeAccounts[owner] = now;
+            foreach (var inactive in activeAccounts.Where(item => now - item.Value >= PresenceWindow).ToArray())
+                activeAccounts.Remove(inactive.Key);
+            return Results.Ok(new
+            {
+                stream,
+                messages = messages.Where(message => message.Id > cursor).ToArray(),
+                presence = new { systemId = "HELIOS", players = activeAccounts.Count }
+            });
         }
     }
 

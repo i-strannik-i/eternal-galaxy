@@ -104,6 +104,56 @@ public sealed class NewEdenApiIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task HeliosPresenceCountsAccountsWithRecentOwnedChatPolls()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eg-presence-{Guid.NewGuid():N}.json");
+        try
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            var clock = new TestClock(now);
+            var store = new AccountStore(path, null);
+            var first = store.SignIn("first-presence-test", now);
+            var second = store.SignIn("second-presence-test", now);
+            Guid owner = store.Authenticate(first.Token, now)!.Value;
+            Guid other = store.Authenticate(second.Token, now)!.Value;
+            var pilot = store.Create(owner, new("Pilot Alpha", false, 0, 0, 0)).Result!;
+            var alternate = store.Create(owner, new("Pilot Beta", false, 0, 0, 0)).Result!;
+            var visitor = store.Create(other, new("Pilot Gamma", false, 0, 0, 0)).Result!;
+
+            using var factory = StartTicker(path, clock);
+            using var a = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            using var b = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            a.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.Token);
+            b.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", second.Token);
+
+            Assert.Equal(1, await Count(a, pilot.Id));
+            Assert.Equal(1, await Count(a, alternate.Id));
+            using var denied = await b.GetAsync($"/characters/{pilot.Id}/chat");
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+            Assert.Equal(1, await Count(a, pilot.Id));
+            Assert.Equal(2, await Count(b, visitor.Id));
+            clock.SetUtcNow(now.AddSeconds(29));
+            Assert.Equal(2, await Count(a, pilot.Id));
+            clock.SetUtcNow(now.AddSeconds(30));
+            Assert.Equal(1, await Count(a, alternate.Id));
+            Assert.Equal(2, await Count(b, visitor.Id));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+
+        static async Task<int> Count(HttpClient client, Guid character)
+        {
+            var reply = await client.GetFromJsonAsync<JsonNode>($"/characters/{character}/chat");
+            Assert.NotNull(reply!["messages"]);
+            var presence = reply["presence"]!;
+            Assert.Equal("HELIOS", presence["systemId"]!.GetValue<string>());
+            return presence["players"]!.GetValue<int>();
+        }
+    }
+
     private sealed record HeliosResponse(HeliosSystemSnapshot System);
     private sealed record DockingResponse(MeridianDockingOrderSnapshot Order);
 

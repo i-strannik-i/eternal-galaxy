@@ -304,12 +304,15 @@ namespace EternalGalaxy
             if (flightStage == FlightStage.Dock)
                 CompleteFlightStage(FlightStage.Freight);
             RefreshFlightTarget();
+            OpenDockedHangar();
             AddSystemLine("Учебный режим: стыковка с «Меридианом».");
+            AddHangarNotice("Стыковка подтверждена", "Диспетчер «Меридиана» перевёл «Кадет» на учебную стоянку.");
         }
 
         private void UndockFromMeridian()
         {
             stationDocked = false;
+            CloseDockedHangar(true);
             trainingShip.localPosition = DockPoint - Vector3.forward * 18f;
             RefreshFlightTarget();
         }
@@ -406,37 +409,6 @@ namespace EternalGalaxy
             GUI.Label(new Rect(149, y, 345, 24), $"{position.x:G7}   {position.y:G7}   {position.z:G7}", hudSmall);
         }
 
-        private void DrawMeridian()
-        {
-            HandleEskin();
-            DrawHudCard(new Rect(24, 23, 276, 69), DialogueBrass);
-            GUI.Label(new Rect(36, 35, 249, 25), "КВ-01 «Кадет»", dialogueTitle);
-            GUI.Label(new Rect(36, 63, 249, 20), "Учебная стыковка", hudCaption);
-
-            DrawHudCard(new Rect(744, 23, 232, 247), Aqua);
-            GUI.Label(new Rect(756, 31, 208, 26), "«Меридиан»", dialogueTitle);
-            GUI.Label(new Rect(756, 57, 208, 22), "Тренажёр логистики", hudCaption);
-            if (DrawHudButton(new Rect(756, 86, 208, 31), "Отстыковаться", true))
-            {
-                UndockFromMeridian();
-                return;
-            }
-            if (flightStage == FlightStage.Freight && !trainingCargo &&
-                DrawHudButton(new Rect(756, 158, 208, 31), "Принять контейнер"))
-                LoadTrainingCargo();
-            string cargoStatus = flightStage == FlightStage.Freight
-                ? (trainingCargo ? "Груз на борту · буй М-02" : "Контейнер готов к погрузке")
-                : "Учебная площадка";
-            GUI.Label(new Rect(756, 193, 208, 27), cargoStatus, hudSmall);
-            if (DrawHudButton(new Rect(756, 227, 208, 31), "В космопорт"))
-            {
-                EndAcademyFlight();
-                return;
-            }
-            DrawChatAndEskin();
-        }
-
-
         private bool CanDeliverTrainingCargo => flightStage == FlightStage.Freight && trainingCargo && shipSpeed <= 6f
             && Vector3.Distance(trainingShip.localPosition, FreightPoint) <= 12f;
 
@@ -455,6 +427,7 @@ namespace EternalGalaxy
                 return;
             trainingCargo = true;
             AddSystemLine("«Меридиан»: учебный контейнер погружен.");
+            AddHangarNotice("Контейнер на борту", "Терминал подтвердил погрузку. Доставьте учебный контейнер к бую М-02.");
         }
 
         private void SelectOrbitalDestination(int index)

@@ -9,6 +9,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Networking;
 using Object = UnityEngine.Object;
 
 [InitializeOnLoad]
@@ -93,7 +94,8 @@ internal static class HeliosSurveyPlayModeValidation
     private static IEnumerator Scenario(PlanetStart game)
     {
         var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
-        server.GetField("endpoint", Static).SetValue(null, "http://127.0.0.1:17881");
+        string endpoint = Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT") ?? "http://127.0.0.1:17881";
+        server.GetField("endpoint", Static).SetValue(null, endpoint);
         server.GetField("serverIdentity", Static).SetValue(null, "HeliosSurveyPlayModeValidation");
         string signInError = null;
         bool signedIn = false;
@@ -102,7 +104,12 @@ internal static class HeliosSurveyPlayModeValidation
                 (Action<string>)(error => signInError = error) }));
         Require(signedIn, "Alpha sign-in failed: " + signInError);
 
-        Call(game, "Spawn");
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT")))
+        {
+            yield return ConnectTestPilot(game, server, endpoint);
+        }
+        else
+            Call(game, "Spawn");
         Call(game, "StartAcademyFlight", false);
         float flightUntil = Time.realtimeSinceStartup + 20;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
@@ -117,6 +124,8 @@ internal static class HeliosSurveyPlayModeValidation
         string stationOutput = Environment.GetEnvironmentVariable("EG_MERIDIAN_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(stationOutput))
             Capture(camera, stationOutput, "07-training-flight");
+
+        yield return CheckDockedHangar(game, cadet, camera);
 
         Vector3 positionBeforeSurvey = cadet.localPosition;
         yield return game.StartCoroutine((IEnumerator)Call(game, "OpenOrbitalTerrain"));
@@ -176,11 +185,131 @@ internal static class HeliosSurveyPlayModeValidation
             "The authoritative station marker lacks the toroidal station model.");
         Debug.Log($"[Helios acceptance] Live authenticated snapshot drew {models.Count} bodies, virtual station and four belts. Motion verified.");
 
-        Object.Destroy(surveyObject);
+        Call(survey, "Inspect", "MERIDIAN");
+        Call(survey, "OpenHangar");
+        yield return null;
+        Require(Get<bool>(game, "hangarPreview") && !Get<bool>(game, "stationDocked") && !camera.enabled,
+            "The public station inspection did not open the hangar preview.");
+        Call(game, "CloseMeridianHangarPreview");
+        yield return null;
+        var returnedRoot = GameObject.Find("Helios server survey");
+        var returnedSurvey = returnedRoot?.GetComponent(survey.GetType());
+        float restoreUntil = Time.realtimeSinceStartup + 10f;
+        while (returnedSurvey != null && Get<string>(returnedSurvey, "detail") != "MERIDIAN"
+            && Time.realtimeSinceStartup < restoreUntil)
+            yield return null;
+        Require(returnedSurvey != null && Get<string>(returnedSurvey, "detail") == "MERIDIAN",
+            "The preview did not return to Meridian's inspection view.");
+        Object.Destroy(returnedRoot);
         Call(game, "RestoreFlightView");
         Call(game, "EndAcademyFlight");
         Require(camera.enabled && !Get<bool>(game, "inAcademyFlight"), "Training return failed.");
         Debug.Log("[Helios acceptance] Training return and camera restoration confirmed.");
+    }
+
+    [Serializable]
+    private sealed class TestPilot
+    {
+        public string id;
+    }
+
+    [Serializable]
+    private sealed class TestRoster
+    {
+        public TestPilot[] characters;
+    }
+
+    private static IEnumerator ConnectTestPilot(PlanetStart game, Type server, string endpoint)
+    {
+        string token = (string)server.GetField("token", Static).GetValue(null);
+        string rosterUrl = endpoint + "/characters";
+        using var roster = UnityWebRequest.Get(rosterUrl);
+        roster.SetRequestHeader("Authorization", "Bearer " + token);
+        yield return roster.SendWebRequest();
+        Require(roster.result == UnityWebRequest.Result.Success, "Could not read the test pilot roster.");
+        TestPilot[] pilots = JsonUtility.FromJson<TestRoster>(roster.downloadHandler.text).characters;
+        string character = pilots != null && pilots.Length > 0 ? pilots[0].id : null;
+        if (string.IsNullOrEmpty(character))
+        {
+            using var create = UnityWebRequest.Post(rosterUrl,
+                "{\"name\":\"Hangar Tester\",\"female\":false,\"complexion\":0,\"uniform\":0,\"background\":0}", "application/json");
+            create.SetRequestHeader("Authorization", "Bearer " + token);
+            yield return create.SendWebRequest();
+            Require(create.result == UnityWebRequest.Result.Success, "Could not create the dedicated test pilot.");
+            character = JsonUtility.FromJson<TestPilot>(create.downloadHandler.text).id;
+        }
+        Require(!string.IsNullOrEmpty(character), "No test pilot ID.");
+        typeof(PlanetStart).GetField("worldCharacterId", Instance).SetValue(game, character);
+        Call(game, "Spawn");
+        float until = Time.realtimeSinceStartup + 8f;
+        while (!Get<int?>(game, "heliosPlayers").HasValue && Time.realtimeSinceStartup < until)
+            yield return null;
+        Require(Get<int?>(game, "heliosPlayers") == 1, "The client did not receive the one active account from the isolated server.");
+        Debug.Log("[Meridian hangar] Client presence received from the updated host: 1 player.");
+    }
+
+    private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)
+    {
+        string output = Environment.GetEnvironmentVariable("EG_HANGAR_CAPTURE_DIR");
+        var type = typeof(PlanetStart);
+        string key = (string)type.GetProperty("HangarMailKey", Instance).GetValue(game);
+        string mailBefore = PlayerPrefs.GetString(key, "");
+        Vector3 start = ship.localPosition;
+        Quaternion orientation = ship.localRotation;
+        var stage = type.GetField("flightStage", Instance);
+        object previousStage = stage.GetValue(game);
+        try
+        {
+            Call(game, "DockAtMeridian");
+            Require(!Get<bool>(game, "stationDocked"), "Docking succeeded outside the teaching approach.");
+
+            stage.SetValue(game, Enum.Parse(stage.FieldType, "Dock"));
+            Vector3 dock = (Vector3)type.GetField("DockPoint", Static).GetValue(null);
+            ship.localPosition = dock - Vector3.forward * 3f;
+            ship.localRotation = Quaternion.identity;
+            Call(game, "DockAtMeridian");
+            yield return null;
+            var hangar = Get<object>(game, "dockedHangar");
+            Require(hangar != null && !flight.enabled && Get<bool>(game, "stationDocked"),
+                "Docked flight did not switch to the interior camera.");
+            var hangarType = hangar.GetType();
+            var camera = (Camera)hangarType.GetProperty("Camera", Instance).GetValue(hangar);
+            var root = (Transform)hangarType.GetProperty("Root", Instance).GetValue(hangar);
+            Require(camera.enabled && root.Find("КВ-01 «Кадет»") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+                "The bay geometry or docked ship is missing.");
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, "01-ship-in-hangar");
+            Call(hangar, "Rotate", 78f);
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, "02-hangar-alternate-view");
+
+            Call(game, "LoadTrainingCargo");
+            string mail = PlayerPrefs.GetString(key);
+            Require(Get<bool>(game, "trainingCargo") && mail.Contains("Стыковка подтверждена") && mail.Contains("Контейнер на борту"),
+                "The two completed dock actions did not persist their mail notices.");
+            Call(game, "LoadTrainingCargo");
+            Require(PlayerPrefs.GetString(key) == mail, "Repeating cargo load duplicated the notice.");
+
+            Call(game, "UndockFromMeridian");
+            yield return null;
+            Require(flight.enabled && !Get<bool>(game, "stationDocked") && Get<object>(game, "dockedHangar") == null,
+                "Undocking did not restore the orbital view.");
+            Debug.Log("[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.");
+        }
+        finally
+        {
+            type.GetField("trainingCargo", Instance).SetValue(game, false);
+            type.GetField("hangarInbox", Instance).SetValue(game, null);
+            ship.localPosition = start;
+            ship.localRotation = orientation;
+            stage.SetValue(game, previousStage);
+            if (mailBefore.Length == 0)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, mailBefore);
+            PlayerPrefs.Save();
+            Call(game, "RefreshFlightTarget");
+        }
     }
 
     private static IEnumerator CheckMeridian(Component survey, MeridianStationVisual station, Camera camera, Camera flightCamera)

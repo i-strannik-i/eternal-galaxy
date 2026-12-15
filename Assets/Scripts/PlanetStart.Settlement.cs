@@ -303,6 +303,11 @@ namespace EternalGalaxy
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
+            if (hangarPreview)
+            {
+                DrawMeridian();
+                return;
+            }
             if (inAcademyFlight)
             {
                 DrawFlightHud();

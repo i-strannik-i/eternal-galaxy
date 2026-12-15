@@ -193,6 +193,7 @@ namespace EternalGalaxy
 
         private void DestroyOrbit()
         {
+            CloseDockedHangar(true);
             if (orbit != null)
             {
                 orbit.gameObject.SetActive(false);

@@ -18,6 +18,7 @@ namespace EternalGalaxy
         private readonly List<ArrivalServer.ChatMessage> chatLog = new List<ArrivalServer.ChatMessage>();
         private string chatStream;
         private long chatAfter;
+        private int? heliosPlayers;
         private string lastChatObjective;
         private string chatDraft = "";
         private string chatStatus;
@@ -52,6 +53,7 @@ namespace EternalGalaxy
                 yield return ArrivalServer.ReadChat(worldCharacterId, chatStream, chatAfter, feed =>
                 {
                     chatAvailable = feed != null;
+                    heliosPlayers = feed?.presence?.systemId == "HELIOS" ? feed.presence.players : null;
                     if (feed == null)
                         return;
                     if (chatStream != feed.stream)
@@ -73,6 +75,7 @@ namespace EternalGalaxy
                 yield return interval;
             }
             chatAvailable = false;
+            heliosPlayers = null;
         }
 
         private void AddSystemLine(string message, string author = "Система") => AppendChat(new ArrivalServer.ChatMessage
