@@ -28,6 +28,8 @@ public sealed class ProductionSiteOptions
     public int ConcurrentOrders { get; set; }
     public int TickSeconds { get; set; }
     public int WorkTicks { get; set; }
+    public bool EnableMaterialProcessing { get; set; }
+    public bool EnableComponentProduction { get; set; }
 
     internal bool IsStaffed(DateTimeOffset now)
     {
@@ -93,7 +95,8 @@ internal sealed record ProductionShortfall(ProductionInput Input, decimal Availa
 internal sealed record ShipyardView(string SiteId, string? InputLocationId, bool Operational, string? Reason);
 internal sealed record ShipProductionResult(string? Error = null, BlueprintInstance? Blueprint = null,
     BlueprintListing? Listing = null, BlueprintTrade? Trade = null, BuildOrder? Order = null,
-    ProductionShortfall[]? Shortfalls = null, ModuleProductionOrder? ModuleOrder = null);
+    ProductionShortfall[]? Shortfalls = null, ModuleProductionOrder? ModuleOrder = null,
+    NewEdenIndustryReceipt? Industry = null);
 internal sealed record ShipProductionReceipt(string Fingerprint, ShipProductionResult Result, DateTimeOffset CreatedAt);
 
 internal sealed class ShipProductionState

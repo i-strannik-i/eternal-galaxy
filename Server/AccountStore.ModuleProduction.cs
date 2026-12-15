@@ -19,9 +19,12 @@ internal sealed partial class AccountStore
         var bom = ShipModuleCatalog.FindBlueprint(blueprint.BlueprintId, blueprint.Version);
         if (bom is null)
             return new("blueprint-version-not-found");
-        if (request.SiteId != bom.SiteId)
+        bool newEdenComponent = request.SiteId == ShipProductionCatalog.NewEden
+            && bom.ProductCategory == ResourceCategory.Component;
+        if (request.SiteId != bom.SiteId && !newEdenComponent)
             return new("wrong-production-site");
-        if (!productionSites.TryGetValue(bom.SiteId, out var site))
+        if (!productionSites.TryGetValue(request.SiteId!, out var site)
+            || (newEdenComponent && !site.EnableComponentProduction))
             return new("production-site-unconfigured");
         if (SiteIssue(site, now) is { } problem)
             return new(problem);
@@ -29,7 +32,7 @@ internal sealed partial class AccountStore
         Guid? organization = blueprint.OwnerKind == "ORGANIZATION" ? blueprint.OwnerId : null;
         var order = new ModuleProductionOrder(Guid.NewGuid(), request.RequestId, account, character, organization,
             blueprint.BlueprintInstanceId, bom.BlueprintId, bom.Version, bom.ProductItemId,
-            bom.ProductCategory, bom.ProductUnit, bom.ProductQuantity, bom.SiteId,
+            bom.ProductCategory, bom.ProductUnit, bom.ProductQuantity, site.SiteId,
             site.InputLocationId, site.DeliveryLocationId, bom.Inputs, site.WorkTicks, site.TickSeconds,
             now, now, "REQUESTED", [new("REQUESTED", now)]);
         order = order.Move("VALIDATING", now);

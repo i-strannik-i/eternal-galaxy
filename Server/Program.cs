@@ -40,6 +40,8 @@ accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigati
 var shipProductionOptions = builder.Configuration.GetSection("ShipProduction")
     .Get<ShipProductionOptions>() ?? new ShipProductionOptions();
 accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
+accountStore.InitializeNewEdenIndustry(builder.Configuration.GetSection("NewEdenIndustry")
+    .Get<NewEdenIndustryOptions>() ?? new());
 var heliosEphemeris = HeliosSystemEphemeris.LoadDefault();
 var heliosSystem = new HeliosSystemState(heliosEphemeris);
 heliosSystem.Refresh(DateTimeOffset.UtcNow);

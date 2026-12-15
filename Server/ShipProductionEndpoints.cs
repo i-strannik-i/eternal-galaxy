@@ -71,6 +71,18 @@ internal static class ShipProductionEndpoints
             ShipProductionRequestId request, HttpContext ctx, AccountStore store, TimeProvider clock) =>
             WithCharacter(ctx, store, clock, (account, now) => Result(store.CancelModuleProduction(account, id, orderId, request.RequestId, now))));
 
+        routes.MapGet("/industry", (Guid id, HttpContext ctx, AccountStore store, TimeProvider clock) =>
+            WithCharacter(ctx, store, clock, (account, _) =>
+                store.GetNewEdenDeposits(account, id) is { } deposits
+                    ? Results.Ok(new { deposits, recipes = NewEdenIndustryCatalog.Recipes })
+                    : Results.NotFound(new { error = "character-not-found" })));
+        routes.MapPost("/industry/extract", (Guid id, NewEdenExtractRequest request, HttpContext ctx,
+            AccountStore store, TimeProvider clock) => WithCharacter(ctx, store, clock, (account, now) =>
+                Result(store.ExtractNewEdenOre(account, id, request, now))));
+        routes.MapPost("/industry/process", (Guid id, NewEdenProcessRequest request, HttpContext ctx,
+            AccountStore store, TimeProvider clock) => WithCharacter(ctx, store, clock, (account, now) =>
+                Result(store.ProcessNewEdenMaterials(account, id, request, now))));
+
         IResult WithCharacter(HttpContext context, AccountStore store, TimeProvider clock,
             Func<Guid, DateTimeOffset, IResult> action)
         {
@@ -85,9 +97,10 @@ internal static class ShipProductionEndpoints
     private static IResult Result(ShipProductionResult result) => result.Error switch
     {
         null => Results.Ok(result),
-        "invalid-request-id" or "invalid-blueprint-listing" or "wrong-production-site" => Results.BadRequest(result),
+        "invalid-request-id" or "invalid-blueprint-listing" or "wrong-production-site" or "invalid-industry-quantity"
+            => Results.BadRequest(result),
         "character-not-found" or "blueprint-not-found" or "build-order-not-found" or "module-order-not-found" or "blueprint-offer-not-found"
-            or "blueprint-listing-not-found" => Results.NotFound(result),
+            or "blueprint-listing-not-found" or "deposit-not-found" or "industry-recipe-not-found" => Results.NotFound(result),
         "organization-forbidden" => Results.Json(result, statusCode: StatusCodes.Status403Forbidden),
         _ => Results.Conflict(result)
     };
