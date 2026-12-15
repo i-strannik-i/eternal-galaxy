@@ -210,7 +210,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 Следующий этап — согласовать конфигурацию площадок на тестовом окружении и авторитетный путь поступления типизированных партий с правилами сопоставления PU/GU/EA и м³. Production migration остаётся DISABLED. [Серверная спецификация](../02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) · [Отчёт Issue #50](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 
-## Ship modules, component blueprints and fitting 0.1 · SOURCE IMPLEMENTED / VALIDATION PENDING
+## Ship modules, component blueprints and fitting · VERIFIED локально (0.2)
 
 - Новая ветка `feature/ship-modules-fitting-production-0-1` основана на завершённой серверной ветке Issue #50. Она не объединяет и не переписывает ранее реализованные ship production / Resource Ledger системы.
 - Добавлены 34 позиции модулей/аппаратов и 53 чертежа: 19 компонентных (16 существующих BOM recipes + 3 новых typed components) и 34 модульных.
@@ -219,13 +219,13 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 - Реализованы fitting-профили для всех 18 классов, серверные install/remove, проверка slot group/size/role/PWR/CPU/THR и Ledger movement.
 - Реализованы загрузка/выгрузка дронов и истребителей с проверкой типа ангара и HCU. Развёртывание/боевое управление DC/FC остаётся отдельным этапом.
 - `TRANSPORTER` остаётся одним универсальным корпусом; товарные/рудные/газовые секции — сменные модули, не новые ship class IDs.
-- Добавлены тестовые исходники для каталога, производства, рынка, fitting и hangar capacity. **Эта ветка ещё не собиралась и тесты не запускались.** Не переносить статус Issue #50 (187/187) на новые изменения.
+- Серверная проверка 0.2 на Windows / .NET SDK 10.0.404: целевые Debug-тесты 38/38, полный Debug-набор 206/206, Release-сборка без предупреждений и ошибок, полный Release-набор 206/206.
 - Production migration остаётся DISABLED. GitHub Actions не запускались. `main` и `integration` не менялись; PR/merge не создавался.
-- Документ: [SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md) · [отчёт реализации](../reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md). Следующий этап — локальная Release-сборка и полный Server.Tests, затем исправление всех найденных ошибок.
+- Следующий серверный этап для игрового запуска — настройка площадки и снабжения на тестовом окружении. [Спецификация](../02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md) · [отчёт реализации](../reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md).
 
 
-## Module production output recovery 0.1 · SOURCE FIXED / VALIDATION PENDING
+## Module production output recovery · VERIFIED локально (0.2)
 
 В исправляющей ветке `fix/module-production-output-recovery-0-1` устранён путь безвозвратной потери результата при ошибке финального зачисления модуля в Resource Ledger. Заказ теперь сохраняется в `OUTPUT_PENDING`; следующий производственный тик повторяет только идемпотентное зачисление результата. Уже израсходованные материалы и чертёж не расходуются повторно, а повторный тик после успешной выдачи не создаёт копию предмета. Добавлен регрессионный тест на конфликт категории склада, восстановление, сохранность входов и отсутствие дубликата.
 
-**Статус остаётся SOURCE FIXED / VALIDATION PENDING:** тестовый исходник добавлен, но Release build и тесты не запускались. Доступный runner не содержит .NET SDK; Actions для HEAD не обнаружены. Не переносить результаты Issue #50 на этот код. Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
+На ветке `codex/module-production-output-recovery-validation-0-2` подтверждены повторная ошибка выдачи, сохранение прогресса, освобождение слота, восстановление из старого FAILED-сохранения и единственное зачисление результата. Серверный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`. [Проверка 0.2](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [история исправления 0.1](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).

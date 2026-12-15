@@ -795,7 +795,7 @@ Release build прошёл без предупреждений и ошибок. 
 **RUNTIME VERIFIED** на локальном Production TestServer для startup, авторизации, выбранных HTTP-операций и возобновления сборки «Керна» после пересоздания хоста. **NOT TESTED** на живом сервере. Production migration DISABLED. Следующий этап описан в [отчёте Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 
 
-## Ship modules, component production and fitting 0.1 · SOURCE IMPLEMENTED / NOT VERIFIED
+## Ship modules, component production and fitting · VERIFIED локально (0.2)
 
 - Ветка: `feature/ship-modules-fitting-production-0-1`, база `feature/ship-production-blueprint-market-0-1` HEAD `fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8`.
 - Добавлены 34 позиции модулей/аппаратов, 19 компонентных blueprint definitions и 34 модульных blueprint definitions.
@@ -804,7 +804,7 @@ Release build прошёл без предупреждений и ошибок. 
 - Добавлены серверные fitting-профили для 18 корпусов; install/remove проверяют ownership, DOCKED/OPERATIONAL, группу/размер/роль слота, PWR/CPU/THR и атомарно списывают/возвращают модуль в Ledger.
 - Добавлены hangar load/unload для 2 типов дронов и 2 типов истребителей; проверяются HCU, тип ангара и складской остаток. Развёртывание, DC/FC, потери и обслуживание не реализованы.
 - Универсальный `TRANSPORTER` сохранён; товары/руда/газ — варианты сменных грузовых модулей.
-- Тестовые исходники добавлены, но Release build и тесты этой ветки НЕ ЗАПУСКАЛИСЬ. Результаты 187/187 из базовой ветки Issue #50 не распространяются на новые изменения.
+- Ветка `codex/module-production-output-recovery-validation-0-2`, проверенный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`. Локально целевые тесты 38/38, полный Debug 206/206, Release build без предупреждений и ошибок, полный Release 206/206.
 - Migration DISABLED; GitHub Actions не запускались; Unity не затрагивалась; PR/merge отсутствуют.
 - Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`; отчёт: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
-- Следующий шаг: локальный Release build + полный Server.Tests и исправление найденных ошибок.
+- Следующий серверный этап — настройка площадки и снабжения на тестовом окружении. [Release-проверка 0.2](reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md).
