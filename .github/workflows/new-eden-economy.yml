@@ -3,6 +3,7 @@ name: New Eden economy validation
 on:
   push:
     branches:
+      - 'integration/flight-module-candidate-*'
       - codex/new-eden-*
   pull_request:
   workflow_dispatch:

@@ -75,6 +75,9 @@ namespace EternalGalaxy.Editor
         public static void BuildTerrainCruise() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.2.19.apk",
             "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.2.19", 22, lanAlpha: true);
 
+        public static void BuildIntegrationCandidate() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.2.20.apk",
+            "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.2.20", 23, lanAlpha: true);
+
         private static void BuildPlayer(string output, string productName, string applicationId,
             string version, int? flightBuildNumber, bool lanAlpha = false)
         {

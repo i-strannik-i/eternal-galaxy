@@ -3,6 +3,7 @@ name: Unity validation and Windows x64 Player
 on:
   push:
     branches:
+      - 'integration/flight-module-candidate-*'
       - feature/unity-validation-scene-repair-1-0
       - feature/unity-scene-repair-1-2
       - integration/eternal-galaxy-unified-review

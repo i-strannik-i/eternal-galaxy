@@ -3,6 +3,7 @@ name: New Eden topology validation
 on:
   push:
     branches:
+      - 'integration/flight-module-candidate-*'
       - rebuild/new-eden-topology-foundation
       - integration/eternal-galaxy-unified-review
   pull_request:
