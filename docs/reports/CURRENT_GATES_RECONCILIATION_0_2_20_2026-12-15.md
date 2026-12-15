@@ -207,3 +207,24 @@ Unity/Android полная интеграция системы, станции, 
 - Недоступно в текущем runtime: `.NET SDK / dotnet` (проверено `command -v dotnet`, команда не найдена); локальный checkout репозитория отсутствует; локальная сеть/запуск проекта не настроены. Следовательно, нельзя честно выполнить здесь C# Release build, Server.Tests, поднять fresh server, проверить HTTP/runtime/persistence/restart или создать APK.
 - Не подтверждено этим аудитом: установка APK 0.2.20 в BlueStacks и физическая ARM64 проверка; запуск GitHub Actions (ранее отклонён до старта billing limit).
 - Что требуется для снятия блокировки Gate A: исполнительная среда с checkout этой ветки, .NET SDK 10.x, доступом к запуску процесса и локальным HTTP endpoint. Исполнитель должен вернуть команды/логи и commit отчёта в отдельную ветку. После получения результатов аудит и сверку SHA можно выполнить через GitHub connector.
+
+
+### 6. Доступная статическая проверка исходников и тестов · 15.12.2026
+
+Проведено чтение исходников непосредственно из integration-кандидата (без изменения кода):
+
+| Файл | SHA файла | Результат статического просмотра |
+|---|---|---|
+| `Server/Program.cs` | `9411c8259bef4e29f3efc83fd59c0216d51507cd` | Подтверждена последовательность bootstrap: Meridian → typed cargo → NPC fleet → acquisition navigation → ship production → New Eden industry → Helios ephemeris. `/system/helios` требует Bearer-аутентификацию. |
+| `Server/HeliosSystemEphemeris.cs` | `3f1867c757d5267ac03e599afc5fd20db2415e02` | Подтверждена отдельная модель station snapshot; документация класса говорит, что станции не входят в массив массивных тел. Расчёт — детерминированная иерархическая Kepler ephemeris; N-body заявлен как независимая проверка устойчивости, а не runtime-интегратор. |
+| `Server/AccountStore.MeridianTypedCargo.cs` | `818a6d57fb2864d3f5224adfdc3233faf40c5363` | Объём на единицу предмета и обе вместимости склада берутся из явной конфигурации. Неизвестный ItemId/unit или неположительный item volume отклоняется; если заданы items, обе вместимости должны быть положительными. Без конфигурации предмет не резервируется. |
+| `Server/AccountStore.NewEdenIndustry.cs` | `c92ce48c39b84aae52e7616a8b2a87cbaba07bea` | Месторождения конечные и конфигурируемые; повторный bootstrap не пополняет исчерпанный запас. Добыча/переработка проводятся через Resource Ledger с проверкой категорий, единиц и инвариантов. |
+| `Server.Tests/HeliosSystemEphemerisTests.cs` | `7392f98a090794f68bea52d6d8040f4557e1459c` | В тестах есть barycentric ratios, периоды, massless Meridian, UTC epoch, конечность координат и guides. Эти тесты не заменяют runtime fresh-server/N-body повторную проверку. |
+| `Server.Tests/MeridianBootstrapTests.cs` | `d3f7cc143be3579c3e7d9cf35a0159b8e74582f4` | Есть empty-config no-op, persistence/restart/idempotency, additive manifest, защита занятого причала, CARGO_INDUSTRIAL и validation до mutation. |
+| `Server.Tests/MeridianDockingTests.cs` | `bdd71c2167131c40c71b982117d82386d941fcd0` | Есть динамические виртуальные причалы, освобождение после departure, persistence/restart и потолок 1 000 с постановкой следующего запроса в очередь. |
+| `Server.Tests/MeridianLedgerAccountStoreTests.cs` | `cf7d0bbd4eed07d029bb6b64d4c8917547b756b1` | Просмотренный сценарий покрывает legacy ORE workflow, restart, retry/idempotency и сверку Ledger. Он не подтверждает typed cargo warehouse. |
+| `Server.Tests/NewEdenIndustryTests.cs` | `eacf5e62191c2ac33a7ebc02e1de1e9f993d7749` | Тесты используют явно синтетическую геологию для тестирования механики; это не утверждённые игровые месторождения и не доказательство готовности реальной карты ресурсов. |
+
+**Статический результат:** в просмотренном объёме не найдено однозначной ошибки, которую безопасно исправить без изменения утверждённых игровых данных или без запуска регрессионных тестов. Поэтому код не менялся. Это ограниченный просмотр выбранных файлов, не полный code audit и не PASS Gate A.
+
+**Оставшиеся действия, доступные через GitHub connector:** продолжать сверять остальные части docking/typed logistics и контракты API, сопоставлять их с Issue #52/#51, исправлять подтверждённые ошибки документации и готовить узкие code patches только при доказуемой причине и тестовом покрытии. Runtime-проверки остаются заблокированы отсутствием локального .NET SDK/runtime и checkout.
