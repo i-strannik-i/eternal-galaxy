@@ -290,6 +290,8 @@ namespace EternalGalaxy
             if (Physics.SphereCast(targetPosition, 0.3f, offset.normalized, out var obstruction,
                 offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 smoothed = targetPosition + offset.normalized * Mathf.Max(0.35f, obstruction.distance - 0.15f);
+            if (planetFlight != null)
+                smoothed.y = Mathf.Max(smoothed.y, PlanetWorldGround + .7f);
             view.transform.position = smoothed;
             Quaternion look = Quaternion.LookRotation(trainingShip.position - view.transform.position);
             view.transform.rotation = ValleyFlightActive ? look : Quaternion.Slerp(view.transform.rotation, look, smoothing);

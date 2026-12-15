@@ -205,6 +205,7 @@ namespace EternalGalaxy
         private void DestroyOrbit()
         {
             CloseDockedHangar(true);
+            DisposePlanetFlight();
             offlineSkyBodies = null;
             offlineSkyCatalog.Clear();
             offlineSunlight = null;

@@ -5,7 +5,7 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum ValleyFlightPhase { None, Lift, Cruise, Ascent, Approach }
+        private enum ValleyFlightPhase { None, Lift, Cruise, PlanetDeparture, PlanetCruise, PlanetLanding, Ascent, Approach }
 
         private const float LiftSeconds = 1.8f;
         private const float AscentSeconds = 8.5f;
@@ -14,7 +14,7 @@ namespace EternalGalaxy
         private const float ValleyClearance = 5f;
         private const float ValleyCeiling = 105f;
         private static readonly Rect ValleyFlightPanel = new Rect(24, 21, 322, 128);
-        private static readonly Rect ValleyCommands = new Rect(684, 21, 292, 175);
+        private static readonly Rect ValleyCommands = new Rect(684, 21, 292, 212);
         private static readonly Rect ValleyThrottle = new Rect(397, 406, 206, 49);
         private static readonly Vector3 ApproachStart = new Vector3(0, -117, -570);
         private static readonly Vector3 ApproachEnd = new Vector3(0, 9, 209);
@@ -31,7 +31,8 @@ namespace EternalGalaxy
         private bool valleyDaylight;
 
         private bool ValleyFlightActive => valleyFlightPhase != ValleyFlightPhase.None;
-        private bool ValleyTransferActive => valleyFlightPhase is ValleyFlightPhase.Ascent or ValleyFlightPhase.Approach;
+        private bool ValleyTransferActive => valleyFlightPhase is ValleyFlightPhase.PlanetDeparture
+            or ValleyFlightPhase.PlanetLanding or ValleyFlightPhase.Ascent or ValleyFlightPhase.Approach;
 
         private void BeginValleyFlight()
         {
@@ -51,6 +52,7 @@ namespace EternalGalaxy
             valleyTargetSpeed = 12f;
             valleyFlightElapsed = 0f;
             valleyDaylight = false;
+            planetFlightNotice = null;
             valleyFlightPhase = ValleyFlightPhase.Lift;
             trainingShip = KernVisual.Create(transform, SpaceportPad + Vector3.up * 2.4f, 6.7f);
             MarkFlightHull(trainingShip);
@@ -82,12 +84,13 @@ namespace EternalGalaxy
                     }
                     break;
                 case ValleyFlightPhase.Cruise:
+                case ValleyFlightPhase.PlanetCruise:
                     Vector2 steer = Vector2.zero;
                     if (!eskinOpen && !chatOpen)
                     {
                         if (Input.GetKeyDown(KeyCode.W)) ChangeValleySpeed(6f);
                         if (Input.GetKeyDown(KeyCode.S)) ChangeValleySpeed(-6f);
-                        if (Input.GetKeyDown(KeyCode.Space)) valleyTargetSpeed = 0f;
+                        if (Input.GetKeyDown(KeyCode.Space)) StopSurfaceFlight();
                         if (pinchFirstFinger < 0)
                             steer = ReadFlightStick();
                         steer.x += (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
@@ -95,7 +98,17 @@ namespace EternalGalaxy
                         steer.y += (Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
                             - (Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
                     }
-                    StepValleyCruise(dt, Vector2.ClampMagnitude(steer, 1f));
+                    steer = Vector2.ClampMagnitude(steer, 1f);
+                    if (HasPlanetCruise)
+                        StepPlanetCruise(dt, steer);
+                    else
+                        StepValleyCruise(dt, steer);
+                    break;
+                case ValleyFlightPhase.PlanetDeparture:
+                    TickPlanetDeparture();
+                    break;
+                case ValleyFlightPhase.PlanetLanding:
+                    TickPlanetLanding();
                     break;
                 case ValleyFlightPhase.Ascent:
                     TickValleyAscent(dt);
@@ -106,8 +119,20 @@ namespace EternalGalaxy
             }
         }
 
-        private void ChangeValleySpeed(float delta) =>
-            valleyTargetSpeed = Mathf.Clamp(valleyTargetSpeed + delta, 0f, ValleyMaxSpeed);
+        private void ChangeValleySpeed(float delta)
+        {
+            if (HasPlanetCruise)
+                planetTargetThrottle = Mathf.Clamp(planetTargetThrottle + delta * .025f, 0f, .8f);
+            else
+                valleyTargetSpeed = Mathf.Clamp(valleyTargetSpeed + delta, 0f, ValleyMaxSpeed);
+        }
+
+        private void StopSurfaceFlight()
+        {
+            valleyTargetSpeed = planetTargetThrottle = 0f;
+            planetDestination = null;
+            planetReturnToPort = false;
+        }
 
         private void StepValleyCruise(float dt, Vector2 steer)
         {
@@ -115,7 +140,10 @@ namespace EternalGalaxy
             shipHeading = Mathf.Repeat(shipHeading + steer.x * 72f * dt, 360f);
             shipSpeed = Mathf.MoveTowards(shipSpeed, valleyTargetSpeed, 10f * dt);
             Vector3 forward = Quaternion.Euler(0, shipHeading, 0) * Vector3.forward;
-            Vector3 next = ClampValleyPosition(position + forward * shipSpeed * dt);
+            Vector3 intended = position + forward * shipSpeed * dt;
+            Vector3 next = ClampValleyPosition(intended);
+            if ((intended - next).sqrMagnitude > .0001f && BeginPlanetDeparture())
+                return;
             Vector3 ahead = ClampValleyPosition(next + forward * Mathf.Max(0f, shipSpeed * .75f));
             float floor = ValleySafeHeight(next);
             float needed = Mathf.Max(floor, ValleySafeHeight(ahead));
@@ -170,12 +198,15 @@ namespace EternalGalaxy
 
         private void BeginMeridianTransfer()
         {
-            if (valleyFlightPhase != ValleyFlightPhase.Cruise)
+            if (valleyFlightPhase != ValleyFlightPhase.Cruise && !HasPlanetCruise)
                 return;
             valleyAscentStart = trainingShip.position;
             valleyTransferHeading = shipHeading;
-            valleyAscentEnd = ClampValleyPosition(valleyAscentStart + Vector3.forward * 64f);
-            valleyAscentEnd.y = Mathf.Max(265f, valleyAscentStart.y + 175f);
+            valleyAscentEnd = HasPlanetCruise ? valleyAscentStart + Vector3.forward * 42f
+                : ClampValleyPosition(valleyAscentStart + Vector3.forward * 64f);
+            valleyAscentEnd.y = HasPlanetCruise ? valleyAscentStart.y + 205f
+                : Mathf.Max(265f, valleyAscentStart.y + 175f);
+            planetCourseOpen = false;
             valleyFlightElapsed = 0f;
             valleyFlightPhase = ValleyFlightPhase.Ascent;
         }
@@ -189,10 +220,12 @@ namespace EternalGalaxy
             shipHeading = Mathf.LerpAngle(valleyTransferHeading, 0f, Mathf.SmoothStep(0f, 1f, t));
             flightPitch = Mathf.Lerp(-23f, 0f, t);
             trainingShip.rotation = Quaternion.Euler(flightPitch, shipHeading, 0f);
-            valleyAgl = trainingShip.position.y - SampleLandscapeSurface(trainingShip.position.x, trainingShip.position.z);
+            valleyAgl = planetFlight != null ? (trainingShip.position.y - PlanetWorldGround) * 100f
+                : trainingShip.position.y - SampleLandscapeSurface(trainingShip.position.x, trainingShip.position.z);
             if (t < 1f)
                 return;
 
+            DisposePlanetFlight();
             valleyFlightPhase = ValleyFlightPhase.Approach;
             valleyFlightElapsed = 0f;
             valleyOutpost.gameObject.SetActive(false);
@@ -222,6 +255,7 @@ namespace EternalGalaxy
             if (ValleyFlightActive && orbit == null && trainingShip != null)
                 Destroy(trainingShip.gameObject);
             trainingShip = null;
+            DisposePlanetFlight();
             valleyFlightPhase = ValleyFlightPhase.None;
             if (valleyOutpost != null)
                 valleyOutpost.gameObject.SetActive(true);
@@ -237,12 +271,15 @@ namespace EternalGalaxy
 
         private void DrawValleyFlightHud()
         {
-            if (ValleyTransferActive)
+            if (ValleyTransferActive || HasPlanetCruise)
                 DrawAscentHaze();
             DrawHudCard(ValleyFlightPanel, Aqua);
             string phase = valleyFlightPhase switch
             {
                 ValleyFlightPhase.Lift => "Взлёт с площадки",
+                ValleyFlightPhase.PlanetDeparture => "Выход на маршрут",
+                ValleyFlightPhase.PlanetCruise => "Планетарный полёт",
+                ValleyFlightPhase.PlanetLanding => "Возвращение в долину",
                 ValleyFlightPhase.Ascent => "Набор высоты",
                 ValleyFlightPhase.Approach => "Подход к «Меридиану»",
                 _ => "Полёт над долиной"
@@ -252,7 +289,11 @@ namespace EternalGalaxy
                 ? $"{Vector3.Distance(trainingShip.localPosition, DockPoint):0} м до зоны стыковки"
                 : $"{Mathf.Max(0, valleyAgl):0} м над рельефом";
             GUI.Label(new Rect(36, 63, 300, 25), data, hudCaption);
-            GUI.Label(new Rect(36, 93, 298, 45), "Проведите пальцем для обзора\nДвумя пальцами меняйте зум", hudSmall);
+            if (HasPlanetCruise)
+                DrawPlanetCruiseDetails();
+            else
+                GUI.Label(new Rect(36, 93, 298, 45), planetFlightNotice ??
+                    "Проведите пальцем для обзора\nДвумя пальцами меняйте зум", hudSmall);
             if (ValleyTransferActive)
                 return;
 
@@ -261,7 +302,7 @@ namespace EternalGalaxy
             DrawHudCard(ValleyCommands, Aqua);
             GUI.Label(new Rect(696, 31, 268, 24), "Управление «Керном»", dialogueTitle);
             bool enabled = GUI.enabled;
-            GUI.enabled = enabled && valleyFlightPhase == ValleyFlightPhase.Cruise;
+            GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
             if (DrawHudButton(new Rect(696, 63, 268, 36), "К станции «Меридиан»", primary: true))
                 BeginMeridianTransfer();
             GUI.enabled = enabled;
@@ -270,21 +311,38 @@ namespace EternalGalaxy
                 valleyDaylight = !valleyDaylight;
                 nextWeatherUpdate = 0;
             }
-            if (DrawHudButton(new Rect(696, 146, 268, 35), "В космопорт"))
+            if (DrawHudButton(new Rect(696, 146, 268, 35), HasPlanetCruise ? "Выбрать курс" : "Полёт над планетой"))
             {
-                EndAcademyFlight();
+                if (HasPlanetCruise)
+                    planetCourseOpen = !planetCourseOpen;
+                else
+                    BeginPlanetDeparture();
+                return;
+            }
+            if (DrawHudButton(new Rect(696, 187, 268, 35), HasPlanetCruise ? "К стартовой колонии" : "В космопорт"))
+            {
+                if (HasPlanetCruise)
+                    SetPlanetCourse(planetStartSite, true);
+                else
+                    EndAcademyFlight();
                 return;
             }
 
             DrawHudCard(ValleyThrottle, Aqua);
-            GUI.enabled = enabled && valleyFlightPhase == ValleyFlightPhase.Cruise;
+            GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
             if (DrawHudButton(new Rect(401, 411, 44, 38), "−"))
                 ChangeValleySpeed(-6f);
             if (DrawHudButton(new Rect(555, 411, 44, 38), "+"))
                 ChangeValleySpeed(6f);
             if (DrawHudButton(new Rect(450, 411, 100, 38), $"{shipSpeed:0} м/с"))
-                valleyTargetSpeed = 0f;
+                StopSurfaceFlight();
             GUI.enabled = enabled;
+            if (HasPlanetCruise)
+            {
+                if (DrawHudButton(new Rect(618, 411, 125, 38), $"Темп ×{PlanetRates[planetRateIndex]:0}"))
+                    planetRateIndex = (planetRateIndex + 1) % PlanetRates.Length;
+                DrawPlanetCourse();
+            }
             if (Application.isMobilePlatform)
             {
                 DrawJoystick();
@@ -294,9 +352,17 @@ namespace EternalGalaxy
 
         private void DrawAscentHaze()
         {
-            float density = valleyFlightPhase == ValleyFlightPhase.Ascent
-                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(AscentSeconds - 1.7f, AscentSeconds, valleyFlightElapsed))
-                : 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / 1.75f);
+            float density = valleyFlightPhase switch
+            {
+                ValleyFlightPhase.Ascent => Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(AscentSeconds - 1.7f, AscentSeconds, valleyFlightElapsed)),
+                ValleyFlightPhase.PlanetDeparture => Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(PlanetHandoffSeconds - .85f, PlanetHandoffSeconds, valleyFlightElapsed)),
+                ValleyFlightPhase.PlanetCruise => 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / .95f),
+                ValleyFlightPhase.PlanetLanding => 1f - Mathf.SmoothStep(.05f, 1f,
+                    Mathf.Abs(valleyFlightElapsed / PlanetHandoffSeconds - .53f) * 2f),
+                _ => 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / 1.75f)
+            };
             if (density <= 0f || Event.current.type != EventType.Repaint)
                 return;
             Matrix4x4 matrix = GUI.matrix;

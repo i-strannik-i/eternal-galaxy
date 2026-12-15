@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.IO;
 using EternalGalaxy.World.Orbital;
+using EternalGalaxy.World.Topology;
 using EternalGalaxy;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -123,6 +124,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
         yield return game.StartCoroutine(CheckValleyFlight(game));
+        yield return game.StartCoroutine(CheckPlanetFlight(game));
         Call(game, "StartAcademyFlight", true);
         float flightUntil = Time.realtimeSinceStartup + 10;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
@@ -257,6 +259,84 @@ internal static class HeliosSurveyPlayModeValidation
             "The valley and walking controls must return after flight.");
         yield return null;
         Debug.Log("[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.");
+    }
+
+    private static IEnumerator CheckPlanetFlight(PlanetStart game)
+    {
+        Call(game, "StartKernTestFlight");
+        Call(game, "TickValleyFlight", 1.81f);
+        var ship = Get<Transform>(game, "trainingShip");
+        var type = typeof(PlanetStart);
+        type.GetField("valleyTargetSpeed", Instance).SetValue(game, 28f);
+        for (int i = 0; i < 80 && Get<object>(game, "valleyFlightPhase").ToString() == "Cruise"; ++i)
+            Call(game, "StepValleyCruise", .1f, Vector2.zero);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetDeparture",
+            "Flying past the former valley boundary must start the planetary handoff.");
+        Call(game, "TickValleyFlight", 2.41f);
+        object planet = Get<object>(game, "planetFlight");
+        Require(planet != null && ship == Get<Transform>(game, "trainingShip")
+            && !Get<Transform>(game, "valleyOutpost").gameObject.activeSelf,
+            "The original ship must carry on in the planet surface scene.");
+
+        var classType = planet.GetType();
+        Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
+        Vector2 start = At();
+        Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
+            "Planetary flight must begin at the canonical start coordinates.");
+        Vector3 ToDirection(Vector2 coordinates) =>
+            NewEdenOrbitalVisualSlice.Direction(coordinates.x, coordinates.y);
+        float DistanceKm(Vector3 a, Vector3 b) =>
+            (float)classType.GetMethod("DistanceKm", Static).Invoke(null, new object[] { a, b });
+
+        int revision = (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet);
+        for (int i = 0; i < 40; ++i)
+            Call(game, "StepPlanetCruise", .1f, new Vector2(.28f, .14f));
+        Require(DistanceKm(ToDirection(start), ToDirection(At())) > 12f
+            && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
+            "A manual course must travel away from the starter region and refresh the loaded terrain.");
+
+        var cities = (Array)Get<object>(game, "kernCities");
+        object asterion = cities.GetValue(1);
+        Vector2 city = new((float)asterion.GetType().GetField("longitude").GetValue(asterion),
+            (float)asterion.GetType().GetField("latitude").GetValue(asterion));
+        type.GetField("planetRateIndex", Instance).SetValue(game, 2);
+        Call(game, "SetPlanetCourse", asterion, false);
+        for (int i = 0; i < 660 && Get<object>(game, "planetDestination") != null; ++i)
+            Call(game, "StepPlanetCruise", .12f, Vector2.zero);
+        Require(Get<object>(game, "planetDestination") == null &&
+            DistanceKm(ToDirection(city), ToDirection(At())) < .6f &&
+            (int)classType.GetProperty("VisibleCityCount", Instance).GetValue(planet) > 0,
+            "The ship must reach Asterion without changing scenes or skipping the intervening surface.");
+
+        var grid = Resources.Load<NewEdenTerrainGridAsset>("World/NewEdenTerrainGrid_1deg_0_1");
+        foreach (var checkpoint in new[] { (Longitude: 179.85f, Latitude: 0f, Course: 90f),
+                     (Longitude: 20f, Latitude: 89.85f, Course: 0f) })
+        {
+            Vector3 origin = NewEdenOrbitalVisualSlice.Direction(checkpoint.Longitude, checkpoint.Latitude);
+            var instance = (IDisposable)Activator.CreateInstance(classType, Instance, null,
+                new object[] { game.transform, grid, cities, Vector3.zero, origin, checkpoint.Course }, null);
+            using (instance)
+            {
+                Call(instance, "Advance", 70f);
+                Vector3 end = (Vector3)classType.GetProperty("Up", Instance).GetValue(instance);
+                Vector2 coordinates = (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(instance);
+                Require(Mathf.Abs(DistanceKm(origin, end) - 70f) < .1f && Mathf.Abs(end.magnitude - 1f) < .001f,
+                    "Crossing the pole or the date line must not change speed or leave the sphere.");
+                Require(checkpoint.Latitude == 0f ? coordinates.x < -179f : coordinates.x < -150f,
+                    "The chart must wrap naturally at the date line or pole.");
+            }
+        }
+
+        Call(game, "SetPlanetCourse", cities.GetValue(0), true);
+        for (int i = 0; i < 660 && Get<object>(game, "valleyFlightPhase").ToString() == "PlanetCruise"; ++i)
+            Call(game, "StepPlanetCruise", .12f, Vector2.zero);
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetLanding", "The return flight must reach the starter site.");
+        Call(game, "TickValleyFlight", 2.41f);
+        Require(Get<Transform>(game, "valleyOutpost").gameObject.activeSelf && Get<object>(game, "planetFlight") == null,
+            "The detailed valley must load again at the actual starter coordinates.");
+        Call(game, "EndAcademyFlight");
+        yield return null;
+        Debug.Log("[Planetary flight] Former edge, manual heading, streamed DEM, Asterion, date line, pole and return passed.");
     }
 
     private static string EskinText(PlanetStart game, string property) =>

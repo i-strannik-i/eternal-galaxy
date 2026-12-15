@@ -496,7 +496,9 @@ namespace EternalGalaxy
             if (ValleyFlightActive)
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
                     (!ValleyCommands.Contains(point) && !ValleyThrottle.Contains(point) &&
-                        !eskinPlacement.Area.Contains(point) && (!Application.isMobilePlatform || !OnJoystick(point))));
+                        !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
+                        && (!HasPlanetCruise || !new Rect(618, 411, 125, 38).Contains(point))
+                        && (!Application.isMobilePlatform || !OnJoystick(point))));
             return
             flightAdjustment == FlightAdjustment.None &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&

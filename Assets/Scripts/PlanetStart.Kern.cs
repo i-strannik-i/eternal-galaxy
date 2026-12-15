@@ -238,7 +238,7 @@ namespace EternalGalaxy
             if (IsLocalKern && !kernBusy)
             {
                 if (!surveySceneOpen && !inAcademyFlight &&
-                    DrawHudButton(new Rect(356, 409, 201, 31), "Полёт над долиной"))
+                    DrawHudButton(new Rect(356, 409, 201, 31), "Планетарный полёт"))
                 {
                     kernPanel = false;
                     StartKernTestFlight();
