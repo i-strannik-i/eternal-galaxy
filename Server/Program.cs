@@ -76,6 +76,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+var worldReplication = new WorldReplication();
 if (lan is not null)
 {
     app.Lifetime.ApplicationStarted.Register(() =>
@@ -166,7 +167,7 @@ app.MapPost("/auth/logout", (HttpContext context, AccountStore store) =>
     string? token = Bearer(context);
     if (store.Authenticate(token, DateTimeOffset.UtcNow) is null)
         return Results.Unauthorized();
-    store.Revoke(token!);
+    worldReplication.SignOut(store, token!);
     return Results.NoContent();
 });
 app.MapGet("/organizations", (HttpContext context, AccountStore store) =>
@@ -520,6 +521,7 @@ app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
     };
 });
 ColonyChat.Map(app, Bearer);
+worldReplication.Map(app, Bearer);
 
 app.MapShipProduction(Bearer);
 app.MapShipFitting(Bearer);

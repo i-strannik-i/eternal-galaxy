@@ -511,6 +511,55 @@ namespace EternalGalaxy
             public string clientId;
         }
 
+        [Serializable]
+        internal sealed class WorldInput
+        {
+            public string stream;
+            public long sequence;
+            public float x, z, yaw;
+            public bool visible;
+        }
+
+        [Serializable]
+        internal sealed class WorldAvatar
+        {
+            public string id, name;
+            public bool female;
+            public int complexion, uniform;
+            public float x, z, yaw;
+        }
+
+        [Serializable]
+        internal sealed class WorldShip
+        {
+            public string id, ownerId, locationId, locationKind, operationalStatus, stationPresence, pilotName;
+            public float x, z;
+        }
+
+        [Serializable]
+        internal sealed class WorldFrame
+        {
+            public string epoch, area;
+            public long tick, sequence;
+            public WorldAvatar self;
+            public WorldAvatar[] players;
+            public WorldShip[] ships;
+        }
+
+        internal static IEnumerator ExchangeWorld(string character, WorldInput input, Action<WorldFrame> complete)
+        {
+            using var request = Request("POST", $"/characters/{character}/world/arrival", JsonUtility.ToJson(input));
+            request.Timeout = 3;
+            yield return request.Send();
+            if (request.ResponseCode == 401)
+                token = null;
+            WorldFrame frame = null;
+            if (request.Success)
+                try { frame = JsonUtility.FromJson<WorldFrame>(request.Text); }
+                catch (ArgumentException) { }
+            complete(frame);
+        }
+
         internal static IEnumerator ReadChat(string character, string stream, long after, Action<ChatFeed> complete)
         {
             using var request = Request("GET", $"/characters/{character}/chat?after={after}" +

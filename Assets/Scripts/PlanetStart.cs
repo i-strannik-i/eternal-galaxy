@@ -137,11 +137,14 @@ namespace EternalGalaxy
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
                 StartCoroutine(WatchWorkshopSchedule());
             BeginWorldChat();
+            if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
+                StartCoroutine(ReplicateArrivalWorld());
         }
 
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            DrawReplicatedWorld(Time.unscaledDeltaTime);
             if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
                 ClosePlanetMap();
             if (planetMapOpen)
@@ -705,6 +708,7 @@ namespace EternalGalaxy
 
         private void OnDestroy()
         {
+            ClearReplicatedWorld();
             kernRideTerrain?.Dispose();
             kernSafetyField?.Dispose();
             if (woodlandMaterial != null)
