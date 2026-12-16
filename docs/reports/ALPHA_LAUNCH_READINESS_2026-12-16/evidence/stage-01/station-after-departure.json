@@ -1,0 +1,24 @@
+{
+  "environment": "isolated BlueStacks acceptance",
+  "order": {
+    "id": "03cdffa6-133e-4cbf-b8a0-0377fea92f40",
+    "shipId": "0bd4a90f-1347-49e1-b395-53cb782131b7",
+    "shipClass": "INDUSTRIAL",
+    "status": "DEPARTED",
+    "berthId": null,
+    "reservedAt": "2026-12-16T13:11:38.2117405+03:00",
+    "approachStartedAt": "2026-12-16T13:11:46.3676594+03:00",
+    "dockedAt": "2026-12-16T13:12:01.3669583+03:00",
+    "departureStartedAt": "2026-12-16T13:12:20.4028607+03:00",
+    "departedAt": "2026-12-16T13:12:31.3665424+03:00"
+  },
+  "ship": {
+    "id": "0bd4a90f-1347-49e1-b395-53cb782131b7",
+    "classId": "INDUSTRIAL",
+    "locationId": "MERIDIAN_APPROACH",
+    "locationKind": "SPACE",
+    "stationPresence": "NONE",
+    "activeDockingOrderId": null
+  },
+  "stationRevision": 5
+}

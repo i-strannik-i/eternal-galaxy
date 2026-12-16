@@ -1,0 +1,479 @@
+{
+  "health": {
+    "status": "ok",
+    "authStage": "alpha",
+    "authMode": "nickname",
+    "yandexConfigured": false
+  },
+  "helios": {
+    "julianYearsFromEpoch": 0.00664523649757154,
+    "massiveBodies": [
+      {
+        "id": "Star_A",
+        "name": "Alpha Triadis A",
+        "massSolar": 0.92,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -4.481697282141302,
+          "y": -17.70194462656181,
+          "z": 0.5164036364181329
+        },
+        "velocityAuPerYear": {
+          "x": -7.770444412555232,
+          "y": 5.671806437016041,
+          "z": -0.1162370894108708
+        },
+        "radiusKm": 660915
+      },
+      {
+        "id": "Star_B",
+        "name": "Alpha Triadis B",
+        "massSolar": 0.78,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -4.567537136505629,
+          "y": -17.823670227624802,
+          "z": 0.5164036364181329
+        },
+        "velocityAuPerYear": {
+          "x": 9.517218447417092,
+          "y": -6.773152301408218,
+          "z": -0.1162370894108708
+        },
+        "radiusKm": 563517
+      },
+      {
+        "id": "Star_C",
+        "name": "Alpha Triadis C",
+        "massSolar": 0.45,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": 16.410439180362385,
+          "y": 67.32827162926739,
+          "z": -1.96785003823533
+        },
+        "velocityAuPerYear": {
+          "x": -0.6109301951789169,
+          "y": 0.1431136300696702,
+          "z": 0.43911113238627103
+        },
+        "radiusKm": 333936
+      },
+      {
+        "id": "Planet_1",
+        "name": "Pyros",
+        "massSolar": 1.651923159892652e-06,
+        "catalogMassEarth": 0.55,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -4.214168771346548,
+          "y": -17.1624933507356,
+          "z": 0.5272642880410587
+        },
+        "velocityAuPerYear": {
+          "x": -8.79477243381371,
+          "y": 4.593591558668936,
+          "z": 0.017671536125796052
+        },
+        "radiusKm": 5224.219999999999
+      },
+      {
+        "id": "Planet_2",
+        "name": "Elysium",
+        "massSolar": 3.4540211525028173e-06,
+        "catalogMassEarth": 1.15,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -5.548267036905406,
+          "y": -18.20542678933082,
+          "z": 0.5164036364181329
+        },
+        "velocityAuPerYear": {
+          "x": 3.1959571848905255,
+          "y": -7.156056016728717,
+          "z": -0.1162370894108708
+        },
+        "radiusKm": 6689.55
+      },
+      {
+        "id": "Planet_3",
+        "name": "Boreas",
+        "massSolar": 8.409790632180773e-06,
+        "catalogMassEarth": 2.8,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -4.855363080494264,
+          "y": -19.610246776357915,
+          "z": 0.5699166805717218
+        },
+        "velocityAuPerYear": {
+          "x": 5.996505866240573,
+          "y": -1.0120851798196928,
+          "z": -0.03921545053608519
+        },
+        "radiusKm": 8791.98
+      },
+      {
+        "id": "Planet_4",
+        "name": "Rubin",
+        "massSolar": 1.2013986617401105e-06,
+        "catalogMassEarth": 0.4,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": 16.249814549699803,
+          "y": 67.41690099093343,
+          "z": -1.8472035858201112
+        },
+        "velocityAuPerYear": {
+          "x": -4.211675208339621,
+          "y": -8.013296443117838,
+          "z": 1.6942559804043016
+        },
+        "radiusKm": 4778.25
+      },
+      {
+        "id": "Planet_5",
+        "name": "Aura",
+        "massSolar": 1.9522728253276795e-05,
+        "catalogMassEarth": 6.5,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": 15.708697794860818,
+          "y": 66.80695288383176,
+          "z": -1.5520481635181083
+        },
+        "velocityAuPerYear": {
+          "x": 1.0639397707901284,
+          "y": -3.40152478290347,
+          "z": -1.1839640727476284
+        },
+        "radiusKm": 13379.1
+      },
+      {
+        "id": "Planet_6",
+        "name": "Aegis",
+        "massSolar": 0.001261468594827116,
+        "catalogMassEarth": 420,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": 238.51869556492088,
+          "y": -87.67453811556442,
+          "z": 6.081311852061539
+        },
+        "velocityAuPerYear": {
+          "x": 0.18570527008041485,
+          "y": 0.5531220392796664,
+          "z": 0.01968278267036423
+        },
+        "radiusKm": 72629.40000000001
+      },
+      {
+        "id": "Moon_2_1",
+        "name": "Selena-II",
+        "massSolar": 4.5052449815254143e-08,
+        "catalogMassEarth": 0.015,
+        "isMasslessTracer": false,
+        "positionAu": {
+          "x": -5.551197096777466,
+          "y": -18.20610134545348,
+          "z": 0.5165459758442468
+        },
+        "velocityAuPerYear": {
+          "x": 3.2395468325191983,
+          "y": -7.369826074838064,
+          "z": -0.13247844251407154
+        },
+        "radiusKm": 1847.59
+      }
+    ],
+    "tracers": [
+      {
+        "id": "Comet_1",
+        "name": "\u0412\u0435\u0441\u0442\u043d\u0438\u043a \u0417\u0430\u0442\u043c\u0435\u043d\u0438\u0439 (1P/Triad)",
+        "massSolar": 0,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": -7.999532598207695,
+          "y": -16.341312583699505,
+          "z": -0.3796541069183861
+        },
+        "velocityAuPerYear": {
+          "x": 3.4194293717251925,
+          "y": -4.178772249161719,
+          "z": 1.425329305589014
+        },
+        "radiusKm": 6.8
+      },
+      {
+        "id": "Comet_2",
+        "name": "\u0420\u0443\u0431\u0438\u043d\u043e\u0432\u0430\u044f \u0421\u0442\u0440\u0430\u043d\u043d\u0438\u0446\u0430 (2P/Triad)",
+        "massSolar": 0,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": -14.317091611201434,
+          "y": -7.20583392991561,
+          "z": 17.803822524011853
+        },
+        "velocityAuPerYear": {
+          "x": -1.1791793291015704,
+          "y": -1.301983387810266,
+          "z": 1.8535677597202052
+        },
+        "radiusKm": 14.2
+      },
+      {
+        "id": "Comet_3",
+        "name": "\u0421\u043b\u0435\u0437\u0430 \u0425\u0438\u0440\u043e\u043d\u0430 (3P/Triad)",
+        "massSolar": 0,
+        "catalogMassEarth": 0,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": 441.1715521449205,
+          "y": -48.76749095870489,
+          "z": -116.68802324628531
+        },
+        "velocityAuPerYear": {
+          "x": 0.002751132191755978,
+          "y": -0.019526191447456008,
+          "z": 0.018990105468320192
+        },
+        "radiusKm": 22.5
+      },
+      {
+        "id": "Belt_1_NOTABLE",
+        "name": "\u0426\u0435\u0440\u0435\u0440\u0430-II (\u0413\u0435\u0444\u0435\u0441\u0442-1)",
+        "massSolar": 0,
+        "catalogMassEarth": 0.00014,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": -7.6445881290273565,
+          "y": -17.412179111930914,
+          "z": 0.7450082920883567
+        },
+        "velocityAuPerYear": {
+          "x": -0.4636167830089939,
+          "y": -4.739038189823345,
+          "z": -0.39482990151799824
+        },
+        "radiusKm": 410
+      },
+      {
+        "id": "Belt_2_NOTABLE",
+        "name": "\u041f\u0430\u0442\u0440\u043e\u043a\u043b-III",
+        "massSolar": 0,
+        "catalogMassEarth": 1e-05,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": 179.9774767744263,
+          "y": 172.88223534783506,
+          "z": 18.11116917528865
+        },
+        "velocityAuPerYear": {
+          "x": -0.4074894684475238,
+          "y": 0.4308051314093276,
+          "z": -0.006348000467334287
+        },
+        "radiusKm": 165
+      },
+      {
+        "id": "Belt_3_NOTABLE",
+        "name": "\u041a\u0430\u0440\u043c\u0438\u043d-1",
+        "massSolar": 0,
+        "catalogMassEarth": 3e-05,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": 17.71645307787298,
+          "y": 69.03822818685921,
+          "z": -2.6203919564993274
+        },
+        "velocityAuPerYear": {
+          "x": -2.1982528159434964,
+          "y": 1.9922527276416317,
+          "z": 1.7764063758821071
+        },
+        "radiusKm": 230
+      },
+      {
+        "id": "Belt_4_NOTABLE",
+        "name": "\u0425\u0438\u0440\u043e\u043d-\u041f\u0440\u0430\u0439\u043c (\u043a\u0430\u0440\u043b\u0438\u043a\u043e\u0432\u0430\u044f \u043f\u043b\u0430\u043d\u0435\u0442\u0430)",
+        "massSolar": 0,
+        "catalogMassEarth": 0.0022,
+        "isMasslessTracer": true,
+        "positionAu": {
+          "x": -106.72695376442394,
+          "y": 399.2751287322085,
+          "z": -49.301247301765834
+        },
+        "velocityAuPerYear": {
+          "x": -0.4103177147842895,
+          "y": -0.1682436908837563,
+          "z": 0.07620910167794454
+        },
+        "radiusKm": 1180
+      }
+    ],
+    "stations": [
+      {
+        "id": "MERIDIAN",
+        "name": "\u041c\u0435\u0440\u0438\u0434\u0438\u0430\u043d",
+        "parentId": "Planet_2",
+        "massSolar": 0,
+        "gravitationallyIntegrated": false,
+        "orbitalRadiusKm": 47475.9766340525,
+        "altitudeKm": 40786.4266340525,
+        "orbitalPeriodHours": 26.666699999999967,
+        "inclinationToEquatorDegrees": 0,
+        "positionAu": {
+          "x": -5.548140067695156,
+          "y": -18.20515017330981,
+          "z": 0.5164935144116519
+        },
+        "velocityAuPerYear": {
+          "x": 2.5952115468885704,
+          "y": -6.906639984806671,
+          "z": -0.03519690808314285
+        }
+      }
+    ],
+    "belts": [
+      {
+        "id": "Belt_1",
+        "name": "\u0413\u043b\u0430\u0432\u043d\u044b\u0439 \u043f\u043e\u044f\u0441 \u0413\u0435\u0444\u0435\u0441\u0442\u0430",
+        "parent": "AB",
+        "totalMassEarth": 0.0008,
+        "recommendedParticleCount": 15000,
+        "minimumSemiMajorAxisAu": 2.65,
+        "maximumSemiMajorAxisAu": 4.1,
+        "meanEccentricity": 0.075,
+        "maximumEccentricity": 0.22,
+        "meanInclinationDegrees": 6.5,
+        "maximumInclinationDegrees": 18,
+        "resonanceGapsAu": [
+          2.94,
+          3.41,
+          3.85
+        ],
+        "librationCenters": [],
+        "dynamicalStatus": null,
+        "validationNote": null
+      },
+      {
+        "id": "Belt_2",
+        "name": "\u0422\u0440\u043e\u044f\u043d\u0441\u043a\u0438\u0435 \u0441\u043a\u043e\u043f\u043b\u0435\u043d\u0438\u044f \u042d\u0433\u0438\u0434\u044b (L4 / L5)",
+        "parent": "ABC",
+        "totalMassEarth": 0.0015,
+        "recommendedParticleCount": 8000,
+        "minimumSemiMajorAxisAu": 252,
+        "maximumSemiMajorAxisAu": 268,
+        "meanEccentricity": 0.045,
+        "maximumEccentricity": 0.11,
+        "meanInclinationDegrees": 8,
+        "maximumInclinationDegrees": 24,
+        "resonanceGapsAu": [],
+        "librationCenters": [
+          "+60.0 (L4 - \u0410\u0432\u0430\u043d\u0433\u0430\u0440\u0434)",
+          "-60.0 (L5 - \u0410\u0440\u044c\u0435\u0440\u0433\u0430\u0440\u0434)"
+        ],
+        "dynamicalStatus": "COORBITAL_TROJAN_CLOUD",
+        "validationNote": "Representative L4/L5 particles and tested edge cases remained bounded in 3000-year restricted N-body runs; representative resonant angles remained librating around +60/-60 degrees."
+      },
+      {
+        "id": "Belt_3",
+        "name": "\u0420\u0443\u0431\u0438\u043d\u043e\u0432\u044b\u0439 \u043f\u043e\u044f\u0441 (\u041f\u043e\u044f\u0441 \u0437\u0432\u0435\u0437\u0434\u044b C)",
+        "parent": "C",
+        "totalMassEarth": 0.0003,
+        "recommendedParticleCount": 6000,
+        "minimumSemiMajorAxisAu": 1.65,
+        "maximumSemiMajorAxisAu": 2.85,
+        "meanEccentricity": 0.06,
+        "maximumEccentricity": 0.18,
+        "meanInclinationDegrees": 35,
+        "maximumInclinationDegrees": 42,
+        "resonanceGapsAu": [
+          1.51,
+          1.98
+        ],
+        "librationCenters": [],
+        "dynamicalStatus": null,
+        "validationNote": null
+      },
+      {
+        "id": "Belt_4",
+        "name": "\u0412\u043d\u0435\u0448\u043d\u0438\u0439 \u043f\u043e\u044f\u0441 \u041a\u043e\u0439\u043f\u0435\u0440\u0430 \u2014 \u0425\u0438\u0440\u043e\u043d\u0430",
+        "parent": "ABC",
+        "totalMassEarth": 0.085,
+        "recommendedParticleCount": 25000,
+        "minimumSemiMajorAxisAu": 340,
+        "maximumSemiMajorAxisAu": 520,
+        "meanEccentricity": 0.095,
+        "maximumEccentricity": 0.28,
+        "meanInclinationDegrees": 4.5,
+        "maximumInclinationDegrees": 22,
+        "resonanceGapsAu": [
+          341,
+          412.7
+        ],
+        "librationCenters": [],
+        "dynamicalStatus": "SCATTERED_DISK_WITH_CROSSING_HIGH_E_TAIL",
+        "validationNote": "At a_min=340 AU and e_max=0.28 the high-e tail can cross the Aegis/Trojan radial domain. Do not treat every particle as a permanently isolated cold ring; use dynamically evolving massless tracers."
+      }
+    ],
+    "referenceFrames": [
+      {
+        "id": "AB",
+        "positionAu": {
+          "x": -4.521082627084934,
+          "y": -17.757795196461302,
+          "z": 0.5164036364181329
+        },
+        "velocityAuPerYear": {
+          "x": 0.161542076137952,
+          "y": -0.03823345473156028,
+          "z": -0.1162370894108708
+        }
+      },
+      {
+        "id": "C",
+        "positionAu": {
+          "x": 16.410439180362385,
+          "y": 67.32827162926739,
+          "z": -1.96785003823533
+        },
+        "velocityAuPerYear": {
+          "x": -0.6109301951789169,
+          "y": 0.1431136300696702,
+          "z": 0.43911113238627103
+        }
+      },
+      {
+        "id": "ABC",
+        "positionAu": {
+          "x": -0.1400664348285185,
+          "y": 0.0509164647377259,
+          "z": -0.0035564350209639503
+        },
+        "velocityAuPerYear": {
+          "x": -0.00013816669581128023,
+          "y": -0.0002770881452562198,
+          "z": -1.4150812364690597e-06
+        }
+      }
+    ]
+  },
+  "nextJulianYearsFromEpoch": 0.006645711801470398,
+  "httpChecks": {
+    "anonymousHelios": 401,
+    "foreignCharacter": 404,
+    "invalidRegistration": 400,
+    "thirteenthRegistration": 429
+  },
+  "presencePlayerCounts": [
+    1,
+    2
+  ]
+}

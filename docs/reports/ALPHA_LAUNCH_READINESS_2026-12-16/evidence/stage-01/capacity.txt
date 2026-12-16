@@ -1,0 +1,2 @@
+Isolated run: runtime-ec49aaf66f604a0496ea4aaa150a2208
+PASS HTTPS capacity: 1000 active synthetic reservations, position 1 for request 1001, persists across restart, promoted after departure
