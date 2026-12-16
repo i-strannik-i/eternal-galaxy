@@ -226,3 +226,4 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - **Mandatory evidence:** one report per stage, exact SHAs, commands, test results, screenshots/video and performance measurements. No GitHub Actions, no merge without approval.
 - **Geography / world population:** no changes; approved physical map remains canonical; 1000 NPC for the whole planet remains unchanged.
 - **Следующая контрольная точка:** снять профиль на фиксированных ракурсах и переходах скорости для обоснования порогов Stage 01.
+Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
