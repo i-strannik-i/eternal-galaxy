@@ -102,6 +102,7 @@ internal static class HeliosSurveyPlayModeValidation
     private static IEnumerator EskinScenario(PlanetStart game)
     {
         CheckSpeedSelection();
+        CheckMeridianOrderPayloads();
         var server = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer", throwOnError: true);
         server.GetProperty("OfflineMode", Static).SetValue(null, true);
         Call(game, "Spawn");
@@ -192,6 +193,23 @@ internal static class HeliosSurveyPlayModeValidation
             "The full view must preserve the AB–C separation with its linear AU scale.");
         Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
 
+    }
+
+    private static void CheckMeridianOrderPayloads()
+    {
+        Type wire = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer+MeridianShipStatus",
+            throwOnError: true);
+        PropertyInfo activeOrder = wire.GetProperty("ActiveOrder", Instance);
+        foreach (string order in new[] { "null", "{}" })
+        {
+            object payload = JsonUtility.FromJson("{\"dockingOrder\":" + order + "}", wire);
+            Require(activeOrder.GetValue(payload) == null, "An empty docking order must allow the request action.");
+        }
+        object docked = JsonUtility.FromJson("{\"dockingOrder\":{\"id\":\"order-1\",\"status\":\"DOCKED\"}}", wire);
+        Require(activeOrder.GetValue(docked) is object live &&
+            (string)live.GetType().GetField("status").GetValue(live) == "DOCKED",
+            "The active docking order and departure state must survive parsing.");
+        Debug.Log("[Meridian EGO] Null and empty orders normalized, docked order retained.");
     }
 
     private static IEnumerator CheckValleyFlight(PlanetStart game)

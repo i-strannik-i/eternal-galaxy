@@ -23,7 +23,7 @@
     "SMALL_MEDIUM": "Grouped small/medium internal hangars",
     "LARGE": "Independent large-ship internal hall",
     "HEAVY": "Independent heavy-ship internal hall",
-    "CARGO_INDUSTRIAL": "Freight handling infrastructure; not a ship size class"
+    "CARGO_INDUSTRIAL": "Functional docking zone for transporter, miner and industrial hulls"
   },
   "classes": [
     {
@@ -264,7 +264,7 @@
         "width": 180,
         "height": 90
       },
-      "station_zone": "SMALL_MEDIUM"
+      "station_zone": "CARGO_INDUSTRIAL"
     },
     {
       "class_id": "MINER",
@@ -288,7 +288,7 @@
         "width": 110,
         "height": 56
       },
-      "station_zone": "SMALL_MEDIUM"
+      "station_zone": "CARGO_INDUSTRIAL"
     },
     {
       "class_id": "EXPLORER",
@@ -384,7 +384,7 @@
         "width": 360,
         "height": 180
       },
-      "station_zone": "LARGE"
+      "station_zone": "CARGO_INDUSTRIAL"
     },
     {
       "class_id": "KBT",

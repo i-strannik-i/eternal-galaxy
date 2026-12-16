@@ -433,6 +433,9 @@ namespace EternalGalaxy
         {
             public MeridianShip ship;
             public MeridianOrder dockingOrder;
+
+            // JsonUtility can materialize a null nested object as an instance with empty fields.
+            internal MeridianOrder ActiveOrder => string.IsNullOrEmpty(dockingOrder?.id) ? null : dockingOrder;
         }
 
         [Serializable] private sealed class MeridianOverview

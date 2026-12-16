@@ -187,7 +187,7 @@ namespace EternalGalaxy
                 {
                     var item = meridianShips[i];
                     var ship = item.ship;
-                    var order = item.dockingOrder;
+                    var order = item.ActiveOrder;
                     int y = i * 62;
                     GUI.Label(new Rect(0, y, 427, 27), ship.displayName, dialogueTitle);
                     GUI.Label(new Rect(0, y + 27, 429, 26),
