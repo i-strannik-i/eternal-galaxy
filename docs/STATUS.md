@@ -2,7 +2,7 @@
 
 ## Актуальный срез аудита · 16 декабря 2026
 
-**Рабочая линия:** `codex/eskin-market` · базовый SHA `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Самостоятельный аудит опубликован в [Stage 00](`reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md`); рабочая копия аудита находится в `audit/self-project-wide-review-2026-12-16`.
+**Рабочая линия:** `codex/eskin-market` · базовый SHA `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Самостоятельный аудит опубликован в [Stage 00](reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md); рабочая копия аудита находится в `audit/self-project-wide-review-2026-12-16`.
 
 - **Alpha RC: NO-GO** для заявления о полной готовности.
 - **Android:** владелец подтвердил работоспособность 16.12.2026; физическую приёмку повторно не назначать.
