@@ -245,7 +245,9 @@ namespace EternalGalaxy
                 var finished = activeDialogue;
                 activeDialogue = null;
                 dialogueSpeaker = null;
+                int progress = quests.Progress;
                 finished.Confirm();
+                SaveQuestProgress(progress);
                 return;
             }
 
@@ -253,12 +255,32 @@ namespace EternalGalaxy
             if (UseEdenService(site, true, out _) || site == null)
                 return;
             dialogueScroll = Vector2.zero;
+            int previousProgress = quests.Progress;
             activeDialogue = quests.Open(site.Place);
+            SaveQuestProgress(previousProgress);
             dialogueSpeaker = activeDialogue != null ? site.Anchor : null;
             if (activeDialogue != null)
                 AddSystemLine(activeDialogue.Text, activeDialogue.Name);
             if (quests.HasSample(site.Place))
                 site.Anchor.gameObject.SetActive(false);
+        }
+
+        private string QuestProgressKey => "new-eden.quest-progress." + worldCharacterId;
+
+        private void LoadQuestProgress()
+        {
+            quests.Restore(PlayerPrefs.GetInt(QuestProgressKey));
+            foreach (Site site in sites)
+                if (quests.HasSample(site.Place))
+                    site.Anchor.gameObject.SetActive(false);
+        }
+
+        private void SaveQuestProgress(int previous)
+        {
+            if (string.IsNullOrEmpty(worldCharacterId) || quests.Progress == previous)
+                return;
+            PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
+            PlayerPrefs.Save();
         }
 
         private Site NearestSite(bool objective, float maximumDistance)

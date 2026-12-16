@@ -419,6 +419,7 @@ namespace EternalGalaxy
             public string locationId;
             public string locationKind;
             public string operationalStatus;
+            public string stationPresence;
         }
 
         [Serializable] internal sealed class MeridianOrder

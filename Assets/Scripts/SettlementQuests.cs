@@ -3,6 +3,8 @@ namespace EternalGalaxy
     internal sealed class SettlementQuests
     {
         public enum Place { Mira, Relay, Lev, SampleOne, SampleTwo, SampleThree, Medic }
+        public enum Mission { FirstSignal, FieldSamples }
+        public enum MissionStatus { Locked, Available, Active, Completed }
         private enum Stage { MeetMira, CheckRelay, ReportMira, MeetLev, Collect, ReportLev, Complete }
 
         private Stage stage;
@@ -30,7 +32,38 @@ namespace EternalGalaxy
             + ((samples & 4) != 0 ? 1 : 0);
         public bool Complete => stage == Stage.Complete;
 
-        public string Title => stage <= Stage.ReportMira ? "Первый сигнал" : "Полевые образцы";
+        public string Title => MissionTitle(stage <= Stage.ReportMira ? Mission.FirstSignal : Mission.FieldSamples);
+
+        public static string MissionTitle(Mission mission) => mission == Mission.FirstSignal ? "Первый сигнал" : "Полевые образцы";
+
+        public MissionStatus Status(Mission mission) => mission == Mission.FirstSignal ? stage switch
+        {
+            Stage.MeetMira => MissionStatus.Available,
+            Stage.CheckRelay or Stage.ReportMira => MissionStatus.Active,
+            _ => MissionStatus.Completed
+        } : stage switch
+        {
+            Stage.MeetLev => MissionStatus.Available,
+            Stage.Collect or Stage.ReportLev => MissionStatus.Active,
+            Stage.Complete => MissionStatus.Completed,
+            _ => MissionStatus.Locked
+        };
+
+        public int Progress => (int)stage * 8 + samples;
+
+        public void Restore(int progress)
+        {
+            if (progress < 0 || progress > (int)Stage.Complete * 8 + 7)
+                return;
+            Stage savedStage = (Stage)(progress / 8);
+            int savedSamples = progress % 8;
+            if ((savedStage < Stage.Collect && savedSamples != 0) ||
+                (savedStage == Stage.Collect && savedSamples == 7) ||
+                (savedStage > Stage.Collect && savedSamples != 7))
+                return;
+            stage = savedStage;
+            samples = savedSamples;
+        }
 
         public string Instruction => stage switch
         {

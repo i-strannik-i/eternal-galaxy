@@ -108,6 +108,7 @@ internal static class HeliosSurveyPlayModeValidation
         yield return null;
         CheckPlanetMap(game);
         CheckQuestPrompts(game);
+        yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
 
         var placement = Get<object>(game, "eskinPlacement");
@@ -719,7 +720,9 @@ internal static class HeliosSurveyPlayModeValidation
         Type questType = Get<object>(game, "quests").GetType();
         object quest = Activator.CreateInstance(questType, nonPublic: true);
         Type place = questType.GetNestedType("Place");
+        Type mission = questType.GetNestedType("Mission");
         object Site(string name) => Enum.Parse(place, name);
+        string Status(string name) => questType.GetMethod("Status").Invoke(quest, new[] { Enum.Parse(mission, name) }).ToString();
         bool Available(string name) => (bool)questType.GetMethod("Available").Invoke(quest, new[] { Site(name) });
         void Confirm(string name)
         {
@@ -728,14 +731,58 @@ internal static class HeliosSurveyPlayModeValidation
         }
 
         Require(Available("Mira") && !Available("Lev"), "Only the current quest contact should offer a quest conversation.");
+        Require(Status("FirstSignal") == "Available" && Status("FieldSamples") == "Locked", "The journal must only offer the unlocked quest.");
         Confirm("Mira");
         Require(!Available("Mira") && Available("Relay"), "The completed conversation must stop offering an interaction.");
+        Require(Status("FirstSignal") == "Active", "Accepting the dialogue must move the quest to accepted tasks.");
         Confirm("Relay");
         Require(Available("Mira") && !Available("Relay"), "The prompt must return when the dispatcher is the next objective.");
         Confirm("Mira");
         Require(!Available("Mira") && Available("Lev") && Available("Medic"),
             "After the handoff the technician and optional medic should be available.");
+        Require(Status("FirstSignal") == "Completed" && Status("FieldSamples") == "Available", "The next quest must unlock after the handoff.");
+        Confirm("Lev");
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleOne") });
+        object saved = questType.GetProperty("Progress").GetValue(quest);
+        quest = Activator.CreateInstance(questType, nonPublic: true);
+        questType.GetMethod("Restore").Invoke(quest, new[] { saved });
+        Require(Status("FieldSamples") == "Active" && !Available("SampleOne") && Available("SampleTwo"),
+            "Restoring the journal must preserve accepted quests and collected samples.");
         Debug.Log("[Settlement quests] Interaction prompts follow the current objective and preserve optional medical dialogue.");
+    }
+
+    private static IEnumerator CheckEskinCargoContracts(PlanetStart game)
+    {
+        Type gameType = typeof(PlanetStart);
+        FieldInfo localService = gameType.GetField("offlineKern", Instance);
+        FieldInfo serviceState = gameType.GetField("kernState", Instance);
+        object previousService = localService.GetValue(game);
+        object previousState = serviceState.GetValue(game);
+        object service = Activator.CreateInstance(localService.FieldType, nonPublic: true);
+        object state = service.GetType().GetProperty("State", Instance).GetValue(service);
+        var routes = Get<List<(string Destination, int Seconds)>>(game, "eskinCargoRoutes");
+        localService.SetValue(game, service);
+        try
+        {
+            state.GetType().GetField("shipId").SetValue(state, "test-kern");
+            state.GetType().GetField("shipStatus").SetValue(state, "OPERATIONAL");
+            state.GetType().GetField("locationId").SetValue(state, "NE-CITY-001");
+            state.GetType().GetField("cargoLocation").SetValue(state, "NE-CITY-002");
+            state.GetType().GetField("trip").SetValue(state, null);
+            yield return game.StartCoroutine((IEnumerator)Call(game, "RefreshEskinContracts"));
+            Require(routes.Count == 0, "A container at another settlement must not have available cargo routes.");
+            state.GetType().GetField("cargoLocation").SetValue(state, "NE-CITY-001");
+            yield return game.StartCoroutine((IEnumerator)Call(game, "RefreshEskinContracts"));
+            Require(routes.Count == 14 && routes.Contains(("MERIDIAN_APPROACH", 22)),
+                "The board must list actual reachable destinations and their courier times.");
+            Debug.Log("[Eskin contracts] Available cargo routes follow the issued ship and current container location.");
+        }
+        finally
+        {
+            routes.Clear();
+            localService.SetValue(game, previousService);
+            serviceState.SetValue(game, previousState);
+        }
     }
 
     private static void CheckWoodlandWindMesh()

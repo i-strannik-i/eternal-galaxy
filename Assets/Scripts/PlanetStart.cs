@@ -625,6 +625,7 @@ namespace EternalGalaxy
             }
             creator.Apply(character);
             worldCharacterId = character.id;
+            LoadQuestProgress();
             Spawn();
         }
 
