@@ -63,6 +63,17 @@ namespace EternalGalaxy.World.Orbital
         internal int TreeCount => trunks.Count;
         private Frame CurrentFrame => new Frame(Up, transportedNorth);
 
+        internal Vector2 MapCoordinates(Vector2 offset) =>
+            ToCoordinates(CurrentFrame.Direction(offset.x / UnitsPerKm, offset.y / UnitsPerKm));
+
+        internal float MapHeading(Vector2 offset, float localHeading)
+        {
+            Frame frame = CurrentFrame;
+            Vector3 at = frame.Direction(offset.x / UnitsPerKm, offset.y / UnitsPerKm);
+            Vector3 facing = Quaternion.AngleAxis(localHeading, frame.Up) * frame.North;
+            return Vector3.SignedAngle(NorthAt(at), Vector3.ProjectOnPlane(facing, at), at);
+        }
+
         internal Vector3 PointOnSurface(Vector2 offset)
         {
             Frame frame = CurrentFrame;

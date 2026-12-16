@@ -290,6 +290,12 @@ namespace EternalGalaxy
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
+            if (planetMapOpen && CanOpenNewEdenMap)
+            {
+                DrawPlanetMap();
+                return;
+            }
+
             if (eskinOpen)
             {
                 DrawEskinDashboard();
@@ -309,6 +315,11 @@ namespace EternalGalaxy
             }
             if (inAcademyFlight)
             {
+                if (CanOpenNewEdenMap && !flightHudHidden && DrawHudButton(new Rect(353, 22, 126, 35), "Карта планеты"))
+                {
+                    OpenPlanetMap();
+                    return;
+                }
                 DrawFlightHud();
                 return;
             }
@@ -330,6 +341,11 @@ namespace EternalGalaxy
 
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
+            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 11, 126, 35), "Карта планеты"))
+            {
+                OpenPlanetMap();
+                return;
+            }
             Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
             DrawHudCard(questPanel);
             GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),

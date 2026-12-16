@@ -142,6 +142,10 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
+                planetMapOpen = false;
+            if (planetMapOpen)
+                ReadPlanetMapInput();
             if (surveySceneOpen || kernPanel)
                 return;
             UpdateColonyWeather();
@@ -164,9 +168,9 @@ namespace EternalGalaxy
                 TickAcademyFlight(Time.deltaTime);
                 return;
             }
-            if (!eskinOpen && !meridianEgoOpen && !chatTyping && Input.GetKeyDown(KeyCode.E))
+            if (!planetMapOpen && !eskinOpen && !meridianEgoOpen && !chatTyping && Input.GetKeyDown(KeyCode.E))
                 Interact();
-            if (eskinOpen || meridianEgoOpen || activeDialogue != null || edenOpen != null || edenMapOpen)
+            if (planetMapOpen || eskinOpen || meridianEgoOpen || activeDialogue != null || edenOpen != null || edenMapOpen)
             {
                 lookFinger = -1;
                 movementFinger = -1;
@@ -491,7 +495,8 @@ namespace EternalGalaxy
             else
                 DrawSettlementHud(area, scale);
 
-            DrawSpeedSelector();
+            if (!planetMapOpen)
+                DrawSpeedSelector();
             if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
                 DrawFrameRate();
             GUI.matrix = previous;

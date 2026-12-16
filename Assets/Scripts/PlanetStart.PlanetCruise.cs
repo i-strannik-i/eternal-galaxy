@@ -108,12 +108,7 @@ namespace EternalGalaxy
                 return;
 
             var grid = Resources.Load<NewEdenTerrainGridAsset>(PlanetGridResource);
-            Vector3 anchor = NewEdenOrbitalVisualSlice.Direction(planetStartSite.longitude, planetStartSite.latitude);
-            Vector3 north = NewEdenPlanetFlight.NorthAt(anchor);
-            Vector3 east = Vector3.Cross(anchor, north);
-            Vector3 relative = trainingShip.position - SpaceportPad;
-            Vector3 position = (anchor * NewEdenPlanetFlight.RadiusKm
-                + (east * relative.x + north * relative.z) * .001f).normalized;
+            Vector3 position = DirectionAtValleyPosition(planetStartSite, trainingShip.position);
             planetAltitude = .32f;
             planetCruiseHullScale = trainingShip.localScale;
             planetHullFactor = 1f;

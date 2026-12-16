@@ -106,6 +106,7 @@ internal static class HeliosSurveyPlayModeValidation
         server.GetProperty("OfflineMode", Static).SetValue(null, true);
         Call(game, "Spawn");
         yield return null;
+        CheckPlanetMap(game);
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
@@ -287,6 +288,9 @@ internal static class HeliosSurveyPlayModeValidation
         var classType = planet.GetType();
         Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
         Vector2 start = At();
+        Require(Vector2.Distance(MapPosition(game, true), start) < .00001f, "The map must read the live ship coordinates.");
+        Require((int)classType.GetProperty("FlightWoodlandTileCount", Instance).GetValue(planet) > 0,
+            "Manual flight must render at least one streamed woodland tile.");
         Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
             "Planetary flight must begin at the canonical start coordinates.");
         Vector3 ToDirection(Vector2 coordinates) =>
@@ -314,6 +318,7 @@ internal static class HeliosSurveyPlayModeValidation
             maxVerticalStep = Mathf.Max(maxVerticalStep, Mathf.Abs(ship.position.y - previousHeight));
             previousHeight = ship.position.y;
         }
+        Require(Vector2.Distance(MapPosition(game, true), At()) < .00001f, "The map marker must move with the ship.");
         float travelled = DistanceKm(ToDirection(start), ToDirection(At()));
         Require(travelled is > .65f and < 2.1f && maxVerticalStep < .5f
             && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
@@ -530,6 +535,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(field != null && !ShaderUtil.ShaderHasError(field.GetComponent<MeshRenderer>().sharedMaterial.shader) &&
             ship.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("graphite hardware")),
             "The landed Kern needs its detailed render model and a compiled safety-field shader.");
+        Vector2 mapWalkStart = MapPosition(game, false);
         Vector2 walkStart = Get<Vector2>(game, "planetWalkerOffset");
         float walkYaw = Get<float>(game, "orbitCameraYaw");
         typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, 0f);
@@ -556,6 +562,8 @@ internal static class HeliosSurveyPlayModeValidation
             Tick(start.normalized);
         Require(Vector3.Distance(feet, pilot.position) > .08f && Vector3.Distance(ship.position, parked) < .001f,
             "Walking must move the pilot while leaving the ship parked.");
+        Require(Vector2.Distance(MapPosition(game, false), mapWalkStart) > .000003f,
+            "The map must move its walking marker independently of the parked ship.");
         if (!string.IsNullOrEmpty(pictures))
         {
             var yawField = typeof(PlanetStart).GetField("orbitCameraYaw", Instance);
@@ -586,6 +594,48 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static string EskinText(PlanetStart game, string property) =>
         (string)typeof(PlanetStart).GetProperty(property, Instance).GetValue(game);
+
+    private static Vector2 MapPosition(PlanetStart game, bool aboard)
+    {
+        Call(game, "OpenPlanetMap");
+        Require(Get<bool>(game, "planetMapOpen"), "Surface mode must be able to open the map.");
+        var args = new object[] { 0f, false };
+        var coordinates = (Vector2)typeof(PlanetStart).GetMethod("CurrentPlanetMapPosition", Instance).Invoke(game, args);
+        typeof(PlanetStart).GetField("planetMapOpen", Instance).SetValue(game, false);
+        Require((bool)args[1] == aboard && float.IsFinite((float)args[0]), "Incorrect map marker mode or heading.");
+        return coordinates;
+    }
+
+    private static void CheckPlanetMap(PlanetStart game)
+    {
+        Vector2 colony = MapPosition(game, false);
+        var mapTexture = Get<Texture2D>(game, "planetMapTexture");
+        Require(mapTexture.width == 1440 && mapTexture.height == 720 && mapTexture.wrapModeU == TextureWrapMode.Repeat,
+            "The complete navigation map and longitude wrapping must be packaged.");
+        Require(Vector2.Distance(colony, new Vector2(13.5f, 38.5f)) < .003f,
+            "The valley marker must use the existing geo-reference.");
+        object chart = Get<object>(game, "planetMapView");
+        Vector2 centre = Vector2.one * .5f;
+        Vector2 point = new(.75f, .4f);
+        Call(chart, "CentreOn", new Vector2(179.9f, 12f));
+        Call(chart, "ZoomAt", 16f, centre);
+        Call(chart, "CentreOn", new Vector2(179.9f, 12f));
+        Vector2 coordinate = (Vector2)Call(chart, "CoordinatesAt", point);
+        Require(coordinate.x < -170f && Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) < .0001f,
+            "The atlas chart must round-trip points over the date line.");
+        Call(chart, "ZoomAt", 1.5f, point);
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) < .0001f,
+            "Zooming must preserve the geographical point under the gesture.");
+        Call(chart, "Pan", new Vector2(.1f, 0f));
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) > .08f,
+            "Panning must move the chart.");
+        Call(chart, "CentreOn", coordinate);
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), centre) < .0001f,
+            "Recenter must return the marker to the middle.");
+        Call(chart, "ZoomAt", .0001f, centre);
+        Call(chart, "CentreOn", Vector2.zero);
+        Debug.Log("[New Eden map] Atlas, valley position, date line, focal zoom, pan and recenter passed.");
+    }
 
     private static void CheckWoodlandWindMesh()
     {

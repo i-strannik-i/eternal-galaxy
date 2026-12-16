@@ -229,3 +229,4 @@
 Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
 Stage 02 · LOD долины проверен в Unity Play Mode; Android-профиль открыт. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_02_VEGETATION_IMPLEMENTATION.md).
 Stage 03 · Загрузка растительности с учётом курса, скорости и AGL прошла сценарий полёта Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_03_FLIGHT_ADAPTATION.md).
+Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).

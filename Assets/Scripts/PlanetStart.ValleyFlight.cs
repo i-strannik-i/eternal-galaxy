@@ -65,7 +65,7 @@ namespace EternalGalaxy
 
         private void TickValleyFlight(float dt)
         {
-            if (eskinOpen || chatOpen)
+            if (planetMapOpen || eskinOpen || chatOpen)
                 ResetFlightCameraInput();
             else
                 ReadOrbitCamera();
@@ -86,7 +86,7 @@ namespace EternalGalaxy
                 case ValleyFlightPhase.Cruise:
                 case ValleyFlightPhase.PlanetCruise:
                     Vector2 steer = Vector2.zero;
-                    if (!eskinOpen && !chatOpen)
+                    if (!planetMapOpen && !eskinOpen && !chatOpen)
                     {
                         if (HasPlanetCruise && planetSurfaceAction == SurfaceAction.Walking)
                         {

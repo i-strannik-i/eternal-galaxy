@@ -1,0 +1,318 @@
+using System;
+using EternalGalaxy.World.Cities;
+using EternalGalaxy.World.Orbital;
+using UnityEngine;
+
+namespace EternalGalaxy
+{
+    internal sealed class NewEdenMapViewport
+    {
+        internal Vector2 Centre { get; private set; }
+        internal float Zoom { get; private set; } = 1f;
+
+        internal Vector2 CoordinatesAt(Vector2 fraction) => new(
+            Mathf.DeltaAngle(0f, Centre.x + (fraction.x - .5f) * 360f / Zoom),
+            Centre.y - (fraction.y - .5f) * 180f / Zoom);
+
+        internal Vector2 PointAt(Vector2 coordinates) => new(
+            .5f + Mathf.DeltaAngle(Centre.x, coordinates.x) * Zoom / 360f,
+            .5f - (coordinates.y - Centre.y) * Zoom / 180f);
+
+        internal void CentreOn(Vector2 coordinates)
+        {
+            float halfHeight = 90f / Zoom;
+            Centre = new Vector2(Mathf.DeltaAngle(0f, coordinates.x),
+                Mathf.Clamp(coordinates.y, -90f + halfHeight, 90f - halfHeight));
+        }
+
+        internal void Pan(Vector2 fraction) => CentreOn(CoordinatesAt(Vector2.one * .5f - fraction));
+
+        internal void ZoomAt(float factor, Vector2 fraction)
+        {
+            Vector2 anchor = CoordinatesAt(fraction);
+            Zoom = Mathf.Clamp(Zoom * factor, 1f, 2048f);
+            Vector2 after = CoordinatesAt(fraction);
+            CentreOn(Centre + new Vector2(Mathf.DeltaAngle(after.x, anchor.x), anchor.y - after.y));
+        }
+    }
+
+    public sealed partial class PlanetStart
+    {
+        private static readonly Rect PlanetMapChart = new(96, 38, 808, 404);
+        private const string PlanetMapTexturePath = "World/NewEdenNavigationMap_0_3";
+        private const string PlanetMapLabelsPath = "World/NewEdenNavigationLabels_0_3";
+        private readonly NewEdenMapViewport planetMapView = new();
+        private bool planetMapOpen;
+        private Texture2D planetMapTexture;
+        private CityDefinition[] planetMapCities;
+        private CityDefinition planetMapOrigin;
+        private MapLabel[] planetMapLabels;
+        private GUIStyle planetMapRegionStyle;
+        private GUIStyle planetMapSiteStyle;
+        private int planetMapFirstFinger = -1;
+        private int planetMapSecondFinger = -1;
+        private bool planetMapMouseDrag;
+        private Vector2 planetMapPointer;
+
+        [Serializable]
+        private sealed class MapLabel
+        {
+            public string name;
+            public float longitude;
+            public float latitude;
+        }
+
+        [Serializable]
+        private sealed class MapLabels
+        {
+            public MapLabel[] labels;
+        }
+
+        private bool CanOpenNewEdenMap => walker != null && !hangarPreview && !surveySceneOpen && !kernPanel
+            && kernRideTerrain == null && (!inAcademyFlight || ValleyFlightActive && !ValleyTransferActive);
+
+        private bool LoadPlanetMap()
+        {
+            if (planetMapTexture != null)
+                return planetMapOrigin != null;
+            planetMapTexture = Resources.Load<Texture2D>(PlanetMapTexturePath);
+            TextAsset mapLabels = Resources.Load<TextAsset>(PlanetMapLabelsPath);
+            planetMapLabels = mapLabels != null ? JsonUtility.FromJson<MapLabels>(mapLabels.text).labels
+                : Array.Empty<MapLabel>();
+            TextAsset registry = Resources.Load<TextAsset>("World/new_eden_city_registry_0_1");
+            planetMapCities = registry != null ? JsonUtility.FromJson<CityRegistryAsset>(registry.text).cities
+                : Array.Empty<CityDefinition>();
+            planetMapOrigin = Array.Find(planetMapCities, site => site.id == KernNetwork.Valley);
+            return planetMapTexture != null && planetMapOrigin != null;
+        }
+
+        private void OpenPlanetMap()
+        {
+            if (!CanOpenNewEdenMap || !LoadPlanetMap())
+                return;
+            planetMapOpen = true;
+            eskinOpen = edenMapOpen = false;
+            planetMapFirstFinger = planetMapSecondFinger = -1;
+            planetMapMouseDrag = false;
+            movementFinger = lookFinger = -1;
+            mouseMoving = mouseLooking = false;
+            ResetPinch();
+            ResetFlightCameraInput();
+        }
+
+        private static Vector3 DirectionAtValleyPosition(CityDefinition origin, Vector3 position)
+        {
+            Vector3 anchor = NewEdenOrbitalVisualSlice.Direction(origin.longitude, origin.latitude);
+            Vector3 north = NewEdenPlanetFlight.NorthAt(anchor);
+            Vector3 east = Vector3.Cross(anchor, north);
+            Vector3 relative = position - SpaceportPad;
+            return (anchor * NewEdenPlanetFlight.RadiusKm + (east * relative.x + north * relative.z) * .001f).normalized;
+        }
+
+        private Vector2 CurrentPlanetMapPosition(out float heading, out bool aboard)
+        {
+            aboard = ValleyFlightActive && (planetWalker == null || planetSurfaceAction != SurfaceAction.Walking);
+            if (planetFlight != null)
+            {
+                if (aboard)
+                {
+                    heading = Vector3.SignedAngle(NewEdenPlanetFlight.NorthAt(planetFlight.Up), planetFlight.Forward, planetFlight.Up);
+                    return planetFlight.Coordinates;
+                }
+
+                heading = planetFlight.MapHeading(planetWalkerOffset, planetWalker.eulerAngles.y + 180f);
+                return planetFlight.MapCoordinates(planetWalkerOffset);
+            }
+
+            Vector3 position = aboard ? trainingShip.position : walker.transform.position;
+            heading = aboard ? shipHeading : actorYaw + 180f;
+            return NewEdenPlanetFlight.ToCoordinates(DirectionAtValleyPosition(planetMapOrigin, position));
+        }
+
+        private void ReadPlanetMapInput()
+        {
+            Rect area = InterfaceArea(out float scale);
+            Vector2 ChartPoint(Vector2 screen) => new((screen.x - area.x) / scale,
+                (Screen.height - screen.y - area.y) / scale);
+            Vector2 Fraction(Vector2 point) => (point - PlanetMapChart.min) / PlanetMapChart.size;
+
+            if (Input.touchCount > 0)
+            {
+                planetMapMouseDrag = false;
+                Touch? first = null;
+                Touch? second = null;
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    Touch touch = Input.GetTouch(i);
+                    if (!IsActiveTouch(touch))
+                        continue;
+                    if (touch.fingerId == planetMapFirstFinger)
+                        first = touch;
+                    else if (touch.fingerId == planetMapSecondFinger)
+                        second = touch;
+                }
+                if (!first.HasValue && second.HasValue)
+                {
+                    first = second;
+                    second = null;
+                }
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    Touch touch = Input.GetTouch(i);
+                    if (touch.phase != TouchPhase.Began || touch.fingerId == first?.fingerId
+                        || touch.fingerId == second?.fingerId || !PlanetMapChart.Contains(ChartPoint(touch.position)))
+                        continue;
+                    if (!first.HasValue)
+                        first = touch;
+                    else if (!second.HasValue)
+                        second = touch;
+                }
+                planetMapFirstFinger = first?.fingerId ?? -1;
+                planetMapSecondFinger = second?.fingerId ?? -1;
+                if (!first.HasValue)
+                    return;
+                Touch a = first.Value;
+                Vector2 nowA = ChartPoint(a.position);
+                Vector2 oldA = ChartPoint(a.position - a.deltaPosition);
+                if (second is Touch b)
+                {
+                    Vector2 nowB = ChartPoint(b.position);
+                    Vector2 oldB = ChartPoint(b.position - b.deltaPosition);
+                    Vector2 previous = (oldA + oldB) * .5f;
+                    Vector2 current = (nowA + nowB) * .5f;
+                    float oldDistance = Vector2.Distance(oldA, oldB);
+                    if (oldDistance > 3f && a.phase != TouchPhase.Began && b.phase != TouchPhase.Began)
+                        planetMapView.ZoomAt(Vector2.Distance(nowA, nowB) / oldDistance, Fraction(previous));
+                    planetMapView.Pan((current - previous) / PlanetMapChart.size);
+                }
+                else if (a.phase == TouchPhase.Moved)
+                    planetMapView.Pan((nowA - oldA) / PlanetMapChart.size);
+                return;
+            }
+
+            planetMapFirstFinger = planetMapSecondFinger = -1;
+            Vector2 pointer = ChartPoint(Input.mousePosition);
+            if (Input.GetMouseButtonDown(0))
+                planetMapMouseDrag = PlanetMapChart.Contains(pointer);
+            if (planetMapMouseDrag && Input.GetMouseButton(0) && !Input.GetMouseButtonDown(0))
+                planetMapView.Pan((pointer - planetMapPointer) / PlanetMapChart.size);
+            if (!Input.GetMouseButton(0))
+                planetMapMouseDrag = false;
+            planetMapPointer = pointer;
+            if (PlanetMapChart.Contains(pointer) && Mathf.Abs(Input.mouseScrollDelta.y) > .001f)
+                planetMapView.ZoomAt(Mathf.Pow(1.25f, Input.mouseScrollDelta.y), Fraction(pointer));
+        }
+
+        private void DrawPlanetMap()
+        {
+            Vector2 coordinates = CurrentPlanetMapPosition(out float heading, out bool aboard);
+            DrawHudCard(new Rect(80, 3, 840, 474), Aqua);
+            GUI.Label(new Rect(96, 7, 322, 28), "Карта Новой Эдем", dialogueTitle);
+            if (DrawHudButton(new Rect(717, 7, 39, 29), "−"))
+                planetMapView.ZoomAt(.5f, Vector2.one * .5f);
+            if (DrawHudButton(new Rect(760, 7, 39, 29), "+"))
+                planetMapView.ZoomAt(2f, Vector2.one * .5f);
+            if (DrawHudButton(new Rect(803, 7, 101, 29), "К себе"))
+                planetMapView.CentreOn(coordinates);
+            if (DrawHudButton(new Rect(865, 444, 39, 29), "×"))
+                planetMapOpen = false;
+
+            planetMapRegionStyle ??= new GUIStyle(hudCaption)
+                { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 17 };
+            planetMapSiteStyle ??= new GUIStyle(hudSmall) { wordWrap = false, clipping = TextClipping.Clip };
+
+            GUI.BeginGroup(PlanetMapChart);
+            Vector2 size = PlanetMapChart.size;
+            float zoom = planetMapView.Zoom;
+            Vector2 centre = planetMapView.Centre;
+            float left = .5f + centre.x / 360f - .5f / zoom;
+            float bottom = .5f + centre.y / 180f - .5f / zoom;
+            GUI.DrawTextureWithTexCoords(new Rect(Vector2.zero, size), planetMapTexture, new Rect(left, bottom, 1f / zoom, 1f / zoom));
+            DrawPlanetMapLabels(size);
+            DrawPlanetMapPosition(coordinates, heading, aboard, size);
+            GUI.EndGroup();
+
+            string location = PlanetMapNearby(coordinates);
+            GUI.Label(new Rect(96, 444, 754, 29),
+                $"{(aboard ? "Корабль" : "Пешком")}  ·  {coordinates.y:0.00000}° шир.  {coordinates.x:0.00000}° долг.  ·  ×{zoom:0.#}{location}",
+                hudSmall);
+        }
+
+        private void DrawPlanetMapLabels(Vector2 size)
+        {
+            if (planetMapView.Zoom <= 8f)
+            {
+                foreach (MapLabel label in planetMapLabels)
+                    DrawPlanetMapLabel(new Vector2(label.longitude, label.latitude), size, label.name, false);
+                DrawPlanetMapLabel(new Vector2(-130f, -4f), size, "Западный океан", false);
+                DrawPlanetMapLabel(new Vector2(135f, 17f), size, "Восточный океан", false);
+            }
+            if (planetMapView.Zoom >= 2f)
+                foreach (CityDefinition site in planetMapCities)
+                    if (site == planetMapOrigin || planetMapView.Zoom >= 5f)
+                        DrawPlanetMapLabel(new Vector2(site.longitude, site.latitude), size, site.displayName, true);
+
+            if (planetMapView.Zoom >= 128f)
+                foreach (EdenSite site in edenSites)
+                {
+                    Vector2 point = NewEdenPlanetFlight.ToCoordinates(DirectionAtValleyPosition(planetMapOrigin, site.Anchor.position));
+                    DrawPlanetMapLabel(point, size, site.Name, true);
+                }
+        }
+
+        private void DrawPlanetMapLabel(Vector2 coordinates, Vector2 size, string title, bool site)
+        {
+            Vector2 point = planetMapView.PointAt(coordinates) * size;
+            if (point.x < 0f || point.x > size.x || point.y < 0f || point.y > size.y)
+                return;
+            if (site)
+            {
+                FillPanel(new Rect(point.x - 2, point.y - 2, 4, 4), HudMuted);
+                GUI.Label(new Rect(point.x + 5, point.y - 10, 227, 20), title, planetMapSiteStyle);
+            }
+            else
+                GUI.Label(new Rect(point.x - 88, point.y - 12, 176, 24), title, planetMapRegionStyle);
+        }
+
+        private void DrawPlanetMapPosition(Vector2 coordinates, float heading, bool aboard, Vector2 size)
+        {
+            Vector2 position = planetMapView.PointAt(coordinates) * size;
+            Vector2 marker = new(Mathf.Clamp(position.x, 12f, size.x - 12f), Mathf.Clamp(position.y, 12f, size.y - 12f));
+            Vector2 bearing = position - marker;
+            if (bearing.sqrMagnitude < 1f)
+            {
+                float radians = heading * Mathf.Deg2Rad;
+                bearing = new Vector2(Mathf.Sin(radians), -Mathf.Cos(radians));
+            }
+            bearing.Normalize();
+            Vector2 side = new(-bearing.y, bearing.x);
+            Color tint = aboard ? Aqua : Signal;
+            Vector2 tip = marker + bearing * 12f;
+            DrawCompassLine(marker, tip, 2f, tint);
+            DrawCompassLine(tip, marker + bearing * 6f + side * 4f, 2f, tint);
+            DrawCompassLine(tip, marker + bearing * 6f - side * 4f, 2f, tint);
+            if (aboard)
+                DrawCompassLine(marker - side * 7f, marker + side * 7f, 3f, tint);
+            else
+                FillPanel(new Rect(marker.x - 4f, marker.y - 4f, 8f, 8f), tint);
+        }
+
+        private string PlanetMapNearby(Vector2 coordinates)
+        {
+            Vector3 direction = NewEdenOrbitalVisualSlice.Direction(coordinates.x, coordinates.y);
+            CityDefinition nearest = null;
+            float range = 180f;
+            foreach (CityDefinition site in planetMapCities)
+            {
+                float distance = NewEdenPlanetFlight.DistanceKm(direction,
+                    NewEdenOrbitalVisualSlice.Direction(site.longitude, site.latitude));
+                if (distance < range)
+                {
+                    range = distance;
+                    nearest = site;
+                }
+            }
+            return nearest == null ? "" : $"  ·  {nearest.displayName}{(nearest == planetMapOrigin ? "" : " (ориентир)")}";
+        }
+    }
+}
