@@ -15,19 +15,19 @@ Correct the production catalog so one TRANSPORTER hull is manufactured. Goods, o
 
 1. Removed TRANSPORTER_ORE and TRANSPORTER_GAS from the current ShipProductionCatalog.All list. There is now exactly one current TRANSPORTER hull blueprint: BP_TRANSPORTER_GENERAL v0.2.
 2. Kept the existing general cargo hull BOM unchanged. No new base-hull components, capacities or production quantities were invented.
-3. Added compatibility aliases for already-persisted BP_TRANSPORTER_ORE v0.2 and BP_TRANSPORTER_GAS v0.2 instances. Both resolve to the canonical universal transporter BOM and register the resulting ship as TRANSPORTER_GENERAL.
+3. Added compatibility aliases for already-persisted BP_TRANSPORTER_ORE v0.2 and BP_TRANSPORTER_GAS v0.2 instances. Both resolve to the canonical universal transporter BOM and register the resulting ship as TRANSPORTER_GENERAL. Build orders retain the legacy blueprint instance ID/version so reservation, consumption and completion checks continue to match the persisted blueprint record.
 4. Prevented deprecated aliases from being newly granted by trusted systems or configured as NPC blueprint offers. They are resolution-only for existing persisted instances.
 5. Updated ShipProductionTests:
    - catalog size: 11 total ship blueprints, 10 Meridian ship blueprints;
    - exactly one current TRANSPORTER production blueprint;
    - goods/ore/gas cargo modules are class-compatible with TRANSPORTER;
-   - deprecated persisted ore/gas blueprint instances resolve to the universal hull BOM;
+   - deprecated persisted ore/gas blueprint instances resolve to the universal hull BOM and the test advances them through REGISTERED; 
    - deprecated aliases are not accepted as new blueprint grants/offers;
    - production API catalog count updated from 13 to 11.
 
 ## Verification status
 
-Static source review completed on the branch. Changes are committed in five code/test commits plus the report commit (see branch history).
+Static source review completed on the branch. Changes are committed in seven code/test commits and two report commits (see branch history).
 
 **Not run:** dotnet build, Server.Tests, runtime ship production, fresh-server acceptance. The current assistant execution environment has no local repository checkout and no .NET SDK. These changes are therefore an unverified code candidate, not a test PASS.
 
