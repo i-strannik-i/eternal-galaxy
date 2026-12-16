@@ -1,5 +1,22 @@
 # План разработки Eternal Galaxy
 
+## Alpha RC — актуальный статус на 16.12.2026
+
+Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Физическая работоспособность Android подтверждена пользователем; формальная привязка проверки к точному APK/SHA и актуальному Release ещё не оформлена. Публичный GO пока не выдан.
+
+| Направление | Текущий статус | Следующий gate |
+| --- | --- | --- |
+| Helios / Meridian | PARTIAL | Закрыть оставшиеся дефекты EGO UI и повторно подтвердить совместимый набор |
+| New Eden: промышленность / Kern | PARTIAL | Реальные 14 типизированных залежей, добыча, переработка, компоненты и конфигурация верфи |
+| Собственный рейс / cargo | BLOCKED | ShipId + hold произведённого Kern, один batch от LOAD до UNLOAD |
+| New Eden: растительность / карта | PARTIAL | Полная планета, perspective/flight-aware LOD, Android performance и реальные кадры |
+| Android RC | PARTIAL | Привязать физический тест к APK/server SHA, устройству, сценарию; отдельно проверить Release 0.2.20 (30) |
+| Multiplayer / operations | PARTIAL | Репликация игровой сцены двух клиентов, recovery/security acceptance |
+| Alpha RC | NO-GO | Повторный независимый Stage 07 после закрытия блокеров |
+
+Не считать синтетическое производство, BlueStacks или пользовательское подтверждение без привязки к артефакту доказательством прохождения всех остальных этапов. Не запускать GitHub Actions; не менять main/integration, не выполнять merge и production migration без отдельного разрешения.
+
+
 [Городские и орбитальные рейсы «Керна» 0.2.8](../reports/NEW_EDEN_KERN_ROUTES_0_2_8.md).
 
 [Интерьер ангара «Меридиана» 0.2.5 и фотоотчёт](../reports/MERIDIAN_HANGAR_0_2_5.md).
