@@ -343,3 +343,4 @@ Issue #51 остаётся открытой, но её исполнение на
 `Stage 00 — PARTIAL` на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. [Отчёт и кадры Unity Play Mode](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md). Открыты измерения производительности, дополнительные точки маршрута и Android ARM64.
 Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
 Stage 02 · LOD долины проверен в Unity Play Mode; Android-профиль открыт. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_02_VEGETATION_IMPLEMENTATION.md).
+Stage 03 · Загрузка растительности с учётом курса, скорости и AGL прошла сценарий полёта Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_03_FLIGHT_ADAPTATION.md).

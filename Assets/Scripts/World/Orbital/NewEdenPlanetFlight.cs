@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace EternalGalaxy.World.Orbital
 {
-    internal sealed class NewEdenPlanetFlight : IDisposable
+    internal sealed partial class NewEdenPlanetFlight : IDisposable
     {
         internal const float RadiusKm = 6689.55f;
         internal const float UnitsPerKm = 10f;
@@ -305,13 +305,18 @@ namespace EternalGalaxy.World.Orbital
                 groveSpacing = Mathf.Clamp(groveSpacing, .85f, 1.2f);
             else
                 groveSpacing = Mathf.Min(groveSpacing, 1.05f);
-            if (!hasFoliage || DistanceKm(Up, foliageFrame.Up) > groveSpacing)
+            if (wideWoodland)
             {
-                ClearNearWoodland();
-                foliageFrame = CurrentFrame;
-                BuildGroves();
-                hasFoliage = true;
+                if (!hasFoliage || DistanceKm(Up, foliageFrame.Up) > groveSpacing)
+                {
+                    ClearNearWoodland();
+                    foliageFrame = CurrentFrame;
+                    BuildGroves();
+                    hasFoliage = true;
+                }
             }
+            else
+                RefreshFlightWoodland(speedKmPerSecond, groveSpacing);
 
             var current = CurrentFrame;
             Position(landscape, anchor, current);
@@ -336,6 +341,8 @@ namespace EternalGalaxy.World.Orbital
 
         internal void CentreLandingTerrain()
         {
+            ClearFlightWoodland();
+            hasFoliage = false;
             anchor = CurrentFrame;
             BuildPatch();
             Position(landscape, anchor, anchor);
@@ -593,7 +600,7 @@ namespace EternalGalaxy.World.Orbital
                 + (stand - .42f) * .29f + (patches - .48f) * .42f);
         }
 
-        private void BuildGroves(bool detailAtFoot = false)
+        private void BuildGroves(bool detailAtFoot = false, bool physicalOnly = false)
         {
             var points = new List<Vector3>(detailAtFoot ? 26000 : 0);
             var tints = new List<Color>(detailAtFoot ? 26000 : 0);
@@ -609,60 +616,35 @@ namespace EternalGalaxy.World.Orbital
             for (int y = -44; y <= 44; y++)
             {
                 int row = centreY + y;
-                float band = Mathf.Floor(row * latitudeStep / 6f) * 6f + 3f;
-                int longitudeCount = Mathf.CeilToInt(360f * Mathf.Max(.12f, Mathf.Cos(band * Mathf.Deg2Rad)) / latitudeStep);
+                int longitudeCount = GroveLongitudeCount(row, latitudeStep);
                 float longitudeStep = 360f / longitudeCount;
                 int centreX = Mathf.FloorToInt(location.x / longitudeStep);
                 for (int x = -44; x <= 44; x++)
                 {
                     if (x * x + y * y > 44 * 44)
                         continue;
-                    int col = centreX + x;
-                    int wrapped = ((col % longitudeCount) + longitudeCount) % longitudeCount;
-                    uint seed = unchecked((uint)(wrapped * 92837111 ^ row * 689287499));
-                    float a = RandomCell(seed);
-                    float b = RandomCell(seed ^ 0x7f4a7c15u);
-                    float latitude = (row + b) * latitudeStep;
-                    if (Mathf.Abs(latitude) >= 89.997f)
+                    if (!TrySampleGroveTree(row, centreX + x, latitudeStep, longitudeCount, out GroveTree tree))
                         continue;
-                    Vector3 direction = NewEdenOrbitalVisualSlice.Direction((col + a) * longitudeStep, latitude);
-                    float height = Sample(direction, out var cell, out Vector2 coordinates, out float detail);
-                    if (height < .012f || InValleyWater(direction))
+                    trunks.Add(tree.Direction);
+                    if (physicalOnly)
                         continue;
-                    Color climate = NewEdenOrbitalDemOptics.ClimateFor(cell, coordinates.y, coordinates.x);
-                    float forestChance = WoodlandDensity(direction, coordinates, cell, detail);
-                    if (ValleyCoordinates(direction, out Vector2 valleyPoint))
-                    {
-                        float riparian = Mathf.Abs(valleyPoint.x - RiverEast(valleyPoint.y));
-                        forestChance *= Mathf.Lerp(.28f, 1f, Mathf.InverseLerp(.27f, 1.1f, riparian));
-                    }
-                    if (climate.r < .25f || RandomCell(seed ^ 0x51b2db37u) > forestChance * .86f)
-                        continue;
-                    Vector3 feet = RenderedSurfacePoint(direction, foliageFrame) - Vector3.up * .016f;
-                    float size = Mathf.Lerp(.085f, .295f, Mathf.Pow(a, .73f));
-                    Color crown = Color.Lerp(new Color(.08f, .23f, .10f), new Color(.28f, .44f, .15f), b);
-                    trunks.Add(direction);
-                    bool conifer = climate.r + .24f * b < .59f + height * .09f;
+                    Vector3 feet = RenderedSurfacePoint(tree.Direction, foliageFrame) - Vector3.up * .016f;
                     if (feet.x * feet.x + feet.z * feet.z < detailedRadius * detailedRadius && nearTrees.Count < 57000)
                     {
-                        var treeRandom = new System.Random((int)seed);
+                        var treeRandom = new System.Random((int)tree.Seed);
                         if (detailAtFoot)
-                            nearTrees.Tree(feet, size, !conifer, treeRandom, detailed: true);
+                            nearTrees.Tree(feet, tree.Size, tree.Broadleaf, treeRandom, detailed: true);
                         else
-                            nearTrees.AerialTree(feet, size, !conifer, treeRandom);
+                            nearTrees.AerialTree(feet, tree.Size, tree.Broadleaf, treeRandom);
                     }
                     else if (detailAtFoot)
-                        AddCrown(points, tints, indices, feet, size, crown, a + b, conifer);
+                        AddCrown(points, tints, indices, feet, tree.Size, tree.Crown, tree.Turn, !tree.Broadleaf);
                 }
             }
 
             if (nearTrees.Count > 0)
             {
-                if (nearWoodlandMaterial == null)
-                {
-                    nearWoodlandMaterial = new Material(Resources.Load<Shader>("Colony/ValleyFoliage"));
-                    nearWoodlandMaterial.SetTexture("_BranchAtlas", Resources.Load<Texture2D>("Colony/ValleyBranchAtlas"));
-                }
+                EnsureWoodlandMaterial();
                 nearWoodlandMesh = nearTrees.Build("Planet surface woodland – near");
                 nearWoodland = CreateMeshObject("Surface woodland detail", nearWoodlandMesh);
                 nearWoodland.GetComponent<MeshRenderer>().sharedMaterial = nearWoodlandMaterial;
@@ -914,6 +896,7 @@ namespace EternalGalaxy.World.Orbital
         public void Dispose()
         {
             root.SetActive(false);
+            ClearFlightWoodland();
             ClearNearWoodland();
             Object.Destroy(nearWoodlandMaterial);
             Object.Destroy(root);
