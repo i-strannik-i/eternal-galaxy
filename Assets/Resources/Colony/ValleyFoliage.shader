@@ -28,6 +28,7 @@ Shader "EternalGalaxy/ValleyFoliage"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "AutoLight.cginc"
 
@@ -61,6 +62,7 @@ Shader "EternalGalaxy/ValleyFoliage"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                UNITY_APPLY_DITHER_CROSSFADE(i.pos.xy);
                 half4 albedo = tex2D(_BranchAtlas, i.uv);
                 clip(albedo.a - _Cutoff);
                 half3 n = normalize(i.normal);
@@ -84,6 +86,7 @@ Shader "EternalGalaxy/ValleyFoliage"
             #pragma target 3.0
             #pragma vertex ShadowVertex
             #pragma fragment ShadowFragment
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma multi_compile_shadowcaster
             sampler2D _BranchAtlas;
             half _Cutoff;
@@ -99,6 +102,7 @@ Shader "EternalGalaxy/ValleyFoliage"
             }
             float4 ShadowFragment(ShadowVaryings i) : SV_Target
             {
+                UNITY_APPLY_DITHER_CROSSFADE(i.pos.xy);
                 clip(tex2D(_BranchAtlas, i.uv).a - _Cutoff);
                 SHADOW_CASTER_FRAGMENT(i)
             }

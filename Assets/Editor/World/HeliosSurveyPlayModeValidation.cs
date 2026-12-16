@@ -125,6 +125,9 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SearchEskin");
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
+        string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(valleyOutput))
+            CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
         yield return game.StartCoroutine(CheckValleyFlight(game));
         yield return game.StartCoroutine(CheckPlanetFlight(game));
         Call(game, "StartAcademyFlight", true);
@@ -903,21 +906,34 @@ internal static class HeliosSurveyPlayModeValidation
 
         int stands = 0;
         int forestVertices = 0;
-        foreach (var renderer in valley.GetComponentsInChildren<MeshRenderer>())
+        foreach (var group in valley.GetComponentsInChildren<LODGroup>())
         {
-            if (!renderer.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
+            if (!group.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
                 continue;
-            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
-            var foliage = new MaterialPropertyBlock();
-            renderer.GetPropertyBlock(foliage);
-            Require(mesh.vertexCount < ushort.MaxValue && foliage.GetTexture("_BranchAtlas") != null &&
-                !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
-                $"Invalid forest batch {renderer.name}, {mesh.vertexCount} vertices, texture " +
-                $"{foliage.GetTexture("_BranchAtlas")} and shader {renderer.sharedMaterial.shader.name}.");
-            forestVertices += mesh.vertexCount;
+            LOD[] lods = group.GetLODs();
+            Require(lods.Length == 3 && group.fadeMode == LODFadeMode.CrossFade, "A forest patch must fade across three LODs.");
+            int previousIndices = int.MaxValue;
+            for (int i = 0; i < lods.Length; i++)
+            {
+                var renderer = (MeshRenderer)lods[i].renderers.Single();
+                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Require(mesh.GetIndexCount(0) < previousIndices && mesh.vertexCount < ushort.MaxValue &&
+                    renderer.sharedMaterial.GetTexture("_BranchAtlas") != null &&
+                    !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
+                    $"Invalid forest LOD {group.name}/{i}.");
+                Require((i == 0) == (renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On),
+                    "Only the near woodland LOD should cast shadows.");
+                previousIndices = (int)mesh.GetIndexCount(0);
+                if (i == 0)
+                    forestVertices += mesh.vertexCount;
+            }
             stands++;
         }
         Require(stands >= 25 && forestVertices > 12000 && forestVertices < 640000, "The valley forest was not generated.");
+        Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
+            group.name.StartsWith("Clumped meadow grasses", StringComparison.Ordinal)) > 1, "Meadow grass must be split into local bounds.");
+        Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
+            group.name.StartsWith("New Eden native shrub clusters", StringComparison.Ordinal)) > 1, "Shrubs must be split into local bounds.");
 
         Vector3 oldPosition = camera.transform.position;
         Quaternion oldRotation = camera.transform.rotation;

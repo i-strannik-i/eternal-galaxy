@@ -227,3 +227,4 @@
 **Первое действие Codex:** выполнить только Stage 00, сохранить отчёт и commit, затем продолжить Stage 01. Не останавливать работу после сообщения «план готов». Довести все незаблокированные этапы до результата, сохраняя отчёты по каждому.
 `Stage 00 — PARTIAL` на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. [Отчёт, 6 кадров Play Mode и матрица](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md). Открыты профиль, дополнительные ракурсы и Android ARM64.
 Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
+Stage 02 · LOD долины проверен в Unity Play Mode; Android-профиль открыт. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_02_VEGETATION_IMPLEMENTATION.md).

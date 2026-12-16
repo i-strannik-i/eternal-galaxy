@@ -18,6 +18,8 @@ namespace EternalGalaxy
             for (int east = -124; east < 108; east += plotSize)
             {
                 var stand = new WoodlandMesh();
+                var middle = new WoodlandMesh();
+                var distant = new WoodlandMesh();
                 for (int z = 2; z < plotSize; z += 3)
                 for (int x = 2; x < plotSize; x += 3)
                 {
@@ -46,10 +48,25 @@ namespace EternalGalaxy
                     float groundDistance = Mathf.Max(Mathf.Abs(worldX), worldZ);
                     var root = new Vector3(worldX, y - .12f, worldZ);
                     stand.Tree(root, height, broadleaf, random, groundDistance < 78);
+                    int seed = unchecked((east + x) * 73856093 ^ (north + z) * 19349663);
+                    middle.AerialTree(root, height, broadleaf, new Random(seed));
+                    distant.AerialTree(root, height, broadleaf, new Random(seed), silhouette: true);
                     RegisterValleyCanopy(root, height, broadleaf);
                 }
-                if (stand.Count != 0)
-                    MountWoodland(parent, stand, $"New Eden forest patch {east},{north}", east > -68 && north < 76);
+                if (stand.Count == 0)
+                    continue;
+
+                var patch = new GameObject($"New Eden forest patch {east},{north}");
+                patch.transform.SetParent(parent, false);
+                ConfigureVegetationLods(patch, new[]
+                {
+                    new LOD(.28f, new Renderer[] { MountWoodland(patch.transform, stand, "Near", true) })
+                        { fadeTransitionWidth = .16f },
+                    new LOD(.12f, new Renderer[] { MountWoodland(patch.transform, middle, "Middle", false) })
+                        { fadeTransitionWidth = .22f },
+                    new LOD(.075f, new Renderer[] { MountWoodland(patch.transform, distant, "Distant", false) })
+                        { fadeTransitionWidth = .28f }
+                });
             }
         }
 
@@ -78,11 +95,18 @@ namespace EternalGalaxy
             }
             MeshRenderer renderer = AddLandscapeMesh(parent, stand.Build(name), Color.white);
             renderer.sharedMaterial = woodlandMaterial;
-            var properties = new MaterialPropertyBlock();
-            properties.SetTexture("_BranchAtlas", woodlandAtlas);
-            renderer.SetPropertyBlock(properties);
+            woodlandMaterial.SetTexture("_BranchAtlas", woodlandAtlas);
+            renderer.SetPropertyBlock(null);
             renderer.shadowCastingMode = castsShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return renderer;
+        }
+
+        private static void ConfigureVegetationLods(GameObject root, LOD[] lods)
+        {
+            var group = root.AddComponent<LODGroup>();
+            group.fadeMode = LODFadeMode.CrossFade;
+            group.SetLODs(lods);
+            group.RecalculateBounds();
         }
 
         private static float Range(Random rng, float from, float to) =>
@@ -133,24 +157,27 @@ namespace EternalGalaxy
                 }
             }
 
-            internal void AerialTree(Vector3 root, float height, bool broadleaf, Random rng)
+            internal void AerialTree(Vector3 root, float height, bool broadleaf, Random rng, bool silhouette = false)
             {
                 float rotation = Range(rng, 0, Mathf.PI * 2f);
                 windMargin = Mathf.Max(windMargin, height * .05f);
                 Vector3 lean = new Vector3(Range(rng, -.07f, .07f), 0f, Range(rng, -.07f, .07f)) * height;
-                Trunk(root, height, lean, rotation);
+                if (!silhouette)
+                    Trunk(root, height, lean, rotation);
+                int tiers = silhouette ? 3 : 5;
+                int arms = silhouette ? 2 : 3;
                 float crownWidth = height * (broadleaf ? Range(rng, .27f, .38f) : Range(rng, .20f, .28f));
                 float tone = Range(rng, .76f, 1.04f);
-                for (int tier = 0; tier < 5; tier++)
+                for (int tier = 0; tier < tiers; tier++)
                 {
-                    float ratio = tier * .25f;
+                    float ratio = tier / (float)(tiers - 1);
                     float level = Mathf.Lerp(broadleaf ? .38f : .23f, .93f, ratio);
                     float width = crownWidth * (broadleaf
                         ? .39f + .65f * Mathf.Sin((.12f + ratio * .80f) * Mathf.PI)
                         : Mathf.Lerp(1f, .13f, ratio));
-                    for (int arm = 0; arm < 3; arm++)
+                    for (int arm = 0; arm < arms; arm++)
                     {
-                        float angle = rotation + tier * 1.31f + arm * (2f * Mathf.PI / 3f);
+                        float angle = rotation + tier * 1.31f + arm * (2f * Mathf.PI / arms);
                         Vector3 outward = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                         Vector3 joint = root + (Vector3.up * height + lean) * level;
                         Vector3 tip = joint + (outward + Vector3.up * (broadleaf ? .55f : .27f)) * width;
