@@ -1,0 +1,36 @@
+{
+  "model_id": "RUBEZH_R07",
+  "model_file": "rubezh-r07.blend",
+  "model_unit": "1 Blender Unit = 10 m",
+  "model_family": "heavy_patrol",
+  "production_status": "VISUAL_ONLY",
+  "canonical_class_id": null,
+  "blueprint_ids": [],
+  "variants": [
+    {
+      "variant_id": "RUBEZH_R07_BEAM",
+      "scene": "R-07L",
+      "display_name": "ЛУЧ",
+      "production_blueprint_id": null
+    },
+    {
+      "variant_id": "RUBEZH_R07_PULSE",
+      "scene": "R-07P",
+      "display_name": "ИМПУЛЬС",
+      "production_blueprint_id": null
+    },
+    {
+      "variant_id": "RUBEZH_R07_VECTOR",
+      "scene": "R-07V",
+      "display_name": "ВЕКТОР",
+      "production_blueprint_id": null
+    }
+  ],
+  "production_gate": [
+    "approve canonical ClassId and hull dimensions",
+    "approve common hull BOM",
+    "approve per-variant armament BOM or modular fitting definitions",
+    "register server production blueprint definitions and tests"
+  ],
+  "note": "Visual model registration only. Do not expose as a purchasable or production-enabled blueprint until the production gate is complete."
+}
