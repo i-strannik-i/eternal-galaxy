@@ -39,12 +39,12 @@ namespace EternalGalaxy.World.Orbital
             float aheadKm = Mathf.Min(speedKmPerSecond * 1.65f, 1.7f);
             float aheadAngle = aheadKm / RadiusKm;
             Vector3 focus = (Up * Mathf.Cos(aheadAngle) + Forward * Mathf.Sin(aheadAngle)).normalized;
-            if (initializing || DistanceKm(focus, previousGroveFocus) > .32f)
+            if (initializing || DistanceKm(focus, previousGroveFocus) > .39f)
             {
                 previousGroveFocus = focus;
                 desiredFlightGroves.Clear();
-                CollectGroveTiles(Up, 39);
-                CollectGroveTiles(focus, 33);
+                CollectGroveTiles(Up, 34);
+                CollectGroveTiles(focus, 28);
                 groveChanges.Clear();
                 foreach (Vector2Int key in desiredFlightGroves)
                     if (!flightGroves.ContainsKey(key))
@@ -78,7 +78,7 @@ namespace EternalGalaxy.World.Orbital
             foreach (var entry in flightGroves)
             {
                 if (!desiredFlightGroves.Contains(entry.Key) &&
-                    (pendingFlightGroves.Count == 0 || DistanceKm(entry.Value.Frame.Up, focus) > 5.2f))
+                    (pendingFlightGroves.Count == 0 || DistanceKm(entry.Value.Frame.Up, focus) > 3.9f))
                     groveChanges.Add(entry.Key);
                 else if (entry.Value.Group != null)
                     Position(entry.Value.Group.transform, entry.Value.Frame, current);
@@ -128,6 +128,9 @@ namespace EternalGalaxy.World.Orbital
             var distant = new PlanetStart.WoodlandMesh();
             int firstColumn = key.x * GroveTileSide;
             int firstRow = key.y * GroveTileSide;
+            const int farStride = 3;
+            const int farSide = (GroveTileSide + farStride - 1) / farStride;
+            var occupiedFarCells = new bool[farSide * farSide];
             for (int row = firstRow; row < firstRow + GroveTileSide; row++)
             {
                 int count = GroveLongitudeCount(row, FlightTreeStep);
@@ -137,9 +140,15 @@ namespace EternalGalaxy.World.Orbital
                     if (!TrySampleGroveTree(row, column, FlightTreeStep, count, out GroveTree tree))
                         continue;
                     Vector3 feet = RenderedSurfacePoint(tree.Direction, frame) - Vector3.up * .016f;
-                    near.Tree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed), detailed: false);
-                    middle.AerialTree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed));
-                    distant.AerialTree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed), silhouette: true);
+                    near.AerialTree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed));
+                    middle.AerialTree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed), silhouette: true);
+                    int farCell = (row - firstRow) / farStride * farSide + (column - firstColumn) / farStride;
+                    if (!occupiedFarCells[farCell])
+                    {
+                        occupiedFarCells[farCell] = true;
+                        distant.AerialTree(feet, tree.Size, tree.Broadleaf, new System.Random((int)tree.Seed),
+                            silhouette: true, crownSpread: 1.6f);
+                    }
                 }
             }
             if (near.Count == 0)
@@ -157,6 +166,7 @@ namespace EternalGalaxy.World.Orbital
                 Transform part = CreateMeshObject(mesh.name, mesh);
                 part.SetParent(tile.transform, false);
                 part.GetComponent<MeshRenderer>().sharedMaterial = nearWoodlandMaterial;
+                mesh.UploadMeshData(true);
             }
             var group = tile.AddComponent<LODGroup>();
             group.fadeMode = LODFadeMode.CrossFade;
@@ -173,11 +183,11 @@ namespace EternalGalaxy.World.Orbital
             // AGL and speed move the near and middle transitions inward. The distant ring keeps its coverage.
             group.SetLODs(new[]
             {
-                new LOD(.46f * detail, new Renderer[] { group.transform.GetChild(0).GetComponent<MeshRenderer>() })
+                new LOD(Mathf.Min(.96f, .75f * detail), new Renderer[] { group.transform.GetChild(0).GetComponent<MeshRenderer>() })
                     { fadeTransitionWidth = .30f },
-                new LOD(.20f * detail, new Renderer[] { group.transform.GetChild(1).GetComponent<MeshRenderer>() })
+                new LOD(.39f * detail, new Renderer[] { group.transform.GetChild(1).GetComponent<MeshRenderer>() })
                     { fadeTransitionWidth = .30f },
-                new LOD(.068f, new Renderer[] { group.transform.GetChild(2).GetComponent<MeshRenderer>() })
+                new LOD(.15f, new Renderer[] { group.transform.GetChild(2).GetComponent<MeshRenderer>() })
                     { fadeTransitionWidth = .30f }
             });
         }
@@ -253,10 +263,11 @@ namespace EternalGalaxy.World.Orbital
                 return false;
 
             // Normalize to the same signed longitude before evaluating trigonometric coordinates.
-            float longitude = (wrapped + a) * (360f / longitudeCount);
-            Vector3 direction = NewEdenOrbitalVisualSlice.Direction(Mathf.DeltaAngle(0f, longitude), latitude);
+            int signedColumn = wrapped > longitudeCount / 2 ? wrapped - longitudeCount : wrapped;
+            float longitude = (signedColumn + a) * (360f / longitudeCount);
+            Vector3 direction = NewEdenOrbitalVisualSlice.Direction(longitude, latitude);
             float height = Sample(direction, out var cell, out Vector2 coordinates, out float detail);
-            if (height < .012f || InValleyWater(direction))
+            if (height < .012f || InValleyWater(direction) || (!wideWoodland && InDevelopedArea(direction)))
                 return false;
 
             Color climate = NewEdenOrbitalDemOptics.ClimateFor(cell, coordinates.y, coordinates.x);

@@ -536,7 +536,8 @@ namespace EternalGalaxy
                 return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
             if (ValleyFlightActive)
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
-                    (!(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) && !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
+                    (!PlanetFlightMapButton.Contains(point) && !(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) &&
+                        !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
                         !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
                         && (!Application.isMobilePlatform || !OnJoystick(point))));
             if (OnDockCorridor)

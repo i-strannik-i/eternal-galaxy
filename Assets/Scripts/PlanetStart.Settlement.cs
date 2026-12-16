@@ -315,7 +315,7 @@ namespace EternalGalaxy
             }
             if (inAcademyFlight)
             {
-                if (CanOpenNewEdenMap && !flightHudHidden && DrawHudButton(new Rect(353, 22, 126, 35), "Карта планеты"))
+                if (CanOpenNewEdenMap && !flightHudHidden && DrawHudButton(PlanetFlightMapButton, "Карта"))
                 {
                     OpenPlanetMap();
                     return;
@@ -341,7 +341,7 @@ namespace EternalGalaxy
 
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
-            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 11, 126, 35), "Карта планеты"))
+            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35), "Карта"))
             {
                 OpenPlanetMap();
                 return;

@@ -14,7 +14,8 @@ namespace EternalGalaxy
         private const float ValleyClearance = 5f;
         private const float ValleyCeiling = 105f;
         private static readonly Rect ValleyFlightPanel = new Rect(77, 21, 273, 128);
-        private static readonly Rect ValleyCommands = new Rect(684, 21, 292, 212);
+        private static Rect ValleyCommands => LowerLeftFlightPanel(292f, 212f);
+        private static readonly Rect PlanetFlightMapButton = new(353f, 22f, 97f, 35f);
         private static Rect ValleyThrottle => SurfaceSpeedHud();
         private static readonly Vector3 ApproachStart = new Vector3(0, -117, -570);
         private static readonly Vector3 ApproachEnd = new Vector3(0, 9, 209);
@@ -284,6 +285,14 @@ namespace EternalGalaxy
             joystickPosition = Vector2.zero;
         }
 
+        private static Rect LowerLeftFlightPanel(float width, float height)
+        {
+            Rect layout = InterfaceArea(out float scale);
+            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+            const float inset = 10f;
+            return new Rect(safe.xMin + inset, safe.yMax - height - inset, width, height);
+        }
+
         private void DrawValleyFlightHud()
         {
             if (ValleyTransferActive || HasPlanetCruise)
@@ -330,19 +339,21 @@ namespace EternalGalaxy
                 return;
             }
 
-            DrawHudCard(HasPlanetCruise ? PlanetSurfacePanel : ValleyCommands, Aqua);
-            GUI.Label(new Rect(696, 31, 268, 24), "Управление «Керном»", dialogueTitle);
+            Rect commands = HasPlanetCruise ? ActivePlanetCommands : ValleyCommands;
+            Rect CommandRow(float top, float height) => new(commands.x + 12f, commands.y + top, commands.width - 24f, height);
+            DrawHudCard(commands, Aqua);
+            GUI.Label(CommandRow(10f, 24f), "Управление «Керном»", dialogueTitle);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && (valleyFlightPhase == ValleyFlightPhase.Cruise || HasPlanetCruise);
-            if (DrawHudButton(new Rect(696, 63, 268, 36), "К станции «Меридиан»", primary: true))
+            if (DrawHudButton(CommandRow(42f, 36f), "К станции «Меридиан»", primary: true))
                 BeginMeridianTransfer();
             GUI.enabled = enabled;
-            if (DrawHudButton(new Rect(696, 105, 268, 35), valleyDaylight ? "Вернуть время мира" : "Дневной обзор"))
+            if (DrawHudButton(CommandRow(84f, 35f), valleyDaylight ? "Вернуть время мира" : "Дневной обзор"))
             {
                 valleyDaylight = !valleyDaylight;
                 nextWeatherUpdate = 0;
             }
-            if (DrawHudButton(new Rect(696, 146, 268, 35), HasPlanetCruise ? "Выбрать курс" : "Полёт над планетой"))
+            if (DrawHudButton(CommandRow(125f, 35f), HasPlanetCruise ? "Выбрать курс" : "Полёт над планетой"))
             {
                 if (HasPlanetCruise)
                     planetCourseOpen = !planetCourseOpen;
@@ -350,7 +361,7 @@ namespace EternalGalaxy
                     BeginPlanetDeparture();
                 return;
             }
-            if (DrawHudButton(new Rect(696, 187, 268, 35), HasPlanetCruise ? "К стартовой колонии" : "В космопорт"))
+            if (DrawHudButton(CommandRow(166f, 35f), HasPlanetCruise ? "К стартовой колонии" : "В космопорт"))
             {
                 if (HasPlanetCruise)
                     SetPlanetCourse(planetStartSite, true);
@@ -361,7 +372,7 @@ namespace EternalGalaxy
 
             if (HasPlanetCruise)
             {
-                if (DrawHudButton(new Rect(696, 228, 268, 38), "Посадка", primary: true))
+                if (DrawHudButton(CommandRow(207f, 38f), "Посадка", primary: true))
                     RequestPlanetLanding();
                 DrawPlanetSpeed();
                 DrawPlanetCourse();

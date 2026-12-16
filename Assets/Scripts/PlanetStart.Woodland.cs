@@ -60,7 +60,7 @@ namespace EternalGalaxy
                 patch.transform.SetParent(parent, false);
                 ConfigureVegetationLods(patch, new[]
                 {
-                    new LOD(.28f, new Renderer[] { MountWoodland(patch.transform, stand, "Near", true) })
+                    new LOD(.28f, new Renderer[] { MountWoodland(patch.transform, stand, "Near", east > -68 && north < 76) })
                         { fadeTransitionWidth = .16f },
                     new LOD(.12f, new Renderer[] { MountWoodland(patch.transform, middle, "Middle", false) })
                         { fadeTransitionWidth = .22f },
@@ -98,6 +98,7 @@ namespace EternalGalaxy
             woodlandMaterial.SetTexture("_BranchAtlas", woodlandAtlas);
             renderer.SetPropertyBlock(null);
             renderer.shadowCastingMode = castsShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            renderer.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
             return renderer;
         }
 
@@ -157,7 +158,8 @@ namespace EternalGalaxy
                 }
             }
 
-            internal void AerialTree(Vector3 root, float height, bool broadleaf, Random rng, bool silhouette = false)
+            internal void AerialTree(Vector3 root, float height, bool broadleaf, Random rng, bool silhouette = false,
+                float crownSpread = 1f)
             {
                 float rotation = Range(rng, 0, Mathf.PI * 2f);
                 windMargin = Mathf.Max(windMargin, height * .05f);
@@ -166,7 +168,7 @@ namespace EternalGalaxy
                     Trunk(root, height, lean, rotation);
                 int tiers = silhouette ? 3 : 5;
                 int arms = silhouette ? 2 : 3;
-                float crownWidth = height * (broadleaf ? Range(rng, .27f, .38f) : Range(rng, .20f, .28f));
+                float crownWidth = height * crownSpread * (broadleaf ? Range(rng, .27f, .38f) : Range(rng, .20f, .28f));
                 float tone = Range(rng, .76f, 1.04f);
                 for (int tier = 0; tier < tiers; tier++)
                 {

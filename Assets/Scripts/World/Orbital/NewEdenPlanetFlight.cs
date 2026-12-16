@@ -44,7 +44,8 @@ namespace EternalGalaxy.World.Orbital
         private readonly Vector2[] textureCoordinates = new Vector2[offsets.Length * offsets.Length];
         private readonly Vector2[] terrainCover = new Vector2[offsets.Length * offsets.Length];
         private readonly Color[] colours = new Color[offsets.Length * offsets.Length];
-        private readonly Dictionary<string, (Transform Root, Mesh Mesh, Frame Frame)> cities = new();
+        private readonly Dictionary<string, (Transform Root, Mesh Mesh, Frame Frame,
+            NewEdenRegionalStructures.GroveExclusion Exclusion)> cities = new();
         private Frame anchor;
         private bool hasAnchor;
         private Frame foliageFrame;
@@ -876,8 +877,9 @@ namespace EternalGalaxy.World.Orbital
                 var frame = new Frame(up, NorthAt(up));
                 Sample(up, out var cell, out _, out _);
                 var terrain = new NewEdenRegionalTerrain(grid, site, cell);
-                var mesh = new NewEdenRegionalStructures(terrain, site).Build(site,
-                    new Vector3(-.54f, .62f, -.57f).normalized, includeSurroundingGroves: false);
+                var structures = new NewEdenRegionalStructures(terrain, site);
+                var mesh = structures.Build(site, new Vector3(-.54f, .62f, -.57f).normalized,
+                    includeSurroundingGroves: false);
                 var geometry = mesh.vertices;
                 for (int i = 0; i < geometry.Length; i++)
                 {
@@ -889,8 +891,24 @@ namespace EternalGalaxy.World.Orbital
                 mesh.vertices = geometry;
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
-                cities.Add(site.id, (CreateMeshObject(site.displayName, mesh), mesh, frame));
+                cities.Add(site.id, (CreateMeshObject(site.displayName, mesh), mesh, frame, structures.VegetationExclusion));
             }
+        }
+
+        private bool InDevelopedArea(Vector3 direction)
+        {
+            foreach (var city in cities.Values)
+            {
+                Frame frame = city.Frame;
+                float depth = Vector3.Dot(direction, frame.Up);
+                if (depth <= .999998f)
+                    continue;
+                float scale = RadiusKm / depth;
+                Vector2 regional = new(Vector3.Dot(direction, frame.East), Vector3.Dot(direction, frame.North));
+                if (city.Exclusion.Contains(regional * scale))
+                    return true;
+            }
+            return false;
         }
 
         private Transform CreateMeshObject(string name, Mesh mesh)

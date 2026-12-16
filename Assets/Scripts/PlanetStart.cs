@@ -143,7 +143,7 @@ namespace EternalGalaxy
         {
             SampleFrameRate(Time.unscaledDeltaTime);
             if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
-                planetMapOpen = false;
+                ClosePlanetMap();
             if (planetMapOpen)
                 ReadPlanetMapInput();
             if (surveySceneOpen || kernPanel)

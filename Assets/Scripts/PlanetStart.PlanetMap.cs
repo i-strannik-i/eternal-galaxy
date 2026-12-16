@@ -51,7 +51,7 @@ namespace EternalGalaxy
         private GUIStyle planetMapSiteStyle;
         private int planetMapFirstFinger = -1;
         private int planetMapSecondFinger = -1;
-        private bool planetMapMouseDrag;
+        private int planetMapPanControl;
         private Vector2 planetMapPointer;
 
         [Serializable]
@@ -93,11 +93,17 @@ namespace EternalGalaxy
             planetMapOpen = true;
             eskinOpen = edenMapOpen = false;
             planetMapFirstFinger = planetMapSecondFinger = -1;
-            planetMapMouseDrag = false;
             movementFinger = lookFinger = -1;
             mouseMoving = mouseLooking = false;
             ResetPinch();
             ResetFlightCameraInput();
+        }
+
+        private void ClosePlanetMap()
+        {
+            planetMapOpen = false;
+            if (planetMapPanControl != 0 && GUIUtility.hotControl == planetMapPanControl)
+                GUIUtility.hotControl = 0;
         }
 
         private static Vector3 DirectionAtValleyPosition(CityDefinition origin, Vector3 position)
@@ -136,75 +142,87 @@ namespace EternalGalaxy
                 (Screen.height - screen.y - area.y) / scale);
             Vector2 Fraction(Vector2 point) => (point - PlanetMapChart.min) / PlanetMapChart.size;
 
-            if (Input.touchCount > 0)
+            if (Input.touchCount < 2)
             {
-                planetMapMouseDrag = false;
-                Touch? first = null;
-                Touch? second = null;
-                for (int i = 0; i < Input.touchCount; i++)
-                {
-                    Touch touch = Input.GetTouch(i);
-                    if (!IsActiveTouch(touch))
-                        continue;
-                    if (touch.fingerId == planetMapFirstFinger)
-                        first = touch;
-                    else if (touch.fingerId == planetMapSecondFinger)
-                        second = touch;
-                }
-                if (!first.HasValue && second.HasValue)
-                {
-                    first = second;
-                    second = null;
-                }
-                for (int i = 0; i < Input.touchCount; i++)
-                {
-                    Touch touch = Input.GetTouch(i);
-                    if (touch.phase != TouchPhase.Began || touch.fingerId == first?.fingerId
-                        || touch.fingerId == second?.fingerId || !PlanetMapChart.Contains(ChartPoint(touch.position)))
-                        continue;
-                    if (!first.HasValue)
-                        first = touch;
-                    else if (!second.HasValue)
-                        second = touch;
-                }
-                planetMapFirstFinger = first?.fingerId ?? -1;
-                planetMapSecondFinger = second?.fingerId ?? -1;
-                if (!first.HasValue)
-                    return;
-                Touch a = first.Value;
-                Vector2 nowA = ChartPoint(a.position);
-                Vector2 oldA = ChartPoint(a.position - a.deltaPosition);
-                if (second is Touch b)
-                {
-                    Vector2 nowB = ChartPoint(b.position);
-                    Vector2 oldB = ChartPoint(b.position - b.deltaPosition);
-                    Vector2 previous = (oldA + oldB) * .5f;
-                    Vector2 current = (nowA + nowB) * .5f;
-                    float oldDistance = Vector2.Distance(oldA, oldB);
-                    if (oldDistance > 3f && a.phase != TouchPhase.Began && b.phase != TouchPhase.Began)
-                        planetMapView.ZoomAt(Vector2.Distance(nowA, nowB) / oldDistance, Fraction(previous));
-                    planetMapView.Pan((current - previous) / PlanetMapChart.size);
-                }
-                else if (a.phase == TouchPhase.Moved)
-                    planetMapView.Pan((nowA - oldA) / PlanetMapChart.size);
+                planetMapFirstFinger = planetMapSecondFinger = -1;
                 return;
             }
 
-            planetMapFirstFinger = planetMapSecondFinger = -1;
-            Vector2 pointer = ChartPoint(Input.mousePosition);
-            if (Input.GetMouseButtonDown(0))
-                planetMapMouseDrag = PlanetMapChart.Contains(pointer);
-            if (planetMapMouseDrag && Input.GetMouseButton(0) && !Input.GetMouseButtonDown(0))
-                planetMapView.Pan((pointer - planetMapPointer) / PlanetMapChart.size);
-            if (!Input.GetMouseButton(0))
-                planetMapMouseDrag = false;
-            planetMapPointer = pointer;
-            if (PlanetMapChart.Contains(pointer) && Mathf.Abs(Input.mouseScrollDelta.y) > .001f)
-                planetMapView.ZoomAt(Mathf.Pow(1.25f, Input.mouseScrollDelta.y), Fraction(pointer));
+            Touch? first = null;
+            Touch? second = null;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (!IsActiveTouch(touch))
+                    continue;
+                if (touch.fingerId == planetMapFirstFinger)
+                    first = touch;
+                else if (touch.fingerId == planetMapSecondFinger)
+                    second = touch;
+            }
+            if (!first.HasValue || !second.HasValue)
+            {
+                Touch a = Input.GetTouch(0);
+                Touch b = Input.GetTouch(1);
+                if (IsActiveTouch(a) && IsActiveTouch(b) && PlanetMapChart.Contains(ChartPoint(a.position))
+                    && PlanetMapChart.Contains(ChartPoint(b.position)))
+                {
+                    planetMapFirstFinger = a.fingerId;
+                    planetMapSecondFinger = b.fingerId;
+                }
+                return;
+            }
+
+            Touch primary = first.Value;
+            Touch secondary = second.Value;
+            Vector2 nowA = ChartPoint(primary.position);
+            Vector2 oldA = ChartPoint(primary.position - primary.deltaPosition);
+            Vector2 nowB = ChartPoint(secondary.position);
+            Vector2 oldB = ChartPoint(secondary.position - secondary.deltaPosition);
+            Vector2 previous = (oldA + oldB) * .5f;
+            Vector2 current = (nowA + nowB) * .5f;
+            float oldDistance = Vector2.Distance(oldA, oldB);
+            if (oldDistance > 3f)
+                planetMapView.ZoomAt(Vector2.Distance(nowA, nowB) / oldDistance, Fraction(previous));
+            planetMapView.Pan((current - previous) / PlanetMapChart.size);
+        }
+
+        private void ReadPlanetMapPointer()
+        {
+            Event input = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive, PlanetMapChart);
+            if (planetMapSecondFinger >= 0)
+            {
+                if (GUIUtility.hotControl == control)
+                    GUIUtility.hotControl = 0;
+                return;
+            }
+            Vector2 point = input.mousePosition;
+            if (input.type == EventType.MouseDown && input.button == 0 && PlanetMapChart.Contains(point))
+            {
+                planetMapPanControl = GUIUtility.hotControl = control;
+                planetMapPointer = point;
+                input.Use();
+            }
+            else if (GUIUtility.hotControl == control && input.type is EventType.MouseDrag or EventType.MouseUp)
+            {
+                planetMapView.Pan((point - planetMapPointer) / PlanetMapChart.size);
+                planetMapPointer = point;
+                if (input.type == EventType.MouseUp)
+                    GUIUtility.hotControl = 0;
+                input.Use();
+            }
+            else if (input.type == EventType.ScrollWheel && PlanetMapChart.Contains(point))
+            {
+                Vector2 fraction = (point - PlanetMapChart.min) / PlanetMapChart.size;
+                planetMapView.ZoomAt(Mathf.Pow(1.16f, -input.delta.y), fraction);
+                input.Use();
+            }
         }
 
         private void DrawPlanetMap()
         {
+            ReadPlanetMapPointer();
             Vector2 coordinates = CurrentPlanetMapPosition(out float heading, out bool aboard);
             DrawHudCard(new Rect(80, 3, 840, 474), Aqua);
             GUI.Label(new Rect(96, 7, 322, 28), "Карта Новой Эдем", dialogueTitle);
@@ -215,7 +233,7 @@ namespace EternalGalaxy
             if (DrawHudButton(new Rect(803, 7, 101, 29), "К себе"))
                 planetMapView.CentreOn(coordinates);
             if (DrawHudButton(new Rect(865, 444, 39, 29), "×"))
-                planetMapOpen = false;
+                ClosePlanetMap();
 
             planetMapRegionStyle ??= new GUIStyle(hudCaption)
                 { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 17 };
@@ -229,8 +247,8 @@ namespace EternalGalaxy
             float bottom = .5f + centre.y / 180f - .5f / zoom;
             GUI.DrawTextureWithTexCoords(new Rect(Vector2.zero, size), planetMapTexture, new Rect(left, bottom, 1f / zoom, 1f / zoom));
             DrawPlanetMapLabels(size);
-            DrawPlanetMapPosition(coordinates, heading, aboard, size);
             GUI.EndGroup();
+            DrawPlanetMapPosition(coordinates, heading, aboard, size);
 
             string location = PlanetMapNearby(coordinates);
             GUI.Label(new Rect(96, 444, 754, 29),
@@ -284,6 +302,7 @@ namespace EternalGalaxy
                 float radians = heading * Mathf.Deg2Rad;
                 bearing = new Vector2(Mathf.Sin(radians), -Mathf.Cos(radians));
             }
+            marker += PlanetMapChart.position;
             bearing.Normalize();
             Vector2 side = new(-bearing.y, bearing.x);
             Color tint = aboard ? Aqua : Signal;

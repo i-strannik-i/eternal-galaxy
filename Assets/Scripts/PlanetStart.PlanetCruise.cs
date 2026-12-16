@@ -17,7 +17,6 @@ namespace EternalGalaxy
         private const float TerrainDescentRate = .21f;
         private const float PlanetClearanceKm = .064f;
         private static Rect PlanetSpeedPanel => SurfaceSpeedHud();
-        private static readonly Rect PlanetSurfacePanel = new Rect(684, 21, 292, 261);
         private static readonly Rect PlanetCoursePanel = new Rect(363, 21, 308, 283);
         private const string PlanetGridResource = "World/NewEdenTerrainGrid_1deg_0_1";
 
@@ -50,18 +49,12 @@ namespace EternalGalaxy
         private Transform planetWalker;
         private ColonistAppearance planetWalkerAppearance;
         private KernSafetyField kernSafetyField;
-        private Rect ActivePlanetCommands
+        private Rect ActivePlanetCommands => planetSurfaceAction switch
         {
-            get
-            {
-                if (planetSurfaceAction is not (SurfaceAction.Parked or SurfaceAction.Walking))
-                    return PlanetSurfacePanel;
-
-                Rect layout = InterfaceArea(out float scale);
-                Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
-                return new Rect(safe.xMin + 10f, safe.yMax - 104f, 228f, 94f);
-            }
-        }
+            SurfaceAction.Align => LowerLeftFlightPanel(292f, 84f),
+            SurfaceAction.Parked or SurfaceAction.Walking => LowerLeftFlightPanel(228f, 94f),
+            _ => LowerLeftFlightPanel(292f, 261f)
+        };
         private const float PlanetWalkUnitsPerMetre = NewEdenPlanetFlight.UnitsPerKm / 1000f;
         private float planetParkHeight;
         private const float PlanetParkHullScale = .039f;
@@ -400,7 +393,7 @@ namespace EternalGalaxy
             Rect panel = ActivePlanetCommands;
             if (planetSurfaceAction == SurfaceAction.Align)
             {
-                DrawHudCard(new Rect(panel.x, panel.y, panel.width, 84f), Aqua);
+                DrawHudCard(panel, Aqua);
                 GUI.Label(new Rect(panel.x + 12, panel.y + 8, panel.width - 24, 23), "Посадка «Керна»", dialogueTitle);
                 if (DrawHudButton(new Rect(panel.x + 12, panel.y + 39, panel.width - 24, 34), "Отменить посадку"))
                     planetSurfaceAction = SurfaceAction.Flight;
@@ -510,7 +503,8 @@ namespace EternalGalaxy
             {
                 if (trainingShip != null)
                     trainingShip.localScale = planetCruiseHullScale;
-                view.nearClipPlane = planetFlightNearClip;
+                if (view != null)
+                    view.nearClipPlane = planetFlightNearClip;
                 planetFlight.Dispose();
             }
             planetSurfaceAction = SurfaceAction.Flight;

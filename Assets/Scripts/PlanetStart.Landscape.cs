@@ -393,7 +393,7 @@ namespace EternalGalaxy
             // Keep each connected tuft or shrub in a single cell, including where it straddles a border.
             var cells = new Dictionary<Vector2Int, (List<Vector3> Points, List<Color> Colors,
                 List<int> Triangles, Dictionary<int, int> Remap)>();
-            const float cellSize = 16f;
+            const float cellSize = 24f;
             int verticesPerPlant = flatNormals ? 12 : 6;
             for (int i = 0; i < triangles.Count; i += 3)
             {
@@ -436,6 +436,7 @@ namespace EternalGalaxy
                 MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = flatNormals;
+                mesh.UploadMeshData(true);
                 ConfigureVegetationLods(renderer.gameObject, new[]
                 {
                     new LOD(minimumScreenFraction, new Renderer[] { renderer }) { fadeTransitionWidth = .25f }

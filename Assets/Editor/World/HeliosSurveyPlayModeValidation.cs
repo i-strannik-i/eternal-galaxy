@@ -289,8 +289,11 @@ internal static class HeliosSurveyPlayModeValidation
         Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
         Vector2 start = At();
         Require(Vector2.Distance(MapPosition(game, true), start) < .00001f, "The map must read the live ship coordinates.");
-        Require((int)classType.GetProperty("FlightWoodlandTileCount", Instance).GetValue(planet) > 0,
-            "Manual flight must render at least one streamed woodland tile.");
+        Rect controls = (Rect)type.GetProperty("ActivePlanetCommands", Instance).GetValue(game);
+        Rect throttle = (Rect)type.GetProperty("PlanetSpeedPanel", Static).GetValue(null);
+        Require(controls.xMax < throttle.xMin && Mathf.Abs(controls.yMax - throttle.yMax) < 3f &&
+            !(bool)Call(game, "CanStartOrbitLook", controls.center),
+            "Flight commands must stay at the lower left and block camera input in the panel only.");
         Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
             "Planetary flight must begin at the canonical start coordinates.");
         Vector3 ToDirection(Vector2 coordinates) =>
@@ -319,6 +322,8 @@ internal static class HeliosSurveyPlayModeValidation
             previousHeight = ship.position.y;
         }
         Require(Vector2.Distance(MapPosition(game, true), At()) < .00001f, "The map marker must move with the ship.");
+        Require((int)classType.GetProperty("FlightWoodlandTileCount", Instance).GetValue(planet) > 0,
+            "Manual flight must render streamed woodland after leaving the developed area.");
         float travelled = DistanceKm(ToDirection(start), ToDirection(At()));
         Require(travelled is > .65f and < 2.1f && maxVerticalStep < .5f
             && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
@@ -956,6 +961,7 @@ internal static class HeliosSurveyPlayModeValidation
 
         int stands = 0;
         int forestVertices = 0;
+        int shadowCasters = 0;
         foreach (var group in valley.GetComponentsInChildren<LODGroup>())
         {
             if (!group.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
@@ -971,8 +977,11 @@ internal static class HeliosSurveyPlayModeValidation
                     renderer.sharedMaterial.GetTexture("_BranchAtlas") != null &&
                     !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
                     $"Invalid forest LOD {group.name}/{i}.");
-                Require((i == 0) == (renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On),
-                    "Only the near woodland LOD should cast shadows.");
+                if (renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On)
+                {
+                    Require(i == 0, "Only the near woodland LOD should cast shadows.");
+                    shadowCasters++;
+                }
                 previousIndices = (int)mesh.GetIndexCount(0);
                 if (i == 0)
                     forestVertices += mesh.vertexCount;
@@ -980,6 +989,7 @@ internal static class HeliosSurveyPlayModeValidation
             stands++;
         }
         Require(stands >= 25 && forestVertices > 12000 && forestVertices < 640000, "The valley forest was not generated.");
+        Require(shadowCasters > 0 && shadowCasters < stands, "Valley woodland shadows must be selective.");
         Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
             group.name.StartsWith("Clumped meadow grasses", StringComparison.Ordinal)) > 1, "Meadow grass must be split into local bounds.");
         Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
