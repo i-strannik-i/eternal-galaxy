@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,6 +8,8 @@ namespace EternalGalaxy
     public sealed class ArrivalTitle : MonoBehaviour
     {
         private const string ArrivalScene = "PlanetStart";
+        private const string LaunchModePreference = "arrival.offline-selected";
+        private static bool showManualMenuOnLoad;
         private static readonly Color Ink = new Color32(12, 23, 34, 255);
         private static readonly Color White = new Color32(243, 244, 234, 255);
         private static readonly Color Accent = new Color32(121, 223, 206, 255);
@@ -18,43 +22,69 @@ namespace EternalGalaxy
         private GUIStyle action;
         private bool opening;
         private bool signingIn;
+        private bool automaticEntry;
+        private bool awaitingBrowserSignIn;
+        private float retryEntryAt;
+        private bool OfflineSelected => PlayerPrefs.GetInt(LaunchModePreference) == 1;
         private string signInStatus;
         private string nickname;
         private bool nicknameEntry;
         private readonly NicknameInput nicknameInput = new NicknameInput();
         private GUIStyle nameInput;
         private string buildCaption;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
         private static bool showServerEntryOnLoad;
         private bool serverEntry;
         private bool discovering;
         private bool autoShowServer = true;
-        private bool autoLanSignIn;
+
         private string bundledLanServer;
-        private string bundledLanTls;
+        private string[] bundledLanTls = Array.Empty<string>();
         private float nextDiscovery;
-        private System.Collections.Generic.List<string> foundServers;
-        private string pendingServer;
-        private string expectedPin;
-        private string enteredPin = "";
-        private float pinExpires;
-        private bool requestingPin;
         private string discoveryFailure;
         private GUIStyle connectionMessage;
         private GUIStyle connectionHeading;
-        private GUIStyle serverAddressLabel;
-        private int pinAttempts;
-        private int pairingGeneration;
-        private string checkedServerCode;
-        private int offeredUpdate;
+        private int discoveryGeneration;
+        private string reachableLanCode;
 #endif
 
         internal static void ReturnToServerEntry()
         {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             showServerEntryOnLoad = true;
 #endif
             SceneManager.LoadSceneAsync("ArrivalTitle", LoadSceneMode.Single);
+        }
+
+        internal static void ReturnToTitle()
+        {
+            showManualMenuOnLoad = true;
+            SceneManager.LoadSceneAsync("ArrivalTitle", LoadSceneMode.Single);
+        }
+
+        internal static void SetLaunchMode(bool offline)
+        {
+            ArrivalServer.OfflineMode = offline;
+            if (offline)
+                ArrivalServer.ClearSession();
+            PlayerPrefs.SetInt(LaunchModePreference, offline ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        private void StartOffline()
+        {
+            if (opening)
+                return;
+            SetLaunchMode(true);
+            OpenArrival();
+        }
+
+        private void OpenOnlineArrival()
+        {
+            if (opening)
+                return;
+            SetLaunchMode(false);
+            OpenArrival();
         }
 
         private void Awake()
@@ -78,36 +108,57 @@ namespace EternalGalaxy
                 shade.SetPixel(x, 0, color);
             }
             shade.Apply(false, true);
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            string[] bundledCodes = Resources.Load<TextAsset>("Arrival/TrustedLanServer")?.text.Split(
-                new[] { '\r', '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
-            if (bundledCodes != null && bundledCodes.Length > 0)
+            bool allowAutomaticEntry = !showManualMenuOnLoad && !OfflineSelected;
+            showManualMenuOnLoad = false;
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+            string provisioning = Resources.Load<TextAsset>("Arrival/TrustedLanServer")?.text;
+#if UNITY_EDITOR
+            string testTrust = Environment.GetEnvironmentVariable("EG_ARRIVAL_TEST_TRUST");
+            if (!string.IsNullOrEmpty(testTrust))
+                provisioning = System.IO.File.ReadAllText(testTrust);
+#endif
+            if (!string.IsNullOrWhiteSpace(provisioning))
             {
-                bundledLanServer = bundledCodes[0].Trim();
-                if (bundledCodes.Length > 1 &&
-                    ArrivalServer.TryParseLanCode(bundledLanServer, out string identityAddress, out _) &&
-                    ArrivalServer.TryParseLanCode(bundledCodes[1].Trim(), out string tlsAddress, out _) &&
-                    identityAddress == tlsAddress)
-                    bundledLanTls = bundledCodes[1].Trim();
+                string[] entries = provisioning.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                bundledLanServer = entries[0].Trim();
+                var routes = new List<string>();
+                for (int i = 1; i < entries.Length; i++)
+                    if (ArrivalServer.TryParseLanCode(entries[i].Trim(), out _, out _))
+                        routes.Add(entries[i].Trim());
+                bundledLanTls = routes.ToArray();
             }
             if (showServerEntryOnLoad)
             {
                 showServerEntryOnLoad = false;
                 OpenServerEntry();
             }
-            else if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0 || !string.IsNullOrEmpty(bundledLanServer))
-                StartCoroutine(FindLanServer());
+            else if (allowAutomaticEntry)
+            {
+                if (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0 || !string.IsNullOrEmpty(bundledLanServer))
+                    OpenServerEntry();
+                else
+                    StartVerifiedEntry(automatic: true);
+            }
+            else
+                autoShowServer = false;
+#else
+            if (allowAutomaticEntry && ArrivalServer.Configured)
+                StartVerifiedEntry(automatic: true);
 #endif
         }
 
         private void Update()
         {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!discovering && !opening && !signingIn && !nicknameEntry && offeredUpdate == 0 && pendingServer == null &&
-                (serverEntry || autoShowServer && (!ArrivalServer.Configured || ArrivalServer.LanCode.Length > 0)) &&
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+            if (!discovering && !opening && !signingIn && serverEntry && autoShowServer &&
                 Time.realtimeSinceStartup >= nextDiscovery)
                 StartCoroutine(FindLanServer());
 #endif
+            if (retryEntryAt > 0f && !opening && !signingIn && Time.realtimeSinceStartup >= retryEntryAt)
+            {
+                retryEntryAt = 0f;
+                StartVerifiedEntry(automatic: true);
+            }
             PollEntryControls();
         }
 
@@ -140,10 +191,8 @@ namespace EternalGalaxy
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
             GUI.Label(new Rect(56, 263, 350, 29), buildCaption, caption);
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (offeredUpdate > 0)
-                DrawUpdateReady();
-            else if (serverEntry)
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+            if (serverEntry)
                 DrawServerEntry();
             else
 #endif
@@ -157,23 +206,12 @@ namespace EternalGalaxy
 
         private void PollEntryControls()
         {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (offeredUpdate > 0)
-                return;
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+
             if (serverEntry)
             {
-                if (expectedPin != null)
-                {
-                    foreach (char character in Input.inputString)
-                    {
-                        if (character >= '0' && character <= '9')
-                            AppendPinDigit(character);
-                        else if (character == '\b')
-                            ErasePinDigit();
-                        if (expectedPin == null || !serverEntry)
-                            break;
-                    }
-                }
+                if (Input.GetKeyDown(KeyCode.Return) && !discovering)
+                    StartCoroutine(FindLanServer());
                 return;
             }
 #endif
@@ -196,24 +234,26 @@ namespace EternalGalaxy
             bool configured = ArrivalServer.Configured;
             bool hovered = StartButton.Contains(Event.current.mousePosition);
             Fill(StartButton, hovered ? Color.Lerp(Accent, Color.white, 0.2f) : Accent);
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             if (!configured)
             {
-                if (GUI.Button(StartButton, "Подключиться по Wi-Fi", action))
+                if (GUI.Button(StartButton, "Найти сервер", action))
                     OpenServerEntry();
                 GUI.Label(new Rect(56, 381, 460, 32), discovering ? "Ищем сервер по Wi-Fi…" :
-                    "Для торговли нужен сервер.", caption);
+                    "Поиск в локальной сети. Офлайн доступен отдельно.", caption);
                 return;
             }
 #endif
 
-            if (GUI.Button(StartButton, configured ? "Начать игру" : "Создать персонажа", action))
+            string startLabel = awaitingBrowserSignIn ? "Войти через Яндекс ID" :
+                signingIn ? "Подключаемся…" : configured ? "Играть онлайн" : "Создать персонажа";
+            if (GUI.Button(StartButton, startLabel, action))
                 BeginEntry();
             if (!configured || !string.IsNullOrEmpty(signInStatus))
                 GUI.Label(new Rect(56, 382, 460, 28),
                     signInStatus ?? "Локальная версия", caption);
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер по Wi-Fi", caption))
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+            if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Сервер в локальной сети", caption))
                 OpenServerEntry();
 #endif
         }
@@ -224,246 +264,116 @@ namespace EternalGalaxy
                 return;
             var area = new Rect(713, 422, 249, 35);
             Fill(area, Ink);
-            if (GUI.Button(new Rect(area.x + 14, area.y, area.width - 22, area.height), "Играть без сервера", caption))
-            {
-                ArrivalServer.OfflineMode = true;
-                OpenArrival();
-            }
+            if (GUI.Button(new Rect(area.x + 14, area.y, area.width - 22, area.height), "Играть офлайн", caption))
+                StartOffline();
         }
 
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
         private void OpenServerEntry()
         {
             signInStatus = null;
+            retryEntryAt = 0f;
+            awaitingBrowserSignIn = false;
             serverEntry = true;
             autoShowServer = true;
             if (!discovering)
                 StartCoroutine(FindLanServer());
         }
 
-        private void DrawUpdateReady()
-        {
-            GUI.Label(new Rect(56, 292, 515, 30), "Доступна новая версия. Скачать?", caption);
-            var releases = new Rect(56, 331, 130, 45);
-            Fill(releases, Accent);
-            if (GUI.Button(releases, "Да", action))
-                ArrivalClientUpdate.OpenReleases();
-            if (GUI.Button(new Rect(202, 331, 120, 45), "Нет", caption))
-            {
-                ArrivalClientUpdate.Skip(offeredUpdate);
-                offeredUpdate = 0;
-                BeginEntry();
-            }
-        }
-
-        private System.Collections.IEnumerator CheckClientUpdate()
-        {
-            signingIn = true;
-            signInStatus = "Проверяем версию клиента…";
-            yield return ArrivalClientUpdate.Check(version => offeredUpdate = version);
-            signingIn = false;
-            if (offeredUpdate == 0)
-                StartCoroutine(ChooseEntry());
-        }
-
         private System.Collections.IEnumerator FindLanServer()
         {
             discovering = true;
-            string failedProbe = null;
-            int generation = pairingGeneration;
-            System.Collections.Generic.List<string> matches = null;
-            System.Collections.Generic.Dictionary<string, string> verified = null;
-            ArrivalServer.TryParseLanCode(bundledLanServer, out _, out string bundledIdentity);
-            string[] identities = { ArrivalServer.LanIdentity, bundledIdentity };
-            string[] trust = { ArrivalServer.LanCode, bundledLanServer };
-            yield return ArrivalLanDiscovery.Find(identities, trust, (result, proofs) =>
+            int generation = discoveryGeneration;
+            string saved = ArrivalServer.LanCode;
+            string savedIdentity = ArrivalServer.LanIdentity;
+            ArrivalServer.TryParseLanCode(bundledLanServer, out _, out string builtIdentity);
+            string identity = builtIdentity ?? savedIdentity;
+            var candidates = new List<string>();
+            if (identity == savedIdentity && AllowedSignedRoute(saved, builtIdentity != null))
+                AddCandidate(saved);
+            foreach (string route in bundledLanTls)
+                AddCandidate(route);
+
+            if (!string.IsNullOrEmpty(identity))
             {
-                matches = result;
-                verified = proofs;
-            });
-            foundServers = matches;
-            if (!opening && !signingIn && generation == pairingGeneration && pendingServer == null)
-            {
-                var tried = new System.Collections.Generic.HashSet<string>();
-                bool knowsServer = false;
-                foreach (string candidate in verified.Keys)
-                    tried.Add(candidate);
-                var candidates = new System.Collections.Generic.List<string>(verified.Keys);
-                if (bundledLanTls != null && tried.Add(bundledLanTls))
-                    candidates.Add(bundledLanTls);
-                foreach (string known in trust)
-                {
-                    if (!ArrivalServer.TryParseLanCode(known, out _, out string trustedHash))
-                        continue;
-                    knowsServer = true;
-                    foreach (string match in matches)
-                        if (ArrivalServer.TryParseLanCode(match, out _, out string hash) && hash == trustedHash && tried.Add(match))
-                            candidates.Add(match);
-                    if (tried.Add(known))
-                        candidates.Add(known);
-                }
+                List<string> signed = null;
+                var discoveryHosts = new List<string>(candidates) { bundledLanServer };
+                yield return ArrivalLanDiscovery.Find(identity, discoveryHosts, result => signed = result);
+                foreach (string candidate in signed)
+                    if (AllowedSignedRoute(candidate, identity == builtIdentity))
+                        AddCandidate(candidate);
+
                 foreach (string candidate in candidates)
                 {
+                    if (opening || signingIn || generation != discoveryGeneration)
+                        break;
                     bool reachable = false;
-                    yield return ArrivalServer.VerifyTrustedLanServer(candidate, (trusted, error) =>
+                    yield return ArrivalServer.VerifyTrustedLanServer(candidate, (trusted, message) =>
                     {
                         reachable = trusted;
-                        failedProbe ??= error;
+                        if (!trusted)
+                            discoveryFailure = message;
                     });
-                    if (opening || signingIn || generation != pairingGeneration)
-                    {
-                        discovering = false;
-                        yield break;
-                    }
-                    verified.TryGetValue(candidate, out string identity);
-                    if (identity == null && candidate == bundledLanTls)
-                        identity = bundledIdentity;
+                    if (opening || signingIn || generation != discoveryGeneration)
+                        break;
                     if (!reachable || !ArrivalServer.UseLanCode(candidate, identity))
                         continue;
+                    reachableLanCode = candidate;
                     discoveryFailure = null;
                     serverEntry = false;
                     discovering = false;
-                    autoLanSignIn = autoShowServer;
-                    BeginEntry();
+                    StartVerifiedEntry(automatic: true);
                     yield break;
                 }
-                discoveryFailure = failedProbe;
-                if (matches.Count > 0 && (serverEntry || autoShowServer && !ArrivalServer.Configured))
-                {
-                    serverEntry = true;
-                    if (matches.Count == 1 && !knowsServer)
-                        StartCoroutine(RequestPin(matches[0]));
-                }
-                else if (discoveryFailure != null && autoShowServer)
-                    serverEntry = true;
             }
+
             discovering = false;
-            nextDiscovery = Time.realtimeSinceStartup + 3f;
+            nextDiscovery = Time.realtimeSinceStartup + 4f;
+
+            void AddCandidate(string code)
+            {
+                if (!string.IsNullOrEmpty(code) && !candidates.Contains(code))
+                    candidates.Add(code);
+            }
         }
 
-        private System.Collections.IEnumerator RequestPin(string server)
+        private bool AllowedSignedRoute(string code, bool useBundledWorld)
         {
-            int generation = ++pairingGeneration;
-            requestingPin = true;
-            pendingServer = server;
-            enteredPin = "";
-            expectedPin = null;
-            pinAttempts = 0;
-            signInStatus = null;
-            discoveryFailure = null;
-            yield return ArrivalServer.PairWithServer(server, (pin, error) =>
-            {
-                if (generation != pairingGeneration)
-                    return;
-                requestingPin = false;
-                expectedPin = pin;
-                pinExpires = Time.realtimeSinceStartup + 120f;
-                signInStatus = error;
-                if (error != null)
-                {
-                    pendingServer = null;
-                    nextDiscovery = Time.realtimeSinceStartup + 5f;
-                }
-            });
+            if (!useBundledWorld || !ArrivalServer.TryParseLanCode(code, out string address, out _))
+                return !useBundledWorld;
+            var candidate = new Uri(address);
+            if (ArrivalServer.TryParseLanCode(bundledLanServer, out string primary, out _) &&
+                new Uri(primary).Port == candidate.Port)
+                return true;
+            foreach (string route in bundledLanTls)
+                if (ArrivalServer.TryParseLanCode(route, out string endpoint, out _) &&
+                    new Uri(endpoint).Port == candidate.Port)
+                    return true;
+            return false;
         }
 
         private void DrawServerEntry()
         {
-            var back = new Rect(473, 409, 73, 36);
-            if (GUI.Button(back, "Назад", caption))
+            if (GUI.Button(new Rect(473, 409, 73, 36), "Назад", caption))
             {
                 serverEntry = false;
                 autoShowServer = false;
-                requestingPin = false;
-                pendingServer = null;
-                expectedPin = null;
-                pairingGeneration++;
+                discoveryGeneration++;
                 signInStatus = null;
                 return;
             }
 
-            if (pendingServer == null)
-            {
-                int count = foundServers?.Count ?? 0;
-                string failure = discoveryFailure ?? signInStatus;
-                if (discovering)
-                {
-                    if (failure != null)
-                        DrawConnectionMessage(failure);
-                    GUI.Label(new Rect(56, 294, 520, 32), "Ищем и проверяем сервер по Wi-Fi…", caption);
-                    return;
-                }
-                if (failure != null)
-                {
-                    DrawConnectionMessage(failure);
-                    if (PrimaryServerButton(new Rect(56, 331, 195, 43), "Найти заново"))
-                    {
-                        signInStatus = null;
-                        StartCoroutine(FindLanServer());
-                    }
-                    serverAddressLabel ??= new GUIStyle(caption)
-                    {
-                        wordWrap = false,
-                        alignment = TextAnchor.MiddleLeft
-                    };
-                    for (int i = 0; i < Mathf.Min(count, 3); i++)
-                    {
-                        string server = foundServers[i];
-                        if (ArrivalServer.TryParseLanCode(server, out string address, out _) &&
-                            GUI.Button(new Rect(56 + i * 168, 376, 166, 29), new System.Uri(address).Authority, serverAddressLabel))
-                            StartCoroutine(RequestPin(server));
-                    }
-                    return;
-                }
-                GUI.Label(new Rect(56, 294, 520, 28), count > 0 ? "Выберите сервер" : "Поиск сервера по Wi-Fi", caption);
-                if (count > 0)
-                {
-                    for (int i = 0; i < Mathf.Min(count, 3); i++)
-                    {
-                        string server = foundServers[i];
-                        if (ArrivalServer.TryParseLanCode(server, out string address, out _) &&
-                            GUI.Button(new Rect(56, 325 + i * 31, 325, 29), new System.Uri(address).Authority, caption))
-                            StartCoroutine(RequestPin(server));
-                    }
-                }
-                else
-                {
-                    GUI.Label(new Rect(56, 327, 555, 38), "Запустите сервер на ПК в той же сети Wi-Fi.", caption);
-                    if (PrimaryServerButton(new Rect(56, 379, 195, 43), "Найти сервер") && !discovering)
-                        StartCoroutine(FindLanServer());
-                }
+            GUI.Label(new Rect(56, 294, 520, 32), discovering
+                ? "Ищем и проверяем сервер…" : "Сервер пока недоступен", caption);
+            if (discovering)
                 return;
-            }
-
-            if (requestingPin)
-            {
-                GUI.Label(new Rect(56, 300, 510, 34), "Запрашиваем код на компьютере…", caption);
-                return;
-            }
-            if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
-            {
-                DrawConnectionMessage(signInStatus ?? "Срок действия кода истёк.");
-                if (!discovering && PrimaryServerButton(new Rect(56, 331, 195, 43), "Найти заново"))
-                {
-                    pendingServer = null;
-                    expectedPin = null;
-                    signInStatus = null;
-                    StartCoroutine(FindLanServer());
-                }
-                return;
-            }
-
-            GUI.Label(new Rect(56, 292, 510, 33), "Введите 4 цифры со страницы сервера на ПК", caption);
-            for (int i = 0; i < 4; i++)
-            {
-                var cell = new Rect(56 + i * 45, 332, 39, 43);
-                Fill(cell, new Color32(33, 54, 65, 255));
-                GUI.Label(new Rect(cell.x + 12, cell.y, 26, 43),
-                    i < enteredPin.Length ? enteredPin[i].ToString() : "·", nameInput);
-            }
-            DrawPinPad();
-            if (!string.IsNullOrEmpty(signInStatus))
-                GUI.Label(new Rect(56, 386, 221, 52), signInStatus, caption);
+            GUI.Label(new Rect(56, 333, 520, 32), "Поиск продолжится автоматически.", caption);
+            var retry = new Rect(56, 377, 205, 42);
+            Fill(retry, Accent);
+            if (GUI.Button(retry, "Искать сейчас", action))
+                StartCoroutine(FindLanServer());
+            if (!string.IsNullOrEmpty(discoveryFailure))
+                DrawConnectionMessage(discoveryFailure);
         }
 
         private void DrawConnectionMessage(string message)
@@ -479,78 +389,10 @@ namespace EternalGalaxy
             var panel = new Rect(577, 282, 385, 135);
             Fill(panel, Ink);
             Fill(new Rect(panel.x, panel.y, panel.width, 3), Accent);
-            GUI.Label(new Rect(593, 292, 353, 28), "Ошибка подключения", connectionHeading);
+            GUI.Label(new Rect(593, 292, 353, 28), "Состояние соединения", connectionHeading);
             GUI.Label(new Rect(593, 328, 353, 78), message, connectionMessage);
         }
 
-        private void DrawPinPad()
-        {
-            for (int i = 0; i < 10; i++)
-            {
-                int column = i == 9 ? 1 : i % 3;
-                char digit = i == 9 ? '0' : (char)('1' + i);
-                var cell = new Rect(289 + column * 55, 323 + i / 3 * 31, 51, 28);
-                if (PinButton(cell, digit.ToString()))
-                {
-                    AppendPinDigit(digit);
-                    return;
-                }
-            }
-            if (PinButton(new Rect(399, 416, 51, 28), "⌫"))
-                ErasePinDigit();
-        }
-
-        private bool PinButton(Rect area, string value)
-        {
-            Fill(area, area.Contains(Event.current.mousePosition) ? Accent : new Color32(99, 178, 169, 255));
-            return GUI.Button(area, value, action);
-        }
-
-        private void AppendPinDigit(char digit)
-        {
-            if (enteredPin.Length >= 4)
-                return;
-            enteredPin += digit;
-            signInStatus = null;
-            if (enteredPin.Length == 4)
-                ConfirmPin();
-        }
-
-        private void ErasePinDigit()
-        {
-            if (enteredPin.Length > 0)
-                enteredPin = enteredPin.Substring(0, enteredPin.Length - 1);
-        }
-
-        private bool PrimaryServerButton(Rect area, string text)
-        {
-            Fill(area, Accent);
-            return GUI.Button(area, text, action);
-        }
-
-        private void ConfirmPin()
-        {
-            if (expectedPin == null || Time.realtimeSinceStartup >= pinExpires)
-                return;
-            if (!string.Equals(enteredPin, expectedPin, System.StringComparison.Ordinal))
-            {
-                enteredPin = "";
-                if (++pinAttempts >= 3)
-                {
-                    expectedPin = null;
-                    signInStatus = "Запросите новый код.";
-                }
-                else
-                    signInStatus = "Код не совпал. Проверьте страницу на ПК.";
-                return;
-            }
-            if (!ArrivalServer.UseLanCode(pendingServer))
-                return;
-            expectedPin = null;
-            pendingServer = null;
-            serverEntry = false;
-            BeginEntry();
-        }
 #endif
 
         private void DrawNicknameEntry()
@@ -601,7 +443,7 @@ namespace EternalGalaxy
         {
             signingIn = true;
             signInStatus = "Подключаемся…";
-            yield return ArrivalServer.RegisterByNickname(nickname, OpenArrival, ShowMessage);
+            yield return ArrivalServer.RegisterByNickname(nickname, OpenOnlineArrival, ShowMessage);
             signingIn = false;
         }
 
@@ -611,33 +453,37 @@ namespace EternalGalaxy
         {
             if (opening || signingIn)
                 return;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            if (!ArrivalServer.Configured)
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+            if (!ArrivalServer.Configured || (ArrivalServer.LanCode.Length > 0 && reachableLanCode != ArrivalServer.LanCode))
             {
                 OpenServerEntry();
                 return;
             }
-            if (discovering && ArrivalServer.LanCode.Length > 0)
-            {
-                signInStatus = "Проверяем сертификат сервера…";
-                return;
-            }
 #endif
-            if (!ArrivalServer.Configured || ArrivalServer.SignedIn)
+            if (!ArrivalServer.Configured)
             {
-                OpenArrival();
+                StartOffline();
                 return;
             }
+            StartVerifiedEntry(automatic: false);
+        }
 
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-            string lanCode = ArrivalServer.LanCode;
-            if (lanCode.Length > 0 && lanCode != checkedServerCode)
+        private void StartVerifiedEntry(bool automatic)
+        {
+            if (opening || signingIn)
+                return;
+            if (!ArrivalServer.Configured)
             {
-                checkedServerCode = lanCode;
-                StartCoroutine(CheckClientUpdate());
+                signInStatus = "Сервер входа недоступен.";
                 return;
             }
-#endif
+            automaticEntry = automatic;
+            retryEntryAt = 0f;
+            if (ArrivalServer.SignedIn)
+            {
+                OpenOnlineArrival();
+                return;
+            }
             StartCoroutine(ChooseEntry());
         }
 
@@ -646,24 +492,42 @@ namespace EternalGalaxy
             signingIn = true;
             signInStatus = "Подключаемся…";
             string mode = null;
-            yield return ArrivalServer.EntryMode(value => mode = value, ShowMessage);
+            yield return ArrivalServer.EntryMode(value => mode = value, ShowMessage, timeout: 6);
+            if (opening)
+                yield break;
             if (mode == "nickname")
             {
                 nickname = ArrivalServer.LastNickname;
                 nicknameEntry = true;
                 signInStatus = null;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-                bool useSavedName = autoLanSignIn && !string.IsNullOrWhiteSpace(nickname);
-                autoLanSignIn = false;
-                if (useSavedName)
+                if (!string.IsNullOrWhiteSpace(nickname))
                 {
                     yield return Register();
                     yield break;
                 }
-#endif
             }
             else if (mode == "yandex")
-                yield return ArrivalServer.SignIn(OpenArrival, ShowMessage);
+            {
+                awaitingBrowserSignIn = automaticEntry;
+                if (awaitingBrowserSignIn)
+                    signInStatus = "Сервер найден. Для входа нужен Яндекс ID.";
+                else
+                    yield return ArrivalServer.SignIn(OpenOnlineArrival, ShowMessage);
+            }
+            else if (automaticEntry)
+            {
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+                if (ArrivalServer.LanCode.Length > 0)
+                {
+                    reachableLanCode = null;
+                    discoveryFailure = signInStatus;
+                    serverEntry = true;
+                    nextDiscovery = Time.realtimeSinceStartup + 4f;
+                }
+                else
+#endif
+                    retryEntryAt = Time.realtimeSinceStartup + 6f;
+            }
             signingIn = false;
         }
         private void OpenArrival()

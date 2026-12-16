@@ -18,6 +18,71 @@ namespace EternalGalaxy.Editor
             "Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity"
         };
 
+        internal const string GameClientProductName = "ETERNAL GALAXY";
+        internal const string GameClientVersion = "0.2.20";
+
+        public static void BuildGameClient()
+        {
+            RequireGameServerConfiguration();
+            BuildPlayer("Builds/Android/EternalGalaxy-GameClient.apk", GameClientProductName,
+                "com.eternalgalaxy.neweden.riverside", GameClientVersion, 30, lanAlpha: true, clientRelease: true);
+        }
+
+        public static void BuildGooglePlayGameClient()
+        {
+            RequireGameServerConfiguration();
+            string keystore = RequiredEnvironment("EG_PLAY_KEYSTORE");
+            if (!File.Exists(keystore))
+                throw new FileNotFoundException("Use the registered Google Play upload keystore.", keystore);
+            string storePassword = RequiredEnvironment("EG_PLAY_KEYSTORE_PASSWORD");
+            string alias = RequiredEnvironment("EG_PLAY_KEY_ALIAS");
+            string keyPassword = RequiredEnvironment("EG_PLAY_KEY_PASSWORD");
+            bool custom = PlayerSettings.Android.useCustomKeystore;
+            string previousStore = PlayerSettings.Android.keystoreName;
+            string previousStorePassword = PlayerSettings.Android.keystorePass;
+            string previousAlias = PlayerSettings.Android.keyaliasName;
+            string previousKeyPassword = PlayerSettings.Android.keyaliasPass;
+            try
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = keystore;
+                PlayerSettings.Android.keystorePass = storePassword;
+                PlayerSettings.Android.keyaliasName = alias;
+                PlayerSettings.Android.keyaliasPass = keyPassword;
+                BuildPlayer("Builds/Android/EternalGalaxy-GooglePlay.aab", GameClientProductName,
+                    "com.eternalgalaxy.neweden.riverside", GameClientVersion, 30, lanAlpha: true,
+                    clientRelease: true, appBundle: true);
+            }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore = custom;
+                PlayerSettings.Android.keystoreName = previousStore;
+                PlayerSettings.Android.keystorePass = previousStorePassword;
+                PlayerSettings.Android.keyaliasName = previousAlias;
+                PlayerSettings.Android.keyaliasPass = previousKeyPassword;
+            }
+        }
+
+        internal static void RequireGameServerConfiguration()
+        {
+            const string server = "Assets/Resources/Arrival/ServerEndpoint.txt";
+            const string trust = "Assets/Resources/Arrival/TrustedLanServer.txt";
+            if (File.Exists(server) && System.Uri.TryCreate(File.ReadAllText(server).Trim(),
+                System.UriKind.Absolute, out var endpoint) && endpoint.Scheme == "https" &&
+                endpoint.UserInfo.Length == 0 && endpoint.Query.Length == 0 && endpoint.Fragment.Length == 0)
+                return;
+            if (File.Exists(trust) && !string.IsNullOrWhiteSpace(File.ReadAllText(trust)))
+                return;
+            throw new System.InvalidOperationException("Configure the HTTPS endpoint or the trusted LAN server before building the game client.");
+        }
+
+        private static string RequiredEnvironment(string name)
+        {
+            string value = System.Environment.GetEnvironmentVariable(name);
+            return !string.IsNullOrWhiteSpace(value) ? value
+                : throw new System.InvalidOperationException("Missing Google Play upload configuration: " + name);
+        }
+
         public static void Build() => BuildPlayer("Build/NewEden-Offline-Android.apk",
             "ETERNAL GALAXY - New Eden Offline", "com.eternalgalaxy.neweden.offline", "0.1.0", null);
 
@@ -89,7 +154,7 @@ namespace EternalGalaxy.Editor
             FlightTestProductName, "com.eternalgalaxy.neweden.flighttest", IntegrationCandidateVersion, 23, lanAlpha: true);
 
         private static void BuildPlayer(string output, string productName, string applicationId,
-            string version, int? flightBuildNumber, bool lanAlpha = false)
+            string version, int? flightBuildNumber, bool lanAlpha = false, bool clientRelease = false, bool appBundle = false)
         {
             foreach (string scene in OfflineScenes)
             {
@@ -99,7 +164,7 @@ namespace EternalGalaxy.Editor
 
             World.NewEdenTerrainGridImporter.ImportFromRepository();
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
-            EditorUserBuildSettings.buildAppBundle = false;
+            EditorUserBuildSettings.buildAppBundle = appBundle;
             PlayerSettings.productName = productName;
             PlayerSettings.companyName = "ETERNAL GALAXY";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, applicationId);
@@ -110,6 +175,11 @@ namespace EternalGalaxy.Editor
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             }
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            if (clientRelease)
+            {
+                PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+                PlayerSettings.Android.forceInternetPermission = true;
+            }
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             Directory.CreateDirectory(Path.GetDirectoryName(output));

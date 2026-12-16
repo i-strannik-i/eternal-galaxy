@@ -1,4 +1,4 @@
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,37 +12,55 @@ namespace EternalGalaxy
 {
     internal static class ArrivalLanDiscovery
     {
-        private const int DiscoveryPort = 47777;
+        private const int DefaultPort = 47777;
+        private static int DiscoveryPort
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (int.TryParse(Environment.GetEnvironmentVariable("EG_ARRIVAL_TEST_DISCOVERY_PORT"), out int port) &&
+                    port > 0 && port <= 65535)
+                    return port;
+#endif
+                return DefaultPort;
+            }
+        }
         private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
 
-        public static IEnumerator Find(IEnumerable<string> trustedIdentities, IEnumerable<string> knownCodes,
-            Action<List<string>, Dictionary<string, string>> complete)
+        public static IEnumerator Find(string trustedIdentity, IEnumerable<string> knownCodes,
+            Action<List<string>> complete)
         {
-            var matches = new List<string>();
-            var verified = new Dictionary<string, string>();
+            var verified = new List<string>();
             string nonce = Guid.NewGuid().ToString("N");
-            string query = "ETERNAL-GALAXY/1 " + nonce;
-            string emulatorQuery = "ETERNAL-GALAXY/EMU/1 " + nonce;
+
             string proofQuery = LanServerProof.LanHeader + nonce;
             string emulatorProofQuery = LanServerProof.EmulatorHeader + nonce;
-            byte[] packet = Encoding.ASCII.GetBytes(query);
-            byte[] emulatorPacket = Encoding.ASCII.GetBytes(emulatorQuery);
+
             byte[] proofPacket = Encoding.ASCII.GetBytes(proofQuery);
             byte[] emulatorProofPacket = Encoding.ASCII.GetBytes(emulatorProofQuery);
-            List<IPAddress> broadcasts = GetBroadcastAddresses();
             var knownHosts = new HashSet<IPAddress>();
+            List<IPAddress> broadcasts = GetBroadcastAddresses(knownHosts);
             foreach (string code in knownCodes)
                 if (ArrivalServer.TryParseLanCode(code, out string address, out _) &&
                     IPAddress.TryParse(new Uri(address).Host, out IPAddress host) && !host.Equals(EmulatorHost))
                     knownHosts.Add(host);
-            using var socket = new UdpClient(AddressFamily.InterNetwork);
-            socket.EnableBroadcast = true;
+            using var socket = OpenSocket();
+            if (socket == null)
+            {
+                complete(verified);
+                yield break;
+            }
             float start = Time.realtimeSinceStartup;
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 foreach (IPAddress host in knownHosts)
                 {
-                    try { socket.Send(proofPacket, proofPacket.Length, new IPEndPoint(host, DiscoveryPort)); }
+                    try
+                    {
+                        var destination = new IPEndPoint(host, DiscoveryPort);
+                        socket.Send(proofPacket, proofPacket.Length, destination);
+
+                    }
                     catch (SocketException) { }
                 }
                 foreach (IPAddress broadcast in broadcasts)
@@ -51,7 +69,7 @@ namespace EternalGalaxy
                     {
                         var destination = new IPEndPoint(broadcast, DiscoveryPort);
                         socket.Send(proofPacket, proofPacket.Length, destination);
-                        socket.Send(packet, packet.Length, destination);
+
                     }
                     catch (SocketException) { }
                 }
@@ -59,7 +77,7 @@ namespace EternalGalaxy
                 {
                     var destination = new IPEndPoint(EmulatorHost, DiscoveryPort);
                     socket.Send(emulatorProofPacket, emulatorProofPacket.Length, destination);
-                    socket.Send(emulatorPacket, emulatorPacket.Length, destination);
+
                 }
                 catch (SocketException) { }
                 while (Time.realtimeSinceStartup - start < (attempt + 1) * 0.8f)
@@ -79,37 +97,34 @@ namespace EternalGalaxy
                             continue;
                         string response = Encoding.ASCII.GetString(reply);
                         string challenge = sender.Address.Equals(EmulatorHost) ? emulatorProofQuery : proofQuery;
-                        if (response.StartsWith(challenge + " ", StringComparison.Ordinal))
-                        {
-                            foreach (string identity in trustedIdentities)
-                            {
-                                if (string.IsNullOrEmpty(identity) || !LanServerProof.Verify(response, challenge, identity, out string signedCode)
-                                    || !ArrivalServer.TryParseLanCode(signedCode, out string signedAddress, out _)
-                                    || new Uri(signedAddress).Host != sender.Address.ToString())
-                                    continue;
-                                verified[signedCode] = identity;
-                                break;
-                            }
-                            continue;
-                        }
-                        if (reply.Length > 144)
-                            continue;
-                        string prefix = response.StartsWith(query + " ", StringComparison.Ordinal) ? query :
-                            sender.Address.Equals(EmulatorHost) && response.StartsWith(emulatorQuery + " ", StringComparison.Ordinal) ? emulatorQuery : null;
-                        if (prefix == null)
-                            continue;
-                        string code = response.Substring(prefix.Length + 1);
-                        if (ArrivalServer.TryParseLanCode(code, out string address, out _) &&
-                            new Uri(address).Host == sender.Address.ToString() && !matches.Contains(code))
-                            matches.Add(code);
+                        if (LanServerProof.Verify(response, challenge, trustedIdentity, out string signedCode)
+                            && ArrivalServer.TryParseLanCode(signedCode, out string address, out _)
+                            && new Uri(address).Host == sender.Address.ToString() && !verified.Contains(signedCode))
+                            verified.Add(signedCode);
                     }
                     yield return null;
                 }
             }
-            complete(matches, verified);
+            complete(verified);
         }
 
-        private static List<IPAddress> GetBroadcastAddresses()
+        private static UdpClient OpenSocket()
+        {
+            UdpClient socket = null;
+            try
+            {
+                socket = new UdpClient(AddressFamily.InterNetwork);
+                socket.EnableBroadcast = true;
+                return socket;
+            }
+            catch (SocketException)
+            {
+                socket?.Dispose();
+                return null;
+            }
+        }
+
+        private static List<IPAddress> GetBroadcastAddresses(HashSet<IPAddress> localHosts)
         {
             var targets = new List<IPAddress> { IPAddress.Broadcast };
             try
@@ -122,6 +137,11 @@ namespace EternalGalaxy
                     {
                         if (local.Address.AddressFamily != AddressFamily.InterNetwork || local.IPv4Mask == null)
                             continue;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+                        // A server on this Windows PC can answer a unicast probe even when broadcast is filtered.
+                        if (ArrivalServer.IsPrivateLanAddress(local.Address))
+                            localHosts.Add(local.Address);
+#endif
                         byte[] address = local.Address.GetAddressBytes();
                         byte[] mask = local.IPv4Mask.GetAddressBytes();
                         for (int i = 0; i < address.Length; i++)

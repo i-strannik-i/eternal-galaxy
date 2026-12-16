@@ -1,0 +1,16 @@
+Unity 6000.0.77f1 / Win64 / D3D11
+
+release-online
+[Game client] Fresh install verified discovery and reached nickname entry without a PIN.
+[Game client] Nickname login and server character creation passed.
+[Game client] Automatic discovery, trusted reconnect and unchanged online roster passed.
+[Game client] Offline mode, a separate local pilot and persisted quest passed.
+[Game client] PLAY MODE PASS.
+
+release-offline
+[Game client] Offline mode, a separate local pilot and persisted quest passed.
+[Game client] PLAY MODE PASS.
+
+release-live-server
+[Game client] Fresh install reached the configured live server without any pairing or account request.
+[Game client] PLAY MODE PASS.

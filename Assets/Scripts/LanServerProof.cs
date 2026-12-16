@@ -9,7 +9,8 @@ namespace EternalGalaxy
     {
         internal const string LanHeader = "EG-LAN/2 ";
         internal const string EmulatorHeader = "EG-EMU/2 ";
-        internal const int MaximumReplyBytes = 1472;
+        // A Base64-encoded RSA certificate and its signature can exceed a single Ethernet frame.
+        internal const int MaximumReplyBytes = 2048;
 
         internal static string Create(string challenge, string addressAndPin, X509Certificate2 identity)
         {

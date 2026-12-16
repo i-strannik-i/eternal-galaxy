@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
 using System.Net;
-using System.Security.Cryptography;
+
 #endif
 using UnityEngine;
 
@@ -13,10 +13,11 @@ namespace EternalGalaxy
         private static string endpoint;
         private static string serverIdentity;
         private static string token;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
         private static string localCertificateHash;
         private const string LanCodePreference = "alpha-lan-server-code";
         private const string LanIdentityPreference = "alpha-lan-server-identity";
+        private const string LanAccountPreference = "alpha-lan-account-identity";
         public static string LanCode => PlayerPrefs.GetString(LanCodePreference, "");
         public static string LanIdentity => PlayerPrefs.GetString(LanIdentityPreference,
             TryParseLanCode(LanCode, out _, out string pin) ? pin : "");
@@ -27,6 +28,12 @@ namespace EternalGalaxy
         private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(serverIdentity);
         public static bool OfflineMode { get; set; }
         public static bool SignedIn => !OfflineMode && !string.IsNullOrEmpty(token);
+
+        internal static void ClearSession()
+        {
+            token = null;
+            Nickname = null;
+        }
 
         public static bool Configured
         {
@@ -41,13 +48,13 @@ namespace EternalGalaxy
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
                     serverIdentity = endpoint;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-                    if (endpoint.Length > 0 && IsLocalAndroidHost(uri))
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
+                    if (endpoint.Length > 0 && IsLocalLanHost(uri))
                         localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
                     if (TryParseLanCode(LanCode, out string lanEndpoint, out string lanHash))
                     {
                         endpoint = lanEndpoint;
-                        serverIdentity = "lan:" + LanIdentity;
+                        serverIdentity = "lan:" + PlayerPrefs.GetString(LanAccountPreference, LanIdentity);
                         localCertificateHash = lanHash;
                     }
 #endif
@@ -180,13 +187,24 @@ namespace EternalGalaxy
                 failure("Сервер входа недоступен.");
                 yield break;
             }
-            string mode = null;
-            try { mode = JsonUtility.FromJson<Health>(request.Text)?.authMode; }
-            catch (ArgumentException) { }
-            if (mode == "nickname" || mode == "yandex")
+            string mode = ReadEntryMode(request);
+            if (mode != null)
                 complete(mode);
             else
                 failure("Сервер вернул неизвестный способ входа.");
+        }
+
+        private static string ReadEntryMode(ArrivalRequest request)
+        {
+            if (!request.Success || request.ResponseCode != 200 || string.IsNullOrEmpty(request.Text) ||
+                request.BodyBytes > 4096)
+                return null;
+            try
+            {
+                string mode = JsonUtility.FromJson<Health>(request.Text)?.authMode;
+                return mode is "nickname" or "yandex" ? mode : null;
+            }
+            catch (ArgumentException) { return null; }
         }
 
         public static IEnumerator RegisterByNickname(string nickname, Action success, Action<string> failure)
@@ -562,55 +580,14 @@ namespace EternalGalaxy
         private static ArrivalRequest Request(string method, string path, string json)
         {
             string pin = null;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             pin = localCertificateHash;
 #endif
             return new ArrivalRequest(endpoint + path, method, json, token, pin, 15);
         }
 
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
-        [Serializable] private sealed class PairStart { public string commitment; }
-        [Serializable] private sealed class PairChallenge { public string id; public string serverNonce; }
-        [Serializable] private sealed class PairFinish { public string id; public string clientNonce; }
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
 
-        public static IEnumerator PairWithServer(string server, Action<string, string> complete)
-        {
-            if (!TryParseLanCode(server, out string address, out string hash))
-            {
-                complete(null, "Адрес найденного сервера недействителен.");
-                yield break;
-            }
-            var clientNonce = new byte[LanPairingCode.NonceLength];
-            using (var random = RandomNumberGenerator.Create())
-                random.GetBytes(clientNonce);
-
-            var startBody = new PairStart { commitment = Convert.ToBase64String(LanPairingCode.Hash(clientNonce)) };
-            using var start = PairRequest(address, hash, "/start", JsonUtility.ToJson(startBody));
-            yield return start.Send();
-            if (!start.Success || start.BodyBytes > 512)
-            {
-                complete(null, LanFailure(start, address, true));
-                yield break;
-            }
-            PairChallenge challenge = null;
-            try { challenge = JsonUtility.FromJson<PairChallenge>(start.Text); }
-            catch (ArgumentException) { }
-            var serverNonce = new byte[LanPairingCode.NonceLength];
-            if (challenge?.id == null || !Guid.TryParseExact(challenge.id, "N", out _) ||
-                challenge.serverNonce == null || !Convert.TryFromBase64String(challenge.serverNonce, serverNonce, out int size) ||
-                size != serverNonce.Length)
-            {
-                complete(null, "Сервер прислал неверный ответ подключения.");
-                yield break;
-            }
-            var finishBody = new PairFinish { id = challenge.id, clientNonce = Convert.ToBase64String(clientNonce) };
-            using var finish = PairRequest(address, hash, "/finish", JsonUtility.ToJson(finishBody));
-            yield return finish.Send();
-            if (finish.Success && finish.ResponseCode == 204)
-                complete(LanPairingCode.Calculate(clientNonce, serverNonce, Convert.FromBase64String(hash)), null);
-            else
-                complete(null, LanFailure(finish, address, true));
-        }
 
         public static IEnumerator VerifyTrustedLanServer(string server, Action<bool, string> complete)
         {
@@ -621,50 +598,51 @@ namespace EternalGalaxy
             }
             using var request = new ArrivalRequest(address + "/health", "GET", null, null, hash, 5);
             yield return request.Send();
-            bool reachable = request.Success && request.ResponseCode == 200;
-            complete(reachable, reachable ? null : LanFailure(request, address, false));
+            string mode = ReadEntryMode(request);
+            bool reachable = mode != null;
+            complete(reachable, reachable ? null : request.Success
+                ? "Сервер не подтвердил режим входа Eternal Galaxy." : LanFailure(request, address));
         }
 
-        private static string LanFailure(ArrivalRequest request, string address, bool pairing)
+        private static string LanFailure(ArrivalRequest request, string address)
         {
             string authority = new Uri(address).Authority;
             if (request.CertificateFailure != null)
                 return authority + " · " + request.CertificateFailure;
-            if (pairing && request.ResponseCode == 404)
-                return "Обновите сервер на ПК и запросите код снова.";
             if (request.ResponseCode == 429)
-                return "Подождите минуту и запросите код снова.";
+                return "Сервер занят. Поиск повторится автоматически.";
             if (request.Error?.IndexOf("SSL", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 request.Error?.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
-                return authority + " · Android не завершил защищённое соединение.";
+                return authority + " · Не удалось завершить защищённое соединение.";
             if (request.ConnectionFailed)
                 return "Нет связи с " + authority + ". Проверьте Wi-Fi.";
-            return "Сервер отклонил запрос. Запросите новый код.";
+            return "Сервер отклонил запрос подключения.";
         }
 
-        private static ArrivalRequest PairRequest(string address, string hash, string suffix, string body) =>
-            new ArrivalRequest(address + "/client/pair" + suffix, "POST", body, null, hash, 5);
 
         public static bool UseLanCode(string code, string trustedIdentity = null)
         {
-            code = code.Trim();
+            code = code?.Trim();
             if (!TryParseLanCode(code, out _, out string fingerprint))
                 return false;
-            if (trustedIdentity == null && TryParseLanCode(LanCode, out _, out string previousFingerprint) &&
-                fingerprint == previousFingerprint)
-                trustedIdentity = LanIdentity;
-            trustedIdentity ??= fingerprint;
+            string previousIdentity = LanIdentity;
+            bool sameTls = TryParseLanCode(LanCode, out _, out string previousFingerprint) &&
+                fingerprint == previousFingerprint;
+            trustedIdentity ??= sameTls ? previousIdentity : fingerprint;
+            string accountIdentity = trustedIdentity;
+            if (previousIdentity == trustedIdentity || (sameTls && previousIdentity == previousFingerprint))
+                accountIdentity = PlayerPrefs.GetString(LanAccountPreference, previousIdentity);
             if (string.Equals(code, LanCode, StringComparison.Ordinal) &&
                 string.Equals(trustedIdentity, LanIdentity, StringComparison.Ordinal))
                 return true;
 
             PlayerPrefs.SetString(LanCodePreference, code);
             PlayerPrefs.SetString(LanIdentityPreference, trustedIdentity);
+            PlayerPrefs.SetString(LanAccountPreference, accountIdentity);
             PlayerPrefs.Save();
             endpoint = null;
             localCertificateHash = null;
-            token = null;
-            Nickname = null;
+            ClearSession();
             return true;
         }
 
@@ -674,7 +652,7 @@ namespace EternalGalaxy
             hash = null;
             int divider = code?.IndexOf('#') ?? -1;
             if (divider <= 0 || !Uri.TryCreate("https://" + code.Substring(0, divider), UriKind.Absolute, out Uri uri) ||
-                uri.HostNameType != UriHostNameType.IPv4 || !IsLocalAndroidHost(uri) || uri.IsLoopback ||
+                uri.HostNameType != UriHostNameType.IPv4 || !IsLocalLanHost(uri) || uri.IsLoopback ||
                 uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0)
                 return false;
 
@@ -691,16 +669,21 @@ namespace EternalGalaxy
             return true;
         }
 
-        private static bool IsLocalAndroidHost(Uri uri)
+        private static bool IsLocalLanHost(Uri uri)
         {
             if (uri.IsLoopback)
                 return true;
             if (uri.HostNameType != UriHostNameType.IPv4 || !IPAddress.TryParse(uri.Host, out IPAddress address))
                 return false;
 
+            return IsPrivateLanAddress(address);
+        }
+
+        internal static bool IsPrivateLanAddress(IPAddress address)
+        {
             byte[] octets = address.GetAddressBytes();
-            return octets[0] == 10 || (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
-                (octets[0] == 192 && octets[1] == 168);
+            return octets.Length == 4 && (octets[0] == 10 || (octets[0] == 172 &&
+                octets[1] >= 16 && octets[1] <= 31) || (octets[0] == 192 && octets[1] == 168));
         }
 
 #endif

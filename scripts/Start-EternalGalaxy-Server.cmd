@@ -1,6 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0"
-"%~dp0EternalGalaxy.Server.exe" --Lan:Listen=auto --Lan:OpenCodePage=true
+if not defined EG_LAN_LISTEN set "EG_LAN_LISTEN=auto"
+"%~dp0EternalGalaxy.Server.exe" "--Lan:Listen=%EG_LAN_LISTEN%"
 if errorlevel 1 pause
 popd

@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Text;
 using UnityEngine.Networking;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Security;
@@ -24,7 +24,7 @@ namespace EternalGalaxy
         public bool Success { get; private set; }
         public bool ConnectionFailed { get; private set; }
 
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
         private readonly string address;
         private readonly string method;
         private readonly string json;
@@ -38,7 +38,7 @@ namespace EternalGalaxy
         public ArrivalRequest(string address, string method, string json, string token, string pin, int timeout)
         {
             Timeout = timeout;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             if (!string.IsNullOrEmpty(pin))
             {
                 this.address = address;
@@ -61,7 +61,7 @@ namespace EternalGalaxy
 
         public IEnumerator Send()
         {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             if (web == null)
             {
                 cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(Timeout));
@@ -92,7 +92,7 @@ namespace EternalGalaxy
             BodyBytes = (int)web.downloadedBytes;
         }
 
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
         private async Task SendLan(CancellationToken stopping)
         {
             using var handler = new HttpClientHandler
@@ -108,7 +108,7 @@ namespace EternalGalaxy
                         certificateFailure = "Адрес не совпадает с сертификатом.";
                     else if (DateTime.UtcNow < certificate.NotBefore.ToUniversalTime() ||
                         DateTime.UtcNow > certificate.NotAfter.ToUniversalTime())
-                        certificateFailure = "Дата телефона вне срока действия сертификата.";
+                        certificateFailure = "Дата устройства вне срока действия сертификата.";
                     else
                     {
                         using var sha256 = SHA256.Create();
@@ -135,7 +135,7 @@ namespace EternalGalaxy
 
         public void Dispose()
         {
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             cancellation?.Cancel();
             cancellation?.Dispose();
 #endif

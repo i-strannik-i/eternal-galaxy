@@ -55,13 +55,43 @@ namespace EternalGalaxy.Editor.World
             }
         }
 
+        public static void BuildWindowsGameClient()
+        {
+            NewEdenAndroidBuild.RequireGameServerConfiguration();
+            string company = PlayerSettings.companyName;
+            string product = PlayerSettings.productName;
+            string version = PlayerSettings.bundleVersion;
+            try
+            {
+                PlayerSettings.companyName = "ETERNAL GALAXY";
+                PlayerSettings.productName = NewEdenAndroidBuild.GameClientProductName;
+                PlayerSettings.bundleVersion = NewEdenAndroidBuild.GameClientVersion;
+                NewEdenTerrainGridImporter.ImportFromRepository();
+                BuildWindowsPlayer("Builds/Windows/EternalGalaxy/EternalGalaxy.exe",
+                    new[] { Arrival, Planet, OrbitalSlice });
+            }
+            finally
+            {
+                PlayerSettings.companyName = company;
+                PlayerSettings.productName = product;
+                PlayerSettings.bundleVersion = version;
+            }
+        }
+
         public static void BuildWindows()
         {
-            const string output = "Build/NewEden-Windows/NewEden.exe";
+            BuildWindowsPlayer("Build/NewEden-Windows/NewEden.exe",
+                new[] { Arrival, Planet, OrbitalSlice, BasePreview, CandidatePreview, Flight });
+            Validate();
+        }
+
+        private static void BuildWindowsPlayer(string output, string[] scenes)
+        {
+
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { Arrival, Planet, OrbitalSlice, BasePreview, CandidatePreview, Flight },
+                scenes = scenes,
                 locationPathName = output,
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.StrictMode
@@ -69,7 +99,6 @@ namespace EternalGalaxy.Editor.World
             Require(report.summary.result == BuildResult.Succeeded,
                 $"Windows x64 build failed: {report.summary.result}, errors: {report.summary.totalErrors}.");
             Debug.Log($"[Unity validation] Windows x64 Player built: {report.summary.totalSize} bytes.");
-            Validate();
         }
 
         private static void RequireSceneComponent<T>(string path) where T : MonoBehaviour

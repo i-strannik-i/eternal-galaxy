@@ -1,4 +1,4 @@
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
 using System;
 using System.Collections;
 using UnityEngine;
@@ -50,6 +50,7 @@ namespace EternalGalaxy
 
         private static long InstalledVersion()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
@@ -60,6 +61,9 @@ namespace EternalGalaxy
                 return version.GetStatic<int>("SDK_INT") >= 28 ? package.Call<long>("getLongVersionCode") : package.Get<int>("versionCode");
             }
             catch (AndroidJavaException) { return 0; }
+#else
+            return 0;
+#endif
         }
     }
 }

@@ -7,11 +7,11 @@ using EternalGalaxy;
 
 namespace EternalGalaxy.Server;
 
-internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, int emulatorPort,
+internal sealed class LanTestServer(IPAddress address, int port, int codePagePort, int emulatorPort, int discoveryPort,
     X509Certificate2 certificate, X509Certificate2 identity, string dataPath)
     : IDisposable
 {
-    private const int DiscoveryPort = 47777;
+    private const int DefaultDiscoveryPort = 47777;
     private const string DiscoveryHeader = "ETERNAL-GALAXY/1 ";
     private const string EmulatorDiscoveryHeader = "ETERNAL-GALAXY/EMU/1 ";
     private static readonly IPAddress EmulatorHost = IPAddress.Parse("10.0.2.2");
@@ -33,8 +33,11 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
         int port = builder.Configuration.GetValue("Lan:Port", 7187);
         int codePagePort = builder.Configuration.GetValue("Lan:CodePagePort", 8767);
         int emulatorPort = builder.Configuration.GetValue("Lan:EmulatorPort", 7189);
-        string dataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "EternalGalaxy", "LanTestServer");
+        int discoveryPort = builder.Configuration.GetValue("Lan:DiscoveryPort", DefaultDiscoveryPort);
+        if (discoveryPort is < 1 or > 65535)
+            throw new InvalidOperationException("Lan:DiscoveryPort must be a UDP port from 1 to 65535.");
+        string dataPath = builder.Configuration["Lan:DataPath"] ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EternalGalaxy", "LanTestServer");
         Directory.CreateDirectory(dataPath);
         string certificatePath = Path.Combine(dataPath, "server.pfx");
         string identityPath = Path.Combine(dataPath, "server-identity.pfx");
@@ -50,7 +53,7 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
             options.Listen(IPAddress.Loopback, emulatorPort, listener => listener.UseHttps(certificate));
             options.Listen(IPAddress.Loopback, codePagePort);
         });
-        return new LanTestServer(address, port, codePagePort, emulatorPort, certificate, identity, dataPath);
+        return new LanTestServer(address, port, codePagePort, emulatorPort, discoveryPort, certificate, identity, dataPath);
     }
 
     public void PrintConnectionCode()
@@ -70,7 +73,7 @@ internal sealed class LanTestServer(IPAddress address, int port, int codePagePor
             if (subnet is null)
                 return;
 
-            using var socket = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+            using var socket = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Any, discoveryPort));
             byte[] fingerprint = Fingerprint;
             while (!stopping.IsCancellationRequested)
             {

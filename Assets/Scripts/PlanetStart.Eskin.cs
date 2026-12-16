@@ -319,6 +319,7 @@ namespace EternalGalaxy
                         routeAnchor = null;
                     }
                     DrawEskinLink(302, "Открыть карту", OpenEskinMap);
+                    DrawEskinLink(350, "Главное меню", ArrivalTitle.ReturnToTitle);
                     DrawEskinUpdate();
                     break;
             }

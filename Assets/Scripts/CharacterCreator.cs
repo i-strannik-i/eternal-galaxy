@@ -6,6 +6,7 @@ namespace EternalGalaxy
 {
     internal sealed class CharacterCreator
     {
+        private const string OfflinePilotPreference = "new-eden.offline-pilot.v1";
         private static readonly Regex NicknamePattern = new Regex(@"\A\p{L}+(?: \p{L}+)?(?: ?[0-9]+)?\z",
             RegexOptions.CultureInvariant);
 
@@ -62,6 +63,30 @@ namespace EternalGalaxy
             complexion = character.complexion;
             uniform = character.uniform;
             background = character.background;
+        }
+
+        internal void SaveOfflinePilot()
+        {
+            PlayerPrefs.SetString(OfflinePilotPreference, JsonUtility.ToJson(Draft()));
+            PlayerPrefs.Save();
+        }
+
+        internal bool RestoreOfflinePilot()
+        {
+            string saved = PlayerPrefs.GetString(OfflinePilotPreference);
+            if (string.IsNullOrEmpty(saved))
+                return false;
+            ArrivalServer.Character pilot;
+            try { pilot = JsonUtility.FromJson<ArrivalServer.Character>(saved); }
+            catch (System.ArgumentException) { return false; }
+            if (pilot == null || string.IsNullOrEmpty(pilot.name) || pilot.name.Length > 24 ||
+                !NicknamePattern.IsMatch(pilot.name))
+                return false;
+            pilot.complexion = Mathf.Clamp(pilot.complexion, 0, Complexions.Length - 1);
+            pilot.uniform = Mathf.Clamp(pilot.uniform, 0, Uniforms.Length - 1);
+            pilot.background = Mathf.Clamp(pilot.background, 0, Backgrounds.Length - 1);
+            Apply(pilot);
+            return true;
         }
 
         public bool Draw()

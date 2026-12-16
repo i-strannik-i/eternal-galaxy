@@ -264,7 +264,8 @@ namespace EternalGalaxy
                 site.Anchor.gameObject.SetActive(false);
         }
 
-        private string QuestProgressKey => "new-eden.quest-progress." + worldCharacterId;
+        private string QuestProgressKey => ArrivalServer.OfflineMode ? "new-eden.quest-progress.offline"
+            : "new-eden.quest-progress." + worldCharacterId;
 
         private void LoadQuestProgress()
         {
@@ -276,7 +277,7 @@ namespace EternalGalaxy
 
         private void SaveQuestProgress(int previous)
         {
-            if (string.IsNullOrEmpty(worldCharacterId) || quests.Progress == previous)
+            if ((!ArrivalServer.OfflineMode && string.IsNullOrEmpty(worldCharacterId)) || quests.Progress == previous)
                 return;
             PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
             PlayerPrefs.Save();

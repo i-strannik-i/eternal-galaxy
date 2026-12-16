@@ -100,6 +100,11 @@ namespace EternalGalaxy
                 else
                     rosterMessage = "Войдите с главного экрана.";
             }
+            else if (ArrivalServer.OfflineMode && creator.RestoreOfflinePilot())
+            {
+                LoadQuestProgress();
+                Spawn();
+            }
         }
 
         private void BuildOutpost()
@@ -577,7 +582,14 @@ namespace EternalGalaxy
             if (!ArrivalServer.Configured)
             {
                 if (creator.Draw())
+                {
+                    if (ArrivalServer.OfflineMode)
+                    {
+                        creator.SaveOfflinePilot();
+                        LoadQuestProgress();
+                    }
                     Spawn();
+                }
                 else if (ArrivalServer.OfflineMode && !creator.EditingName &&
                     GUI.Button(new Rect(688, 313, 267, 41), "К подключению", button))
                 {
@@ -592,11 +604,7 @@ namespace EternalGalaxy
                 bool wasEnabled = GUI.enabled;
                 GUI.enabled = wasEnabled && !waitingForServer;
                 if (creator.Draw())
-                {
-                    waitingForServer = true;
-                    rosterMessage = "Сохраняем персонажа…";
-                    StartCoroutine(ArrivalServer.Save(creator.Draft(), EnterCharacter, ShowServerError));
-                }
+                    CreateServerPilot();
                 GUI.enabled = wasEnabled;
                 if (!string.IsNullOrEmpty(rosterMessage))
                     GUI.Box(new Rect(520, 315, 448, 49), rosterMessage, label);
@@ -633,9 +641,16 @@ namespace EternalGalaxy
             if (GUI.Button(new Rect(46, 415, 409, 39), "Играть без сервера", button))
             {
                 switchingCharacterEntry = true;
-                ArrivalServer.OfflineMode = true;
+                ArrivalTitle.SetLaunchMode(offline: true);
                 UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PlanetStart");
             }
+        }
+
+        private void CreateServerPilot()
+        {
+            waitingForServer = true;
+            rosterMessage = "Сохраняем персонажа…";
+            StartCoroutine(ArrivalServer.Save(creator.Draft(), EnterCharacter, ShowServerError));
         }
 
         private void EnterCharacter(ArrivalServer.Character character)
