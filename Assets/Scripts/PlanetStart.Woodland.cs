@@ -45,6 +45,8 @@ namespace EternalGalaxy
                         continue;
                     float height = Range(random, 3.65f, 10.1f) * (1 - upland * .44f);
                     bool broadleaf = random.NextDouble() < Mathf.Lerp(.49f, .07f, upland);
+                    if (OverlapsLaunchSite(worldX, worldZ, height * .74f))
+                        continue;
                     float groundDistance = Mathf.Max(Mathf.Abs(worldX), worldZ);
                     var root = new Vector3(worldX, y - .12f, worldZ);
                     stand.Tree(root, height, broadleaf, random, groundDistance < 78);
@@ -72,10 +74,13 @@ namespace EternalGalaxy
 
         private void BuildTree(Transform outpost, Vector3 position, float height, float turn, bool? broadleaf = null)
         {
+            float treeHeight = height * 1.28f;
+            if (OverlapsLaunchSite(position.x, position.z, treeHeight * .74f))
+                return;
             bool rounded = broadleaf ?? Mathf.RoundToInt(turn / 7f) % 3 == 0;
             var tree = new WoodlandMesh();
-            tree.Tree(position, height * 1.28f, rounded, new Random(Mathf.RoundToInt(turn) + 71), true);
-            RegisterValleyCanopy(outpost.TransformPoint(position), height * 1.28f, rounded);
+            tree.Tree(position, treeHeight, rounded, new Random(Mathf.RoundToInt(turn) + 71), true);
+            RegisterValleyCanopy(outpost.TransformPoint(position), treeHeight, rounded);
             MeshRenderer renderer = MountWoodland(outpost, tree, rounded ? "New Eden broadleaf" : "New Eden conifer", true);
             var trunk = renderer.gameObject.AddComponent<CapsuleCollider>();
             trunk.center = position + Vector3.up * (height * .38f);

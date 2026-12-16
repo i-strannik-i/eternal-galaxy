@@ -49,8 +49,8 @@ namespace EternalGalaxy
             if (dockedHangar != null)
                 return;
             dockedHangar = new MeridianHangarInterior(transform);
-            Transform ship = kernManualFlight ? KernVisual.Create(dockedHangar.Root, MeridianHangarInterior.Cradle, 6.7f)
-                : BuildCadet(dockedHangar.Root, MeridianHangarInterior.Cradle, 1f);
+            Transform ship = KernVisual.Create(dockedHangar.Root, MeridianHangarInterior.Cradle,
+                kernManualFlight ? 6.7f : TrainingKernLength);
             ship.localRotation = Quaternion.Euler(0, 27, 0);
             MeridianHangarInterior.SetShipLayer(ship);
             MarkFlightHull(ship);
@@ -165,7 +165,7 @@ namespace EternalGalaxy
 
             bool freight = flightStage == FlightStage.Freight;
             DrawHudCard(new Rect(756, 30, 220, freight ? 198 : 144), Aqua);
-            GUI.Label(new Rect(769, 40, 194, 25), kernManualFlight ? "«Керн»" : "КВ-01 «Кадет»", dialogueTitle);
+            GUI.Label(new Rect(769, 40, 194, 25), "«Керн»", dialogueTitle);
             GUI.Label(new Rect(769, 66, 194, 20), "Учебная стоянка", hudCaption);
             if (DrawHudButton(new Rect(769, 95, 194, 34), "Выйти из дока", primary: true))
             {

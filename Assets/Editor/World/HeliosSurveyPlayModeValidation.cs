@@ -106,6 +106,16 @@ internal static class HeliosSurveyPlayModeValidation
         server.GetProperty("OfflineMode", Static).SetValue(null, true);
         Call(game, "Spawn");
         yield return null;
+        var parked = Get<Transform>(game, "academyDisplay");
+        var hull = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.KernVisual", throwOnError: true);
+        Require(parked.GetComponent(hull) != null &&
+            Mathf.Abs(parked.GetComponentsInChildren<MeshRenderer>().Min(renderer => renderer.bounds.min.y)
+                - parked.parent.position.y - .065f) < .02f,
+            "The academy must display a Kern resting on its landing pad.");
+        var clearance = typeof(PlanetStart).GetMethod("OverlapsLaunchSite", Static);
+        Require(Get<List<Vector4>>(game, "valleyCanopies").All(tree =>
+                !(bool)clearance.Invoke(null, new object[] { tree.x, tree.z, tree.w })),
+            "A tree canopy overlaps the academy or spaceport foundation.");
         CheckPlanetMap(game);
         CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
@@ -135,10 +145,13 @@ internal static class HeliosSurveyPlayModeValidation
         yield return game.StartCoroutine(CheckValleyFlight(game));
         yield return game.StartCoroutine(CheckPlanetFlight(game));
         Call(game, "StartAcademyFlight", true);
+        Require(Get<Transform>(game, "departureShip").GetComponent(hull) != null && !parked.gameObject.activeSelf,
+            "The academy launch must use the Kern without keeping its parked copy.");
         float flightUntil = Time.realtimeSinceStartup + 10;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
             yield return null;
-        Require(Get<object>(game, "trainingShip") != null, "The training flight must start.");
+        Require(Get<Transform>(game, "trainingShip")?.GetComponent(hull) != null,
+            "The academy must use the Kern after reaching orbit.");
         Call(game, "OpenEskin", overview);
         Require(EskinText(game, "EskinLocation").Contains("Учебный полёт"), "The shared dashboard must show the flight context.");
         yield return null;
@@ -1195,6 +1208,8 @@ internal static class HeliosSurveyPlayModeValidation
         {
             Call(game, "ApplyColonyWeather", 1440d * .655);
             Capture(camera, output, "01-arrival");
+            CaptureValleyView(camera, output, "05-academy-kern",
+                new Vector3(-9.7f, 4.7f, -18.1f), new Vector3(-16.5f, 1.15f, -11.9f));
             CaptureValleyView(camera, output, "02-riverbank", new Vector3(37.8f, 3.8f, 3), new Vector3(48, 4.5f, 72));
             CaptureValleyView(camera, output, "03-aerial", new Vector3(34, 57, 34), new Vector3(44, 8, 118));
             var optics = new MaterialPropertyBlock();
@@ -1427,7 +1442,7 @@ internal static class HeliosSurveyPlayModeValidation
             var hangarType = hangar.GetType();
             var camera = (Camera)hangarType.GetProperty("Camera", Instance).GetValue(hangar);
             var root = (Transform)hangarType.GetProperty("Root", Instance).GetValue(hangar);
-            Require(camera.enabled && root.Find("КВ-01 «Кадет»") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+            Require(camera.enabled && root.Find("Керн · INDUSTRIAL_KERN") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
                 "The bay geometry or docked ship is missing.");
             if (!string.IsNullOrEmpty(output))
                 Capture(camera, output, "01-ship-in-hangar");

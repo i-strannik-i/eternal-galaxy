@@ -62,8 +62,7 @@ namespace EternalGalaxy
             orbitalTarget = StationIndex;
             selectedSpaceTarget = -1;
             surveyRouteSet = false;
-            trainingShip = existingShip ?? (kernManualFlight ? KernVisual.Create(orbit, Vector3.zero, 6.7f)
-                : BuildCadet(orbit, Vector3.zero, 1f));
+            trainingShip = existingShip ?? KernVisual.Create(orbit, Vector3.zero, kernManualFlight ? 6.7f : TrainingKernLength);
             if (existingShip != null)
                 trainingShip.SetParent(orbit, true);
             if (ArrivalServer.SignedIn)

@@ -49,6 +49,14 @@ namespace EternalGalaxy
         public static float ExportTerrainStride => TerrainStride;
         public static float ExportTerrainStartZ => TerrainStartZ;
 
+        private static bool OverlapsLaunchSite(float x, float z, float margin) =>
+            Inside(x, z, AcademySite, AcademyFoundation, margin) ||
+            Inside(x, z, SpaceportSite, SpaceportFoundation, margin);
+
+        private static bool Inside(float x, float z, Vector3 center, Vector2 size, float margin) =>
+            Mathf.Abs(x - center.x) <= size.x * .5f + margin &&
+            Mathf.Abs(z - center.z) <= size.y * .5f + margin;
+
         private static float GroundHeight(float x, float z)
         {
             float edge = Mathf.Max(Mathf.Abs(x) - 25f, Mathf.Max(z - 31f, -z - 22f));
@@ -227,11 +235,14 @@ namespace EternalGalaxy
 
                 var root = new Vector3(x, SampleLandscapeSurface(x,z) - 0.025f, z);
                 Color tip = Color.Lerp(shadow, sunlit, rng.Next(36, 100) * 0.01f);
+                bool clear = OverlapsLaunchSite(x, z, .2f);
                 for (int blade = 0; blade < 4; blade++)
                 {
                     float angle = rng.Next(360) * Mathf.Deg2Rad;
                     var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
                     float height = rng.Next(11, 42) * 0.01f;
+                    if (clear)
+                        continue;
                     int first = points.Count;
                     points.Add(root - side * 0.016f);
                     points.Add(root + side * 0.016f);
@@ -363,6 +374,9 @@ namespace EternalGalaxy
                     Vector3 center = new Vector3(lobeX, GroundHeight(lobeX, lobeZ) - 0.025f, lobeZ);
                     float width = size * rng.Next(48, 78) * 0.01f;
                     float height = size * rng.Next(55, 105) * 0.01f;
+                    Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
+                    if (OverlapsLaunchSite(lobeX, lobeZ, width))
+                        continue;
                     int first = vertices.Count;
                     vertices.Add(center + Vector3.up * height);
                     vertices.Add(center + Vector3.right * width);
@@ -370,7 +384,6 @@ namespace EternalGalaxy
                     vertices.Add(center + Vector3.forward * width);
                     vertices.Add(center - Vector3.forward * width * 0.78f + Vector3.up * height * 0.25f);
                     vertices.Add(center);
-                    Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
                     Color crown = Color.Lerp(leaf, sunlit, rng.Next(100) * 0.01f);
                     colors.Add(crown);
                     colors.Add(shade);

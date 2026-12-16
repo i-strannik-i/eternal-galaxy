@@ -88,12 +88,12 @@ namespace EternalGalaxy
                 TickValleyFlight(dt);
                 return;
             }
-            if (departureCadet != null)
+            if (departureShip != null)
             {
                 departureElapsed += dt;
                 float lift = departureElapsed * departureElapsed;
-                departureCadet.position = departurePoint + new Vector3(0, lift * 4.2f, lift * 0.78f);
-                departureCadet.rotation = Quaternion.Euler(-departureElapsed * 9f, 0, 0);
+                departureShip.position = departurePoint + new Vector3(0, lift * 4.2f, lift * 0.78f);
+                departureShip.rotation = Quaternion.Euler(-departureElapsed * 9f, 0, 0);
                 if (departureElapsed >= 2.4f)
                     EnterTrainingOrbit();
                 return;
@@ -293,7 +293,7 @@ namespace EternalGalaxy
                 CompleteFlightStage(FlightStage.FreeFlight);
                 orbitalTarget = StationIndex;
                 RefreshFlightTarget();
-                AddSystemLine("Курс завершён. Открыт свободный полёт на «Кадете».");
+                AddSystemLine("Курс завершён. Открыт свободный полёт на «Керне».");
             }
         }
 
@@ -349,9 +349,9 @@ namespace EternalGalaxy
 
         private void FollowTrainingShip(float dt)
         {
-            if (departureCadet != null)
+            if (departureShip != null)
             {
-                Vector3 target = departureCadet.position;
+                Vector3 target = departureShip.position;
                 Vector3 camera = target + new Vector3(6, 3.8f, -8);
                 view.transform.position = Vector3.Lerp(view.transform.position, camera, 1 - Mathf.Exp(-4f * dt));
                 view.transform.LookAt(target);
@@ -405,7 +405,7 @@ namespace EternalGalaxy
             OpenDockedHangar();
             AddSystemLine("Учебный режим: стыковка с «Меридианом».");
             AddHangarNotice("Стыковка подтверждена", kernManualFlight ? "Диспетчер «Меридиана» перевёл «Керн» на учебную стоянку."
-                : "Диспетчер «Меридиана» перевёл «Кадет» на учебную стоянку.");
+                : "Диспетчер «Меридиана» перевёл «Керн» на учебную стоянку.");
         }
 
         private void UndockFromMeridian()
