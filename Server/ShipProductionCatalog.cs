@@ -47,9 +47,9 @@ internal static class ShipProductionCatalog
 
     internal static IReadOnlyList<ProductionBlueprint> All { get; } = Array.AsReadOnly<ProductionBlueprint>(
     [
+        // One universal transporter hull. Goods/ore/gas specialisation is supplied by
+        // replaceable cargo modules, not by separate hull blueprints.
         Build("TRANSPORTER_GENERAL", "TRANSPORTER", ("CARGO_BAY", 4), ("CARGO_HANDLING", 2)),
-        Build("TRANSPORTER_ORE", "TRANSPORTER", ("ORE_HOLD", 5), ("CARGO_HANDLING", 2)),
-        Build("TRANSPORTER_GAS", "TRANSPORTER", ("PRESSURE_TANK", 4), ("GAS_PROCESSOR", 1), ("CARGO_HANDLING", 1)),
         Build("INDUSTRIAL_HEAVY_CARGO", "INDUSTRIAL", ("CARGO_BAY", 8), ("CARGO_HANDLING", 4), ("ARMOR_PANEL", 4)),
         Build("KBT_BULK_CARRIER", "KBT", ("CARGO_BAY", 20), ("CARGO_HANDLING", 10), ("ARMOR_PANEL", 8)),
         Build("FRIGATE_PROSPECTOR", "FRIGATE", ("SENSOR_ARRAY", 2), ("DRILL_RIG", 1), ("MINING_HEAD", 1), ("LAB_MODULE", 1)),
@@ -67,8 +67,23 @@ internal static class ShipProductionCatalog
     private static readonly Dictionary<(string, string), ProductionBlueprint> ByVersion =
         All.ToDictionary(x => (x.BlueprintId, x.Version));
 
-    internal static ProductionBlueprint? Find(string? blueprintId, string? version) =>
-        ByVersion.GetValueOrDefault((blueprintId ?? "", version ?? ""));
+    // Resolve deprecated specialised transporter blueprint IDs only for already-persisted
+    // instances. They now build the canonical universal transporter; they are not current
+    // catalogue entries and cannot be newly granted or offered.
+    private static readonly Dictionary<(string, string), ProductionBlueprint> LegacyTransporterAliases = new()
+    {
+        [("BP_TRANSPORTER_ORE", "0.2")] = ByVersion[("BP_TRANSPORTER_GENERAL", "0.2")],
+        [("BP_TRANSPORTER_GAS", "0.2")] = ByVersion[("BP_TRANSPORTER_GENERAL", "0.2")]
+    };
+
+    internal static ProductionBlueprint? Find(string? blueprintId, string? version)
+    {
+        var key = (blueprintId ?? "", version ?? "");
+        return ByVersion.GetValueOrDefault(key) ?? LegacyTransporterAliases.GetValueOrDefault(key);
+    }
+
+    internal static bool IsCurrent(string? blueprintId, string? version) =>
+        ByVersion.ContainsKey((blueprintId ?? "", version ?? ""));
 
     internal static IReadOnlyList<string> ComponentIds => Recipes.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
