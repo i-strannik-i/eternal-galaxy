@@ -290,12 +290,6 @@ namespace EternalGalaxy
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
 
-            if (planetMapOpen && CanOpenNewEdenMap)
-            {
-                DrawPlanetMap();
-                return;
-            }
-
             if (eskinOpen)
             {
                 DrawEskinDashboard();
@@ -317,8 +311,7 @@ namespace EternalGalaxy
             {
                 if (CanOpenNewEdenMap && !flightHudHidden && DrawHudButton(PlanetFlightMapButton, "Карта"))
                 {
-                    OpenPlanetMap();
-                    return;
+                    TogglePlanetMap();
                 }
                 DrawFlightHud();
                 return;
@@ -343,8 +336,7 @@ namespace EternalGalaxy
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
             if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35), "Карта"))
             {
-                OpenPlanetMap();
-                return;
+                TogglePlanetMap();
             }
             Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
             DrawHudCard(questPanel);

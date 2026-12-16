@@ -64,13 +64,19 @@ Shader "EternalGalaxy/New Eden Planet Flight"
                 half clearings = smoothstep(.33, .72, broadDetail * .69 + canopies * .31);
                 half woodland = smoothstep(.16, .69, i.canopy + (clearings - .5h) * .30h) *
                     smoothstep(.08, .68, distance) * (1 - water) * (1 - .7h * scree);
-                float2 crownUv = i.uv * 2.0;
-                half3 crowns = tex2D(_ForestTex, crownUv).rgb;
-                float2 rotated = float2(dot(crownUv, float2(.80,.60)), dot(crownUv, float2(-.60,.80)));
-                half3 alternate = tex2D(_ForestTex, rotated * .81 + .31).rgb;
-                half3 leafCover = lerp(crowns, alternate, smoothstep(.24h, .76h, broadDetail)) * 1.65h +
-                    half3(.012h,.025h,.010h);
-                earth = lerp(earth, leafCover, woodland * .93h);
+                half crownDetail = (1 - smoothstep(.35h, 2.4h, distance)) * woodland;
+                half3 leafCover = lerp(earth * .74h, half3(.13h, .24h, .15h), .47h + clearings * .21h);
+                UNITY_BRANCH
+                if (crownDetail > .01h)
+                {
+                    float2 crownUv = i.uv * 2.0;
+                    half3 crowns = tex2D(_ForestTex, crownUv).rgb;
+                    float2 rotated = float2(dot(crownUv, float2(.80,.60)), dot(crownUv, float2(-.60,.80)));
+                    half3 alternate = tex2D(_ForestTex, rotated * .81 + .31).rgb;
+                    half3 nearCanopy = lerp(crowns, alternate, smoothstep(.24h, .76h, broadDetail)) * 1.38h;
+                    leafCover = lerp(leafCover, nearCanopy, crownDetail * .65h);
+                }
+                earth = lerp(earth, leafCover, woodland * .81h);
                 half3 lit = earth * textureGain * (_ColonyAmbient.rgb * .87 + _ColonySunlight.rgb * (.13 + sun * .71));
                 half3 waveNormal = normalize(half3(ripples * .035, 1, sin(i.uv.y * 10 + _Time.y * .83) * .035));
                 half fresnel = pow(1 - saturate(dot(waveNormal, view)), 3.2);

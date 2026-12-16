@@ -9,17 +9,33 @@ namespace EternalGalaxy.World.Orbital
         private const float FlightTreeStep = .00043f;
         private const int GroveTileSide = 20;
         private const int FlightTilesPerUpdate = 2;
-        private readonly Dictionary<Vector2Int, (Frame Frame, LODGroup Group, Mesh[] Meshes)> flightGroves = new();
+        private static readonly int WoodlandVisibility = Shader.PropertyToID("_WoodlandVisibility");
+        private readonly Dictionary<Vector2Int, FlightGrove> flightGroves = new();
+        private readonly MaterialPropertyBlock woodlandVisibility = new();
         private readonly HashSet<Vector2Int> desiredFlightGroves = new();
         private readonly Queue<Vector2Int> pendingFlightGroves = new();
         private readonly List<Vector2Int> groveChanges = new();
         private Vector3 previousGroveFocus;
         private float foliageAltitudeKm;
+        private float foliageStep = 1f / 60f;
         private int flightGroveLodBand;
 
         internal int FlightWoodlandTileCount { get; private set; }
 
-        internal void SetWoodlandAltitude(float altitudeKm) => foliageAltitudeKm = altitudeKm;
+        internal void SetWoodlandView(float altitudeKm, float deltaTime)
+        {
+            foliageAltitudeKm = altitudeKm;
+            foliageStep = Mathf.Clamp(deltaTime, 0f, .10f);
+        }
+
+        private sealed class FlightGrove
+        {
+            internal Frame Frame;
+            internal LODGroup Group;
+            internal Mesh[] Meshes;
+            internal Renderer[] Renderers;
+            internal float Visibility;
+        }
 
         private void RefreshFlightWoodland(float speedKmPerSecond, float refreshDistance)
         {
@@ -77,11 +93,18 @@ namespace EternalGalaxy.World.Orbital
             groveChanges.Clear();
             foreach (var entry in flightGroves)
             {
-                if (!desiredFlightGroves.Contains(entry.Key) &&
-                    (pendingFlightGroves.Count == 0 || DistanceKm(entry.Value.Frame.Up, focus) > 3.9f))
+                FlightGrove tile = entry.Value;
+                bool keep = desiredFlightGroves.Contains(entry.Key)
+                    || pendingFlightGroves.Count != 0 && DistanceKm(tile.Frame.Up, focus) <= 3.9f;
+                if (tile.Group != null)
+                {
+                    float next = Mathf.MoveTowards(tile.Visibility, keep ? 1f : 0f, foliageStep / .42f);
+                    if (next != tile.Visibility)
+                        SetGroveVisibility(tile, next);
+                    Position(tile.Group.transform, tile.Frame, current);
+                }
+                if (!keep && tile.Visibility <= 0f)
                     groveChanges.Add(entry.Key);
-                else if (entry.Value.Group != null)
-                    Position(entry.Value.Group.transform, entry.Value.Frame, current);
             }
             foreach (Vector2Int key in groveChanges)
                 RemoveFlightGrove(key);
@@ -153,7 +176,7 @@ namespace EternalGalaxy.World.Orbital
             }
             if (near.Count == 0)
             {
-                flightGroves.Add(key, (frame, null, null));
+                flightGroves.Add(key, new FlightGrove { Frame = frame });
                 return;
             }
 
@@ -161,11 +184,15 @@ namespace EternalGalaxy.World.Orbital
             var tile = new GameObject("Flight woodland " + key);
             tile.transform.SetParent(root.transform, false);
             var meshes = new[] { near.Build("Near crowns"), middle.Build("Middle crowns"), distant.Build("Far crowns") };
-            foreach (Mesh mesh in meshes)
+            var renderers = new Renderer[meshes.Length];
+            for (int i = 0; i < meshes.Length; i++)
             {
+                Mesh mesh = meshes[i];
                 Transform part = CreateMeshObject(mesh.name, mesh);
                 part.SetParent(tile.transform, false);
-                part.GetComponent<MeshRenderer>().sharedMaterial = nearWoodlandMaterial;
+                var renderer = part.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = nearWoodlandMaterial;
+                renderers[i] = renderer;
                 mesh.UploadMeshData(true);
             }
             var group = tile.AddComponent<LODGroup>();
@@ -173,8 +200,18 @@ namespace EternalGalaxy.World.Orbital
             ConfigureFlightGroveLods(group);
             group.RecalculateBounds();
             Position(tile.transform, frame, current);
-            flightGroves.Add(key, (frame, group, meshes));
+            var grove = new FlightGrove { Frame = frame, Group = group, Meshes = meshes, Renderers = renderers };
+            SetGroveVisibility(grove, 0f);
+            flightGroves.Add(key, grove);
             FlightWoodlandTileCount++;
+        }
+
+        private void SetGroveVisibility(FlightGrove tile, float visibility)
+        {
+            tile.Visibility = visibility;
+            woodlandVisibility.SetFloat(WoodlandVisibility, visibility);
+            foreach (Renderer renderer in tile.Renderers)
+                renderer.SetPropertyBlock(woodlandVisibility);
         }
 
         private void ConfigureFlightGroveLods(LODGroup group)

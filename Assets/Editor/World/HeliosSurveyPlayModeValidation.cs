@@ -289,6 +289,13 @@ internal static class HeliosSurveyPlayModeValidation
         Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
         Vector2 start = At();
         Require(Vector2.Distance(MapPosition(game, true), start) < .00001f, "The map must read the live ship coordinates.");
+        Call(game, "OpenPlanetMap");
+        Rect chart = (Rect)type.GetProperty("PlanetMapChart", Instance).GetValue(game);
+        Require(chart.xMin > 650f && chart.width <= 300f &&
+            !(bool)Call(game, "CanStartOrbitLook", chart.center) &&
+            (bool)Call(game, "CanStartOrbitLook", new Vector2(510f, 245f)),
+            "The projection must leave the centre of the flight view and its camera controls available.");
+        Call(game, "ClosePlanetMap");
         Rect controls = (Rect)type.GetProperty("ActivePlanetCommands", Instance).GetValue(game);
         Rect throttle = (Rect)type.GetProperty("PlanetSpeedPanel", Static).GetValue(null);
         Require(controls.xMax < throttle.xMin && Mathf.Abs(controls.yMax - throttle.yMax) < 3f &&

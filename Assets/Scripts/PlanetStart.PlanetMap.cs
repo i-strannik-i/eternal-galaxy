@@ -38,7 +38,12 @@ namespace EternalGalaxy
 
     public sealed partial class PlanetStart
     {
-        private static readonly Rect PlanetMapChart = new(96, 38, 808, 404);
+        private Rect PlanetMapChart => new(683f, inAcademyFlight ? 57f : 137f, 294f, 147f);
+        private bool PlanetMapCaptures(Vector2 point)
+        {
+            Rect chart = PlanetMapChart;
+            return planetMapOpen && new Rect(chart.x, chart.y - 30f, chart.width, chart.height + 57f).Contains(point);
+        }
         private const string PlanetMapTexturePath = "World/NewEdenNavigationMap_0_3";
         private const string PlanetMapLabelsPath = "World/NewEdenNavigationLabels_0_3";
         private readonly NewEdenMapViewport planetMapView = new();
@@ -69,7 +74,8 @@ namespace EternalGalaxy
         }
 
         private bool CanOpenNewEdenMap => walker != null && !hangarPreview && !surveySceneOpen && !kernPanel
-            && kernRideTerrain == null && (!inAcademyFlight || ValleyFlightActive && !ValleyTransferActive);
+            && kernRideTerrain == null && !eskinOpen && !meridianEgoOpen && !chatOpen && edenOpen == null && activeDialogue == null
+            && !edenMapOpen && (!inAcademyFlight || ValleyFlightActive && !ValleyTransferActive);
 
         private bool LoadPlanetMap()
         {
@@ -84,6 +90,14 @@ namespace EternalGalaxy
                 : Array.Empty<CityDefinition>();
             planetMapOrigin = Array.Find(planetMapCities, site => site.id == KernNetwork.Valley);
             return planetMapTexture != null && planetMapOrigin != null;
+        }
+
+        private void TogglePlanetMap()
+        {
+            if (planetMapOpen)
+                ClosePlanetMap();
+            else
+                OpenPlanetMap();
         }
 
         private void OpenPlanetMap()
@@ -224,36 +238,47 @@ namespace EternalGalaxy
         {
             ReadPlanetMapPointer();
             Vector2 coordinates = CurrentPlanetMapPosition(out float heading, out bool aboard);
-            DrawHudCard(new Rect(80, 3, 840, 474), Aqua);
-            GUI.Label(new Rect(96, 7, 322, 28), "Карта Новой Эдем", dialogueTitle);
-            if (DrawHudButton(new Rect(717, 7, 39, 29), "−"))
+            Rect chart = PlanetMapChart;
+            float top = chart.y - 28f;
+            float right = chart.xMax;
+            Color glass = new(.04f, .14f, .19f, .55f);
+            FillPanel(new Rect(chart.x, top, chart.width, 27f), glass);
+            FillPanel(new Rect(chart.x, chart.yMax, chart.width, 25f), glass);
+            FillPanel(new Rect(chart.x, chart.y, chart.width, 1f), Aqua);
+            GUI.Label(new Rect(chart.x + 7f, top, 122f, 27f), $"Новая Эдем ×{planetMapView.Zoom:0.#}", hudCaption);
+            if (DrawHudButton(new Rect(right - 166f, top, 32f, 27f), "−"))
                 planetMapView.ZoomAt(.5f, Vector2.one * .5f);
-            if (DrawHudButton(new Rect(760, 7, 39, 29), "+"))
+            if (DrawHudButton(new Rect(right - 132f, top, 32f, 27f), "+"))
                 planetMapView.ZoomAt(2f, Vector2.one * .5f);
-            if (DrawHudButton(new Rect(803, 7, 101, 29), "К себе"))
+            if (DrawHudButton(new Rect(right - 98f, top, 66f, 27f), "К себе"))
                 planetMapView.CentreOn(coordinates);
-            if (DrawHudButton(new Rect(865, 444, 39, 29), "×"))
+            if (DrawHudButton(new Rect(right - 30f, top, 30f, 27f), "×"))
                 ClosePlanetMap();
 
             planetMapRegionStyle ??= new GUIStyle(hudCaption)
-                { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 17 };
-            planetMapSiteStyle ??= new GUIStyle(hudSmall) { wordWrap = false, clipping = TextClipping.Clip };
+                { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 11 };
+            planetMapSiteStyle ??= new GUIStyle(hudCaption) { wordWrap = false, clipping = TextClipping.Clip, fontSize = 11 };
 
-            GUI.BeginGroup(PlanetMapChart);
-            Vector2 size = PlanetMapChart.size;
+            GUI.BeginGroup(chart);
+            Vector2 size = chart.size;
             float zoom = planetMapView.Zoom;
             Vector2 centre = planetMapView.Centre;
             float left = .5f + centre.x / 360f - .5f / zoom;
             float bottom = .5f + centre.y / 180f - .5f / zoom;
+            Color previous = GUI.color;
+            GUI.color = new Color(.78f, .94f, 1f, .54f);
             GUI.DrawTextureWithTexCoords(new Rect(Vector2.zero, size), planetMapTexture, new Rect(left, bottom, 1f / zoom, 1f / zoom));
+            GUI.color = previous;
             DrawPlanetMapLabels(size);
             GUI.EndGroup();
             DrawPlanetMapPosition(coordinates, heading, aboard, size);
 
             string location = PlanetMapNearby(coordinates);
-            GUI.Label(new Rect(96, 444, 754, 29),
-                $"{(aboard ? "Корабль" : "Пешком")}  ·  {coordinates.y:0.00000}° шир.  {coordinates.x:0.00000}° долг.  ·  ×{zoom:0.#}{location}",
+            GUI.Label(new Rect(chart.x + 7f, chart.yMax, chart.width - 14f, 25f),
+                $"{(aboard ? "Корабль" : "Пешком")}  ·  {coordinates.y:0.00000}° / {coordinates.x:0.00000}°",
                 hudSmall);
+            if (location.Length > 0)
+                GUI.Label(new Rect(chart.x + 7f, chart.yMax + 25f, chart.width - 14f, 20f), location, planetMapSiteStyle);
         }
 
         private void DrawPlanetMapLabels(Vector2 size)
@@ -262,8 +287,11 @@ namespace EternalGalaxy
             {
                 foreach (MapLabel label in planetMapLabels)
                     DrawPlanetMapLabel(new Vector2(label.longitude, label.latitude), size, label.name, false);
-                DrawPlanetMapLabel(new Vector2(-130f, -4f), size, "Западный океан", false);
-                DrawPlanetMapLabel(new Vector2(135f, 17f), size, "Восточный океан", false);
+                if (planetMapView.Zoom <= 2f)
+                {
+                    DrawPlanetMapLabel(new Vector2(-140f, -4f), size, "Зап. океан", false);
+                    DrawPlanetMapLabel(new Vector2(145f, 17f), size, "Вост. океан", false);
+                }
             }
             if (planetMapView.Zoom >= 2f)
                 foreach (CityDefinition site in planetMapCities)
@@ -331,7 +359,7 @@ namespace EternalGalaxy
                     nearest = site;
                 }
             }
-            return nearest == null ? "" : $"  ·  {nearest.displayName}{(nearest == planetMapOrigin ? "" : " (ориентир)")}";
+            return nearest == null ? "" : $"{nearest.displayName}{(nearest == planetMapOrigin ? "" : " (ориентир)")}";
         }
     }
 }

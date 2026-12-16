@@ -208,7 +208,7 @@ namespace EternalGalaxy
             planetTravelSpeed = distance > .000001f && safeDistance < distance
                 ? Mathf.Min(nextSpeed, safeDistance / Mathf.Max(.001f, dt)) : nextSpeed;
             planetHeightKm = availableHeight;
-            planetFlight.SetWoodlandAltitude(Mathf.Max(0f, planetHeightKm - planetFlight.GroundKm));
+            planetFlight.SetWoodlandView(Mathf.Max(0f, planetHeightKm - planetFlight.GroundKm), dt);
             planetFlight.RefreshPatch(planetTravelSpeed);
             PositionPlanetHull(dt);
             shipHeading = planetFlight.DisplayHeading;

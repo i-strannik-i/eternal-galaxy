@@ -168,9 +168,9 @@ namespace EternalGalaxy
                 TickAcademyFlight(Time.deltaTime);
                 return;
             }
-            if (!planetMapOpen && !eskinOpen && !meridianEgoOpen && !chatTyping && Input.GetKeyDown(KeyCode.E))
+            if (!eskinOpen && !meridianEgoOpen && !chatTyping && Input.GetKeyDown(KeyCode.E))
                 Interact();
-            if (planetMapOpen || eskinOpen || meridianEgoOpen || activeDialogue != null || edenOpen != null || edenMapOpen)
+            if (eskinOpen || meridianEgoOpen || activeDialogue != null || edenOpen != null || edenMapOpen)
             {
                 lookFinger = -1;
                 movementFinger = -1;
@@ -280,7 +280,7 @@ namespace EternalGalaxy
                 mouseMoving = false;
             if (Input.GetMouseButtonDown(lookButton))
             {
-                mouseLooking = !mobile || CanStartLook(pointUnderMouse);
+                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
                 lastLookPointer = pointer;
             }
             if (!Input.GetMouseButton(lookButton))
@@ -372,7 +372,7 @@ namespace EternalGalaxy
         private void ApplyCameraZoom(float factor) =>
             desiredCameraZoom = Mathf.Clamp(desiredCameraZoom * factor, MinCameraZoom, MaxCameraZoom);
 
-        private bool CanStartLook(Vector2 point) =>
+        private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
@@ -380,7 +380,7 @@ namespace EternalGalaxy
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
-        private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
+        private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
             && (!chatOpen || !ChatHitArea.Contains(point)) && !eskinOpen
             && !compassPlacement.Area.Contains(point);
 
@@ -495,8 +495,9 @@ namespace EternalGalaxy
             else
                 DrawSettlementHud(area, scale);
 
-            if (!planetMapOpen)
-                DrawSpeedSelector();
+            if (planetMapOpen && CanOpenNewEdenMap)
+                DrawPlanetMap();
+            DrawSpeedSelector();
             if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
                 DrawFrameRate();
             GUI.matrix = previous;

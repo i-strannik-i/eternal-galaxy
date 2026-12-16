@@ -4,9 +4,21 @@ Shader "EternalGalaxy/ValleyFoliage"
     {
         _BranchAtlas ("Branches and bark", 2D) = "white" {}
         _Cutoff ("Silhouette cutoff", Range(0,1)) = 0.38
+        _WoodlandVisibility ("Stream visibility", Range(0,1)) = 1
     }
     CGINCLUDE
     #include "UnityCG.cginc"
+
+    half _WoodlandVisibility;
+
+    void ClipStreamVisibility(float2 screenPosition)
+    {
+        if (_WoodlandVisibility < .999h)
+        {
+            float noise = frac(52.9829189 * frac(dot(floor(screenPosition), float2(.06711056, .00583715))));
+            clip(_WoodlandVisibility - noise - .0001);
+        }
+    }
 
     float4 WoodlandWind(float4 vertex, float2 tree)
     {
@@ -63,6 +75,7 @@ Shader "EternalGalaxy/ValleyFoliage"
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_APPLY_DITHER_CROSSFADE(i.pos.xy);
+                ClipStreamVisibility(i.pos.xy);
                 half4 albedo = tex2D(_BranchAtlas, i.uv);
                 clip(albedo.a - _Cutoff);
                 half3 n = normalize(i.normal);
@@ -103,6 +116,7 @@ Shader "EternalGalaxy/ValleyFoliage"
             float4 ShadowFragment(ShadowVaryings i) : SV_Target
             {
                 UNITY_APPLY_DITHER_CROSSFADE(i.pos.xy);
+                ClipStreamVisibility(i.pos.xy);
                 clip(tex2D(_BranchAtlas, i.uv).a - _Cutoff);
                 SHADOW_CASTER_FRAGMENT(i)
             }

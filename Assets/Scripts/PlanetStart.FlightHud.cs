@@ -530,7 +530,7 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
-            if (speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
+            if (PlanetMapCaptures(point) || speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
                 return false;
             if (kernRideTerrain != null)
                 return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
