@@ -340,3 +340,4 @@ Issue #51 остаётся открытой, но её исполнение на
 ## Новый визуально-навигационный workstream Новой Эдем · 16.12.2026
 
 Добавлен поэтапный Codex task map: [NEW EDEN VEGETATION + INTERACTIVE PLANET MAP](../tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md). Приоритет: аудит текущего foliage pipeline → перспективный LOD/culling/streaming → адаптация к высоте и скорости ручного полёта → интерактивная карта всей планеты с live marker → интеграция и визуальная приёмка. Каждый этап обязан иметь отдельный Markdown-отчёт, точный SHA, тесты и визуальные доказательства. GitHub Actions запрещены. География и лимит 1000 NPC не меняются.
+`Stage 00 — PARTIAL` на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. [Отчёт и кадры Unity Play Mode](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md). Открыты измерения производительности, дополнительные точки маршрута и Android ARM64.

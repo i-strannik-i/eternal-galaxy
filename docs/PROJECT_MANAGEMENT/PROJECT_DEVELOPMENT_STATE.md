@@ -219,10 +219,10 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 
 ## New Eden vegetation + interactive map workstream · 16.12.2026
 
-- **STATUS:** TASK MAP SAVED / IMPLEMENTATION NOT STARTED.
+- **STATUS:** Stage 00 PARTIAL. Unity Play Mode офлайн и шесть контрольных кадров подтверждены на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. Профиль производительности и Android ARM64 остаются открытыми. [Отчёт Stage 00](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md).
 - **Branch:** `codex/new-eden-vegetation-map-taskmap-2026-12-16`.
 - **Task map:** `docs/tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md`.
 - **Scope:** current vegetation renderer audit; perspective LOD and culling; foot/flight presentation adaptive to AGL altitude, speed and heading; full interactive planetary map with real-time player/ship marker, coordinates, zoom/pan/recenter; Android profiling and visual acceptance.
 - **Mandatory evidence:** one report per stage, exact SHAs, commands, test results, screenshots/video and performance measurements. No GitHub Actions, no merge without approval.
 - **Geography / world population:** no changes; approved physical map remains canonical; 1000 NPC for the whole planet remains unchanged.
-- **Next action:** Codex executes Stage 00 baseline audit, then proceeds through all unblocked stages in order; BLOCKED must be documented and never reported as PASS.
+- **Следующая контрольная точка:** снять профиль на фиксированных ракурсах и переходах скорости для обоснования порогов Stage 01.
