@@ -22,8 +22,32 @@
 | Android APK | Подписан Android Debug по схеме v2. Проверены ARM64, package ID, версия 0.2.20 и код 23. SHA-256 `D19E03BCF2A084167C715277D61D58D101B92CAA587365DF805CA14BC64C6B1A`. |
 | BlueStacks | Попытка обновить через ADB вернула `Connect error for write: closed`. В эмуляторе на момент проверки оставалась 0.2.19. |
 
-## GitHub Actions
+## Локальная приёмка
 
-[Сборочный коммит 2a3dd86](https://github.com/i-strannik-i/eternal-galaxy/commit/2a3dd86ad43febaa92218481e5cf41fd9f114fa3) подключает проверки кандидата по его ветке. У отдельной Android-сборки проверяются package ID `com.eternalgalaxy.neweden.flighttest`, версия 0.2.20, код 23, ARM64 и подпись. Артефакт комплектуется SHA-256. Сборку исторического офлайн-пакета этот workflow не подменяет. [Инструкция GameCI для buildMethod](https://game.ci/docs/github/builder/#buildmethod) · [Фильтры веток в GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onpushbranchestagsbranches-ignoretags-ignore)
+С 16 декабря 2026 года сборки и проверки проекта выполняются локально. В ветке кандидата конфигурации GitHub Actions удалены. Результаты публикуются в отчёте и PR с SHA проверенного коммита, версиями инструментов и контрольной суммой сборки.
 
-GitHub создал все четыре запуска при push. Задания были отклонены **до запуска**. Аннотация GitHub указывает на недавний сбой платежа или необходимость увеличить лимит расходов. После восстановления доступа владельцем репозитория надо повторить Actions на кандидате. [Android](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/49569200233) · [Windows Unity](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/49569200048) · [Сервер](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/49569200389) · [Топология](https://github.com/i-strannik-i/eternal-galaxy/actions/runs/49569200069)
+Из корня проекта запустите .NET 10 SDK и Python 3:
+
+```powershell
+dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj -c Release
+python scripts/world/validate_new_eden_topology.py
+python scripts/world/build_new_eden_topology_mask.py --check
+python scripts/world/audit_new_eden_topology_connectivity.py
+python scripts/world/audit_targon_island_group_5.py
+python scripts/world/build_new_eden_group5_relocation_candidate.py --check
+python scripts/world/audit_new_eden_topology_connectivity.py Assets/Resources/World/NEW_EDEN_TOPOLOGY_MASK_GROUP5_RELOCATION_CANDIDATE_0_1.json
+python -m unittest discover -s scripts/world -p 'test_*.py'
+```
+
+В Unity 6000.0.77f1 используйте следующие методы из корня проекта. Укажите путь к Unity в переменной `$unity`.
+
+```powershell
+& $unity -batchmode -quit -projectPath $PWD.Path -executeMethod EternalGalaxy.Editor.World.UnityValidation.Validate -logFile UnityValidate.log
+& $unity -batchmode -projectPath $PWD.Path -executeMethod HeliosSurveyPlayModeValidation.Run -logFile UnityPlayMode.log
+& $unity -batchmode -quit -projectPath $PWD.Path -executeMethod EternalGalaxy.Editor.World.UnityValidation.BuildWindowsIntegrationCandidate -logFile UnityWindows.log
+& $unity -batchmode -quit -buildTarget Android -projectPath $PWD.Path -executeMethod EternalGalaxy.Editor.NewEdenAndroidBuild.BuildIntegrationCandidate -logFile UnityAndroid.log
+```
+
+Проверяйте код завершения и журнал каждой команды. Для проверки APK после сборки используйте `aapt dump badging`, `apksigner verify --verbose` и `Get-FileHash -Algorithm SHA256`. Мобильная приёмка требует запуска именно этого APK и прохождения сценариев на BlueStacks и физическом ARM64 Android.
+
+Для перехода на локальную приёмку повторно выполнены 226 серверных и 24 топологических теста. Проверки Unity и сборки в таблице относятся к исходному прогону кандидата. Изменения этого перехода затрагивают только конфигурации workflow и документацию.
