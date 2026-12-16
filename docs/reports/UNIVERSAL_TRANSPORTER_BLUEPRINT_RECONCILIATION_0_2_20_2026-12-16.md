@@ -29,7 +29,7 @@ Correct the production catalog so one TRANSPORTER hull is manufactured. Goods, o
 
 ## Verification status
 
-Static source review completed on the branch. Branch history contains seven code/test commits and seven documentation commits, including this report and reconciliation of the transport, BOM, module-fitting and ship-production specifications.
+Static source review completed on the branch. Branch history contains seven code/test commits and eight documentation commits, including this report and reconciliation of the transport, BOM, module-fitting and ship-production specifications.
 
 **Not run:** dotnet build, Server.Tests, runtime ship production, fresh-server acceptance. The current assistant execution environment has no local repository checkout and no .NET SDK. These changes are therefore an unverified code candidate, not a test PASS.
 
