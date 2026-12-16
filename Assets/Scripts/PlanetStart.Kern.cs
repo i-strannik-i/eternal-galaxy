@@ -24,6 +24,8 @@ namespace EternalGalaxy
 
         private void OpenKernDispatcher(string suggested = null)
         {
+            if (MeridianFreightActive)
+                return;
             LoadKernCities();
             kernPanel = true;
             kernError = null;
@@ -81,7 +83,7 @@ namespace EternalGalaxy
         private void FollowKernJourney()
         {
             kernPanel = false;
-            if (!kernTracking && kernState?.trip?.status == "IN_TRANSIT")
+            if (!kernTracking && (kernState?.trip?.status == "IN_TRANSIT" || CanResumeMeridianFreight))
             {
                 kernTracking = true;
                 StartCoroutine(TrackKernJourney());
@@ -90,9 +92,15 @@ namespace EternalGalaxy
 
         private IEnumerator TrackKernJourney()
         {
-            while (kernTracking && kernState?.trip?.status == "IN_TRANSIT")
+            while (kernTracking && kernState?.trip is { } trip)
             {
-                KernJourney trip = kernState.trip;
+                if (IsMeridianFreightLeg(trip))
+                {
+                    yield return FlyMeridianFreight(trip);
+                    yield break;
+                }
+                if (trip.status != "IN_TRANSIT")
+                    break;
                 bool orbital = KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo);
                 if (orbital)
                 {
@@ -217,6 +225,12 @@ namespace EternalGalaxy
                 return;
             }
 
+            if (CanResumeMeridianFreight && !kernBusy &&
+                DrawHudButton(new Rect(356, 377, 378, 31), "Камера подлёта к «Меридиану»"))
+            {
+                FollowKernJourney();
+                return;
+            }
             var viewport = new Rect(356, 132, 378, 184);
             kernScroll = GUI.BeginScrollView(viewport, kernScroll, new Rect(0, 0, 355, (kernCities.Length + 2) * 32));
             for (int i = 0; i < kernCities.Length; i++)
@@ -234,7 +248,7 @@ namespace EternalGalaxy
             if (DrawHudButton(new Rect(547, 324, 187, 34), "Доставить груз"))
                 DispatchKern(true);
             GUI.enabled = enabled;
-            if (route.Length > 1)
+            if (route.Length > 1 && !CanResumeMeridianFreight)
             {
                 GUI.Label(new Rect(356, 362, 378, 24), $"{KernPlace(kernDestination)} · {KernRouteSeconds(route)} с · участков: {route.Length - 1}", hudSmall);
             }

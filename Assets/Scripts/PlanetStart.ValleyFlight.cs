@@ -5,7 +5,7 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum ValleyFlightPhase { None, Lift, Cruise, PlanetDeparture, PlanetCruise, PlanetLanding, Ascent, Approach }
+        private enum ValleyFlightPhase { None, Lift, Cruise, PlanetDeparture, PlanetCruise, PlanetLanding, Ascent, Approach, FreightTransit, FreightOrbit, FreightApproach }
 
         private const float LiftSeconds = 1.8f;
         private const float AscentSeconds = 8.5f;
@@ -82,6 +82,8 @@ namespace EternalGalaxy
                     {
                         valleyFlightPhase = ValleyFlightPhase.Cruise;
                         valleyFlightElapsed = 0f;
+                        if (MeridianFreightActive)
+                            BeginMeridianTransfer();
                     }
                     break;
                 case ValleyFlightPhase.Cruise:
@@ -130,6 +132,15 @@ namespace EternalGalaxy
                     break;
                 case ValleyFlightPhase.Approach:
                     TickMeridianApproach(dt);
+                    break;
+                case ValleyFlightPhase.FreightTransit:
+                    TickFreightTransfer(dt);
+                    break;
+                case ValleyFlightPhase.FreightOrbit:
+                    TickFreightOrbit(dt);
+                    break;
+                case ValleyFlightPhase.FreightApproach:
+                    TickFreightApproach(dt);
                     break;
             }
         }
@@ -233,7 +244,7 @@ namespace EternalGalaxy
             trainingShip.position = Vector3.Lerp(valleyAscentStart, valleyAscentEnd, Mathf.SmoothStep(0f, 1f, t));
             shipSpeed = Vector3.Distance(last, trainingShip.position) / Mathf.Max(.001f, dt);
             shipHeading = Mathf.LerpAngle(valleyTransferHeading, 0f, Mathf.SmoothStep(0f, 1f, t));
-            flightPitch = Mathf.Lerp(-23f, 0f, t);
+            flightPitch = MeridianFreightActive ? -23f * Mathf.Sin(Mathf.PI * t) : Mathf.Lerp(-23f, 0f, t);
             trainingShip.rotation = Quaternion.Euler(flightPitch, shipHeading, 0f);
             valleyAgl = planetFlight != null ? (trainingShip.position.y - PlanetWorldGround) * 100f
                 : trainingShip.position.y - SampleLandscapeSurface(trainingShip.position.x, trainingShip.position.z);
@@ -241,12 +252,16 @@ namespace EternalGalaxy
                 return;
 
             DisposePlanetFlight();
-            valleyFlightPhase = ValleyFlightPhase.Approach;
+            valleyFlightPhase = MeridianFreightActive ? ValleyFlightPhase.FreightTransit : ValleyFlightPhase.Approach;
             valleyFlightElapsed = 0f;
             valleyOutpost.gameObject.SetActive(false);
-            BuildOrbit(trainingShip, trainingShip.position - ApproachStart);
+            Vector3 start = MeridianFreightActive ? FreightTransferStart : ApproachStart;
+            BuildOrbit(trainingShip, trainingShip.position - start);
             ActivateTrainingOrbitView(preserveCamera: true);
-            UpdateOfflineSkyRange(.38f);
+            if (MeridianFreightActive)
+                orbitMarker.gameObject.SetActive(false);
+            else
+                UpdateOfflineSkyRange(.38f);
         }
 
         private void TickMeridianApproach(float dt)
@@ -401,6 +416,7 @@ namespace EternalGalaxy
                 ValleyFlightPhase.PlanetDeparture => Mathf.SmoothStep(0f, 1f,
                     Mathf.InverseLerp(PlanetHandoffSeconds - .85f, PlanetHandoffSeconds, valleyFlightElapsed)),
                 ValleyFlightPhase.PlanetCruise => 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / .95f),
+                ValleyFlightPhase.FreightTransit => 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / 1.75f),
                 ValleyFlightPhase.PlanetLanding => 1f - Mathf.SmoothStep(.05f, 1f,
                     Mathf.Abs(valleyFlightElapsed / PlanetHandoffSeconds - .53f) * 2f),
                 _ => 1f - Mathf.SmoothStep(0f, 1f, valleyFlightElapsed / 1.75f)

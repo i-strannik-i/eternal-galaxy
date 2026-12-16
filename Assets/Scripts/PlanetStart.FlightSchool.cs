@@ -78,7 +78,7 @@ namespace EternalGalaxy
         private void RefreshFlightTarget()
         {
             orbitMarker.localPosition = FlightTarget;
-            orbitMarker.gameObject.SetActive(!stationDocked && !OnDockCorridor && FlightRouteReady);
+            orbitMarker.gameObject.SetActive(!MeridianFreightActive && !stationDocked && !OnDockCorridor && FlightRouteReady);
         }
 
         private void TickAcademyFlight(float dt)
@@ -403,6 +403,17 @@ namespace EternalGalaxy
                 CompleteFlightStage(FlightStage.Freight);
             RefreshFlightTarget();
             OpenDockedHangar();
+            if (MeridianFreightActive)
+            {
+                completedMeridianFreightTrip = meridianFreightTrip;
+                freightDockedShip = IsLocalKern ? null : kernState.shipId;
+                meridianFreightTrip = null;
+                string detail = kernState.trip.cargo
+                    ? "«Керн» у причала. Контейнер принят терминалом." : "«Керн» у причала.";
+                AddSystemLine("EGO · " + detail);
+                AddHangarNotice("Стыковка подтверждена", detail);
+                return;
+            }
             AddSystemLine("Учебный режим: стыковка с «Меридианом».");
             AddHangarNotice("Стыковка подтверждена", kernManualFlight ? "Диспетчер «Меридиана» перевёл «Керн» на учебную стоянку."
                 : "Диспетчер «Меридиана» перевёл «Керн» на учебную стоянку.");

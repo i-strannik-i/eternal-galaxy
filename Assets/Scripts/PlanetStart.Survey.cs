@@ -30,7 +30,7 @@ namespace EternalGalaxy
 
         private IEnumerator OpenOrbitalTerrain()
         {
-            if (surveySceneOpen)
+            if (surveySceneOpen || MeridianFreightActive)
                 yield break;
 
             SuspendFlightView();
@@ -80,7 +80,7 @@ namespace EternalGalaxy
 
         private void OpenSystemSurveyAt(bool station)
         {
-            if (surveySceneOpen)
+            if (surveySceneOpen || MeridianFreightActive)
                 return;
 
             SuspendFlightView();
@@ -206,7 +206,8 @@ namespace EternalGalaxy
                         $"{ship.locationId} · {DockingStatus(order?.status)} {order?.berthId}", hudCaption);
                     if (order?.status == "QUEUED" && order.queuePosition > 0)
                         GUI.Label(new Rect(446, y + 30, 147, 23), $"Очередь · {order.queuePosition}", hudSmall);
-                    GUI.enabled = wasEnabled && !meridianBusy;
+                    GUI.enabled = wasEnabled && !meridianBusy &&
+                        !(MeridianFreightActive && ship.id == kernState.shipId) && ship.id != freightDockedShip;
                     if (order?.status == "DOCKED" && DrawHudButton(new Rect(446, y + 8, 151, 34), "Отстыковаться"))
                         StartCoroutine(SendMeridianOrder(ship.id, true));
                     if (order == null && ship.locationKind == "SPACE" && ship.operationalStatus == "OPERATIONAL" &&

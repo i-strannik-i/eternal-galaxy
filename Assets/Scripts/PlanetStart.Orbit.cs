@@ -69,11 +69,13 @@ namespace EternalGalaxy
             {
                 BuildOrbitalBody(0, null, 3f);
                 BuildOrbitalBody(1, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: 0.21f);
-                BuildOrbitalBody(2, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
-                    new Color(0.15f, 0.45f, 1f, 0.91f), 0.57f);
+
                 BuildOrbitalBody(3, selenaMap, 0f, longitude: 0.22f);
                 BuildOrbitalBody(4, granMap, 2f, new Color(0.57f, 0.66f, 0.79f, 0.36f), 0.52f);
             }
+            if (ArrivalServer.SignedIn || MeridianFreightActive)
+                BuildOrbitalBody(EdenIndex, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
+                    new Color(0.15f, 0.45f, 1f, 0.91f), 0.57f);
             BuildStation();
             if (ArrivalServer.SignedIn)
             {

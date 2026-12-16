@@ -44,6 +44,7 @@ namespace EternalGalaxy
         private string EskinLocation => activeSystemSurvey != null ? "Гелиос / Карта системы"
             : activePlanetSurvey != null ? "Гелиос / Новая Эдем / Обзор с орбиты"
             : stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
+            : MeridianFreightActive && FreightOrbitReached ? "Гелиос / Новая Эдем / Орбитальный рейс"
             : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
             : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
 
@@ -483,6 +484,11 @@ namespace EternalGalaxy
             GUI.Label(new Rect(47, 175, 570, 29), "Доступные контракты", eskinText);
             if (!eskinContractsWaiting && DrawEskinButton(new Rect(770, 174, 182, 31), "Обновить"))
                 StartEskinContractsRefresh();
+            if (MeridianFreightActive)
+            {
+                GUI.Label(new Rect(47, 221, 898, 35), "Рейс «Керна» к «Меридиану» выполняется", eskinDim);
+                return;
+            }
             if (eskinContractsWaiting || eskinCargoRoutes.Count == 0)
                 GUI.Label(new Rect(47, 221, 898, 35), eskinContractsWaiting ? "Загружаем контракты…"
                     : eskinContractsMessage ?? "Доступных контрактов пока нет", eskinDim);

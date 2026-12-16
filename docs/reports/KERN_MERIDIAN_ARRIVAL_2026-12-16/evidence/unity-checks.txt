@@ -1,0 +1,11 @@
+Unity 6000.0.77f1 / Win64 / D3D11
+
+HeliosSurveyPlayModeValidation.RunEskinOffline
+[Meridian freight] Lift, climb, same hull and camera, planet-centered orbit, EGO gating and automatic docking passed.
+[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.
+[Helios acceptance] PLAY MODE PASS.
+
+HeliosSurveyPlayModeValidation.Run / EG_MERIDIAN_FREIGHT_ONLINE=1 / isolated local server
+[Meridian freight online] No order before orbit. EGO obtained server clearance and the registry confirmed DOCKED.
+[Meridian freight online] Server-authoritative departure verified.
+[Helios acceptance] PLAY MODE PASS.

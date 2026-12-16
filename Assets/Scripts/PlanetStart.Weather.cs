@@ -26,7 +26,7 @@ namespace EternalGalaxy
 
         private void UpdateColonyWeather()
         {
-            if ((kernRideTerrain == null && inAcademyFlight && (!ValleyFlightActive || valleyFlightPhase == ValleyFlightPhase.Approach))
+            if ((kernRideTerrain == null && inAcademyFlight && (!ValleyFlightActive || orbit != null))
                 || Time.unscaledTime < nextWeatherUpdate)
                 return;
             nextWeatherUpdate = Time.unscaledTime + 0.20f;

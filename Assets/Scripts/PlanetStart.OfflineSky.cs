@@ -51,7 +51,8 @@ namespace EternalGalaxy
 
             foreach (var body in snapshot.massiveBodies)
             {
-                if (body.id.StartsWith("Star_", System.StringComparison.Ordinal))
+                if (body.id.StartsWith("Star_", System.StringComparison.Ordinal) ||
+                    (MeridianFreightActive && body.id == earth.id))
                     continue;
 
                 Vector3 offset = orientation * HeliosSurvey.FromOrigin(body, meridian, 0, 1f);

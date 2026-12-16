@@ -161,6 +161,8 @@ namespace EternalGalaxy
 
         private void EndAcademyFlight()
         {
+            meridianFreightTrip = null;
+            freightDockedShip = null;
             CancelFlightAdjustment();
             CancelSpeedSelection();
             flightHudHidden = flightViewMenu = false;

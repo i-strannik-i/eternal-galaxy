@@ -163,6 +163,17 @@ namespace EternalGalaxy
                 return true;
             }
 
+            if (freightDockedShip != null)
+            {
+                DrawHudCard(new Rect(756, 30, 220, 144), Aqua);
+                GUI.Label(new Rect(769, 40, 194, 25), "«Керн»", dialogueTitle);
+                GUI.Label(new Rect(769, 66, 194, 24), "Грузовой причал", hudCaption);
+                if (!meridianBusy && DrawHudButton(new Rect(769, 95, 194, 34), "Выйти из дока", primary: true))
+                    StartCoroutine(DepartMeridianFreight());
+                GUI.Label(new Rect(769, 134, 194, 24), freightDockMessage, hudSmall);
+                return false;
+            }
+
             bool freight = flightStage == FlightStage.Freight;
             DrawHudCard(new Rect(756, 30, 220, freight ? 198 : 144), Aqua);
             GUI.Label(new Rect(769, 40, 194, 25), "«Керн»", dialogueTitle);

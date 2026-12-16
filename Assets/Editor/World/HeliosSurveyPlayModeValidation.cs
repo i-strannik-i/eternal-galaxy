@@ -125,6 +125,7 @@ internal static class HeliosSurveyPlayModeValidation
         CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
+        yield return game.StartCoroutine(CheckContinuousMeridianFreight(game));
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
@@ -1103,6 +1104,12 @@ internal static class HeliosSurveyPlayModeValidation
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("EG_HELIOS_TEST_ENDPOINT")))
         {
             yield return ConnectTestPilot(game, server, endpoint);
+            if (Environment.GetEnvironmentVariable("EG_MERIDIAN_FREIGHT_ONLINE") == "1")
+            {
+                deadline = EditorApplication.timeSinceStartup + 115;
+                yield return game.StartCoroutine(CheckMeridianFreightOnServer(game));
+                yield break;
+            }
         }
         else
             Call(game, "Spawn");
@@ -1219,6 +1226,194 @@ internal static class HeliosSurveyPlayModeValidation
             IEnumerator sandbox = CheckKernSandbox(game, server, kernOutput);
             while (sandbox.MoveNext())
                 yield return sandbox.Current;
+        }
+    }
+
+    private static IEnumerator CheckMeridianFreightOnServer(PlanetStart game)
+    {
+        float speed = Time.timeScale;
+        bool CompletedLeg()
+        {
+            object trip = Get<object>(game, "kernState")?.GetType().GetField("trip")?.GetValue(Get<object>(game, "kernState"));
+            return (string)trip?.GetType().GetField("status")?.GetValue(trip) == "ARRIVED";
+        }
+
+        try
+        {
+            Time.timeScale = .025f;
+            yield return game.StartCoroutine((IEnumerator)Call(game, "KernRequest", "claim", null));
+            object service = Get<object>(game, "kernState");
+            string shipId = (string)service?.GetType().GetField("shipId")?.GetValue(service);
+            Require(!string.IsNullOrEmpty(shipId), "The test server did not issue the Kern.");
+            typeof(PlanetStart).GetField("kernDestination", Instance).SetValue(game, "MERIDIAN_APPROACH");
+            Call(game, "DispatchKern", true);
+            float until = Time.realtimeSinceStartup + 32f;
+            while (!CompletedLeg() && Time.realtimeSinceStartup < until)
+                yield return null;
+            Require(CompletedLeg() && Get<object>(game, "valleyFlightPhase").ToString() == "Lift" &&
+                !Get<bool>(game, "freightDockRequested"),
+                "The network leg must finish during the slow lift without making any docking request.");
+
+            IEnumerator ReadOverview() => (IEnumerator)Call(game, "RefreshMeridianEgo");
+            object ActiveOrder(object item) => item?.GetType().GetProperty("ActiveOrder", Instance)?.GetValue(item);
+            yield return game.StartCoroutine(ReadOverview());
+            var before = Get<Array>(game, "meridianShips");
+            Require(before != null && before.Length == 1 && ActiveOrder(before.GetValue(0)) == null,
+                "The station must have no active docking order before orbital insertion.");
+
+            var hull = Get<Transform>(game, "trainingShip");
+            string output = Environment.GetEnvironmentVariable("EG_MERIDIAN_FREIGHT_CAPTURE_DIR");
+            var camera = Get<Camera>(game, "view");
+            var sampled = new HashSet<string>();
+            Time.timeScale = 4f;
+            until = Time.realtimeSinceStartup + 55f;
+            while (!Get<bool>(game, "stationDocked") && Time.realtimeSinceStartup < until)
+            {
+                string phase = Get<object>(game, "valleyFlightPhase").ToString();
+                if (Get<object>(game, "dockTransit").ToString() == "Arrival")
+                    phase = "Dock";
+                if (Get<bool>(game, "freightDockRequested"))
+                    Require(phase is "FreightOrbit" or "FreightApproach" or "Dock",
+                        "EGO started a network docking request before orbit.");
+                if (!string.IsNullOrEmpty(output) && Get<float>(game, "valleyFlightElapsed") > 1f && sampled.Add(phase))
+                    Capture(camera, output, phase);
+                yield return null;
+            }
+            Require(Get<bool>(game, "stationDocked") && Get<Transform>(game, "trainingShip") == hull &&
+                Get<string>(game, "freightDockedShip") == shipId, "The network clearance did not lead to the hangar with the same Kern.");
+            yield return game.StartCoroutine(ReadOverview());
+            var after = Get<Array>(game, "meridianShips");
+            object order = after?.Length == 1 ? ActiveOrder(after.GetValue(0)) : null;
+            Require((string)order?.GetType().GetField("status")?.GetValue(order) == "DOCKED",
+                "The server must confirm DOCKED for the same flight.");
+            if (!string.IsNullOrEmpty(output))
+            {
+                var hangar = Get<object>(game, "dockedHangar");
+                Capture((Camera)hangar.GetType().GetProperty("Camera", Instance).GetValue(hangar), output, "Hangar");
+            }
+            Debug.Log("[Meridian freight online] No order before orbit. EGO obtained server clearance and the registry confirmed DOCKED.");
+            yield return game.StartCoroutine((IEnumerator)Call(game, "DepartMeridianFreight"));
+            Require(!Get<bool>(game, "stationDocked") && Get<string>(game, "freightDockedShip") == null,
+                "The client did not await real departure clearance.");
+            Call(game, "EndAcademyFlight");
+            Debug.Log("[Meridian freight online] Server-authoritative departure verified.");
+        }
+        finally
+        {
+            Time.timeScale = speed;
+        }
+    }
+
+    private static IEnumerator CheckContinuousMeridianFreight(PlanetStart game)
+    {
+        const string key = "new-eden.offline.kern-service.v1";
+        string previous = PlayerPrefs.GetString(key, "");
+        PlayerPrefs.DeleteKey(key);
+        typeof(PlanetStart).GetField("offlineKern", Instance).SetValue(game, null);
+
+        string output = Environment.GetEnvironmentVariable("EG_MERIDIAN_FREIGHT_CAPTURE_DIR");
+        string Phase() => Get<object>(game, "valleyFlightPhase").ToString();
+        void CapturePhase(Camera camera, string name)
+        {
+            if (!string.IsNullOrEmpty(output))
+                Capture(camera, output, name);
+        }
+
+        try
+        {
+            yield return game.StartCoroutine((IEnumerator)Call(game, "KernRequest", "claim", null));
+            typeof(PlanetStart).GetField("kernDestination", Instance).SetValue(game, "MERIDIAN_APPROACH");
+            Call(game, "DispatchKern", true);
+            yield return null;
+            var hull = Get<Transform>(game, "trainingShip");
+            var camera = Get<Camera>(game, "view");
+            Require(Phase() == "Lift" && hull != null && hull.name.Contains("INDUSTRIAL_KERN"),
+                "Dispatch did not launch the Kern model from the valley.");
+
+            object service = Get<object>(game, "offlineKern");
+            Call(service, "Refresh", DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Require(!Get<bool>(game, "freightDockRequested") && Get<string>(game, "freightDockStatus") == null,
+                "A completed server leg must not trigger docking during lift or climb.");
+            Call(game, "FollowTrainingShip", .5f);
+            CapturePhase(camera, "01-takeoff");
+
+            if (Phase() == "Lift")
+                Call(game, "TickValleyFlight", 1.8f);
+            Require(Phase() == "Ascent", "The lift must transition to climb.");
+            Call(game, "TickValleyFlight", 6.2f);
+            Call(game, "FollowTrainingShip", .5f);
+            CapturePhase(camera, "02-climb");
+            float elapsed = Get<float>(game, "valleyFlightElapsed");
+            Call(game, "TickValleyFlight", Mathf.Max(0, 8.49f - elapsed));
+            Call(game, "FollowTrainingShip", .2f);
+            Vector3 position = hull.position;
+            Vector3 viewpoint = camera.transform.position;
+            Call(game, "TickValleyFlight", .02f);
+            Require(Phase() == "FreightTransit" && Get<Transform>(game, "trainingShip") == hull &&
+                Vector3.Distance(hull.position, position) < .15f && camera.transform.position == viewpoint &&
+                camera.enabled && Get<object>(game, "activeSystemSurvey") == null,
+                "Space handoff must preserve the hull, camera and world pose without an atlas cut.");
+
+            var earth = Get<Transform>(game, "orbit").Find("Новая Эдем");
+            Require(earth != null, "Freight uses the same visible planet as its orbital center.");
+            for (int i = 0; i < 100; i++)
+            {
+                Call(game, "TickValleyFlight", .1f);
+                Call(game, "FollowTrainingShip", .1f);
+                Require(Vector3.Distance(hull.position, earth.position) >= 137f, "Freight transfer intersects New Eden.");
+                if (i == 52)
+                    CapturePhase(camera, "03-transfer");
+            }
+            if (Phase() == "FreightTransit")
+                Call(game, "TickValleyFlight", .05f);
+            Require(Phase() == "FreightOrbit" && !Get<bool>(game, "freightDockRequested"),
+                "The visual orbit must be established before the request.");
+            Vector3 before = hull.position - earth.position;
+            Call(game, "TickValleyFlight", 1f);
+            Vector3 after = hull.position - earth.position;
+            Require(Mathf.Abs(before.magnitude - after.magnitude) < .01f &&
+                Vector3.Angle(before, after) > 16f && Mathf.Abs(after.y) < .01f,
+                "Orbital motion must stay at a fixed radius around New Eden's center.");
+            Call(game, "FollowTrainingShip", .5f);
+            CapturePhase(camera, "04-new-eden-orbit");
+
+            float until = Time.realtimeSinceStartup + 5f;
+            while (Get<string>(game, "freightDockStatus") != "DOCKED" && Time.realtimeSinceStartup < until)
+                yield return null;
+            Require(Get<bool>(game, "freightDockRequested") && Get<string>(game, "freightDockStatus") == "DOCKED",
+                "EGO did not obtain offline clearance automatically after insertion.");
+            for (int i = 0; i < 430 && Phase() != "None"; i++)
+            {
+                Call(game, "TickValleyFlight", .08f);
+                Call(game, "FollowTrainingShip", .08f);
+                Require(Vector3.Distance(hull.position, earth.position) >= 137f,
+                    "The orbital exit or docking approach intersects New Eden.");
+            }
+            Require(Get<object>(game, "dockTransit").ToString() == "Arrival",
+                "Cleared approach did not connect to the docking corridor.");
+            for (int i = 0; i < 91 && !Get<bool>(game, "stationDocked"); i++)
+            {
+                Call(game, "TickDockCorridor", .1f);
+                Call(game, "FollowTrainingShip", .1f);
+                if (i == 35)
+                    CapturePhase(camera, "05-docking");
+            }
+            var hangar = Get<object>(game, "dockedHangar");
+            Require(Get<bool>(game, "stationDocked") && hangar != null &&
+                Get<Transform>(game, "trainingShip") == hull && Get<string>(game, "meridianFreightTrip") == null,
+                "Automatic docking did not finish in the Meridian hangar.");
+            Call(game, "EndAcademyFlight");
+            yield return null;
+            Debug.Log("[Meridian freight] Lift, climb, same hull and camera, planet-centered orbit, EGO gating and automatic docking passed.");
+        }
+        finally
+        {
+            typeof(PlanetStart).GetField("offlineKern", Instance).SetValue(game, null);
+            if (previous.Length == 0)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, previous);
         }
     }
 
