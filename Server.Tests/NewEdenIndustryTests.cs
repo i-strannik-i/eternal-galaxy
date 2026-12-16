@@ -1,10 +1,11 @@
 using System.Text.Json;
 using EternalGalaxy.Server;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace EternalGalaxy.Server.Tests;
 
-public sealed class NewEdenIndustryTests : IDisposable
+public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -88,6 +89,18 @@ public sealed class NewEdenIndustryTests : IDisposable
         Assert.Equal(253, final.ResourceLedger.Balances.Values.Where(x => x.Category == ResourceCategory.Alloy)
             .Sum(x => x.Quantity));
         Assert.Equal(86, final.ModuleProduction.Orders.Count);
+        evidence.WriteLine("RC60_PRODUCTION " + JsonSerializer.Serialize(new
+        {
+            fixture = true,
+            ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationKind,
+            blueprint.BlueprintInstanceId,
+            deposits = final.NewEdenIndustry.Deposits.Values,
+            componentOrders = final.ModuleProduction.Orders.Count,
+            ledgerRevision = final.ResourceLedger.Revision,
+            balances = final.ResourceLedger.Balances.Values.Where(balance => balance.Quantity != 0),
+            transactions = final.ResourceLedger.Transactions.Values.Select(entry =>
+                new { entry.RequestId, entry.Operation, entry.Result })
+        }, Json));
 
         // Distinct volumes below are explicit fixture values, not the game's cargo catalog.
         var cargoOptions = new MeridianTypedCargoOptions
@@ -142,6 +155,19 @@ public sealed class NewEdenIndustryTests : IDisposable
             balance => Assert.Equal(0, balance.Quantity));
         Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
         Assert.Single(store.ListMeridianShips(account, character));
+        var delivered = store.GetMeridianLogistics(account, character).State!;
+        evidence.WriteLine("RC60_CARGO " + JsonSerializer.Serialize(new
+        {
+            fixture = true,
+            producedShipId = ship.Id,
+            waiting,
+            delivered.Shipments,
+            delivered.CargoWorkOrders,
+            ledgerRevision = final.ResourceLedger.Revision,
+            workshopTailingsPu = Balance(final, character, "MAT_MINERAL_TAILINGS"),
+            stationTailingsPu = Balance(final, character, "MAT_MINERAL_TAILINGS", MeridianLogistics.StationCargoTerminal),
+            shipmentBalances = final.ResourceLedger.Balances.Values.Where(balance => balance.OwnerType == "SHIPMENT")
+        }, Json));
 
         BlueprintInstance Grant(string id, string version)
         {
