@@ -288,3 +288,17 @@ Unity/Android полная интеграция системы, станции, 
 ### 7.5 Дополнительная проверка тестов производственных вариантов
 
 В Server.Tests/ShipProductionTests.cs (de2382ca5033c2e08a7d17c32bc5289a0dcd7e07) текущий тестовый сценарий выбирает Freighter как BP_TRANSPORTER_GENERAL v0.2; тест MeridianBuildRequiresItsSiteAndKeepsVariantAcrossRestart проверяет сохранение этого варианта после restart. Отдельных тестовых сценариев для BP_TRANSPORTER_ORE и BP_TRANSPORTER_GAS в этом файле нет. Тест CatalogAllVariantsUseVersionedFinishedUnitsAndExpandNestedRecipes проверяет общий каталог, но не снимает концептуальное расхождение трёх транспортных BOM с универсальной платформой. После корректировки каталога необходимо обновить production tests, blueprint market/ownership и ship registration assertions, а также проверить миграционную совместимость сохранённых экземпляров blueprint/заказов. Build и тесты не запускались.
+
+
+## 8. Universal transporter blueprint reconciliation · 16.12.2026
+
+Статический аудит каталога производства подтвердил расхождение: три отдельные blueprint definitions одного класса TRANSPORTER (GENERAL/ORE/GAS), хотя отдельные cargo modules уже существуют и совместимы с TRANSPORTER. Подготовлен отдельный code candidate:
+
+- Branch: `fix/universal-transporter-blueprint-2026-12-16`
+- Draft PR: `#57` (target: `integration/flight-module-candidate-2026-12-15`)
+- Base SHA: `6f481e816b7b85e06ef461e63255fcf9eda041d6`
+- Last recorded head SHA at report update: `c3635ad24fb2dd464d8e08dd89cae5988f3e5fcb`
+
+Изменения: один текущий `BP_TRANSPORTER_GENERAL`; goods/ore/gas остаются сменными cargo modules; старые persisted ORE/GAS blueprint instances разрешаются к canonical BOM без новых grant/offer; build order сохраняет legacy blueprint identity, чтобы lifecycle checks работали; добавлены тесты, которые продвигают оба legacy случая до `REGISTERED`. Четыре действующих документа транспортной линейки и BOM синхронизированы; количество текущих Meridian hull blueprint IDs скорректировано с 12 до 10.
+
+Важно: уже существующие in-progress legacy orders не мигрируются автоматически и сохраняют записанный BOM/VariantId. Production saves не изменялись. `dotnet build/test` не запускались, PR #57 Draft, merge не выполнялся. Перед deployment нужно проверить наличие активных legacy orders и согласовать их отдельную обработку, если они существуют.
