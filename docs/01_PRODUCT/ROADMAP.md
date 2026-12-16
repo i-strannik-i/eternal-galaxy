@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Helios / Meridian | PARTIAL | Закрыть оставшиеся дефекты EGO UI и повторно подтвердить совместимый набор |
 | New Eden: промышленность / Kern | SERVER VERIFIED | [Профиль RC и один выпущенный борт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_ISSUE_62_KERN_PROFILE.md). Открыта проверка получения чертежей игроком |
-| Собственный рейс / cargo | BLOCKED | ShipId + hold произведённого Kern, один batch от LOAD до UNLOAD |
+| Собственный рейс / cargo | SERVER VERIFIED / UNITY NOT TESTED | [Рейс Новая Эдем → «Меридиан»](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_ISSUE_62_KERN_CARGO.md). Открыта клиентская приёмка |
 | New Eden: растительность / карта | DEFERRED BY USER | Вернуться после отдельного решения пользователя |
 | Android RC | OWNER-CONFIRMED ACCEPTANCE | 2026-12-16, без привязки к APK SHA |
 | Multiplayer / operations | PARTIAL | Репликация игровой сцены двух клиентов, recovery/security acceptance |

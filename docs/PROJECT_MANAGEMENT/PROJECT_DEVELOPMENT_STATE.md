@@ -4,6 +4,8 @@
 
 Stage 02 по №62 — SERVER VERIFIED на изолированном сохранении с игровым профилем. Выпущен один промышленный «Керн» из 14 конечных залежей. Проверка самостоятельного получения чертежей игроком остаётся открытой. [Профиль и Ledger](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_ISSUE_62_KERN_PROFILE.md).
 
+Stage 03 по №62 — SERVER VERIFIED / UNITY NOT TESTED. Одна партия выгружена из трюма произведённого «Керна» на «Меридиане». [Квитанция и лог](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_ISSUE_62_KERN_CARGO.md).
+
 Stage 04 — DEFERRED BY USER. Stage 05 — OWNER-CONFIRMED ACCEPTANCE (2026-12-16), без привязки к APK SHA. Ниже сохранён исторический срез задачи №60.
 
 ### Исходный срез задачи №60
