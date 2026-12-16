@@ -1,0 +1,16 @@
+Source eee9726ed035c16ddbe938a52876f1af5970e62b
+Unity 6000.0.77f1 / Gradle / IL2CPP / ARM64
+SHA256: 756F9B146734FF972B91E59F8D7D168EBEE6604E2C37A43E3A478A2540A40E86
+Bytes: 35941702
+package: name='com.eternalgalaxy.neweden.riverside' versionCode='25' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1

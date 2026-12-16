@@ -10,3 +10,5 @@
 - На Windows в Unity 6000.0.77f1 пройден `HeliosSurveyPlayModeValidation.RunEskinOffline`. Проверены выбор цели, близкая метка у края, путь до Академии, зум относительно точки, панорамирование, центрирование и переход долготы через 180°. Кадры сняты из Game View с включённым HUD. Цифра FPS на кадре относится к редактору в момент съёмки. [Вывод Play Mode](evidence/unity-checks.txt)
 
 Графика навигатора использует существующий IMGUI проекта. [Unity 6 GUI.DrawTexture](https://docs.unity.com/zh-cn/engine/6000.0/script-reference/unityengine/gui/drawtexture)
+
+ARM64 APK 0.2.20 (25) собран для автономного превью com.eternalgalaxy.neweden.riverside. Пакет сохраняет совместимость с предыдущим превью при обновлении той же подписью. Подпись и ABI проверены. Установка в BlueStacks и проверка жестов на физическом Android в этом прогоне не выполнялись. [Хеш APK и параметры](evidence/android-apk.txt)
