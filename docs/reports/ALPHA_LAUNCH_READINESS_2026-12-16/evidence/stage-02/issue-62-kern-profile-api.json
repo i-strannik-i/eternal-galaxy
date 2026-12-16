@@ -1,0 +1,233 @@
+{
+  "health": {
+    "code": 200,
+    "response": {
+      "status": "ok",
+      "authStage": "alpha",
+      "authMode": "nickname",
+      "yandexConfigured": false
+    }
+  },
+  "industry": {
+    "code": 200,
+    "deposits": [
+      {
+        "deposit": {
+          "depositId": "NE_KERN_ALUMINUM",
+          "oreItemId": "ORE_ALUMINUM",
+          "regionId": "NE-CITY-002",
+          "latitude": 20.5,
+          "longitude": 26.5,
+          "initialReservePu": 360,
+          "remainingPu": 360
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_CARBON",
+          "oreItemId": "ORE_CARBON",
+          "regionId": "NE-SET-002",
+          "latitude": 34.5,
+          "longitude": 24.5,
+          "initialReservePu": 40,
+          "remainingPu": 40
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_CHROMIUM",
+          "oreItemId": "ORE_CHROMIUM",
+          "regionId": "NE-SET-002",
+          "latitude": 34.5,
+          "longitude": 25.5,
+          "initialReservePu": 80,
+          "remainingPu": 80
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_COBALT",
+          "oreItemId": "ORE_COBALT",
+          "regionId": "NE-CITY-005",
+          "latitude": 27.5,
+          "longitude": 57.5,
+          "initialReservePu": 40,
+          "remainingPu": 40
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_COPPER",
+          "oreItemId": "ORE_COPPER",
+          "regionId": "NE-CITY-005",
+          "latitude": 25.5,
+          "longitude": 57.5,
+          "initialReservePu": 220,
+          "remainingPu": 220
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_IRON",
+          "oreItemId": "ORE_IRON",
+          "regionId": "NE-SET-002",
+          "latitude": 35.5,
+          "longitude": 24.5,
+          "initialReservePu": 1280,
+          "remainingPu": 1280
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_MAGNESIUM",
+          "oreItemId": "ORE_MAGNESIUM",
+          "regionId": "NE-CITY-002",
+          "latitude": 22.5,
+          "longitude": 26.5,
+          "initialReservePu": 20,
+          "remainingPu": 20
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_NICKEL",
+          "oreItemId": "ORE_NICKEL",
+          "regionId": "NE-CITY-005",
+          "latitude": 26.5,
+          "longitude": 57.5,
+          "initialReservePu": 240,
+          "remainingPu": 240
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_PLATINUM",
+          "oreItemId": "ORE_PLATINUM",
+          "regionId": "NE-CITY-006",
+          "latitude": 8.5,
+          "longitude": 91.5,
+          "initialReservePu": 20,
+          "remainingPu": 20
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_RARE_EARTH",
+          "oreItemId": "ORE_RARE_EARTH",
+          "regionId": "NE-CITY-006",
+          "latitude": 6.5,
+          "longitude": 89.5,
+          "initialReservePu": 160,
+          "remainingPu": 160
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_SILICON",
+          "oreItemId": "ORE_SILICON",
+          "regionId": "NE-SET-002",
+          "latitude": 35.5,
+          "longitude": 23.5,
+          "initialReservePu": 160,
+          "remainingPu": 160
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_TITANIUM",
+          "oreItemId": "ORE_TITANIUM",
+          "regionId": "NE-CITY-002",
+          "latitude": 21.5,
+          "longitude": 26.5,
+          "initialReservePu": 600,
+          "remainingPu": 600
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_TUNGSTEN",
+          "oreItemId": "ORE_TUNGSTEN",
+          "regionId": "NE-CITY-006",
+          "latitude": 7.5,
+          "longitude": 88.5,
+          "initialReservePu": 60,
+          "remainingPu": 60
+        },
+        "accessible": true
+      },
+      {
+        "deposit": {
+          "depositId": "NE_KERN_VANADIUM",
+          "oreItemId": "ORE_VANADIUM",
+          "regionId": "NE-SET-002",
+          "latitude": 36.5,
+          "longitude": 24.5,
+          "initialReservePu": 40,
+          "remainingPu": 40
+        },
+        "accessible": true
+      }
+    ]
+  },
+  "permit": {
+    "code": 200
+  },
+  "extraction": {
+    "code": 200,
+    "receipt": {
+      "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+      "outputs": [
+        {
+          "itemId": "ORE_IRON",
+          "category": 0,
+          "unit": "PU",
+          "quantity": 10
+        }
+      ],
+      "deposit": {
+        "depositId": "NE_KERN_IRON",
+        "oreItemId": "ORE_IRON",
+        "regionId": "NE-SET-002",
+        "latitude": 35.5,
+        "longitude": 24.5,
+        "initialReservePu": 1280,
+        "remainingPu": 1270
+      }
+    }
+  },
+  "sameRequestReplayCode": 200,
+  "processing": {
+    "code": 200,
+    "receipt": {
+      "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+      "outputs": [
+        {
+          "itemId": "METAL_IRON",
+          "category": 1,
+          "unit": "PU",
+          "quantity": 6
+        },
+        {
+          "itemId": "MAT_MINERAL_TAILINGS",
+          "category": 3,
+          "unit": "PU",
+          "quantity": 4
+        }
+      ],
+      "deposit": null
+    }
+  },
+  "migrationVersion": 0
+}
