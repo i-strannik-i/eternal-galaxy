@@ -16,6 +16,7 @@ internal sealed partial class AccountStore
             if (site.SiteId is not (ShipProductionCatalog.NewEden or ShipProductionCatalog.Meridian)
                 || (!string.IsNullOrEmpty(site.InputLocationId) && !ProductionKey(site.InputLocationId))
                 || (!string.IsNullOrEmpty(site.DeliveryLocationId) && !ProductionKey(site.DeliveryLocationId))
+                || (site.ShipDeliveryLocationId is { } shipLocation && !ProductionKey(shipLocation))
                 || site.ConcurrentOrders <= 0 || site.TickSeconds <= 0 || site.WorkTicks <= 0
                 || site.StaffedShiftsUtc.Any(x => x.StartMinute < 0 || x.EndMinute > 1440 || x.EndMinute <= x.StartMinute))
                 throw new InvalidOperationException($"Invalid production site configuration: {site.SiteId}.");

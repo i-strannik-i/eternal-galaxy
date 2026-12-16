@@ -41,9 +41,19 @@ var meridianAcquisitionNavigationOptions = builder.Configuration.GetSection("Mer
 accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigationOptions);
 var shipProductionOptions = builder.Configuration.GetSection("ShipProduction")
     .Get<ShipProductionOptions>() ?? new ShipProductionOptions();
+var industryOptions = builder.Configuration.GetSection("NewEdenIndustry")
+    .Get<NewEdenIndustryOptions>() ?? new();
+if (builder.Configuration["NewEdenIndustryProfile"] is { } industryProfile)
+{
+    if (industryProfile != "kern-alpha-rc")
+        throw new InvalidOperationException("Unknown New Eden industry profile.");
+    var kern = NewEdenKernProfile.Load();
+    industryOptions = kern.Industry;
+    shipProductionOptions.Sites = shipProductionOptions.Sites
+        .Where(site => site.SiteId != ShipProductionCatalog.NewEden).Append(kern.Site).ToArray();
+}
 accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
-accountStore.InitializeNewEdenIndustry(builder.Configuration.GetSection("NewEdenIndustry")
-    .Get<NewEdenIndustryOptions>() ?? new());
+accountStore.InitializeNewEdenIndustry(industryOptions);
 var heliosEphemeris = HeliosSystemEphemeris.LoadDefault();
 var heliosSystem = new HeliosSystemState(heliosEphemeris);
 heliosSystem.Refresh(DateTimeOffset.UtcNow);

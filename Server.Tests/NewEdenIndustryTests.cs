@@ -13,8 +13,10 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-kern-industry-{Guid.NewGuid():N}.json");
     private readonly Guid account = Guid.NewGuid();
 
-    [Fact]
-    public void FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry(bool configuredProfile)
     {
         (string Ore, int Quantity)[] ores =
         [
@@ -22,22 +24,28 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             ("TUNGSTEN", 30), ("TITANIUM", 300), ("ALUMINUM", 180), ("VANADIUM", 20),
             ("MAGNESIUM", 10), ("SILICON", 80), ("COPPER", 110), ("RARE_EARTH", 80), ("PLATINUM", 10)
         ];
-        // Geologic coordinates and operational limits below are isolated test fixtures.
-        var industry = Industry(ores);
-        var store = Open(industry);
+        var profile = configuredProfile ? NewEdenKernProfile.Load() : null;
+        var industry = profile?.Industry ?? Industry(ores);
+        var store = Open(industry, profile?.Site);
+        int tickSeconds = profile?.Site.TickSeconds ?? 1;
+        int workTicks = profile?.Site.WorkTicks ?? 1;
+        Assert.Equal(ores.Length, industry.Deposits.Length);
         Guid character = CreatePilotWithPermit(store);
         Assert.Empty(Read().ResourceLedger.Balances);
 
         foreach (var (ore, quantity) in ores)
         {
-            var extraction = new NewEdenExtractRequest(Guid.NewGuid(), $"TEST_{ore}", quantity);
+            var deposit = Assert.Single(industry.Deposits, item => item.OreItemId == $"ORE_{ore}");
+            int remaining = configuredProfile ? quantity : 0;
+            Assert.Equal(quantity + remaining, deposit.InitialReservePu);
+            var extraction = new NewEdenExtractRequest(Guid.NewGuid(), deposit.DepositId, quantity);
             var mined = store.ExtractNewEdenOre(account, character, extraction, Now);
             Assert.Null(mined.Error);
-            Assert.Equal(0, mined.Industry!.Deposit!.RemainingPu);
+            Assert.Equal(remaining, mined.Industry!.Deposit!.RemainingPu);
             Assert.Equal(quantity, Balance(Read(), character, $"ORE_{ore}"));
             Assert.Equal("deposit-exhausted", store.ExtractNewEdenOre(account, character,
-                extraction with { RequestId = Guid.NewGuid(), QuantityPu = 1 }, Now).Error);
-            store = Open(industry);
+                extraction with { RequestId = Guid.NewGuid(), QuantityPu = remaining + 1 }, Now).Error);
+            store = Open(industry, profile?.Site);
             Assert.Null(store.ExtractNewEdenOre(account, character, extraction, Now).Error);
             Assert.Equal(quantity, Balance(Read(), character, $"ORE_{ore}"));
 
@@ -61,16 +69,29 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             for (int i = 0; i < input.Quantity; i++)
                 ProduceComponent(input.ItemId);
 
-        store = Open(industry);
+        store = Open(industry, profile?.Site);
         var blueprint = Grant(kern.BlueprintId, kern.Version);
         var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "NEW_EDEN");
-        var build = store.RequestShipBuild(account, character, request, time).Order!;
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Queued.
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Started.
-        store = Open(industry);
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Ready.
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Registered.
-        store.AdvanceShipProduction(time = time.AddSeconds(1));
+        if (configuredProfile)
+        {
+            Assert.Equal("production-shift-unavailable", store.PreviewShipBuild(account, character,
+                blueprint.BlueprintInstanceId, request.SiteId!, Now.AddHours(10)).Error);
+            var first = Assert.IsType<BuildOrder>(store.RequestShipBuild(account, character, request, time).Order);
+            Guid cancellation = Guid.NewGuid();
+            store = Open(industry, profile?.Site);
+            Assert.Equal("CANCELLED", store.CancelShipBuild(account, character, first.BuildOrderId, cancellation, time).Order!.State);
+            Assert.Equal("CANCELLED", store.CancelShipBuild(account, character, first.BuildOrderId, cancellation, time).Order!.State);
+            Assert.All(kern.Inputs, input => Assert.Equal(input.Quantity, Balance(Read(), character, input.ItemId)));
+            request = request with { RequestId = Guid.NewGuid() };
+        }
+        var build = Assert.IsType<BuildOrder>(store.RequestShipBuild(account, character, request, time).Order);
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Queued.
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Started.
+        store = Open(industry, profile?.Site);
+        for (int i = 0; i < workTicks; i++)
+            store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds));
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Registered.
+        store.AdvanceShipProduction(time);
         Assert.Equal(build.BuildOrderId, store.RequestShipBuild(account, character, request, time).Order!.BuildOrderId);
         Assert.Equal("blueprint-unavailable", store.RequestShipBuild(account, character,
             request with { RequestId = Guid.NewGuid() }, time).Error);
@@ -79,20 +100,32 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal("INDUSTRIAL_KERN", ship.VariantId);
         Assert.Equal(build.BuildOrderId, ship.ProductionOrderId);
         Assert.Equal("SURFACE", ship.LocationKind);
+        Assert.Equal(profile?.Site.ShipOutputLocation ?? Warehouse, ship.LocationId);
         var final = Read();
+        Assert.Equal(ship.Id, Assert.Single(final.ShipProduction.Orders.Values, x => x.State == "REGISTERED").ShipId);
+        Assert.Equal(0, final.ResourceLedgerMigrationVersion);
         Assert.Equal("CONSUMED", final.ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
         Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
-        Assert.All(final.NewEdenIndustry.Deposits.Values, deposit => Assert.Equal(0, deposit.RemainingPu));
+        Assert.All(final.NewEdenIndustry.Deposits.Values, deposit =>
+            Assert.Equal(configuredProfile ? deposit.InitialReservePu / 2 : 0, deposit.RemainingPu));
+        if (configuredProfile)
+        {
+            var next = industry.Deposits[0];
+            Assert.Equal("quota-exhausted", store.ExtractNewEdenOre(account, character,
+                new(Guid.NewGuid(), next.DepositId, 1), time).Error);
+        }
         Assert.All(final.ResourceLedger.Balances.Values, balance => Assert.Equal(0, balance.Reserved));
         Assert.All(kern.Inputs, input => Assert.Equal(0, Balance(final, character, input.ItemId)));
         Assert.Equal(680, Balance(final, character, "MAT_MINERAL_TAILINGS"));
         Assert.Equal(253, final.ResourceLedger.Balances.Values.Where(x => x.Category == ResourceCategory.Alloy)
             .Sum(x => x.Quantity));
         Assert.Equal(86, final.ModuleProduction.Orders.Count);
-        evidence.WriteLine("RC60_PRODUCTION " + JsonSerializer.Serialize(new
+        evidence.WriteLine((configuredProfile ? "RC62_PRODUCTION " : "RC60_PRODUCTION ") + JsonSerializer.Serialize(new
         {
-            fixture = true,
-            ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationKind,
+            fixture = !configuredProfile,
+            isolatedSave = true,
+            blueprintSource = "TRUSTED_CONTRACT_TEST_SETUP",
+            ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationId, ship.LocationKind,
             blueprint.BlueprintInstanceId,
             deposits = final.NewEdenIndustry.Deposits.Values,
             componentOrders = final.ModuleProduction.Orders.Count,
@@ -101,6 +134,9 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             transactions = final.ResourceLedger.Transactions.Values.Select(entry =>
                 new { entry.RequestId, entry.Operation, entry.Result })
         }, Json));
+
+        if (configuredProfile)
+            return;
 
         // Distinct volumes below are explicit fixture values, not the game's cargo catalog.
         var cargoOptions = new MeridianTypedCargoOptions
@@ -189,8 +225,9 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             var result = store.RequestModuleProduction(account, character,
                 new(Guid.NewGuid(), component.BlueprintInstanceId, "NEW_EDEN"), time);
             Assert.Null(result.Error);
-            store.AdvanceModuleProduction(time = time.AddSeconds(1));
-            store.AdvanceModuleProduction(time = time.AddSeconds(1));
+            store.AdvanceModuleProduction(time = time.AddSeconds(tickSeconds));
+            for (int i = 0; i < workTicks; i++)
+                store.AdvanceModuleProduction(time = time.AddSeconds(tickSeconds));
             Assert.Equal("COMPLETED", store.GetModuleProductionOrder(account, character, result.ModuleOrder!.OrderId)!.State);
         }
     }
@@ -272,14 +309,14 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         }).ToArray()
     };
 
-    private AccountStore Open(NewEdenIndustryOptions industry)
+    private AccountStore Open(NewEdenIndustryOptions industry, ProductionSiteOptions? site = null)
     {
         var store = new AccountStore(path, null);
         store.InitializeShipProduction(new()
         {
             Sites =
             [
-                new()
+                site ?? new()
                 {
                     SiteId = "NEW_EDEN", InputLocationId = Warehouse, DeliveryLocationId = Warehouse,
                     EquipmentOperational = true, ConcurrentOrders = 1, TickSeconds = 1, WorkTicks = 1,

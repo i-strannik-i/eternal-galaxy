@@ -23,6 +23,8 @@ public sealed class ProductionSiteOptions
     public string SiteId { get; set; } = "";
     public string InputLocationId { get; set; } = "";
     public string DeliveryLocationId { get; set; } = "";
+    public string? ShipDeliveryLocationId { get; set; }
+    internal string ShipOutputLocation => ShipDeliveryLocationId ?? DeliveryLocationId;
     public bool EquipmentOperational { get; set; }
     public ProductionShiftOptions[] StaffedShiftsUtc { get; set; } = [];
     public int ConcurrentOrders { get; set; }
