@@ -1,5 +1,9 @@
 # План разработки Eternal Galaxy
 
+## Stage 01 — player production workflow · IN PROGRESS · 16.12.2026
+
+Stage 00 audit confirmed the missing player-facing EGO shipyard flow. Implementation is assigned on `work/stage-01-player-kern-production-ui-2026-12-16`, based on `a76a4aa10ae8c2f2cde6e0fc66b663b0369d78d1`. Scope is limited to the existing `BP_INDUSTRIAL_KERN` v1: acquire blueprint → preview server BOM/shortfalls → order at New Eden → track queue → receive registered ShipId. No BOM/economy redesign, Actions, PR, merge, or main/integration changes. [Stage 01 task and acceptance criteria](https://github.com/i-strannik-i/eternal-galaxy/issues/65#issuecomment-7775341552).
+
 ## Самостоятельная сверка Stage 00 · 16.12.2026
 
 Полный статический аудит выбранной рабочей базы опубликован в [отчёте Stage 00](../reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md). База: `codex/eskin-market` @ `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Результат PARTIAL: серверные результаты Issue #62 подтверждены по отчётам; player-facing production UI, Unity cargo runtime и физическая репликация кораблей остаются открытыми. Android подтверждён владельцем; растительность/карта отложены. Alpha RC остаётся NO-GO.
