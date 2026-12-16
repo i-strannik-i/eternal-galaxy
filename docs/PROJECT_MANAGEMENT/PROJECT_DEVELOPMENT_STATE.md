@@ -1,5 +1,14 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+## Stage 01 — player blueprint and Kern production UI · IN PROGRESS · 16.12.2026
+
+- Working branch: `work/stage-01-player-kern-production-ui-2026-12-16`; base `a76a4aa10ae8c2f2cde6e0fc66b663b0369d78d1`.
+- Scope: player-facing EGO workflow from blueprint acquisition through New Eden shipyard order, queue/status, cancellation where permitted, and receipt of the single registered ShipId for existing `BP_INDUSTRIAL_KERN` v1.
+- Server production API and tests already exist; the audited client did not expose a complete player-facing shipyard workflow.
+- Assignment and acceptance criteria are recorded in [Issue #65, Stage 01](https://github.com/i-strannik-i/eternal-galaxy/issues/65#issuecomment-7775341552).
+- No BOM, hull, recipe, resource, price, production-site, capacity, or economy changes are authorized. Unity cargo, ship replication, New Eden vegetation/map, and Android physical retest are out of scope.
+- Status remains IN PROGRESS until Codex publishes implementation, tests, and the Stage 01 report. No build/runtime result is claimed here.
+
 ## Независимый аудит Stage 00 · 16.12.2026
 
 **Статус PARTIAL.** База аудита: `codex/eskin-market` @ `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Отчёт: [полный аудит проекта](../reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md). Рабочая ветка аудита: `audit/self-project-wide-review-2026-12-16`.
