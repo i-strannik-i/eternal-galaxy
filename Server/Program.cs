@@ -524,6 +524,7 @@ ColonyChat.Map(app, Bearer);
 worldReplication.Map(app, Bearer);
 
 app.MapShipProduction(Bearer);
+app.MapEskinMarket(Bearer);
 app.MapShipFitting(Bearer);
 app.Run();
 

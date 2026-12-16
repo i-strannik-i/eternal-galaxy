@@ -153,7 +153,7 @@ internal sealed partial class AccountStore
         {
             var data = Read();
             var state = data.ShipProduction;
-            bool changed = false;
+            bool changed = AdvanceGoodsListings(data, now);
             foreach (var listing in state.Listings.Values.Where(x => x.State == "ACTIVE" && x.ExpiresAt <= now).ToArray())
                 changed |= CloseListing(state, listing, "EXPIRED", now).Error is null;
 

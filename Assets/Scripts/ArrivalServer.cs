@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EternalGalaxy
 {
-    internal static class ArrivalServer
+    internal static partial class ArrivalServer
     {
         private static string endpoint;
         private static string serverIdentity;
