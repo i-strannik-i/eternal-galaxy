@@ -46,6 +46,7 @@
 
 - [Космический бой и поле обломков 0.1](02_GAMEPLAY/SPACE_COMBAT_SCENE_REFERENCE_0_1.md) — описание двух кадров, скриншоты и критерии будущей сцены.
 - [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.
+- [Настройка планетарной добычи 0.1](02_GAMEPLAY/PLANETARY_MINING_UI_REFERENCE_0_1.md) — четыре скриншота и сценарий от выбора планеты до вывоза сырья.
 - [«Керн» — промышленный корабль 1.0](02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) — комплектация, грузовые отсеки, 3D-модель и блокеры запуска верфи.
 - [Ship Blueprint BOM 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md) — пять марок сплавов, 16 компонентных рецептов и BOM 10 актуальных чертежей «Меридиана» и планетарного «Керна».
 - [Ship Blueprint BOM Audit 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md) — внутренние проверки и блокеры единого ресурсного ledger, миграции и переработки.
