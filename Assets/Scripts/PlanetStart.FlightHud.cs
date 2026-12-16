@@ -548,7 +548,7 @@ namespace EternalGalaxy
             if (kernRideTerrain != null)
                 return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
             if (MeridianFreightActive)
-                return !LowerLeftFlightPanel(350f, 76f).Contains(point) && !eskinPlacement.Area.Contains(point);
+                return !FreightStatusArea.Contains(point) && !eskinPlacement.Area.Contains(point);
             if (ValleyFlightActive)
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
                     (!PlanetFlightMapButton.Contains(point) && !(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) &&

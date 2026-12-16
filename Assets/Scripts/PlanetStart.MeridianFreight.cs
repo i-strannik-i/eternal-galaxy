@@ -232,6 +232,18 @@ namespace EternalGalaxy
                 Vector3.Lerp(middle, Vector3.Lerp(b, end, t), t), t);
         }
 
+        private Rect FreightStatusArea
+        {
+            get
+            {
+                Rect card = LowerLeftFlightPanel(350f, 76f);
+                Rect chat = ChatHitArea;
+                if (card.Overlaps(chat))
+                    card.y = chat.yMin - card.height - 8f;
+                return card;
+            }
+        }
+
         private void DrawMeridianFreightHud()
         {
             string phase = valleyFlightPhase switch
@@ -253,7 +265,7 @@ namespace EternalGalaxy
             };
             if (valleyFlightPhase is ValleyFlightPhase.Ascent or ValleyFlightPhase.FreightTransit)
                 DrawAscentHaze();
-            Rect card = LowerLeftFlightPanel(350f, 76f);
+            Rect card = FreightStatusArea;
             DrawHudCard(card, Aqua);
             GUI.Label(new Rect(card.x + 12, card.y + 9, card.width - 24, 27), phase, dialogueTitle);
             GUI.Label(new Rect(card.x + 12, card.y + 40, card.width - 24, 25), detail, hudCaption);

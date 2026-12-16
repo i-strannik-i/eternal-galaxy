@@ -407,6 +407,7 @@ namespace EternalGalaxy
             {
                 completedMeridianFreightTrip = meridianFreightTrip;
                 freightDockedShip = IsLocalKern ? null : kernState.shipId;
+                freightDockMessage = "Стыковка подтверждена";
                 meridianFreightTrip = null;
                 string detail = kernState.trip.cargo
                     ? "«Керн» у причала. Контейнер принят терминалом." : "«Керн» у причала.";
