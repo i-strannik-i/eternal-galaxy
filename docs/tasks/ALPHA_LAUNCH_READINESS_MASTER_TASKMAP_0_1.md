@@ -50,7 +50,7 @@
 | 03 | SERVER VERIFIED / UNITY NOT TESTED по №62. [Рейс на произведённом «Керне»](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_ISSUE_62_KERN_CARGO.md). История №60. [NPC LOAD/UNLOAD, ёмкость, восстановление и граница рейса собственника](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_FIRST_KERN_ROUTE_AND_CARGO_ACCEPTANCE.md). |
 | 04 | DEFERRED BY USER по №62. Материалы №60 сохранены. [Отчёт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md). |
 | 05 | OWNER-CONFIRMED ACCEPTANCE (2026-12-16). Подтверждение пользователя без привязки к APK SHA. [Отчёт, фото и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md). |
-| 06 | PARTIAL. Изоляция, резервная копия и восстановление прошли; общая игровая сцена для двух клиентов не подтверждена. [Протокол и runbook](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_MULTIPLAYER_SECURITY_OPERATIONS.md). |
+| 06 | PASS для сценария двух Windows-клиентов в стартовом районе по №62. [Репликация и кадры](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_ISSUE_62_WORLD_REPLICATION.md). История №60. Изоляция, резервная копия и восстановление прошли; общая игровая сцена для двух клиентов не подтверждена. [Протокол и runbook](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_MULTIPLAYER_SECURITY_OPERATIONS.md). |
 | 07 | BLOCKED, NO-GO. [Финальная матрица](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_07_ALPHA_RC_FINAL_GO_NO_GO.md). |
 
 ### STAGE 00 — Baseline, ветки и единый план исполнения

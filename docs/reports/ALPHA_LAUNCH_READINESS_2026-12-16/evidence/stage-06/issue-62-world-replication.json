@@ -1,0 +1,182 @@
+{
+  "joined": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 2,
+    "sequence": 1,
+    "serverTime": "2026-12-16T13:06:56.2773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+      "name": "Bob Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": 0,
+      "z": -13,
+      "yaw": 180,
+      "visible": true
+    },
+    "players": [
+      {
+        "id": "f37926ba-2665-413d-9bd4-351783a29e94",
+        "name": "Alice Pilot",
+        "female": false,
+        "complexion": 0,
+        "uniform": 0,
+        "x": 0,
+        "z": -13,
+        "yaw": 180,
+        "visible": true
+      }
+    ],
+    "ships": []
+  },
+  "walking": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 3,
+    "sequence": 2,
+    "serverTime": "2026-12-16T13:06:56.7773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "f37926ba-2665-413d-9bd4-351783a29e94",
+      "name": "Alice Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": 2.7,
+      "z": -13,
+      "yaw": 90,
+      "visible": true
+    },
+    "players": [
+      {
+        "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+        "name": "Bob Pilot",
+        "female": false,
+        "complexion": 0,
+        "uniform": 0,
+        "x": 0,
+        "z": -13,
+        "yaw": 180,
+        "visible": true
+      }
+    ],
+    "ships": []
+  },
+  "visibleShip": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 6,
+    "sequence": 3,
+    "serverTime": "2026-12-16T13:06:57.2773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+      "name": "Bob Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": 0,
+      "z": -13,
+      "yaw": 180,
+      "visible": true
+    },
+    "players": [],
+    "ships": [
+      {
+        "id": "eaa54394-21dd-4dbd-bddf-6aef8807a9f0",
+        "ownerId": "f37926ba-2665-413d-9bd4-351783a29e94",
+        "locationId": "NE-CITY-001",
+        "locationKind": "TRANSIT",
+        "operationalStatus": "OPERATIONAL",
+        "stationPresence": "NONE",
+        "x": 2.7,
+        "z": -13,
+        "pilotName": "Alice Pilot"
+      }
+    ]
+  },
+  "outside": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 28,
+    "sequence": 14,
+    "serverTime": "2026-12-16T13:07:02.7773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+      "name": "Bob Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": -29,
+      "z": -13,
+      "yaw": 270,
+      "visible": true
+    },
+    "players": [],
+    "ships": []
+  },
+  "rejoined": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 31,
+    "sequence": 1,
+    "serverTime": "2026-12-16T13:07:10.7773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+      "name": "Bob Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": 0,
+      "z": -13,
+      "yaw": 180,
+      "visible": true
+    },
+    "players": [
+      {
+        "id": "f37926ba-2665-413d-9bd4-351783a29e94",
+        "name": "Alice Pilot",
+        "female": false,
+        "complexion": 0,
+        "uniform": 0,
+        "x": 2.7,
+        "z": -13,
+        "yaw": 90,
+        "visible": true
+      }
+    ],
+    "ships": [
+      {
+        "id": "eaa54394-21dd-4dbd-bddf-6aef8807a9f0",
+        "ownerId": "f37926ba-2665-413d-9bd4-351783a29e94",
+        "locationId": "NE-CITY-001",
+        "locationKind": "TRANSIT",
+        "operationalStatus": "OPERATIONAL",
+        "stationPresence": "NONE",
+        "x": 2.7,
+        "z": -13,
+        "pilotName": "Alice Pilot"
+      }
+    ]
+  },
+  "afterLogout": {
+    "epoch": "02d4fd91-8090-4ee8-9f9b-98e5204264f3",
+    "tick": 32,
+    "sequence": 2,
+    "serverTime": "2026-12-16T13:07:10.7773645+00:00",
+    "area": "NEW_EDEN_ARRIVAL",
+    "self": {
+      "id": "d261ea10-5e48-4965-8bcf-a747fed0b4e1",
+      "name": "Bob Pilot",
+      "female": false,
+      "complexion": 0,
+      "uniform": 0,
+      "x": 0,
+      "z": -13,
+      "yaw": 0,
+      "visible": true
+    },
+    "players": [],
+    "ships": []
+  }
+}

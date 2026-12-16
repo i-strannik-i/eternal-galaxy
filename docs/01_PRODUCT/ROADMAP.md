@@ -11,7 +11,7 @@
 | Собственный рейс / cargo | SERVER VERIFIED / UNITY NOT TESTED | [Рейс Новая Эдем → «Меридиан»](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_ISSUE_62_KERN_CARGO.md). Открыта клиентская приёмка |
 | New Eden: растительность / карта | DEFERRED BY USER | Вернуться после отдельного решения пользователя |
 | Android RC | OWNER-CONFIRMED ACCEPTANCE | 2026-12-16, без привязки к APK SHA |
-| Multiplayer / operations | PARTIAL | Репликация игровой сцены двух клиентов, recovery/security acceptance |
+| Multiplayer / operations | VERIFIED в стартовом районе | [Два Windows-клиента, рейс и reconnect](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_ISSUE_62_WORLD_REPLICATION.md). Открыты полётная репликация и нагрузка |
 | Alpha RC | NO-GO | Повторный независимый Stage 07 после закрытия блокеров |
 
 Не считать синтетическое производство, BlueStacks или пользовательское подтверждение без привязки к артефакту доказательством прохождения всех остальных этапов. Не запускать GitHub Actions; не менять main/integration, не выполнять merge и production migration без отдельного разрешения.

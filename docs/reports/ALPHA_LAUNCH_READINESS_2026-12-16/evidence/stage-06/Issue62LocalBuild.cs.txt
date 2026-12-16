@@ -1,0 +1,35 @@
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace EternalGalaxy.Editor.World
+{
+    public static class Issue62LocalBuild
+    {
+        public static void Build()
+        {
+            var http = PlayerSettings.insecureHttpOption;
+            var company = PlayerSettings.companyName;
+            try
+            {
+                PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+                PlayerSettings.companyName = "Eternal Galaxy Issue 62 Local";
+                var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { "Assets/Scenes/ArrivalTitle.unity", "Assets/Scenes/PlanetStart.unity" },
+                    target = BuildTarget.StandaloneWindows64,
+                    locationPathName = "Build/Issue62Acceptance/NewEden.exe",
+                    options = BuildOptions.StrictMode
+                });
+                if (result.summary.result != BuildResult.Succeeded)
+                    throw new System.InvalidOperationException(result.summary.result.ToString());
+                Debug.Log("[RC62 runtime] Harness Windows build succeeded.");
+            }
+            finally
+            {
+                PlayerSettings.insecureHttpOption = http;
+                PlayerSettings.companyName = company;
+            }
+        }
+    }
+}
