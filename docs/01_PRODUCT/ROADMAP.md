@@ -2,15 +2,15 @@
 
 ## Alpha RC — актуальный статус на 16.12.2026
 
-Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Физическая работоспособность Android подтверждена пользователем; формальная привязка проверки к точному APK/SHA и актуальному Release ещё не оформлена. Публичный GO пока не выдан.
+Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Приоритеты уточнены в [задаче №62](https://github.com/i-strannik-i/eternal-galaxy/issues/62). Владелец подтвердил работу Android 16 декабря 2026 года без привязки к APK SHA. Публичный GO пока не выдан.
 
 | Направление | Текущий статус | Следующий gate |
 | --- | --- | --- |
 | Helios / Meridian | PARTIAL | Закрыть оставшиеся дефекты EGO UI и повторно подтвердить совместимый набор |
-| New Eden: промышленность / Kern | PARTIAL | Реальные 14 типизированных залежей, добыча, переработка, компоненты и конфигурация верфи |
+| New Eden: промышленность / Kern | SERVER VERIFIED | [Профиль RC и один выпущенный борт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_ISSUE_62_KERN_PROFILE.md). Открыта проверка получения чертежей игроком |
 | Собственный рейс / cargo | BLOCKED | ShipId + hold произведённого Kern, один batch от LOAD до UNLOAD |
-| New Eden: растительность / карта | PARTIAL | Полная планета, perspective/flight-aware LOD, Android performance и реальные кадры |
-| Android RC | PARTIAL | Привязать физический тест к APK/server SHA, устройству, сценарию; отдельно проверить Release 0.2.20 (30) |
+| New Eden: растительность / карта | DEFERRED BY USER | Вернуться после отдельного решения пользователя |
+| Android RC | OWNER-CONFIRMED ACCEPTANCE | 2026-12-16, без привязки к APK SHA |
 | Multiplayer / operations | PARTIAL | Репликация игровой сцены двух клиентов, recovery/security acceptance |
 | Alpha RC | NO-GO | Повторный независимый Stage 07 после закрытия блокеров |
 

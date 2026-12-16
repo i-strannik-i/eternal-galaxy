@@ -46,10 +46,10 @@
 | --- | --- |
 | 00 | PASS. [Сверка исходного SHA `d5d5360`, GitHub и кадров](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_00_BASELINE_AND_RECONCILIATION.md). |
 | 01 | PARTIAL. Серверный gate PASS, цикл EGO выполнен; в UI остались обрезанная строка и устаревшее уведомление. [Отчёт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_01_HELIOS_MERIDIAN_ACCEPTANCE.md). |
-| 02 | PARTIAL, тесты `11bd56b`. [Производство на синтетических залежах и предложение на согласование](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_NEW_EDEN_INDUSTRY_AND_FIRST_KERN.md). |
+| 02 | SERVER VERIFIED по №62 для игрового профиля на изолированном сохранении. [Профиль и Ledger](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_ISSUE_62_KERN_PROFILE.md). История №60. [Производство на синтетических залежах и предложение на согласование](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_NEW_EDEN_INDUSTRY_AND_FIRST_KERN.md). |
 | 03 | BLOCKED, тесты `11bd56b`. [NPC LOAD/UNLOAD, ёмкость, восстановление и граница рейса собственника](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_FIRST_KERN_ROUTE_AND_CARGO_ACCEPTANCE.md). |
-| 04 | PARTIAL. Проекция, визуальные кадры и профиль Windows готовы. Открыты pop-in и физический ARM64. [Отчёт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md). |
-| 05 | PARTIAL. Пользователь подтвердил работу Android на физическом устройстве; точный APK SHA/device/scenario/evidence и актуальный Release 0.2.20 (30) ещё требуется сверить. [Отчёт, фото и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md). |
+| 04 | DEFERRED BY USER по №62. Материалы №60 сохранены. [Отчёт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md). |
+| 05 | OWNER-CONFIRMED ACCEPTANCE (2026-12-16). Подтверждение пользователя без привязки к APK SHA. [Отчёт, фото и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md). |
 | 06 | PARTIAL. Изоляция, резервная копия и восстановление прошли; общая игровая сцена для двух клиентов не подтверждена. [Протокол и runbook](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_MULTIPLAYER_SECURITY_OPERATIONS.md). |
 | 07 | BLOCKED, NO-GO. [Финальная матрица](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_07_ALPHA_RC_FINAL_GO_NO_GO.md). |
 
