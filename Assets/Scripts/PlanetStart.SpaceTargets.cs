@@ -4,13 +4,32 @@ using UnityEngine;
 namespace EternalGalaxy
 {
     [Flags]
-    internal enum SpaceTargetActions { None = 0, Orbit = 1, Dock = 2, Land = 4 }
+    internal enum SpaceTargetActions { None = 0, Orbit = 1, Dock = 2, Land = 4, Fly = 8, Focus = 16 }
 
     public sealed partial class PlanetStart
     {
-        private static readonly Rect SpaceOrderMenu = new(714, 77, 262, 100);
+        private readonly ObjectEdgeMenu spaceObjectMenu = new();
+        private ObjectEdgeMenu.Entry[] spaceObjects;
+        private ObjectEdgeMenu.Entry[] SpaceObjects => spaceObjects ??= Array.ConvertAll(OrbitalDestinations, body =>
+            new ObjectEdgeMenu.Entry(body.Name, body.Name, body.Kind switch
+            {
+                "Звезда" => ObjectEdgeMenu.Kind.Star,
+                "Спутник Новой Эдем" => ObjectEdgeMenu.Kind.Moon,
+                "Транспорт и торговля" or "Межсистемный портал" => ObjectEdgeMenu.Kind.Station,
+                "Астероидное поле" => ObjectEdgeMenu.Kind.Belt,
+                _ => ObjectEdgeMenu.Kind.Planet
+            }));
+        private static int FindLocalTarget(string name) => Array.FindIndex(OrbitalDestinations, item => item.Name == name);
+
+        internal static Rect ObjectMenuViewport(out Rect layout, out float scale)
+        {
+            layout = InterfaceArea(out scale);
+            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
+            safe.xMax = (Screen.safeArea.xMax - layout.x) / scale;
+            return safe;
+        }
         private const int GiantIndex = 4;
-        private int selectedSpaceTarget = -1;
+
         private Vector2? spaceSelectionPress;
         private Transform nearbySpaceBody;
         private int nearbySpaceBodyIndex = -1;
@@ -30,6 +49,7 @@ namespace EternalGalaxy
 
         private static int SurveyFlightTarget(string id) => id switch
         {
+
             "Planet_2" => EdenIndex,
             "Moon_2_1" => MoonIndex,
             "Planet_6" => GiantIndex,
@@ -56,7 +76,7 @@ namespace EternalGalaxy
             if (!CanOrderSpaceFlight || target < 0 || target >= OrbitalDestinations.Length ||
                 (SpaceActions(target) & action) == 0)
                 return;
-            selectedSpaceTarget = -1;
+
             SelectOrbitalDestination(target);
             flightActionsOpen = false;
             switch (action)
@@ -173,29 +193,13 @@ namespace EternalGalaxy
             if (!CanOrderSpaceFlight)
             {
                 spaceSelectionPress = null;
-                selectedSpaceTarget = -1;
+                spaceObjectMenu.Reset();
                 return;
             }
 
-            if (selectedSpaceTarget >= 0)
-            {
-                SpaceTargetActions actions = SpaceActions(selectedSpaceTarget);
-                DrawHudCard(SpaceOrderMenu, Aqua);
-                GUI.Label(new Rect(726, 83, 207, 27), OrbitalDestinations[selectedSpaceTarget].Name, dialogueTitle);
-                if (DrawHudButton(new Rect(939, 81, 31, 26), "×"))
-                    selectedSpaceTarget = -1;
-                else if ((actions & SpaceTargetActions.Orbit) != 0 &&
-                    DrawHudButton(new Rect(726, 110, 231, 27), "Выйти на орбиту"))
-                    OrderSpaceTarget(selectedSpaceTarget, SpaceTargetActions.Orbit);
-                else if ((actions & SpaceTargetActions.Dock) != 0 &&
-                    DrawHudButton(new Rect(726, 110, 231, 27), "Стыковка"))
-                    OrderSpaceTarget(selectedSpaceTarget, SpaceTargetActions.Dock);
-                else if ((actions & SpaceTargetActions.Land) != 0 &&
-                    DrawHudButton(new Rect(726, 142, 231, 27), "Высадка"))
-                    OrderSpaceTarget(selectedSpaceTarget, SpaceTargetActions.Land);
-                else if (actions == SpaceTargetActions.None)
-                    GUI.Label(new Rect(726, 114, 231, 26), "Действия недоступны", hudCaption);
-            }
+            spaceObjectMenu.Draw(ObjectMenuViewport(out _, out _), SpaceObjects,
+                entry => SpaceActions(FindLocalTarget(entry.Id)),
+                (entry, action) => OrderSpaceTarget(FindLocalTarget(entry.Id), action));
 
             Event input = Event.current;
             if (input.button != 0)
@@ -210,7 +214,7 @@ namespace EternalGalaxy
                     int target = PickLocalSpaceTarget(input.mousePosition);
                     if (target >= 0)
                     {
-                        selectedSpaceTarget = target;
+                        spaceObjectMenu.Select(SpaceObjects[target]);
                         flightActionsOpen = false;
                         input.Use();
                     }

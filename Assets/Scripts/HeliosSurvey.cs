@@ -41,6 +41,8 @@ namespace EternalGalaxy
         private Func<string, SpaceTargetActions> availableFlightOrders;
         private Action<string, SpaceTargetActions> sendFlightOrder;
         private string selectedObject;
+        private readonly ObjectEdgeMenu objectMenu = new();
+        private ObjectEdgeMenu.Entry[] objectEntries;
         private Vector2? selectionStart;
         private bool startAtStation;
         private bool offline;
@@ -139,11 +141,11 @@ namespace EternalGalaxy
             if (snapshot == null || input.button != 0)
                 return;
             if (input.type == EventType.MouseDown)
-                selectionStart = Panel().Contains(input.mousePosition) ? null : input.mousePosition;
+                selectionStart = OverGui(input.mousePosition) ? null : input.mousePosition;
             else if (input.type == EventType.MouseUp && selectionStart is Vector2 start)
             {
                 selectionStart = null;
-                if ((input.mousePosition - start).sqrMagnitude <= 64f && !Panel().Contains(input.mousePosition))
+                if ((input.mousePosition - start).sqrMagnitude <= 64f && !OverGui(input.mousePosition))
                 {
                     string id = null;
                     foreach (var marker in markerLabels)
@@ -156,6 +158,13 @@ namespace EternalGalaxy
                     if (id != null)
                     {
                         selectedObject = id;
+                        if (objectEntries != null)
+                            foreach (var entry in objectEntries)
+                                if (entry.Id == id)
+                                {
+                                    objectMenu.Select(entry);
+                                    break;
+                                }
                         input.Use();
                     }
                 }
@@ -189,6 +198,10 @@ namespace EternalGalaxy
                     {
                         Catalog = Bodies().Select(body => (body.id, BodyName(body)))
                             .Concat(snapshot.belts.Select(belt => (belt.id, belt.name))).ToArray();
+                        objectEntries = Bodies().Select(body => new ObjectEdgeMenu.Entry(body.id, BodyName(body),
+                            ObjectKind(body.id)))
+                            .Concat(snapshot.belts.Select(belt => new ObjectEdgeMenu.Entry(belt.id, belt.name,
+                                ObjectEdgeMenu.Kind.Belt))).ToArray();
                         Build(reply.orbitGuides);
                         if (startAtStation && models.ContainsKey("MERIDIAN"))
                             Inspect("MERIDIAN");
@@ -230,6 +243,18 @@ namespace EternalGalaxy
             selectedObject = null;
             selectedBelt = belt.id;
             selectedBeltName = belt.name;
+        }
+
+        private ObjectEdgeMenu.Kind ObjectKind(string id)
+        {
+            if (snapshot.stations.Any(station => station.id == id))
+                return ObjectEdgeMenu.Kind.Station;
+            if (id.StartsWith("Star_", StringComparison.Ordinal))
+                return ObjectEdgeMenu.Kind.Star;
+            if (id.StartsWith("Planet_", StringComparison.Ordinal))
+                return ObjectEdgeMenu.Kind.Planet;
+            return id.StartsWith("Moon_", StringComparison.Ordinal)
+                ? ObjectEdgeMenu.Kind.Moon : ObjectEdgeMenu.Kind.Tracer;
         }
 
         private Material MaterialFor(Shader shader, Color color)
@@ -708,7 +733,37 @@ namespace EternalGalaxy
         private bool SurveyButton(string text) => GUILayout.Button(text, surveyButton, GUILayout.MinHeight(31f));
 
         private bool OverControls(Vector2 point) => overlayOpen?.Invoke() == true ||
-            Panel().Contains(new Vector2(point.x, Screen.height - point.y));
+            OverGui(new Vector2(point.x, Screen.height - point.y));
+
+        private bool OverGui(Vector2 point)
+        {
+            PlanetStart.ObjectMenuViewport(out Rect layout, out float scale);
+            return Panel().Contains(point) || objectMenu.Contains((point - layout.position) / scale);
+        }
+
+        private void DrawObjectRail(Matrix4x4 previous)
+        {
+            if (objectEntries == null || !gameObject.activeSelf || overlayOpen?.Invoke() == true)
+                return;
+            Rect safe = PlanetStart.ObjectMenuViewport(out Rect layout, out float scale);
+            GUI.matrix = Matrix4x4.TRS(layout.position, Quaternion.identity, new Vector3(scale, scale, 1));
+            try
+            {
+                objectMenu.Draw(safe, objectEntries,
+                    entry => SpaceTargetActions.Focus | (availableFlightOrders?.Invoke(entry.Id) ?? SpaceTargetActions.None),
+                    (entry, action) =>
+                    {
+                        if (action == SpaceTargetActions.Focus)
+                            FocusCatalogObject(entry.Id);
+                        else
+                            sendFlightOrder?.Invoke(entry.Id, action);
+                    });
+            }
+            finally
+            {
+                GUI.matrix = previous;
+            }
+        }
 
         private void OnGUI()
         {
@@ -724,6 +779,9 @@ namespace EternalGalaxy
                 DrawMapMarkers();
                 DrawMapScale();
             }
+            DrawObjectRail(GUI.matrix);
+            if (!gameObject.activeSelf)
+                return;
             Rect panel = Panel();
             float scale = SurveyUiScale;
             Matrix4x4 matrix = GUI.matrix;
@@ -819,22 +877,6 @@ namespace EternalGalaxy
                 return false;
             if (detail != id)
                 GUILayout.Label(BodyName(body), surveyTitle);
-            SpaceTargetActions actions = availableFlightOrders?.Invoke(id) ?? SpaceTargetActions.None;
-            if ((actions & SpaceTargetActions.Orbit) != 0 && SurveyButton("Выйти на орбиту"))
-            {
-                sendFlightOrder(id, SpaceTargetActions.Orbit);
-                return true;
-            }
-            if ((actions & SpaceTargetActions.Dock) != 0 && SurveyButton("Стыковка"))
-            {
-                sendFlightOrder(id, SpaceTargetActions.Dock);
-                return true;
-            }
-            if ((actions & SpaceTargetActions.Land) != 0 && SurveyButton("Высадка"))
-            {
-                sendFlightOrder(id, SpaceTargetActions.Land);
-                return true;
-            }
             if (detail != id && SurveyButton("Осмотреть объект"))
                 Inspect(id);
             if (id == "Planet_2" && showNewEden != null && SurveyButton("Новая Эдем с орбиты"))

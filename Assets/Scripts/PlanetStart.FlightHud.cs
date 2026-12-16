@@ -196,7 +196,7 @@ namespace EternalGalaxy
             DrawHudCard(FlightTargetChip, flightActionsOpen ? Aqua : null);
             if (GUI.Button(FlightTargetChip, GUIContent.none, GUIStyle.none))
             {
-                selectedSpaceTarget = -1;
+                spaceObjectMenu.Reset();
                 if (FlightRouteReady)
                     flightActionsOpen = !flightActionsOpen;
                 else
@@ -542,7 +542,9 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
-            if (PlanetMapCaptures(point) || (kernRideTerrain == null && ChatHitArea.Contains(point)) || (selectedSpaceTarget >= 0 && SpaceOrderMenu.Contains(point)) ||
+            if (PlanetMapCaptures(point) || (kernRideTerrain == null && ChatHitArea.Contains(point)) ||
+                (CanOrderSpaceFlight && spaceObjectMenu.Contains(point)) ||
+                (CanOrderPlanetFlight && planetObjectMenu.Contains(point)) ||
                 speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
                 return false;
             if (kernRideTerrain != null)
@@ -553,7 +555,7 @@ namespace EternalGalaxy
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
                     (!PlanetFlightMapButton.Contains(point) && !(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) &&
                         !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
-                        !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
+                        !eskinPlacement.Area.Contains(point)
                         && (!Application.isMobilePlatform || !OnJoystick(point))));
             if (OnDockCorridor)
                 return !DockCorridorPanel.Contains(point);

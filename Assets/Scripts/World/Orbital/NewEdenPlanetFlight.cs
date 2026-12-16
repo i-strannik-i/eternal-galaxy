@@ -339,6 +339,7 @@ namespace EternalGalaxy.World.Orbital
                 Position(groundCover, foliageFrame, current);
             if (river != null && river.gameObject.activeSelf)
                 Position(river, edenValley, current);
+            PositionAirport(current);
             foreach (var city in cities.Values)
                 Position(city.Root, city.Frame, current);
         }
@@ -449,7 +450,10 @@ namespace EternalGalaxy.World.Orbital
 
         private float Ground(Vector3 direction) => Mathf.Max(0f, Sample(direction, out _, out _, out _));
 
-        private float Sample(Vector3 direction, out NewEdenTerrainCell cell, out Vector2 coordinates, out float detail)
+        private float Sample(Vector3 direction, out NewEdenTerrainCell cell, out Vector2 coordinates, out float detail) =>
+            AirportSurface(direction, NaturalSurface(direction, out cell, out coordinates, out detail));
+
+        private float NaturalSurface(Vector3 direction, out NewEdenTerrainCell cell, out Vector2 coordinates, out float detail)
         {
             coordinates = ToCoordinates(direction);
             float longitude = Mathf.Repeat(coordinates.x + 179.5f, 360f);
@@ -714,7 +718,7 @@ namespace EternalGalaxy.World.Orbital
                 Vector3 direction = foliageFrame.Direction(east, north);
                 float height = Sample(direction, out var cell, out Vector2 location, out _);
                 Color climate = NewEdenOrbitalDemOptics.ClimateFor(cell, location.y, location.x);
-                if (height < .004f || InValleyWater(direction) || climate.r < .24f || climate.g < .24f)
+                if (height < .004f || InValleyWater(direction) || InAirportArea(direction, AirportClearance) || climate.r < .24f || climate.g < .24f)
                     continue;
                 Vector3 surface = RenderedSurfacePoint(direction, foliageFrame);
                 if (surface.x * surface.x + surface.z * surface.z < .09f * .09f)
@@ -897,6 +901,8 @@ namespace EternalGalaxy.World.Orbital
 
         private bool InDevelopedArea(Vector3 direction)
         {
+            if (InAirportArea(direction, AirportClearance))
+                return true;
             foreach (var city in cities.Values)
             {
                 Frame frame = city.Frame;
@@ -931,6 +937,8 @@ namespace EternalGalaxy.World.Orbital
             Object.Destroy(root);
             Object.Destroy(patch);
             Object.Destroy(groves);
+            Object.Destroy(airportMesh);
+            Object.Destroy(airportLights);
             Object.Destroy(riverMesh);
             Object.Destroy(material);
             foreach (var entry in cities.Values)

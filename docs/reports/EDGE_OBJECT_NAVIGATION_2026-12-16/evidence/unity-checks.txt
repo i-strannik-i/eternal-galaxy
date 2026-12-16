@@ -1,0 +1,5 @@
+[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.
+[Edge navigation] All registered surface sites have a pad. Asterion and starter spaceport touchdown passed.
+[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.
+[Helios courier navigation] Catalog coverage, marker picking and moving ship focus passed.
+[Helios acceptance] PLAY MODE PASS.

@@ -60,7 +60,7 @@ namespace EternalGalaxy
             ResetFlightVelocity();
             orbit = Building(transform, "Система Гелиос", sectorOrigin ?? new Vector3(0, 100, 2200));
             orbitalTarget = StationIndex;
-            selectedSpaceTarget = -1;
+            spaceObjectMenu.Reset();
             surveyRouteSet = false;
             trainingShip = existingShip ?? KernVisual.Create(orbit, Vector3.zero, kernManualFlight ? 6.7f : TrainingKernLength);
             if (existingShip != null)
@@ -220,7 +220,7 @@ namespace EternalGalaxy
             offlineSkyBodies = null;
             nearbySpaceBody = null;
             nearbySpaceBodyIndex = -1;
-            selectedSpaceTarget = -1;
+            spaceObjectMenu.Reset();
             spaceSelectionPress = null;
             offlineSkyCatalog.Clear();
             offlineSunlight = null;

@@ -228,6 +228,23 @@ internal static class HeliosSurveyPlayModeValidation
         Require(models.Keys.All(id => catalog.Any(entry => entry.Id == id)) &&
             catalog.Count > models.Count && catalog.Select(entry => entry.Id).Distinct().Count() == catalog.Count,
             "Eskin must list every body, station and tracer, as well as the belts.");
+        var edgeEntries = Get<Array>(survey, "objectEntries");
+        Require(edgeEntries.Length == catalog.Count && edgeEntries.Cast<object>().Any(entry =>
+            (string)entry.GetType().GetField("Id", Instance).GetValue(entry) == "MERIDIAN"),
+            "The edge catalogue must contain the complete system, including the station.");
+        string objectPictures = Environment.GetEnvironmentVariable("EG_OBJECT_MENU_CAPTURE_DIR");
+        if (!Application.isBatchMode && !string.IsNullOrEmpty(objectPictures))
+        {
+            typeof(PlanetStart).GetField("stationDocked", Instance).SetValue(game, false);
+            typeof(PlanetStart).GetField("eskinOpen", Instance).SetValue(game, false);
+            var stage = typeof(PlanetStart).GetField("flightStage", Instance);
+            stage.SetValue(game, Enum.Parse(stage.FieldType, "FreeFlight"));
+            Call(survey, "FocusCatalogObject", "Planet_2");
+            yield return game.StartCoroutine(CaptureObjectRail(Get<object>(survey, "objectMenu"),
+                edgeEntries, "Planet_2", objectPictures, "space"));
+            Call(survey, "FocusOn", null, systemDistance, true);
+            yield return null;
+        }
         Call(survey, "FocusCatalogObject", "MERIDIAN");
         yield return null;
         stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
@@ -427,7 +444,7 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "ClosePlanetMap");
         Rect controls = (Rect)type.GetProperty("ActivePlanetCommands", Instance).GetValue(game);
         Rect throttle = (Rect)type.GetProperty("PlanetSpeedPanel", Static).GetValue(null);
-        Require(controls.xMax < throttle.xMin && Mathf.Abs(controls.yMax - throttle.yMax) < 3f &&
+        Require(controls.xMax < throttle.xMin && !controls.Overlaps((Rect)type.GetProperty("ChatHitArea", Instance).GetValue(game)) &&
             !(bool)Call(game, "CanStartOrbitLook", controls.center),
             "Flight commands must stay at the lower left and block camera input in the panel only.");
         Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
@@ -501,6 +518,46 @@ internal static class HeliosSurveyPlayModeValidation
             (int)classType.GetProperty("VisibleCityCount", Instance).GetValue(planet) > 0,
             "The ship must reach Asterion without changing scenes or skipping the intervening surface.");
 
+        var actionsType = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.SpaceTargetActions", true);
+        object land = Enum.Parse(actionsType, "Land");
+        string objectPictures = Environment.GetEnvironmentVariable("EG_OBJECT_MENU_CAPTURE_DIR");
+        if (!Application.isBatchMode && !string.IsNullOrEmpty(objectPictures))
+        {
+            type.GetField("valleyDaylight", Instance).SetValue(game, true);
+            type.GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+            yield return new WaitForSecondsRealtime(1.3f);
+            yield return game.StartCoroutine(CaptureObjectRail(Get<object>(game, "planetObjectMenu"),
+                Get<Array>(game, "planetObjects"), "NE-CITY-002", objectPictures, "planet"));
+        }
+        foreach (object site in cities)
+        {
+            if (ReferenceEquals(site, cities.GetValue(0)))
+                continue;
+            Require((bool)Call(planet, "PrepareAirport", site),
+                "A registered site is missing a dry landing pad: " + site.GetType().GetField("id").GetValue(site));
+        }
+        Call(game, "OrderPlanetObject", asterion, land);
+        Vector3 pad = (Vector3)classType.GetProperty("AirportDirection", Instance).GetValue(planet);
+        Require(DistanceKm(ToDirection(city), pad) >= 2.6f, "Airport pad overlaps the Asterion buildings.");
+        for (int i = 0; i < 720 && Get<object>(game, "planetSurfaceAction").ToString() == "Flight"; i++)
+            Call(game, "StepPlanetCruise", .1f, Vector2.zero);
+        Require(Get<object>(game, "planetSurfaceAction").ToString() == "Descend",
+            "The Asterion command must line up with the pad and start a safe descent. " +
+            $"Remaining {Get<float>(game, "planetDistanceToTarget") * 1000f:F1} m. " + Get<string>(game, "planetFlightNotice"));
+        Call(game, "StepPlanetCruise", 17f, Vector2.zero);
+        Require(Get<object>(game, "planetSurfaceAction").ToString() == "Parked" &&
+            DistanceKm((Vector3)classType.GetProperty("Up", Instance).GetValue(planet), pad) < .02f,
+            "The ship must come to rest on the selected airport.");
+        if (!string.IsNullOrEmpty(objectPictures))
+        {
+            Call(game, "FollowTrainingShip", 1f);
+            Capture(flightCamera, objectPictures, "07-asterion-pad");
+            type.GetField("valleyDaylight", Instance).SetValue(game, false);
+            type.GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+        }
+        Call(game, "TakeOffFromPlanet");
+        Call(game, "StepPlanetCruise", 5f, Vector2.zero);
+
         var grid = Resources.Load<NewEdenTerrainGridAsset>("World/NewEdenTerrainGrid_1deg_0_1");
         foreach (var checkpoint in new[] { (Longitude: 179.85f, Latitude: 0f, Course: 90f),
                      (Longitude: 20f, Latitude: 89.85f, Course: 0f) })
@@ -526,7 +583,7 @@ internal static class HeliosSurveyPlayModeValidation
             }
         }
 
-        Call(game, "SetPlanetCourse", cities.GetValue(0), true);
+        Call(game, "OrderPlanetObject", cities.GetValue(0), land);
         for (int i = 0; i < 660 && Get<object>(game, "valleyFlightPhase").ToString() == "PlanetCruise"; ++i)
             Call(game, "StepPlanetCruise", .12f, Vector2.zero);
         Require(Get<object>(game, "valleyFlightPhase").ToString() == "PlanetLanding",
@@ -534,8 +591,12 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "TickValleyFlight", 2.41f);
         Require(Get<Transform>(game, "valleyOutpost").gameObject.activeSelf && Get<object>(game, "planetFlight") == null,
             "The detailed valley must load again at the actual starter coordinates.");
-        Call(game, "EndAcademyFlight");
+        Require(Get<object>(game, "valleyFlightPhase").ToString() == "PortDescent",
+            "The starter landing order must descend onto the detailed spaceport.");
+        Call(game, "TickValleyFlight", 4.01f);
+        Require(!Get<bool>(game, "inAcademyFlight"), "Starter spaceport touchdown must end the landing sequence.");
         CheckRecordedRidge(game, classType, grid, cities, pictures);
+        Debug.Log("[Edge navigation] All registered surface sites have a pad. Asterion and starter spaceport touchdown passed.");
         yield return null;
         Debug.Log("[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.");
     }
@@ -745,6 +806,50 @@ internal static class HeliosSurveyPlayModeValidation
         typeof(PlanetStart).GetField("planetMapOpen", Instance).SetValue(game, false);
         Require((bool)args[1] == aboard && float.IsFinite((float)args[0]), "Incorrect map marker mode or heading.");
         return coordinates;
+    }
+
+    private static IEnumerator CaptureObjectRail(object menu, Array entries, string id, string output, string prefix)
+    {
+        Directory.CreateDirectory(output);
+        EditorWindow.GetWindow(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView", true)).Focus();
+        Call(menu, "Reset");
+        yield return new WaitForEndOfFrame();
+        Rect rail = Get<Rect>(menu, "railHit");
+        Require(rail.width > 0 && rail.width <= 44 && Get<Rect>(menu, "listHit") == Rect.zero,
+            "A collapsed object menu should occupy only the icon strip.");
+        Save("01-collapsed");
+
+        object target = entries.Cast<object>().Single(entry =>
+            (string)entry.GetType().GetField("Id", Instance).GetValue(entry) == id);
+        Call(menu, "Select", target);
+        menu.GetType().GetField("selected", Instance).SetValue(menu, null);
+        yield return new WaitForSecondsRealtime(.2f);
+        yield return new WaitForEndOfFrame();
+        Require(Get<Rect>(menu, "listHit").xMax <= rail.x, "The catalogue should extend left of the icon strip.");
+        Save("02-list");
+
+        Call(menu, "Select", target);
+        yield return new WaitForSecondsRealtime(.2f);
+        yield return new WaitForEndOfFrame();
+        Rect actions = Get<Rect>(menu, "actionHit");
+        Require(actions.width > 0 && actions.xMax < Get<Rect>(menu, "listHit").xMin,
+            "Object actions should appear beside the list, toward the left.");
+        Save("03-actions");
+        Call(menu, "Reset");
+
+        void Save(string stage)
+        {
+            var frame = ScreenCapture.CaptureScreenshotAsTexture();
+            try
+            {
+                Require(frame.width >= 640 && frame.height >= 360, "Game view is too small to review the object rail.");
+                File.WriteAllBytes(Path.Combine(output, prefix + "-" + stage + ".jpg"), frame.EncodeToJPG(93));
+            }
+            finally
+            {
+                Object.Destroy(frame);
+            }
+        }
     }
 
     private static IEnumerator CaptureNavigator(PlanetStart game, string output)

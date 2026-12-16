@@ -17,7 +17,7 @@ namespace EternalGalaxy
         private const float TerrainDescentRate = .21f;
         private const float PlanetClearanceKm = .064f;
         private static Rect PlanetSpeedPanel => SurfaceSpeedHud();
-        private static readonly Rect PlanetCoursePanel = new Rect(363, 21, 308, 283);
+
         private const string PlanetGridResource = "World/NewEdenTerrainGrid_1deg_0_1";
 
         private NewEdenPlanetFlight planetFlight;
@@ -27,9 +27,9 @@ namespace EternalGalaxy
         private CityDefinition planetStartSite;
         private CityDefinition planetCurrentSite;
         private string planetFlightNotice;
-        private bool planetCourseOpen;
+
         private bool planetReturnToPort;
-        private Vector2 planetCourseScroll;
+
         private float planetAltitude;
         private float planetTargetThrottle;
         private float planetThrottle;
@@ -49,12 +49,21 @@ namespace EternalGalaxy
         private Transform planetWalker;
         private ColonistAppearance planetWalkerAppearance;
         private KernSafetyField kernSafetyField;
-        private Rect ActivePlanetCommands => planetSurfaceAction switch
+        private Rect ActivePlanetCommands
         {
-            SurfaceAction.Align => LowerLeftFlightPanel(292f, 84f),
-            SurfaceAction.Parked or SurfaceAction.Walking => LowerLeftFlightPanel(228f, 94f),
-            _ => LowerLeftFlightPanel(292f, 261f)
-        };
+            get
+            {
+                Rect panel = planetSurfaceAction switch
+                {
+                    SurfaceAction.Align => LowerLeftFlightPanel(292f, 84f),
+                    SurfaceAction.Parked or SurfaceAction.Walking => LowerLeftFlightPanel(228f, 94f),
+                    _ => LowerLeftFlightPanel(292f, 134f)
+                };
+                if (panel.Overlaps(ChatHitArea))
+                    panel.y = ChatHitArea.yMin - panel.height - 8f;
+                return panel;
+            }
+        }
         private const float PlanetWalkUnitsPerMetre = NewEdenPlanetFlight.UnitsPerKm / 1000f;
         private float planetParkHeight;
         private const float PlanetParkHullScale = .039f;
@@ -87,7 +96,7 @@ namespace EternalGalaxy
             planetHandoffEnd.y = planetHandoffStart.y + 46f;
             valleyFlightElapsed = 0f;
             planetFlightNotice = null;
-            planetCourseOpen = false;
+
             valleyFlightPhase = ValleyFlightPhase.PlanetDeparture;
             return true;
         }
@@ -125,6 +134,7 @@ namespace EternalGalaxy
             valleyOutpost.gameObject.SetActive(false);
             view.farClipPlane = 9600f;
             valleyAgl = planetAltitude * 1000f;
+            ApplyQueuedPlanetOrder();
         }
 
         private void StepPlanetCruise(float dt, Vector2 steer)
@@ -141,19 +151,31 @@ namespace EternalGalaxy
             {
                 planetDestination = null;
                 planetReturnToPort = false;
+                airportDestination = null;
             }
 
             if (planetDestination != null)
             {
-                target = NewEdenOrbitalVisualSlice.Direction(planetDestination.longitude, planetDestination.latitude);
+                target = PlanetCourseDirection(planetDestination);
                 planetDistanceToTarget = planetFlight.DistanceTo(target);
                 planetFlight.SteerToward(target, 80f * dt);
-                if (planetDistanceToTarget <= .060f && planetTravelSpeed <= .21f)
+                bool fieldApproach = airportDestination != null && airportDestination.id != KernNetwork.Valley;
+                float arrivalDistance = fieldApproach ? .012f : .060f;
+                float arrivalSpeed = fieldApproach ? .022f : .21f;
+                if (planetDistanceToTarget <= arrivalDistance && planetTravelSpeed <= arrivalSpeed)
                 {
                     CityDefinition arrived = planetDestination;
                     planetDestination = null;
                     planetTargetThrottle = planetThrottle = planetTravelSpeed = 0f;
-                    if (planetReturnToPort)
+                    if (airportDestination != null && arrived.id != KernNetwork.Valley)
+                    {
+                        airportDestination = null;
+                        BeginVerticalLanding();
+                        if (planetSurfaceAction == SurfaceAction.Descend)
+                            planetFlightNotice = "Космопорт · " + arrived.displayName;
+                        return;
+                    }
+                    if (planetReturnToPort || airportDestination != null)
                     {
                         BeginPlanetLanding();
                         return;
@@ -169,6 +191,9 @@ namespace EternalGalaxy
             if (aligning)
                 targetThrottle = 0f;
             float effectiveRate = target != Vector3.zero ? PlanetRates[planetRateIndex] : 1f;
+            if (airportDestination != null && target != Vector3.zero && planetDistanceToTarget < .35f)
+                effectiveRate = Mathf.Lerp(1f, effectiveRate, Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(.08f, .35f, planetDistanceToTarget)));
             float turnDot = target != Vector3.zero
                 ? Vector3.Dot(planetFlight.Forward, Vector3.ProjectOnPlane(target, planetFlight.Up).normalized) : 1f;
             if (target != Vector3.zero)
@@ -238,7 +263,7 @@ namespace EternalGalaxy
             if (planetSurfaceAction != SurfaceAction.Flight)
                 return;
             StopSurfaceFlight();
-            planetCourseOpen = false;
+
             planetSurfaceAction = SurfaceAction.Align;
             planetFlightNotice = null;
         }
@@ -288,6 +313,8 @@ namespace EternalGalaxy
             planetSurfaceAction = ascending ? SurfaceAction.Flight : SurfaceAction.Parked;
             planetAltitude = PlanetMinAltitude;
             planetHeightDamp = 0f;
+            if (ascending)
+                ApplyQueuedPlanetOrder();
         }
 
         private void TakeOffFromPlanet()
@@ -451,12 +478,13 @@ namespace EternalGalaxy
 
         private void SetPlanetCourse(CityDefinition destination, bool returnToPort = false)
         {
+            airportDestination = null;
             planetDestination = destination;
             planetReturnToPort = returnToPort;
             planetTargetThrottle = Mathf.Max(planetTargetThrottle, .33f);
             planetDistanceToTarget = planetFlight.DistanceTo(
                 NewEdenOrbitalVisualSlice.Direction(destination.longitude, destination.latitude));
-            planetCourseOpen = false;
+
             planetFlightNotice = null;
         }
 
@@ -474,7 +502,9 @@ namespace EternalGalaxy
             float t = Mathf.Clamp01(valleyFlightElapsed / PlanetHandoffSeconds);
             if (t >= .53f && planetFlight != null)
             {
+                bool landingAtPort = airportDestination != null;
                 DisposePlanetFlight();
+                startingPortDescent = landingAtPort;
                 valleyOutpost.gameObject.SetActive(true);
                 view.farClipPlane = ValleyViewDistance;
                 trainingShip.position = planetHandoffEnd;
@@ -489,7 +519,8 @@ namespace EternalGalaxy
             if (t < 1f)
                 return;
 
-            valleyFlightPhase = ValleyFlightPhase.Cruise;
+            valleyFlightPhase = startingPortDescent ? ValleyFlightPhase.PortDescent : ValleyFlightPhase.Cruise;
+            startingPortDescent = false;
             valleyFlightElapsed = 0f;
             valleyTargetSpeed = shipSpeed = flightPitch = 0f;
             valleyAgl = trainingShip.position.y - SampleLandscapeSurface(trainingShip.position.x, trainingShip.position.z);
@@ -509,7 +540,10 @@ namespace EternalGalaxy
             }
             planetSurfaceAction = SurfaceAction.Flight;
             planetFlight = null;
-            planetCourseOpen = false;
+            airportDestination = queuedPlanetSite = null;
+            startingPortDescent = false;
+            planetObjectMenu.Reset();
+
             planetDestination = null;
         }
 
@@ -523,26 +557,6 @@ namespace EternalGalaxy
                 ? $"{planetDestination.displayName} · {planetDistanceToTarget:0.#} км"
                 : planetCurrentSite?.displayName ?? "Ручной курс");
             GUI.Label(new Rect(88, 116, 252, 26), status, hudSmall);
-        }
-
-        private void DrawPlanetCourse()
-        {
-            if (!planetCourseOpen)
-                return;
-            DrawHudCard(PlanetCoursePanel, Aqua);
-            GUI.Label(new Rect(375, 30, 240, 26), "Курс по Новой Эдем", dialogueTitle);
-            if (DrawHudButton(new Rect(627, 30, 28, 27), "×"))
-                planetCourseOpen = false;
-            var scroll = new Rect(375, 66, 280, 225);
-            planetCourseScroll = GUI.BeginScrollView(scroll, planetCourseScroll, new Rect(0, 0, 255, kernCities.Length * 32));
-            for (int i = 0; i < kernCities.Length; ++i)
-            {
-                CityDefinition site = kernCities[i];
-                float y = i * 32f;
-                if (DrawHudButton(new Rect(0, y, 250, 29), site.displayName, site == planetDestination))
-                    SetPlanetCourse(site, site.id == KernNetwork.Valley);
-            }
-            GUI.EndScrollView();
         }
     }
 }

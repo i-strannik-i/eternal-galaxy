@@ -616,7 +616,7 @@ namespace EternalGalaxy
         private void SelectOrbitalDestination(int index)
         {
             orbitalTarget = index;
-            selectedSpaceTarget = -1;
+            spaceObjectMenu.Reset();
             RefreshNearbySpaceBody(index);
             orbitalRange = Mathf.Clamp(orbitalRange, OrbitMinimum, OrbitMaximum);
             surveyRouteSet |= index == MoonIndex;

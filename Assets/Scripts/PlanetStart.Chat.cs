@@ -15,7 +15,7 @@ namespace EternalGalaxy
         private const float ChatHeight = 300f;
         private const float ChatContentX = 119f;
         private const float ChatDockButtonWidth = 94f;
-        private const int DockBadgesPerRow = 3;
+        private int DockBadgesPerRow => HasPlanetCruise ? 2 : 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
         private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies" };
@@ -86,7 +86,7 @@ namespace EternalGalaxy
             get
             {
                 int count = UnreadChannelCount();
-                float extraRow = count > DockBadgesPerRow ? 31f : 0f;
+                float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * 31f;
                 return new Rect(chatSafeBounds.xMin + 9f,
                     chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f) - extraRow,
                     113f + ChatDockButtonWidth * Mathf.Min(count, DockBadgesPerRow), 32f + extraRow);
