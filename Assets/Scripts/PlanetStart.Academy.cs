@@ -65,11 +65,10 @@ namespace EternalGalaxy
         private void DrawAcademyBriefing(Rect area)
         {
             bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length;
-            float half = (area.width - 8f) * .5f;
-            if (DrawHudButton(new Rect(area.x, area.y, qualified ? half : area.width, 35),
+            if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
                 qualified ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true))
                 StartAcademyFlight(false);
-            if (qualified && DrawHudButton(new Rect(area.xMax - half, area.y, half, 35), "Свободный полёт · 0 кр."))
+            if (qualified && DrawHudButton(new Rect(area.x, area.y + 42, area.width, 35), "Свободный полёт · 0 кр."))
                 StartAcademyFlight(true);
         }
 

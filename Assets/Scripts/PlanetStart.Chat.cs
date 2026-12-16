@@ -11,7 +11,11 @@ namespace EternalGalaxy
         private const string ChatInput = "new-eden-chat-input";
         private const int ChatLimit = 240;
         private const int ChannelHistoryLimit = 160;
-        private const float ChatContentX = 143f;
+        private const float ChatWidth = 416f;
+        private const float ChatHeight = 300f;
+        private const float ChatContentX = 119f;
+        private const float ChatDockButtonWidth = 94f;
+        private const int DockBadgesPerRow = 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
         private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies" };
@@ -77,8 +81,17 @@ namespace EternalGalaxy
         private int chatScrollFinger = -1;
         private Rect chatSafeBounds = new(3, 3, 994, 474);
         private Rect ChatHitArea => chatOpen ? chatPlacement.Area : ChatDockArea;
-        private Rect ChatDockArea => new(chatSafeBounds.xMin + 9f, chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f),
-            119f + 106f * UnreadChannelCount(), 32f);
+        private Rect ChatDockArea
+        {
+            get
+            {
+                int count = UnreadChannelCount();
+                float extraRow = count > DockBadgesPerRow ? 31f : 0f;
+                return new Rect(chatSafeBounds.xMin + 9f,
+                    chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f) - extraRow,
+                    113f + ChatDockButtonWidth * Mathf.Min(count, DockBadgesPerRow), 32f + extraRow);
+            }
+        }
         private GUIStyle chatText, chatSender, chatTitle, chatTime, chatPreviewText, chatInputStyle, chatButtonText, chatBadge;
         private TouchScreenKeyboard chatKeyboard;
 
@@ -291,26 +304,28 @@ namespace EternalGalaxy
         private void DrawChatDock()
         {
             Rect dock = ChatDockArea;
-            Rect open = new(dock.x, dock.y, 113, dock.height);
+            Rect open = new(dock.x, dock.yMax - 32f, 107, 32f);
             int unread = 0;
             foreach (ChannelView channel in channelViews)
                 unread += channel.Unread;
             if (MessageButton(open, unread == 0 ? "Диалоги" : $"Диалоги · {UnreadText(unread)}"))
                 SetChatOpen(true);
 
-            float left = open.xMax + 6f;
+            int badge = 0;
             for (int i = 0; i < channelViews.Length; i++)
             {
                 int count = channelViews[i].Unread;
                 if (count == 0)
                     continue;
-                if (MessageButton(new Rect(left, dock.y + 2f, 100f, dock.height - 4f),
+                float x = open.xMax + 6f + badge % DockBadgesPerRow * ChatDockButtonWidth;
+                float y = open.y + 2f - badge / DockBadgesPerRow * 31f;
+                if (MessageButton(new Rect(x, y, ChatDockButtonWidth - 5f, 28f),
                     $"{ChannelName(ChatChannels[i])} {UnreadText(count)}", small: true, accent: true))
                 {
                     SelectChatChannel(i);
                     SetChatOpen(true);
                 }
-                left += 106f;
+                badge++;
             }
         }
 
@@ -343,7 +358,7 @@ namespace EternalGalaxy
             {
                 int unread = channelViews[i].Unread;
                 Rect row = new(10, ChatBodyTop + 43f * i, ChatContentX - 24, 38);
-                if (MessageButton(row, ChannelName(ChatChannels[i]), selected: i == chatChannel,
+                if (MessageButton(row, ChannelName(ChatChannels[i]), selected: i == chatChannel, small: true,
                     badge: unread > 0 ? UnreadText(unread) : null))
                     SelectChatChannel(i);
             }
@@ -505,12 +520,12 @@ namespace EternalGalaxy
             if (selected)
                 FillPanel(new Rect(area.x + 2, area.y + 6, 2, area.height - 12), MessageAccent);
             chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : accent ? MessageNew : selected ? MessageAccent : NavigatorText;
-            chatButtonText.fontSize = small ? 12 : 14;
+            chatButtonText.fontSize = small ? badge == null ? 12 : 11 : 14;
             Rect label = area;
             if (badge != null)
             {
-                label.width -= 25f;
-                Rect mark = new(area.xMax - 30, area.center.y - 10, 25, 20);
+                label.width -= 27f;
+                Rect mark = new(area.xMax - 25, area.center.y - 10, 23, 20);
                 NavigatorBox(mark, MessageNew, 6f);
                 GUI.Label(mark, badge, chatBadge);
             }

@@ -290,7 +290,7 @@ namespace EternalGalaxy
                         SendEdenOrder("extract");
                     break;
                 case "refinery":
-                    GUI.Label(caption, $"Лев · {state.workshopJobsCompleted} партий · склад {state.oreStock} / {state.alloyStock}", hudSmall);
+                    GUI.Label(caption, $"Партий {state.workshopJobsCompleted} · склад {state.oreStock} / {state.alloyStock}", hudSmall);
                     if (DrawHudButton(action, $"Руда → сплав · {state.refineryFee} кр.", primary: true))
                         SendEdenOrder("refine");
                     break;
@@ -305,12 +305,12 @@ namespace EternalGalaxy
 
         private void DrawMarketRow(Rect area, string name, int stock, int buy, int sell, string item)
         {
-            const float nameWidth = 97f;
+            const float nameWidth = 68f;
             float button = (area.width - nameWidth - 10f) * .5f;
             GUI.Label(new Rect(area.x, area.y, nameWidth, area.height), $"{name} · {stock}", hudSmall);
-            if (DrawHudButton(new Rect(area.x + nameWidth, area.y, button, area.height), $"Купить · {buy} кр."))
+            if (MessageButton(new Rect(area.x + nameWidth, area.y, button, area.height), $"Купить {buy} кр.", small: true))
                 SendEdenOrder("buy-" + item, buy);
-            if (DrawHudButton(new Rect(area.xMax - button, area.y, button, area.height), $"Продать · {sell} кр."))
+            if (MessageButton(new Rect(area.xMax - button, area.y, button, area.height), $"Продать {sell} кр.", small: true))
                 SendEdenOrder("sell-" + item, sell);
         }
 

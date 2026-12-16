@@ -477,7 +477,7 @@ namespace EternalGalaxy
             return edenOpen.Id switch
             {
                 SpaceportId => 78f,
-                AcademyId => 36f,
+                AcademyId => PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length ? 78f : 36f,
                 "reserve" => 0f,
                 _ when edenState == null => 38f,
                 "market" => 134f,
@@ -494,13 +494,15 @@ namespace EternalGalaxy
             }
 
             string action = activeDialogue.Action;
-            if (action != "Закрыть" && DrawHudButton(new Rect(area.x, area.y, 96, 35), "Уйти"))
+            bool canLeave = action != "Закрыть";
+            if (canLeave && DrawHudButton(new Rect(area.x, area.y, 96, 35), "Уйти"))
             {
                 CloseActiveConversation();
                 return;
             }
 
-            if (DrawHudButton(new Rect(area.xMax - 208, area.y, 208, 35), action, primary: true))
+            float actionWidth = Mathf.Min(208f, area.width - (canLeave ? 104f : 0f));
+            if (DrawHudButton(new Rect(area.xMax - actionWidth, area.y, actionWidth, 35), action, primary: true))
                 ConfirmNpcDialogue();
         }
 
