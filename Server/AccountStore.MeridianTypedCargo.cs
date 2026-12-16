@@ -51,7 +51,7 @@ internal sealed partial class AccountStore
     }
 
     private (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveTypedMeridianCargo(
-        StoreData data, Guid character, MeridianCargoRequest request, bool outbound, DateTimeOffset now)
+        StoreData data, Guid account, Guid character, MeridianCargoRequest request, bool outbound, DateTimeOffset now)
     {
         string direction = outbound ? "PLANET_TO_STATION" : "STATION_TO_PLANET";
         var existing = data.MeridianCargo.Shipments.FirstOrDefault(x => x.RequestId == request.RequestId);
@@ -61,6 +61,24 @@ internal sealed partial class AccountStore
 
         if (!typedCargoItems.TryGetValue(request.ItemId!, out var item))
             return (null, "typed-cargo-item-unconfigured");
+        if (request.ShipId.HasValue || request.HoldId is not null)
+        {
+            if (!outbound || request.ShipId is not { } shipId || request.HoldId != Hold(shipId))
+                return (null, "invalid-meridian-cargo-request");
+            if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship) || ship.OwnerKind != "PLAYER"
+                || ship.OwnerAccountId != account || ship.OwnerCharacterId != character)
+                return (null, "ship-not-owned");
+            if (!IsKernAtCargoSpaceport(ship))
+                return (null, "ship-not-at-cargo-spaceport");
+            if (item.Category is not (ResourceCategory.Material or ResourceCategory.Metal or ResourceCategory.Alloy
+                or ResourceCategory.Component or ResourceCategory.Module))
+                return (null, "cargo-hold-category");
+            decimal remaining = EternalGalaxy.KernNetwork.GeneralHoldM3;
+            foreach (var active in ActiveShipCargo(data, shipId))
+                remaining -= active.Quantity * active.TypedItem!.VolumeM3PerUnit;
+            if (!FitsTypedVolume(request.Quantity, item.VolumeM3PerUnit, remaining))
+                return (null, "cargo-hold-capacity");
+        }
         var result = MeridianLogistics.Reserve(data.MeridianCargo, data.EdenLogistics,
             character, request, direction, now, item);
         if (result.Shipment is not { } shipment)
@@ -121,6 +139,8 @@ internal sealed partial class AccountStore
     private static void MoveTypedCargo(ResourceLedgerState ledger, MeridianCargoShipment shipment, int fromLeg,
         DateTimeOffset now)
     {
+        if (shipment.LoadedOnShip)
+            return;
         var route = MeridianLogistics.CargoRoute(shipment.Direction);
         var item = shipment.TypedItem!;
         string? error = ResourceLedger.Transfer(ledger,
@@ -136,17 +156,18 @@ internal sealed partial class AccountStore
         var item = shipment.TypedItem!;
         string terminal = MeridianLogistics.CargoRoute(shipment.Direction)[^1];
         string? error = HandOffTypedCargo(ledger, shipment.Id, "DELIVER", item, shipment.Quantity,
-            "SHIPMENT", shipment.Id, "CHARACTER", shipment.CharacterId, terminal, now);
+            "SHIPMENT", shipment.Id, "CHARACTER", shipment.CharacterId, terminal, now, shipment.HoldId);
         if (error is not null)
             throw new InvalidDataException($"Typed Meridian cargo could not be received: {error}.");
     }
 
     private static string? HandOffTypedCargo(ResourceLedgerState ledger, Guid shipment, string operation,
         MeridianCargoItem item, int quantity, string sourceType, Guid sourceId,
-        string destinationType, Guid destinationId, string terminal, DateTimeOffset now)
+        string destinationType, Guid destinationId, string terminal, DateTimeOffset now, string? sourceLocation = null)
     {
         string source = sourceId.ToString("N");
-        string key = ResourceLedgerState.Key(item.ItemId, sourceType, source, terminal);
+        string location = sourceLocation ?? terminal;
+        string key = ResourceLedgerState.Key(item.ItemId, sourceType, source, location);
         if (!ledger.Balances.TryGetValue(key, out var balance))
             return "insufficient-resource";
         if (balance.Category != item.Category || balance.Unit != item.Unit
@@ -155,7 +176,7 @@ internal sealed partial class AccountStore
             return "resource-definition-conflict";
         return ResourceLedger.Consume(ledger,
             ModuleLedgerRequest(shipment, $"MERIDIAN_TYPED_{operation}_DEBIT", item.ItemId), item.ItemId,
-            sourceType, source, terminal, quantity, now)
+            sourceType, source, location, quantity, now)
             ?? ResourceLedger.Credit(ledger,
                 ModuleLedgerRequest(shipment, $"MERIDIAN_TYPED_{operation}_CREDIT", item.ItemId), item.ItemId,
                 item.Category, destinationType, destinationId.ToString("N"), terminal, quantity, item.Unit,

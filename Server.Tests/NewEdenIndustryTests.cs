@@ -135,8 +135,11 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
                 new { entry.RequestId, entry.Operation, entry.Result })
         }, Json));
 
-        if (configuredProfile)
+        if (profile is not null)
+        {
+            VerifyShipBoundCargo(profile, character, ship, time);
             return;
+        }
 
         // Distinct volumes below are explicit fixture values, not the game's cargo catalog.
         var cargoOptions = new MeridianTypedCargoOptions
@@ -282,6 +285,107 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         config.Deposits[0].InitialReservePu = 100;
         Assert.Throws<InvalidOperationException>(() => Open(config));
         Assert.Equal(0, Read().NewEdenIndustry.Deposits["TEST_IRON"].RemainingPu);
+    }
+
+    private void VerifyShipBoundCargo(NewEdenKernProfile profile, Guid character, MeridianShipSnapshot ship,
+        DateTimeOffset time)
+    {
+        const string item = "MAT_MINERAL_TAILINGS";
+        string hold = Assert.IsType<string>(ship.CargoHoldId);
+        Assert.Equal(100, ship.CargoHoldVolumeM3);
+        profile.Cargo.StationWarehouseVolumeM3 = 0.5m;
+        AccountStore store = Reopen();
+        var request = new MeridianCargoRequest(Guid.NewGuid(), 2, item, ship.Id, hold);
+
+        var strangerAccount = Guid.NewGuid();
+        var (stranger, _) = store.Create(strangerAccount, new("Visiting Pilot", false, 0, 0, 0));
+        Assert.Equal("ship-not-owned", store.ReserveMeridianCargo(strangerAccount, stranger!.Id, request, true, time).Error);
+        Assert.Equal("invalid-meridian-cargo-request", store.ReserveMeridianCargo(account, character,
+            request with { HoldId = "ANOTHER_HOLD" }, true, time).Error);
+        Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character,
+            request with { Quantity = 201 }, true, time).Error);
+
+        var full = store.ReserveMeridianCargo(account, character,
+            request with { RequestId = Guid.NewGuid(), Quantity = 200 }, true, time).Shipment!;
+        Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character, request, true, time).Error);
+        Tick(1);
+        Assert.Equal(480, Balance(Read(), character, item));
+        Assert.Equal("CANCELLED", store.CancelKernCargo(account, character, full.Id, time).Shipment!.Status);
+        Assert.Equal("CANCELLED", store.CancelKernCargo(account, character, full.Id, time).Shipment!.Status);
+        Assert.Equal(680, Balance(Read(), character, item));
+
+        var batch = store.ReserveMeridianCargo(account, character, request, true, time).Shipment!;
+        Assert.Equal(ship.Id, batch.ShipId);
+        Assert.Equal(character, batch.OwnerCharacterId);
+        Assert.Equal(hold, batch.HoldId);
+        Assert.Equal(batch.Id, store.ReserveMeridianCargo(account, character, request, true, time).Shipment!.Id);
+        Assert.Equal("idempotency-conflict", store.ReserveMeridianCargo(account, character,
+            request with { ShipId = null, HoldId = null }, true, time).Error);
+
+        var flight = new MeridianNavigationRequest(Guid.NewGuid(), EternalGalaxy.KernNetwork.Meridian);
+        Assert.Equal("ship-cargo-not-ready-for-navigation",
+            store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
+        Tick(5);
+        Assert.Equal(2, HoldQuantity());
+        Assert.Equal("ship-cargo-already-loaded", store.CancelKernCargo(account, character, batch.Id, time).Error);
+        Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
+        Tick(1);
+        store.AdvanceWorld(time); // Duplicate tick while the ship is still in transit.
+        Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        store = Reopen();
+        Assert.Equal(2, HoldQuantity());
+        Tick(3);
+        Assert.Equal(EternalGalaxy.KernNetwork.Meridian, store.GetMeridianShip(account, character, ship.Id)!.LocationId);
+        Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
+
+        var docking = store.RequestMeridianDocking(account, character, ship.Id, Guid.NewGuid(), time);
+        Assert.Null(docking.Error);
+        Tick(5);
+        var waiting = Snapshot();
+        Assert.Equal("ARRIVED_AWAITING_STATION_CAPACITY", waiting.Status);
+        Assert.Equal(2, HoldQuantity());
+        Assert.Equal("ship-cargo-awaiting-unload", store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+
+        profile.Cargo.StationWarehouseVolumeM3 = 1m;
+        store = Reopen();
+        Tick(4);
+        store.AdvanceWorld(time);
+        Assert.Equal("DELIVERED", Snapshot().Status);
+        Assert.Equal(0, HoldQuantity());
+        var final = Read();
+        Assert.Equal(678, Balance(final, character, item));
+        Assert.Equal(2, Balance(final, character, item, MeridianLogistics.StationCargoTerminal));
+        Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
+            balance => Assert.Equal(0, balance.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
+        var state = store.GetMeridianLogistics(account, character).State!;
+        Assert.Equal(2, state.CargoWorkOrders.Count(x => x.ShipmentId == batch.Id && x.Status == "COMPLETED"));
+        evidence.WriteLine("RC62_CARGO " + JsonSerializer.Serialize(new
+        {
+            ship.Id, ship.ProductionOrderId, hold, waiting, delivered = Snapshot(), docking.Order,
+            route = MeridianLogistics.CargoRoute(batch.Direction), workOrders = state.CargoWorkOrders,
+            sourcePu = Balance(final, character, item), holdPu = HoldQuantity(),
+            stationPu = Balance(final, character, item, MeridianLogistics.StationCargoTerminal),
+            ledger = final.ResourceLedger.Transactions.Values.Where(x =>
+                x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
+        }, Json));
+
+        AccountStore Reopen()
+        {
+            var next = Open(profile.Industry, profile.Site);
+            next.InitializeMeridian(new(), time);
+            next.InitializeMeridianTypedCargo(profile.Cargo);
+            return next;
+        }
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+                store.AdvanceWorld(time = time.AddSeconds(15));
+        }
+        decimal HoldQuantity() => ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT",
+            batch.Id.ToString("N"), hold);
+        MeridianCargoShipmentSnapshot Snapshot() => store.GetMeridianLogistics(account, character)
+            .State!.Shipments.Single(x => x.Id == batch.Id);
     }
 
     private Guid CreatePilotWithPermit(AccountStore store)

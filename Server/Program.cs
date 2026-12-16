@@ -31,8 +31,8 @@ var meridianBootstrapOptions = builder.Configuration.GetSection("Meridian")
 var accountStore = new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
     builder.Configuration["Alpha:OwnerKeyHash"]);
 accountStore.InitializeMeridian(meridianBootstrapOptions, DateTimeOffset.UtcNow);
-accountStore.InitializeMeridianTypedCargo(builder.Configuration.GetSection("Meridian:TypedCargo")
-    .Get<MeridianTypedCargoOptions>() ?? new());
+var typedCargoOptions = builder.Configuration.GetSection("Meridian:TypedCargo")
+    .Get<MeridianTypedCargoOptions>();
 var meridianNpcFleetOptions = builder.Configuration.GetSection("Meridian:NpcFleet")
     .Get<MeridianNpcFleetBootstrapOptions>() ?? new MeridianNpcFleetBootstrapOptions();
 MeridianNpcFleetBootstrap.Apply(meridianNpcFleetOptions, accountStore, DateTimeOffset.UtcNow);
@@ -49,9 +49,11 @@ if (builder.Configuration["NewEdenIndustryProfile"] is { } industryProfile)
         throw new InvalidOperationException("Unknown New Eden industry profile.");
     var kern = NewEdenKernProfile.Load();
     industryOptions = kern.Industry;
+    typedCargoOptions ??= kern.Cargo;
     shipProductionOptions.Sites = shipProductionOptions.Sites
         .Where(site => site.SiteId != ShipProductionCatalog.NewEden).Append(kern.Site).ToArray();
 }
+accountStore.InitializeMeridianTypedCargo(typedCargoOptions ?? new());
 accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
 accountStore.InitializeNewEdenIndustry(industryOptions);
 var heliosEphemeris = HeliosSystemEphemeris.LoadDefault();
@@ -440,6 +442,18 @@ app.MapPost("/characters/{id:guid}/meridian/logistics/outbound", (Guid id,
         "invalid-meridian-cargo-request" => Results.BadRequest(new { error }),
         _ => Results.Conflict(new { error })
     };
+});
+app.MapPost("/characters/{id:guid}/meridian/logistics/{shipmentId:guid}/cancel", (Guid id, Guid shipmentId,
+    HttpContext context, AccountStore store, TimeProvider time) =>
+{
+    DateTimeOffset now = time.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (shipment, error) = store.CancelKernCargo(owner, id, shipmentId, now);
+    if (shipment is not null)
+        return Results.Ok(new { shipment });
+    return error is "character-not-found" or "shipment-not-found"
+        ? Results.NotFound(new { error }) : Results.Conflict(new { error });
 });
 app.MapPost("/characters/{id:guid}/meridian/logistics/inbound", (Guid id,
     MeridianCargoRequest request, HttpContext context, AccountStore store) =>

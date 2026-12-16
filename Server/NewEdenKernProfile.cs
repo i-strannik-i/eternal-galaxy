@@ -2,7 +2,8 @@ using System.Text.Json;
 
 namespace EternalGalaxy.Server;
 
-internal sealed record NewEdenKernProfile(NewEdenIndustryOptions Industry, ProductionSiteOptions Site)
+internal sealed record NewEdenKernProfile(NewEdenIndustryOptions Industry, ProductionSiteOptions Site,
+    MeridianTypedCargoOptions Cargo)
 {
     internal static NewEdenKernProfile Load()
     {

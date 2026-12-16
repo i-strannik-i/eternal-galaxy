@@ -185,6 +185,9 @@ internal static class MeridianAcquisitionNavigation
                 continue;
             }
 
+            if (now <= order.UpdatedAt)
+                continue;
+
             order.RemainingTicks = Math.Max(0, order.RemainingTicks - 1);
             if (order.RemainingTicks == 0)
             {

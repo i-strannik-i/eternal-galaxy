@@ -35,5 +35,12 @@
     "WorkTicks": 4,
     "EnableMaterialProcessing": true,
     "EnableComponentProduction": true
+  },
+  "Cargo": {
+    "StationWarehouseVolumeM3": 10000,
+    "PlanetWarehouseVolumeM3": 10000,
+    "Items": [
+      { "ItemId": "MAT_MINERAL_TAILINGS", "Unit": "PU", "VolumeM3PerUnit": 0.5 }
+    ]
   }
 }
