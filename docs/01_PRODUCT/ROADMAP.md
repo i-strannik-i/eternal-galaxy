@@ -335,3 +335,8 @@ Issue #51 остаётся открытой, но её исполнение на
 - Нет доступа к BlueStacks/физическому Android в этой среде. Не объявлять Android runtime PASS.
 - Не включать production migration, не трогать production saves, не менять main/integration и не делать merge без отдельного разрешения.
 - Статический просмотр выбранных файлов и diff не равен полному построчному аудиту всего репозитория. Все статусы выше сохраняют эту границу.
+
+
+## Новый визуально-навигационный workstream Новой Эдем · 16.12.2026
+
+Добавлен поэтапный Codex task map: [NEW EDEN VEGETATION + INTERACTIVE PLANET MAP](../tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md). Приоритет: аудит текущего foliage pipeline → перспективный LOD/culling/streaming → адаптация к высоте и скорости ручного полёта → интерактивная карта всей планеты с live marker → интеграция и визуальная приёмка. Каждый этап обязан иметь отдельный Markdown-отчёт, точный SHA, тесты и визуальные доказательства. GitHub Actions запрещены. География и лимит 1000 NPC не меняются.
