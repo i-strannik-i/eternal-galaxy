@@ -215,3 +215,14 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Нет доступа к BlueStacks/физическому Android в этой среде. Не объявлять Android runtime PASS.
 - Не включать production migration, не трогать production saves, не менять main/integration и не делать merge без отдельного разрешения.
 - Статический просмотр выбранных файлов и diff не равен полному построчному аудиту всего репозитория. Все статусы выше сохраняют эту границу.
+
+
+## New Eden vegetation + interactive map workstream · 16.12.2026
+
+- **STATUS:** TASK MAP SAVED / IMPLEMENTATION NOT STARTED.
+- **Branch:** `codex/new-eden-vegetation-map-taskmap-2026-12-16`.
+- **Task map:** `docs/tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md`.
+- **Scope:** current vegetation renderer audit; perspective LOD and culling; foot/flight presentation adaptive to AGL altitude, speed and heading; full interactive planetary map with real-time player/ship marker, coordinates, zoom/pan/recenter; Android profiling and visual acceptance.
+- **Mandatory evidence:** one report per stage, exact SHAs, commands, test results, screenshots/video and performance measurements. No GitHub Actions, no merge without approval.
+- **Geography / world population:** no changes; approved physical map remains canonical; 1000 NPC for the whole planet remains unchanged.
+- **Next action:** Codex executes Stage 00 baseline audit, then proceeds through all unblocked stages in order; BLOCKED must be documented and never reported as PASS.
