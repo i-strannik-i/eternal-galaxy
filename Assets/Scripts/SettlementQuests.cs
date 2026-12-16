@@ -28,7 +28,6 @@ namespace EternalGalaxy
 
         public int SampleCount => ((samples & 1) != 0 ? 1 : 0) + ((samples & 2) != 0 ? 1 : 0)
             + ((samples & 4) != 0 ? 1 : 0);
-        public bool Collecting => stage == Stage.Collect;
         public bool Complete => stage == Stage.Complete;
 
         public string Title => stage <= Stage.ReportMira ? "Первый сигнал" : "Полевые образцы";
@@ -53,7 +52,7 @@ namespace EternalGalaxy
             _ => false
         };
 
-        public bool Available(Place place) => SampleIndex(place) < 0 || (Collecting && !HasSample(place));
+        public bool Available(Place place) => place == Place.Medic || IsObjective(place);
 
         public bool HasSample(Place place)
         {
@@ -63,6 +62,9 @@ namespace EternalGalaxy
 
         public Dialogue Open(Place place)
         {
+            if (!Available(place))
+                return null;
+
             switch (place)
             {
                 case Place.Mira:
@@ -70,34 +72,26 @@ namespace EternalGalaxy
                         return Advance("Мира · диспетчер",
                             "Добро пожаловать на Новую Эдем. Ретранслятор на площади замолчал. Включи его и возвращайся.",
                             "Взяться", Stage.CheckRelay);
-                    if (stage == Stage.ReportMira)
-                        return Advance("Мира · диспетчер",
-                            "Сигнал чистый. Теперь Лев сможет сверить данные по заводи. Загляни к нему в мастерскую.",
-                            "Я поговорю с ним", Stage.MeetLev);
-                    return new Dialogue("Мира · диспетчер", "Площадь прямо по дорожке. Мастерская — справа.", "Закрыть");
+                    return Advance("Мира · диспетчер",
+                        "Сигнал чистый. Теперь Лев сможет сверить данные по заводи. Загляни к нему в мастерскую.",
+                        "Я поговорю с ним", Stage.MeetLev);
                 case Place.Relay:
-                    if (stage == Stage.CheckRelay)
-                        return Advance("Ретранслятор",
-                            "Резервное питание включено. EGO подтверждает связь с поселением.",
-                            "Подтвердить сигнал", Stage.ReportMira);
-                    return new Dialogue("Ретранслятор", "К обслуживанию допускает диспетчер Мира.", "Закрыть");
+                    return Advance("Ретранслятор",
+                        "Резервное питание включено. EGO подтверждает связь с поселением.",
+                        "Подтвердить сигнал", Stage.ReportMira);
                 case Place.Lev:
                     if (stage == Stage.MeetLev)
                         return Advance("Лев · техник",
                             "Собери три образца синих растений у заводи. Я проверю, можно ли выращивать их рядом с колонией.",
                             "Взять контейнеры", Stage.Collect);
-                    if (stage == Stage.ReportLev)
-                        return Advance("Лев · техник",
-                            "Все три на месте. Запишу результаты и передам их в медпункт. Для первого выхода ты отлично справился.",
-                            "Передать образцы", Stage.Complete);
-                    return new Dialogue("Лев · техник", "Заходи, когда Мира восстановит связь.", "Закрыть");
+                    return Advance("Лев · техник",
+                        "Все три на месте. Запишу результаты и передам их в медпункт. Для первого выхода ты отлично справился.",
+                        "Передать образцы", Stage.Complete);
                 case Place.Medic:
                     return new Dialogue("Ада · медик",
                         "Это медпункт. Если идёшь к заводи, держись тропы и обходи глубокую воду.", "Закрыть");
                 default:
                     int index = SampleIndex(place);
-                    if (index < 0 || !Available(place))
-                        return null;
                     samples |= 1 << index;
                     if (SampleCount == 3)
                         stage = Stage.ReportLev;

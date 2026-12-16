@@ -107,6 +107,7 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "Spawn");
         yield return null;
         CheckPlanetMap(game);
+        CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
 
         var placement = Get<object>(game, "eskinPlacement");
@@ -661,6 +662,30 @@ internal static class HeliosSurveyPlayModeValidation
     private static void CheckPlanetMap(PlanetStart game)
     {
         Vector2 colony = MapPosition(game, false);
+        object walkingMap = Get<object>(game, "colonyMapView");
+        var goalArgs = new object[3];
+        Require((bool)typeof(PlanetStart).GetMethod("TryNavigationGoal", Instance).Invoke(game, goalArgs)
+            && (string)goalArgs[1] == "Мира", "The minimap must use the active quest target.");
+        Vector3 player = Get<CharacterController>(game, "walker").transform.position;
+        Vector3 goal = ((Transform)goalArgs[0]).position;
+        var playerMetres = new Vector2(player.x, player.z);
+        var goalMetres = new Vector2(goal.x, goal.z);
+        Call(walkingMap, "CentreOn", playerMetres);
+        Vector2 centrePoint = Vector2.one * .5f;
+        Vector2 goalPoint = (Vector2)Call(walkingMap, "PointAt", goalMetres);
+        Require(Vector2.Distance(goalPoint, centrePoint) > .05f && new Rect(0f, 0f, 1f, 1f).Contains(goalPoint),
+            "The nearby quest target must be separate from the centred player and visible at walking scale.");
+        Call(walkingMap, "ZoomAt", 2f, centrePoint);
+        Vector2 enlarged = (Vector2)Call(walkingMap, "PointAt", goalMetres);
+        Require(Vector2.Distance(enlarged - centrePoint, (goalPoint - centrePoint) * 2f) < .0001f,
+            "Local zoom must double the visible separation without moving the centred player.");
+        Call(walkingMap, "Pan", new Vector2(.1f, 0f));
+        Require(Vector2.Distance((Vector2)Call(walkingMap, "PointAt", playerMetres), centrePoint) > .09f,
+            "Panning must release the player from the centre.");
+        Call(walkingMap, "CentreOn", playerMetres);
+        Require(Vector2.Distance((Vector2)Call(walkingMap, "PointAt", playerMetres), centrePoint) < .0001f,
+            "Player recenter must preserve the walking scale.");
+        Call(walkingMap, "ZoomAt", .5f, centrePoint);
         var mapTexture = Get<Texture2D>(game, "planetMapTexture");
         Require(mapTexture.width == 1440 && mapTexture.height == 720 && mapTexture.wrapModeU == TextureWrapMode.Repeat,
             "The complete navigation map and longitude wrapping must be packaged.");
@@ -686,7 +711,31 @@ internal static class HeliosSurveyPlayModeValidation
             "Recenter must return the marker to the middle.");
         Call(chart, "ZoomAt", .0001f, centre);
         Call(chart, "CentreOn", Vector2.zero);
-        Debug.Log("[New Eden map] Atlas, valley position, date line, focal zoom, pan and recenter passed.");
+        Debug.Log("[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.");
+    }
+
+    private static void CheckQuestPrompts(PlanetStart game)
+    {
+        Type questType = Get<object>(game, "quests").GetType();
+        object quest = Activator.CreateInstance(questType, nonPublic: true);
+        Type place = questType.GetNestedType("Place");
+        object Site(string name) => Enum.Parse(place, name);
+        bool Available(string name) => (bool)questType.GetMethod("Available").Invoke(quest, new[] { Site(name) });
+        void Confirm(string name)
+        {
+            object dialogue = questType.GetMethod("Open").Invoke(quest, new[] { Site(name) });
+            dialogue.GetType().GetMethod("Confirm").Invoke(dialogue, null);
+        }
+
+        Require(Available("Mira") && !Available("Lev"), "Only the current quest contact should offer a quest conversation.");
+        Confirm("Mira");
+        Require(!Available("Mira") && Available("Relay"), "The completed conversation must stop offering an interaction.");
+        Confirm("Relay");
+        Require(Available("Mira") && !Available("Relay"), "The prompt must return when the dispatcher is the next objective.");
+        Confirm("Mira");
+        Require(!Available("Mira") && Available("Lev") && Available("Medic"),
+            "After the handoff the technician and optional medic should be available.");
+        Debug.Log("[Settlement quests] Interaction prompts follow the current objective and preserve optional medical dialogue.");
     }
 
     private static void CheckWoodlandWindMesh()

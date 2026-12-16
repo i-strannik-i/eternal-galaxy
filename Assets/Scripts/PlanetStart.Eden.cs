@@ -98,10 +98,12 @@ namespace EternalGalaxy
 
         private void AddEdenRoad(Transform outpost, Vector2 start, Vector2 finish)
         {
+            const float roadWidth = 2.25f;
+            RegisterColonyMapRoad(outpost, start, finish, roadWidth);
             Vector2 delta = finish - start;
             Vector2 middle = (start + finish) * 0.5f;
             GameObject road = Part(outpost, PrimitiveType.Cube, new Vector3(middle.x, 0.012f, middle.y),
-                new Vector3(2.25f, 0.062f, delta.magnitude), Alloy, false, concreteTexture, 0.64f);
+                new Vector3(roadWidth, 0.062f, delta.magnitude), Alloy, false, concreteTexture, 0.64f);
             road.transform.localRotation = Quaternion.Euler(0, Mathf.Atan2(delta.x, delta.y) * Mathf.Rad2Deg, 0);
         }
 
@@ -180,29 +182,37 @@ namespace EternalGalaxy
             }));
         }
 
+        private Vector2 edenDistrictScroll;
+
         private void DrawEdenMap()
         {
             DrawExplorationMenu();
             Rect panel = mapPlacement.Area;
-            mapPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 55, 39));
+            mapPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 55, 31));
             panel = mapPlacement.Area;
             DrawHudCard(panel, Aqua);
-            GUI.Label(new Rect(panel.x + 14, panel.y + 10, 197, 26), "Районы колонии", dialogueTitle);
-            if (DrawHudButton(new Rect(panel.x + 256, panel.y + 8, 30, 28), "×"))
+            GUI.Label(new Rect(panel.x + 12, panel.y + 4, 223, 25), "Районы колонии", dialogueTitle);
+            if (DrawHudButton(new Rect(panel.xMax - 38f, panel.y + 4, 28, 25), "×"))
                 edenMapOpen = false;
+            const float rowHeight = 24f;
+            const float visibleRows = rowHeight * 7;
+            float rowsWidth = panel.width - (edenSites.Count > 7 ? 35f : 24f);
+            edenDistrictScroll = GUI.BeginScrollView(new Rect(panel.x + 12f, panel.y + 31f, panel.width - 24f, visibleRows),
+                edenDistrictScroll, new Rect(0f, 0f, rowsWidth, Mathf.Max(visibleRows, edenSites.Count * rowHeight)));
             for (int i = 0; i < edenSites.Count; i++)
             {
                 EdenSite site = edenSites[i];
                 Vector3 offset = site.Anchor.position - walker.transform.position;
                 float distance = new Vector2(offset.x, offset.z).magnitude;
-                if (DrawHudButton(new Rect(panel.x + 14, panel.y + 46 + i * 33, 272, 29),
+                if (DrawHudButton(new Rect(0f, i * rowHeight, rowsWidth, rowHeight - 2f),
                     $"{site.Name} · {distance:0} м", edenDestination == site))
                 {
                     edenDestination = site;
                     edenMapOpen = false;
                 }
             }
-            if (DrawHudButton(new Rect(panel.x + 14, panel.y + 56 + edenSites.Count * 33, 272, 32), "Вернуть цель задания"))
+            GUI.EndScrollView();
+            if (DrawHudButton(new Rect(panel.x + 12f, panel.yMax - 31f, panel.width - 24f, 25f), "Вернуть цель задания"))
             {
                 edenDestination = null;
                 edenMapOpen = false;

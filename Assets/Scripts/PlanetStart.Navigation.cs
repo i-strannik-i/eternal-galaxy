@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace EternalGalaxy
         private static readonly Color ServerOffline = new Color32(251, 100, 91, 255);
 
         private NavMeshPath groundPath;
+        private Vector3[] groundRouteCorners = Array.Empty<Vector3>();
         private readonly List<Vector3> routePoints = new List<Vector3>(256);
         private readonly List<int> routeIndices = new List<int>(384);
         private NavMeshData groundNavMesh;
@@ -111,7 +113,8 @@ namespace EternalGalaxy
             bool hasGoal = TryNavigationGoal(out Transform goal, out _, out _);
             Vector3 start = walker.transform.position;
             goalNearby = hasGoal && (goal.position - start).sqrMagnitude <= InteractionRange * InteractionRange;
-            if (!showRoute || !hasGoal || goalNearby || !groundNavInstance.valid)
+            bool needsRoute = showRoute || planetMapOpen && ShowingColonyMap;
+            if (!needsRoute || !hasGoal || goalNearby || !groundNavInstance.valid)
             {
                 routeAnchor = null;
                 routeFound = false;
@@ -133,10 +136,13 @@ namespace EternalGalaxy
                     && NavMesh.CalculatePath(origin.position, destination.position, groundFilter, groundPath)
                     && groundPath.status == NavMeshPathStatus.PathComplete;
                 if (routeFound)
-                    RebuildRouteMarkers(groundPath.corners);
+                {
+                    groundRouteCorners = groundPath.corners;
+                    RebuildRouteMarkers(groundRouteCorners);
+                }
             }
 
-            routeRenderer.enabled = routeFound && routeMesh.vertexCount > 0
+            routeRenderer.enabled = showRoute && routeFound && routeMesh.vertexCount > 0
                 && activeDialogue == null && edenOpen == null && !edenMapOpen;
         }
 

@@ -99,15 +99,15 @@ namespace EternalGalaxy
         private void DrawExplorationMenu()
         {
             bool online = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
-            DrawHudCard(new Rect(27, 154, 290, online ? 210 : 170), Aqua);
-            GUI.Label(new Rect(40, 161, 264, 25), "Обзор мира", dialogueTitle);
-            if (DrawHudButton(new Rect(40, 191, 264, 32), "Новая Эдем с орбиты"))
+            DrawHudCard(new Rect(24f, 24f, 300f, online ? 163f : 132f), Aqua);
+            GUI.Label(new Rect(36f, 28f, 276f, 25f), "Обзор мира", dialogueTitle);
+            if (DrawHudButton(new Rect(36f, 54f, 276f, 27f), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
-            if (DrawHudButton(new Rect(40, 230, 264, 32), "Гелиос в 3D"))
+            if (DrawHudButton(new Rect(36f, 85f, 276f, 27f), "Гелиос в 3D"))
                 OpenSystemSurvey();
-            if (DrawHudButton(new Rect(40, 269, 264, 32), "Керн · города и перевозки"))
+            if (DrawHudButton(new Rect(36f, 116f, 276f, 27f), "Керн · города и перевозки"))
                 OpenKernDispatcher();
-            if (online && DrawHudButton(new Rect(40, 308, 264, 32), "EGO · Реестр «Меридиана»"))
+            if (online && DrawHudButton(new Rect(36f, 147f, 276f, 27f), "EGO · Реестр «Меридиана»"))
                 OpenMeridianEgo();
         }
 
