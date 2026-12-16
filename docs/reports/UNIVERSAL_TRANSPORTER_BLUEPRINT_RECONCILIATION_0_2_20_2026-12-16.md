@@ -27,7 +27,7 @@ Correct the production catalog so one TRANSPORTER hull is manufactured. Goods, o
 
 ## Verification status
 
-Static source review completed on the branch. Changes are committed in four code/test commits plus the report commit (see branch history).
+Static source review completed on the branch. Changes are committed in five code/test commits plus the report commit (see branch history).
 
 **Not run:** dotnet build, Server.Tests, runtime ship production, fresh-server acceptance. The current assistant execution environment has no local repository checkout and no .NET SDK. These changes are therefore an unverified code candidate, not a test PASS.
 
