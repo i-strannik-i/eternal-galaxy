@@ -173,3 +173,10 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - В 21 C# test-файле Server.Tests не найден отдельный typed-cargo test suite. MeridianOperationsTests содержит 12 тестов, но cargo сценарии в нём используют legacy ORE; в файле отсутствуют TypedItem/TypedCargo/VolumeM3. Не покрыты typed item config, inbound/outbound Ledger handoff, объёмный лимит, capacity wait, retry/idempotency/restart. Подробности и SHA — в CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md.
 - Статически обнаружено три blueprint одного класса TRANSPORTER: TRANSPORTER_GENERAL / TRANSPORTER_ORE / TRANSPORTER_GAS; отдельные cargo modules goods/ore/gas уже есть. Это расходится с утверждённой универсальной платформой. Исправление не внесено, поскольку нельзя выдумывать BOM базового корпуса. Требуется одна универсальная спецификация и cargo modules как сменные модули.
 - Gate A остаётся OPEN/BLOCKED. A2 также не может быть принят без typed-cargo тестов и подтверждённой конфигурации объёмов. Код, main/integration и production saves не изменялись; Actions не запускались.
+
+
+### Коррекция аудита typed cargo · 16.12.2026
+
+При повторной проверке полного Server.Tests/NewEdenIndustryTests.cs обнаружен end-to-end сценарий FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry. Он проверяет PU typed shipment в обе стороны, Resource Ledger debit/credit, четыре route legs, ожидание station capacity, restart через новый AccountStore на том же store, точный retry и нулевой SHIPMENT остаток. Поэтому прежнее утверждение об отсутствии typed-cargo тестов было неверным и исправлено в текущем аудиторском отчёте.
+
+Остаточные пробелы: тест использует один PU предмет и синтетические volume fixture values, не утверждённый игровой volume catalog; нет явной планетарной capacity-wait, multi-item/multi-owner общей вместимости, GU/EA shipment и полного набора config validation tests. A2 остаётся OPEN до утверждённого каталога объёмов и расширения этих сценариев. Это статическая проверка наличия/содержимого теста; тесты не запускались.
