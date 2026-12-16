@@ -217,12 +217,13 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Статический просмотр выбранных файлов и diff не равен полному построчному аудиту всего репозитория. Все статусы выше сохраняют эту границу.
 
 
-## New Eden vegetation + interactive map workstream · 16.12.2026
+## Новая Эдем — растительность и интерактивная карта · принято 16.12.2026
 
-- **STATUS:** TASK MAP SAVED / IMPLEMENTATION NOT STARTED.
-- **Branch:** `codex/new-eden-vegetation-map-taskmap-2026-12-16`.
-- **Task map:** `docs/tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md`.
-- **Scope:** current vegetation renderer audit; perspective LOD and culling; foot/flight presentation adaptive to AGL altitude, speed and heading; full interactive planetary map with real-time player/ship marker, coordinates, zoom/pan/recenter; Android profiling and visual acceptance.
-- **Mandatory evidence:** one report per stage, exact SHAs, commands, test results, screenshots/video and performance measurements. No GitHub Actions, no merge without approval.
-- **Geography / world population:** no changes; approved physical map remains canonical; 1000 NPC for the whole planet remains unchanged.
-- **Next action:** Codex executes Stage 00 baseline audit, then proceeds through all unblocked stages in order; BLOCKED must be documented and never reported as PASS.
+- **Визуальная приёмка пользователя:** ПОСЛЕДНИЙ ВАРИАНТ ПРИНЯТ. Решение пользователя зафиксировано в PR #59, комментарий от 16.12.2026.
+- **Художественная итерация:** закрыта для текущего варианта. Не возвращать форму крон, плотность леса, перспективную подачу и переходы LOD на повторную переделку без конкретного воспроизводимого дефекта или нового решения пользователя.
+- **Stage 00–06:** реализация и отчёты присутствуют в PR #59 / ветке `codex/interactive-helios-orbit` @ `c11c60a24e282020ab08d6f036ab1c3d586523cb`. Проверки Unity Play Mode и локальная ARM64-сборка описаны в отчётах этапов.
+- **Визуальная оценка:** принята пользователем. Это не означает, что производительность подтверждена на Android: редакторские измерения Windows не заменяют GPU/frame-time/thermal профилирование на физическом ARM64.
+- **Технические ограничения:** физическое ARM64 устройство, GPU/нагрев и pinch остаются BLOCKED до отдельного прогона на устройстве. Не отмечать эти проверки PASS.
+- **Интерактивная карта:** реализована и проверена в Unity Play Mode по Stage 04/06; физическая Android-проверка жестов остаётся открытой.
+- **PR #59:** не готов к слиянию как единый PR: он содержит 90 файлов и смешивает растительность/карту с Helios/Eskin/cargo/navigation/contracts. Растительный визуальный результат принят, но перед интеграцией нужно отделить несвязанные изменения. Сам PR не сливать без отдельного разрешения.
+- **Следующий доступный шаг:** разделить PR #59 по коммитам/файлам на самостоятельные изменения, сохранить принятый vegetation slice, затем провести отдельный статический аудит зависимостей и базы. Не менять `main`/`integration`; GitHub Actions не запускать.
