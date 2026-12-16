@@ -1,0 +1,30 @@
+Source: 11bd56be64f3fa8471124b6348466c24ef79f24c
+Recovery passed 27/27; cargo round-trip passed 1/1
+Passed EternalGalaxy.Server.Tests.MeridianLedgerAccountStoreTests.MigratedCargoRoundTripPersistsLedgerAndRetriesAcrossAccountStoreRestarts
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.AdapterAndMatchingSourceBytesAreRequired
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupAndRestorePreserveExactBytesMetadataAndSemanticState
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "backup-version", error: "migration-backup-version-unsupported")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "broken-json", error: "migration-backup-invalid")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "checksum", error: "migration-backup-checksum-mismatch")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "empty", error: "migration-backup-invalid")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "ledger-version", error: "migration-backup-version-unsupported")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "missing", error: null)
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "source-format", error: "migration-backup-version-unsupported")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "source-version", error: "migration-backup-version-unsupported")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "target-version", error: "migration-backup-version-unsupported")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.BackupDamageBlocksRestoreAndMigration(fault: "truncated-payload", error: "migration-backup-checksum-mismatch")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.FailureAfterFlushLeavesInputsIntactAndBackupCanBeRestoredAgain
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "conflicting-location", expected: "invalid-legacy-meridian-shipment")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "double-credit", expected: "migration-ledger-source-overlap")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "duplicate-batch", expected: "duplicate-legacy-cargo")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "foreign-owner", expected: "migration-unknown-character-owner")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "invalid-reserved", expected: "resource-ledger-invariant-violation")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "negative", expected: "negative-legacy-citizen-balance")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "unknown-category", expected: "invalid-migration-ledger-record")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "unknown-location", expected: "invalid-legacy-cargo-location")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.InvalidFixtureDoesNotPublishMigration(fault: "unknown-type", expected: "unsupported-legacy-cargo-resource-or-quantity")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.MetadataCannotMaskAnUnsupportedVersionInTheBackupPayload
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.ProductionStartupAndWorldTickerLeaveLegacyBalancesUnmigrated
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.RestoredCopyMigratesOnceAndNewAccountStoreReadsTheSameBalances
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.UnsupportedSaveVersionsCannotBeBackedUpOrMigrated(schema: False, expected: "unsupported-migration-version")
+Passed EternalGalaxy.Server.Tests.ResourceLedgerMigrationGateTests.UnsupportedSaveVersionsCannotBeBackedUpOrMigrated(schema: True, expected: "unsupported-ledger-schema")
