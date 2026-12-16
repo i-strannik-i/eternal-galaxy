@@ -11,20 +11,20 @@
 
 ## 2. Объём первой версии
 
-На «Меридиане» доступны 12 BlueprintId версии `0.2` из BOM 0.2.
+На «Меридиане» доступны 10 текущих BlueprintId версии `0.2` из BOM 0.2.
 
-1. `BP_TRANSPORTER_GENERAL` — универсальный грузовой транспортник.
-2. `BP_TRANSPORTER_ORE` — рудовоз.
-3. `BP_TRANSPORTER_GAS` — газовоз.
-4. `BP_INDUSTRIAL_HEAVY_CARGO` — тяжёлый промышленный транспорт.
-5. `BP_KBT_BULK_CARRIER` — крупнотоннажный перевозчик.
-6. `BP_FRIGATE_PROSPECTOR` — разведочно-буровой фрегат.
-7. `BP_MINER_STANDARD` — добывающий шахтёр.
-8. `BP_INDUSTRIAL_MINING_BARGE` — тяжёлая буровая баржа.
-9. `BP_INDUSTRIAL_GAS_EXTRACTOR` — газодобывающий комплекс.
-10. `BP_EXPLORER_GEOLOGIST` — геологоразведчик.
-11. `BP_ENGINEERING_SERVICE` — инженерно-сервисный корабль.
-12. `BP_KBT_FLEET_SUPPORT` — командно-снабженческий корабль.
+1. `BP_TRANSPORTER_GENERAL` — единственный универсальный грузовой корпус `TRANSPORTER`; товары, руда и газ перевозятся с соответствующими сменными грузовыми модулями.
+2. `BP_INDUSTRIAL_HEAVY_CARGO` — тяжёлый промышленный транспорт.
+3. `BP_KBT_BULK_CARRIER` — крупнотоннажный перевозчик.
+4. `BP_FRIGATE_PROSPECTOR` — разведочно-буровой фрегат.
+5. `BP_MINER_STANDARD` — добывающий шахтёр.
+6. `BP_INDUSTRIAL_MINING_BARGE` — тяжёлая буровая баржа.
+7. `BP_INDUSTRIAL_GAS_EXTRACTOR` — газодобывающий комплекс.
+8. `BP_EXPLORER_GEOLOGIST` — геологоразведчик.
+9. `BP_ENGINEERING_SERVICE` — инженерно-сервисный корабль.
+10. `BP_KBT_FLEET_SUPPORT` — командно-снабженческий корабль.
+
+Старые `BP_TRANSPORTER_ORE` и `BP_TRANSPORTER_GAS` не являются текущими blueprint options и не могут выдаваться/продаваться заново. Для уже сохранённых экземпляров предусмотрено compatibility resolution: при новом заказе они используют BOM `BP_TRANSPORTER_GENERAL`, сохраняют собственный ID экземпляра в lifecycle и выпускают вариант `TRANSPORTER_GENERAL`.
 
 `BP_INDUSTRIAL_KERN` версии `1` заказывается только на Новой Эдем. Это вариант `INDUSTRIAL_KERN` существующего класса `INDUSTRIAL`, 360 × 180 × 90 м, с обычным отсеком 100 м³ и промышленной ёмкостью 4 000 м³. Класс каждого варианта берётся из `MeridianShipClassCatalog`. Вариант оборудования определяется BlueprintId и BOM. Размеры корпуса — справочные и не участвуют в проверке виртуальных причалов.
 
@@ -35,7 +35,7 @@
 Экземпляр чертежа хранится отдельно от корабля и материалов:
 
 - `BlueprintInstanceId` — уникальный ID конкретного экземпляра;
-- `BlueprintId` и `BlueprintVersion` образуют ключ версии одного из 13 вариантов;
+- `BlueprintId` и `BlueprintVersion` образуют ключ версии одного из 11 текущих blueprint definitions;
 - `OwnerKind` / `OwnerId` определяют владельца и право использования экземпляра. Для организационных экземпляров проверяется роль `owner` в Corporate Registry;
 - `AcquiredAt`, `Source`, `Revision`, `LifecycleState`.
 
@@ -180,7 +180,7 @@ EGO не создаёт чертёж, Credits, материалы, места н
 
 ## 9. Приёмка
 
-- Все 12 BlueprintId «Меридиана» и `BP_INDUSTRIAL_KERN` существуют в одном версионируемом каталоге.
+- Все 10 текущих BlueprintId «Меридиана» и `BP_INDUSTRIAL_KERN` существуют в одном версионируемом каталоге.
 - Ни один рецепт не ссылается на отсутствующий ItemId/ComponentId.
 - Каждый чертёж — отдельный расходный экземпляр; один экземпляр запускает не более одного корабля.
 - Переход `RESERVED_FOR_BUILD → CONSUMED` происходит ровно один раз и атомарно с началом производства.
