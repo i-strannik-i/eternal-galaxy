@@ -10,6 +10,8 @@ Stage 03 — BLOCKED для собственного корабля. Типиз�
 
 Stage 01 — PARTIAL. Гелиос и виртуальные причалы прошли серверную проверку. В BlueStacks выполнен цикл стыковки и освобождения слота, найдены дефекты отображения статуса EGO. [Фото и протокол](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_01_HELIOS_MERIDIAN_ACCEPTANCE.md).
 
+Stage 04 — PARTIAL. Изменения №58 перенесены в кандидат. Есть реальные кадры и профиль Windows; приёмка леса в движении и физический Android открыты. [Визуальная приёмка](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md).
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Рабочая ветка Flight Alpha 0.2.1
