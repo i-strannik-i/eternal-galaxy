@@ -913,3 +913,8 @@ Issue #50 закрыта как завершённая по своему сер�
 - Подтверждено статически: typed cargo подключён к world tick и Resource Ledger callbacks, но отдельные тесты typed cargo в Server.Tests отсутствуют. Legacy ORE тесты не доказывают PU/GU/EA transfer, volume limits, retry и restart.
 - Найдено расхождение с утверждённой универсальной грузовой платформой: три blueprint одного класса TRANSPORTER (general/ore/gas) при наличии отдельных cargo modules. Требуется свести к одной универсальной спецификации; BOM автоматически не менялся, чтобы не придумывать состав корпуса.
 - Подробный результат, SHA файлов и требуемые исправления: reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md. Это статический аудит, не build/test/runtime PASS.
+
+
+### Коррекция покрытия typed cargo · 16.12.2026
+
+В NewEdenIndustryTests найден реальный end-to-end PU typed-cargo сценарий: обе стороны маршрута, Ledger conservation, station capacity wait, restart и exact retry. Предыдущий вывод об отсутствии typed-cargo тестов исправлен. Остаточный пробел — только один PU item и синтетические volume values; нет GU/EA, planet capacity wait, multi-item/multi-owner и полного config-validation покрытия. A2 остаётся OPEN, пока не утверждён игровой volume catalog и не расширены тесты. Подробности — в CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md.
