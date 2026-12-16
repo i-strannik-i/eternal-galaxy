@@ -1,0 +1,142 @@
+git rev-parse HEAD
+d5d53603e71ac6152b71306b81bb6084d58e205b
+git worktree list
+C:/Users/stran/Documents/ChatGPT/Лях Алексей/eternal-galaxy                                  72b21da [integration/eternal-galaxy-unified-review]
+C:/Users/stran/.codex/worktrees/alpha-launch-readiness-masterplan-2026-12-16/eternal-galaxy  d5d5360 [codex/alpha-launch-readiness-masterplan-2026-12-16]
+C:/Users/stran/.codex/worktrees/bluestacks-world-acceptance-2026-12-16/eternal-galaxy        7937d8f [codex/bluestacks-world-acceptance-2026-12-16]
+C:/Users/stran/.codex/worktrees/flight-module-integration-2026-12-15/eternal-galaxy          72ad7b7 [integration/flight-module-candidate-2026-12-15]
+C:/Users/stran/.codex/worktrees/issue-50/eternal-galaxy                                      fcbbf89 [feature/ship-production-blueprint-market-0-1]
+C:/Users/stran/.codex/worktrees/module-production-validation/eternal-galaxy                  9f0692d [codex/module-production-output-recovery-validation-0-2]
+C:/Users/stran/.codex/worktrees/new-eden-meridian-flight-alpha/eternal-galaxy                8e9ee6a [codex/new-eden-meridian-flight-alpha-0-1]
+C:/Users/stran/.codex/worktrees/new-eden-vegetation-map-58/eternal-galaxy                    c11c60a [codex/interactive-helios-orbit]
+C:/Users/stran/.codex/worktrees/new-eden-visual-system-tour/eternal-galaxy                   bf1e8c9 [audit/full-project-2026-12-15]
+git ls-remote --heads origin
+4a1b44469be3ee70798bf1b05a4bc49cf7e352e4	refs/heads/audit/eternal-galaxy-foundation-deep-audit-1-0
+bf1e8c99db3151b7695cfe72b7d87d966b6c20fb	refs/heads/audit/full-project-2026-12-15
+2b6cc9b4ae9eed1f356df58133d050258f28ed63	refs/heads/audit/full-project-2026-12-16-no-actions
+827b0163c4d359abd119c79381c03f307cba1568	refs/heads/audit/full-project-reconciliation-0-1
+09e454097c85c158cbd2c7912fae6065e4675ade	refs/heads/audit/meridian-server-readiness-0-1
+57108f1f4f20e6e0112dcf9ac18c14090fa61fbc	refs/heads/audit/new-eden-planetary-visual-system-v0
+38376e5af802bc9daf847b549ce5d5c134748186	refs/heads/audit/new-eden-planetary-visual-system-v1-data-contract
+17f98f4689b2de663cea497f9c6ba1075434e365	refs/heads/audit/new-eden-relief-coast-detail-strategy-1-0
+32058f7da9d7998e402ae57518ea0b11a91d62bd	refs/heads/audit/new-eden-unity-foundation-consolidation-1-0
+959eb64a7d1ec4faeff9e2eeeb815edc1fe77a5e	refs/heads/codex/alpha-download-links
+d5d53603e71ac6152b71306b81bb6084d58e205b	refs/heads/codex/alpha-launch-readiness-masterplan-2026-12-16
+9b6a9cb0edb70b47924732f9315803a01b0d7048	refs/heads/codex/alpha-readme-status
+7d5a2f463eacfcfe99cc2c7cb646e13d2883f6e0	refs/heads/codex/alpha2-download-links
+9ac64de3d176758d3f7fc30685346be00433d904	refs/heads/codex/alpha3-download-links
+837b68213d7fed1163350c8930b361c3e660c1f7	refs/heads/codex/alpha4-download-links
+1f0a0d3be30a6aa123d549af6c5caa7ecbb201cb	refs/heads/codex/alpha5-download-links
+931119e52034bbcde635f32b1a53fcba5d51b21a	refs/heads/codex/alpha6-download-links
+54f0a283714a1e942598d0fc05341e4055f9f109	refs/heads/codex/alpha7-download-links
+d001b4b4a7673fc3b35ae4ad98858873b7f4ef74	refs/heads/codex/android-5019-download-links
+7937d8fb516782e54391704adc74e826e83e3963	refs/heads/codex/bluestacks-world-acceptance-2026-12-16
+ddb789dec3dd11ce205d779589c1a4b411035e5c	refs/heads/codex/docs-reorganization
+4f29665bb714545e8a32ea60cadc9c51f32ccf09	refs/heads/codex/first-industrial-ship
+b2144aa745c3106b9b98b6d71991d18fd9de8e8d	refs/heads/codex/flight-prototype
+6f481e816b7b85e06ef461e63255fcf9eda041d6	refs/heads/codex/helios-meridian-fresh-server-acceptance-0-2-20
+c11c60a24e282020ab08d6f036ab1c3d586523cb	refs/heads/codex/interactive-helios-orbit
+9f0692de0301fa5df3578f62f0a63eaac4d25176	refs/heads/codex/module-production-output-recovery-validation-0-2
+5e258a35e016995da5871be7b8b6b8160251636a	refs/heads/codex/new-eden-autonomous-world-tick
+acf216a762fc9bd2bdd750572f532a4c7b03cb5f	refs/heads/codex/new-eden-economy
+c3b9474a91e10f5e730910b4f457286655310861	refs/heads/codex/new-eden-economy-mvp-finish
+8e9ee6adae5bfe80961883d264ba105f77679bd6	refs/heads/codex/new-eden-meridian-flight-alpha-0-1
+d35cb2905656f09e5dc800d310e8a3e066ce966a	refs/heads/codex/new-eden-p0-visual-pass
+2acc9e865cec3b8dda0a2b9063525c1d275bcbb4	refs/heads/codex/new-eden-p1-autonomous-workshop
+2267130e069da5e9f033c128fafa37e7de1968a3	refs/heads/codex/new-eden-p1-lev-unity-sync
+36329bddda6723a50fe1d7037ff1173bff10f48e	refs/heads/codex/new-eden-p1-lev-utc-shifts
+ea5c3ad4fe58a623a2a3c475f3943bfd0ccd928b	refs/heads/codex/new-eden-p1-lev-workshop-role
+86eaa2e86bea27b9fefb5038cd0246b590c95563	refs/heads/codex/new-eden-p1-resident-routines
+098526c8505d640569b48815cd27fff28471769f	refs/heads/codex/new-eden-p1-workshop-employee
+579cf99b2f909f1f1de1ac0571636d27ae7f8776	refs/heads/codex/new-eden-p1-workshop-shifts
+026c21ca3b3d0f42c7069a99be07af85bf4251b8	refs/heads/codex/new-eden-p1-workshop-staffing
+eab684ac0b88ca3423ed08a64915273d979715a0	refs/heads/codex/new-eden-planet-atlas
+d13ff7b23bd110aefa249c62a8e17f17c21edcd3	refs/heads/codex/new-eden-vegetation-map-taskmap-2026-12-16
+2031aed26228c1938ad89eeed93ab3c064456727	refs/heads/codex/new-eden-visual-system-tour-0-2
+f3f94d102bbff571578fb994296fe6fdad2cce3d	refs/heads/codex/planet-start
+e29d5112a61601c835964118690733f38ae35a8d	refs/heads/codex/project-docs-index
+01aaec532dcae2c492a62a5ed97e85648d8cec14	refs/heads/codex/readme-stage-updates
+6d2bbbc92198cf457f641962729248dcd8f3481c	refs/heads/codex/restart-visual-foundation
+5c1bc941d898deecc39eb287f300d27b4b53d211	refs/heads/codex/world-development-1-0-new-eden-v0-1
+cff79a6b6fc4c89ca05f55a3b69d192a0c664e2e	refs/heads/codex/world-visual-simulation-brief
+a144765eaed21208491c9c3c5a72d14734e7e9d7	refs/heads/design/consumable-ship-blueprints-0-2
+0fe6672d9e79e789bd093bf85cfbe021f650a7bd	refs/heads/design/helios-orbital-mechanics-readiness-1-0
+3fc56f94d1c67425dfa845bf5817dca6c8a35845	refs/heads/design/helios-triad-stellar-system-1-0
+3a12c219d9a65a94d650df9bc1149e18f29553af	refs/heads/design/meridian-station-foundation-1-0
+69e4ff3db37fb72061be3de73e3e9e03e37ae652	refs/heads/design/mining-industry-processing-migration-1-0
+f2d2080ffce04cf5d9d78ea2feff5f2c572a7f95	refs/heads/design/mining-industry-resource-catalog-1-0
+8d2aee9b4d42ea239e9c82cfbb0862728130cf35	refs/heads/design/mining-industry-ship-bom-0-2
+e390ac0ce5ac98baebffd08fbdaf8b5a787a165d	refs/heads/design/new-eden-city-network-masterplan-1-0
+78d311bd1afde6910ecc163c9556dd30ad9c3197	refs/heads/design/new-eden-targon-regional-data-readiness-1-0
+8641cec1e1d04bf4fe32225c203a4b960cf09600	refs/heads/design/ship-blueprint-resource-audit-0-1
+9f016ab7ab9e9e9499210e9057cdc95de2803492	refs/heads/design/ship-module-catalog-blueprints-0-1
+8fa1efb0c10f41a5a1fc0c3a1f393cb854d096dd	refs/heads/design/transport-mining-fleet-blueprints-0-1
+f8effe83a08cd7c55a28fba2608588a0a8afbb1f	refs/heads/design/unified-ship-fitting-0-1
+d688c4840f14221c4d518e8b5f8f2cf8b649a250	refs/heads/docs/auth-alpha-nickname-beta-yandex
+d4938b7fc3bc6a774173d26214430dfd98246992	refs/heads/docs/client-server-security-update-1.0
+1bf6fbe7eacc27e20d4fc06db173efee21837307	refs/heads/docs/corporate-system-1.0
+fb303336a074902790731c05f5b95191e08bf1cd	refs/heads/docs/current-gates-0-2-20-2026-12-15
+3dc2339ebc125ff8c7be8028bf8578fa32be047e	refs/heads/docs/initial-documentation
+b55ea3c507bff9e74a4906bdc54675c87cf8afeb	refs/heads/docs/meridian-consolidated-baseline-0-1
+063858f0a485de9c0f01acec62b9bbd419fb7eb9	refs/heads/docs/meridian-roadmap-status-reconcile-0-1
+f21be9a479c1e170bcf244c17fd4f6f6672d7382	refs/heads/docs/new-eden-government-helios-logistics-1.0
+fa8894df959ab7ee2fbc10660666928f9629c03f	refs/heads/docs/new-eden-planetary-visual-system-1-0
+b7e41b7605cc2f24ade7592fffa190c1d6025c14	refs/heads/docs/resource-ledger-gate-roadmap-sync-0-2
+967c3f987275cd0daa60396ec592717bd6e4547f	refs/heads/docs/resource-ledger-roadmap-sync-0-1
+7fc0f8975e63c727a2c7e8cb3cc6cd9c006d78d5	refs/heads/docs/world-development-1.0
+b77f3306e1bf51e5fed7c8080780871f5a28ea79	refs/heads/feature/account-auth-1.0
+4f7bdcbce91ff04d4cfb9174eaddcf01c78d3700	refs/heads/feature/auth-alpha-beta-gating
+ae56e1b632ebc298f9bda237fd972e61fcce406a	refs/heads/feature/corporate-registry-mvp
+2e03a0de639325a012ebf37602735b058349bbd8	refs/heads/feature/meridian-authoritative-ship-registry-0-1
+598fa7a4acea60b1760c7e0621f79972a3fe2c43	refs/heads/feature/meridian-bootstrap-config-0-1
+6fc4a2bbe185803075400edb76c1607596f7f31a	refs/heads/feature/meridian-docking-core-0-1
+2d1dd6fdbfe6f216ba54e02ab745fc558a4f9eb0	refs/heads/feature/meridian-ego-docking-api-0-1
+aac5bcce48ce32cdf77711ef0a4220afec8c6bc3	refs/heads/feature/meridian-ego-station-overview-0-1
+3c5af2dbdc52835d3afed481a0dd875cb770b1ab	refs/heads/feature/meridian-ego-station-overview-0-2
+a8af42b28e52a6ca0268af6c8cf69ee68c253b9a	refs/heads/feature/meridian-npc-fleet-bootstrap-0-1
+aac5bcce48ce32cdf77711ef0a4220afec8c6bc3	refs/heads/feature/meridian-npc-fleet-lifecycle-0-1
+1876183e50f73992eecca34129991ec7892aa352	refs/heads/feature/meridian-npc-orbital-logistics-0-1
+d96fdef8766c692576904ec83c7f07e7b53f9a79	refs/heads/feature/meridian-ship-class-catalog-0-1
+818f05887cace3c72c5bdd753977dfef49540779	refs/heads/feature/meridian-shipyard-navigation-0-1
+44bc06cf9fd8b1a405e250d99b7068aaea430dd9	refs/heads/feature/new-eden-global-macro-relief-preview-0-1
+09417c1e81e9aebdc2127c7bbbd827b2dce9a3de	refs/heads/feature/new-eden-kern-planetary-bootstrap-0-1
+f3361a3347f50a28923033045b87fbbe297f54ae	refs/heads/feature/new-eden-mobile-controls-1-0
+6d90cba85d94c1fb02ec1dbb37c0c0124ec17b4c	refs/heads/feature/new-eden-orbital-visual-refinement-v1-1
+cd26a7c67aedf349f6a9091bc895205e18487504	refs/heads/feature/new-eden-orbital-visual-slice-v1
+5ed2fbd21d10f5bc0b0b64fadb8c31cee5f41924	refs/heads/feature/new-eden-physical-logistics
+9ee376fe9b1b7929f07f0fb7d83b81739c87b13c	refs/heads/feature/new-eden-planetary-world-1-0
+da1980a9552b64b211b4b9e6d9145849715d05c5	refs/heads/feature/new-eden-planetary-world-1-1
+f49f750767e22140ffde237c09a9ae9023b2add2	refs/heads/feature/new-eden-world-android-integration-1-0
+80a93c61a8ee22e4da62ab575b1a8e3b02e678a3	refs/heads/feature/resource-ledger-compat-adapter-0-1
+f9d6ea62735bdcd1c9076d03e9a5f56dc7fbe583	refs/heads/feature/resource-ledger-core-0-1
+37119f1179e626f2ded0810caf0daad6c27eca17	refs/heads/feature/resource-ledger-logistics-write-path-0-1
+3e535e6963ae7e64b0fc6fb0fb0add257b87c766	refs/heads/feature/resource-ledger-meridian-logistics-write-path-0-1
+322947bf040dc604a7b6ff48de3511acd2ec7ae8	refs/heads/feature/ship-modules-fitting-production-0-1
+fcbbf89dd9c2ecdd1cfee0d858e66948e1c156e8	refs/heads/feature/ship-production-blueprint-market-0-1
+2a55f2b4a6313d80a09be99eccae2783e469c791	refs/heads/feature/unity-scene-repair-1-1
+7b5553d353d82f6669aca9b1cbd960fe83b27f8a	refs/heads/feature/unity-scene-repair-1-2
+5ce72878e72c9c0222e7f97faa19e4dd63aecf24	refs/heads/feature/unity-validation-scene-repair-1-0
+b6cb9a6616576dc5b3eaada7d196daa55854801d	refs/heads/fix/kern-followup-and-navigation-tests-0-1
+3b764eaca72ceca60b79ccf85272a1d5db46c7ee	refs/heads/fix/module-production-output-recovery-0-1
+df98dcbbd11ec07dc4bcf626d8afd0f232b87672	refs/heads/fix/new-eden-economy-server-regressions-0-1
+11f31edb706f27e01f460fdd9008d75b41007b4d	refs/heads/fix/new-eden-planet-test-stabilization-1-0
+edc200f6a9a626af94d4895c1c077eb919f999d5	refs/heads/fix/new-eden-population-cap-and-baseline-audit-1-0
+f9c21dd5d68d6ae16211ea6d779a6a124019bb36	refs/heads/fix/universal-transporter-blueprint-2026-12-16
+8078f9ad6a05c19e45081551052a2fb120748f38	refs/heads/implementation/helios-meridian-working-system-0-1
+26327ac0bff7e0731def4940f9de0128e90543af	refs/heads/integration/docs-corporate-auth-review
+11f31edb706f27e01f460fdd9008d75b41007b4d	refs/heads/integration/eternal-galaxy-unified-review
+72ad7b71da2bf45a42a9c1ecfc850f38ff53881d	refs/heads/integration/flight-module-candidate-2026-12-15
+7d233a7e3bc6e79a225cd1586dea3b1952e182f4	refs/heads/integration/new-eden-consolidation
+9a7ca681557940400eead6202e140c184a79f5d2	refs/heads/integration/physical-logistics-reconcile
+f8669af1fd81ae91f4a0236c918a31b2ae2f5480	refs/heads/main
+1fa8174e76e04dccb2810a2abcdb0369b43ff5a0	refs/heads/prototype/meridian-station-visual-blockout-0-1
+e04278fef7514265fcc323282c1833c640bdc0dc	refs/heads/prototype/new-eden-l1-regional-streaming-pilot-1-0
+175df476cd293bd559e8c2a45e651b4f13624e5a	refs/heads/rebuild/new-eden-topology-foundation
+2d224d348a09c1e4e20bb8314583fc41c6bbb88f	refs/heads/research/new-eden-targon-external-geodata-sources-1-0
+445c202921562fc6f8a111adba43f2397d4fe0d0	refs/heads/research/targon-earth-analog-coverage-feasibility-audit-1-0
+99643664332ec4759d6105d868b2f9e1ad76f146	refs/heads/test/resource-ledger-backup-restore-migration-gate-0-1
+b020071706ae267db824b9e10ded455ae5282bd2	refs/heads/test/resource-ledger-meridian-logistics-validation-0-1
+68e4515cc968b6fb36342e77bb7182bf91cb0c9f	refs/heads/validation/unity-baseline-validation-1-0
+dfbdf24a5efe874da7bb746809bb8d7444ce2f4f	refs/heads/verification/new-eden-economy-client-acceptance-1-0
+git rev-list --left-right --count HEAD...origin/codex/interactive-helios-orbit
+7	47

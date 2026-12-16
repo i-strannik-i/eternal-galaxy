@@ -1,0 +1,98 @@
+{
+  "openPullRequests": [
+    {
+      "title": "Гелиос: навигация через Эскин и фокус на грузовом «Керне»",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/59",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-16T09:17:38Z"
+    },
+    {
+      "title": "Unify TRANSPORTER production blueprint",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/57",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-16T04:15:19Z"
+    },
+    {
+      "title": "Актуализация ROADMAP и gate после интеграции Flight Test 0.2.20",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/56",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-16T04:13:52Z"
+    },
+    {
+      "title": "Интеграционный кандидат Flight Test 0.2.20",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/55",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-16T05:42:50Z"
+    },
+    {
+      "title": "Полный аудит Eternal Galaxy за 15 декабря 2026 года",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/54",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-15T14:52:16Z"
+    },
+    {
+      "title": "Новая Эдем 0.2.3 — орбитальные метки и облёт поселений",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/53",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-15T14:43:10Z"
+    },
+    {
+      "title": "New Eden Mobile Controls & Alpha Build 1.0",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/46",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-11T11:08:56Z"
+    },
+    {
+      "title": "ETERNAL GALAXY — unified integration candidate (New Eden foundation)",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/pull/36",
+      "state": "open",
+      "draft": true,
+      "updatedAt": "2026-12-11T11:12:42Z"
+    }
+  ],
+  "openIssues": [
+    {
+      "title": "Alpha RC readiness: staged execution, reports and visual evidence",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/60",
+      "state": "open",
+      "updatedAt": "2026-12-16T09:40:14Z"
+    },
+    {
+      "title": "New Eden: perspective-aware vegetation rendering + interactive planetary map",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/58",
+      "state": "open",
+      "updatedAt": "2026-12-16T05:54:36Z"
+    },
+    {
+      "title": "Helios/Triad v4.1 + Meridian — Release build, server integration and fresh-server acceptance",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/52",
+      "state": "open",
+      "updatedAt": "2026-12-16T08:17:22Z"
+    },
+    {
+      "title": "Планетарный производственный контур «Керна» — ресурсы, переработка и комплектующие",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/51",
+      "state": "open",
+      "updatedAt": "2026-12-16T04:13:18Z"
+    },
+    {
+      "title": "Codex: diagnose and fix 3 New Eden economy/server test failures",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/48",
+      "state": "open",
+      "updatedAt": "2026-12-14T09:54:38Z"
+    },
+    {
+      "title": "Codex: Release build and tests — Meridian Resource Ledger logistics 0.1",
+      "url": "https://github.com/i-strannik-i/eternal-galaxy/issues/47",
+      "state": "open",
+      "updatedAt": "2026-12-14T08:48:19Z"
+    }
+  ]
+}
