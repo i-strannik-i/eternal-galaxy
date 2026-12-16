@@ -42,6 +42,7 @@ namespace EternalGalaxy
         private string EskinConnection => EskinOffline ? "Автономно" : serverReachable ? "На связи" : "Связь недоступна";
         private Color EskinSignal => EskinOffline ? EskinBlue : serverReachable ? ServerOnline : ServerOffline;
         private string EskinLocation => activeSystemSurvey != null ? "Гелиос / Карта системы"
+            : activePlanetSurvey != null ? "Гелиос / Новая Эдем / Обзор с орбиты"
             : stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
             : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
             : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
@@ -324,6 +325,13 @@ namespace EternalGalaxy
 
         private void DrawEskinNavigation()
         {
+            if (activePlanetSurvey != null)
+            {
+                DrawEskinLink(203, "Карта Гелиоса", () => StartCoroutine(LeavePlanetSurvey(OpenSystemSurvey)));
+                if (DrawEskinButton(new Rect(47, 251, 286, 38), "К обзору Новой Эдем"))
+                    CloseEskin();
+                return;
+            }
             if (activeSystemSurvey == null)
             {
                 DrawEskinLink(203, "Карта Гелиоса", OpenSystemSurvey);
@@ -397,6 +405,11 @@ namespace EternalGalaxy
             {
                 edenDestination = null;
                 CloseEskin();
+                if (activePlanetSurvey != null)
+                {
+                    StartCoroutine(LeavePlanetSurvey(OpenPlanetMap));
+                    return;
+                }
                 if (activeSystemSurvey != null)
                 {
                     kernTracking = false;
@@ -602,7 +615,7 @@ namespace EternalGalaxy
 
         private void OpenEskinMap()
         {
-            if (activeSystemSurvey != null)
+            if (activeSystemSurvey != null || activePlanetSurvey != null)
                 return;
             if (stationDocked || hangarPreview)
                 OpenSystemSurveyAt(true);

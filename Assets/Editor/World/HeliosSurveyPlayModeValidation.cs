@@ -268,6 +268,19 @@ internal static class HeliosSurveyPlayModeValidation
             }
             Require(survey != null && Get<bool>(game, "surveySceneOpen") && Get<object>(game, "kernRideTerrain") == null,
                 "A scheduled surface courier leg must open the orbital globe instead of the low-altitude view.");
+            until = Time.realtimeSinceStartup + 6f;
+            Transform courier = Get<Transform>(survey, "courier");
+            while (courier == null && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                courier = Get<Transform>(survey, "courier");
+            }
+            Require(courier != null && Get<Action<Rect>>(survey, "drawEskin") != null &&
+                !survey.GetComponent<NewEdenMacroFrameRateDisplay>().enabled,
+                "The route globe must display the ship and Eskin without frame diagnostics.");
+            Vector3 pixel = FindSurveyCamera(survey).WorldToViewportPoint(courier.position);
+            Require(Mathf.Abs(pixel.x - .5f) < .02f && Mathf.Abs(pixel.y - .5f) < .02f,
+                "The planetary route must center the ship.");
         }
         finally
         {

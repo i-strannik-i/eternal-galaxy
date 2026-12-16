@@ -10,6 +10,8 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private bool surveySceneOpen;
+        private bool SurveyOverlayOpen => eskinOpen || kernPanel || meridianEgoOpen;
+
         private void SuspendFlightView()
         {
             surveySceneOpen = true;
@@ -46,6 +48,7 @@ namespace EternalGalaxy
                 {
                     activePlanetSurvey = slice;
                     slice.SetTravelActions(OpenKernDispatcher, () => ActiveKernJourney);
+                    slice.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin, KernPlace);
                     slice.SetReturnAction(() =>
                     {
                         kernTracking = false;
@@ -64,6 +67,13 @@ namespace EternalGalaxy
             activePlanetSurvey = null;
             yield return SceneManager.UnloadSceneAsync(scene);
             RestoreFlightView();
+        }
+
+        private IEnumerator LeavePlanetSurvey(Action next)
+        {
+            kernTracking = false;
+            yield return CloseOrbitalTerrain(activePlanetSurvey.gameObject.scene);
+            next();
         }
 
         private void OpenSystemSurvey() => OpenSystemSurveyAt(false);
@@ -94,7 +104,7 @@ namespace EternalGalaxy
                 OpenMeridianHangarPreview();
             }, station, !ArrivalServer.SignedIn);
             activeSystemSurvey.AttachCourier(() => ActiveKernJourney, KernPlace);
-            activeSystemSurvey.AttachEskin(() => eskinOpen || kernPanel || meridianEgoOpen, DrawSurveyEskin);
+            activeSystemSurvey.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin);
             activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
         }
         private void DrawExplorationMenu()

@@ -148,7 +148,7 @@ namespace EternalGalaxy
                 ReadPlanetMapInput();
             if (surveySceneOpen)
             {
-                if (activeSystemSurvey != null && eskinOpen)
+                if (eskinOpen)
                     TickEskinSearch();
                 return;
             }
@@ -486,7 +486,7 @@ namespace EternalGalaxy
             }
             if (surveySceneOpen)
             {
-                if (activeSystemSurvey != null && (eskinOpen || meridianEgoOpen))
+                if ((activeSystemSurvey != null || activePlanetSurvey != null) && (eskinOpen || meridianEgoOpen))
                 {
                     Rect overlayArea = InterfaceArea(out float overlayScale);
                     Matrix4x4 oldMatrix = GUI.matrix;
