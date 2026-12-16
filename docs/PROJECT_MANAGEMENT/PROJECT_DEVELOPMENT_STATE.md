@@ -1,5 +1,12 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+> **Повторный аудит 15.12.2026:** текущая база — `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 и документационный PR #56 остаются Draft. Ветка Gate A `codex/helios-meridian-fresh-server-acceptance-0-2-20` пока идентична базе (0 commits ahead): fresh-server acceptance НЕ выполнен. Следующий шаг — только Issue #52 / Gate A; после него typed warehouse/routes → первый реально произведённый Kern → его грузовой рейс → полная визуальная приёмка Новой Эдем. Подробный план и аудит: [CURRENT GATES RECONCILIATION](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
+> **Актуальное состояние на 15.12.2026:** интеграционный кандидат Flight Test 0.2.20 находится в `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 остаётся Draft. По отчёту кандидата: 226 серверных тестов, 24 теста топологии, локальные Unity Play Mode сценарии и Windows build прошли; APK 0.2.20 собран, но установка в BlueStacks не подтверждена. Actions отклонены до запуска из-за billing/spending-limit.  
+> Следующий gate — Issue #52: fresh-server acceptance Helios/Meridian с проверкой виртуальных причалов, сохранения после restart и явной конфигурации склада/NPC. После него — Issue #51: реальный первый «Керн» из добытых ресурсов; далее реальный cargo run.  
+> Полная сверка доказательств, ограничений и порядка работ: [Current gates reconciliation 0.2.20](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Рабочая ветка Flight Alpha 0.2.1
@@ -129,3 +136,55 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Восстановлены сборка, выпуск после паузы и повторный CREDIT из `OUTPUT_PENDING` и прежнего `FAILED` с подтверждённой завершённой работой. Исправлены проверки площадки, допуска и соответствия чертежа заказу.
 - Windows / .NET SDK 10.0.404: 38/38 целевых, 206/206 полный Debug, Release build без предупреждений и ошибок, 206/206 полный Release после сборки. Production migration выключена. Серверные тесты использовали синтетические сохранения.
 - Для игрового запуска предстоит проверить согласованную конфигурацию площадки и снабжения на тестовом окружении. [Release-проверка](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [исправления](../reports/MODULE_PRODUCTION_FIXES_0_2_REPORT.md).
+
+
+## Правило исполнения и фиксации работ · 15.12.2026
+
+Постоянное правило проекта, подтверждённое владельцем:
+
+1. **Выполнять всё, что доступно в текущей среде**, не останавливаться на составлении очередного плана. Это включает аудит репозитория и документов, сверку веток/PR/issues, статическую проверку исходников через GitHub, выявление и исправление однозначных ошибок в документации/коде, подготовку отдельных веток и отчётов, обновление ROADMAP и состояния проекта.
+2. **Всё, что выполнить невозможно, фиксировать сразу и предметно**: конкретное действие, причина/отсутствующий инструмент или доступ, что именно требуется для снятия блокировки, какой результат остаётся неподтверждённым. Не писать расплывчатое «не могу».
+3. **Всё выполненное тоже фиксировать**: файлы/строки, ветка, commit SHA, PR/Issue, точные команды и результаты проверок. Разделять статическую проверку, unit tests, Release build, runtime acceptance, эмулятор и физическое устройство. Не повышать статус проверки без фактического запуска.
+4. После каждого этапа обновлять `PROJECT_DEVELOPMENT_STATE.md`, `STATUS.md`, соответствующий отчёт и ROADMAP, если изменились зависимости/статус. В конце ответа кратко сообщать сделанное, заблокированное и следующий конкретный шаг.
+5. Не создавать повторные задачи/планы вместо выполнения уже назначенной работы. Если нужный инструмент недоступен, продолжать остальные независимые доступные действия и оставить точную запись блокировки.
+6. Сохраняются ограничения владельца: отдельная ветка, без автоматического merge; не менять `main`/`integration` без отдельного разрешения; не запускать платные GitHub Actions; не трогать production saves; не придумывать игровые данные.
+
+### Реестр доступности среды на 15.12.2026
+
+- Доступно: чтение GitHub branches/commits/files/PR/issues; сравнение SHA; создание веток/коммитов и правки Markdown через GitHub connector; статический аудит доступных исходников и документации.
+- Недоступно в текущем runtime: `.NET SDK / dotnet` (проверено `command -v dotnet`, команда не найдена); локальный checkout репозитория отсутствует; локальная сеть/запуск проекта не настроены. Следовательно, нельзя честно выполнить здесь C# Release build, Server.Tests, поднять fresh server, проверить HTTP/runtime/persistence/restart или создать APK.
+- Не подтверждено этим аудитом: установка APK 0.2.20 в BlueStacks и физическая ARM64 проверка; запуск GitHub Actions (ранее отклонён до старта billing limit).
+- Что требуется для снятия блокировки Gate A: исполнительная среда с checkout этой ветки, .NET SDK 10.x, доступом к запуску процесса и локальным HTTP endpoint. Исполнитель должен вернуть команды/логи и commit отчёта в отдельную ветку. После получения результатов аудит и сверку SHA можно выполнить через GitHub connector.
+
+
+## Повторный аудит и статическая проверка 15.12.2026
+
+- Документационная ветка: `docs/current-gates-0-2-20-2026-12-15`; актуальный commit отчёта аудита: `09091620486c7a6e491205222975105eaa543f18`.
+- Перепроверены integration-кандидат, PR #55/#56, Issue #51/#52 и ветка Gate A. Gate A не исполнен: ветка `codex/helios-meridian-fresh-server-acceptance-0-2-20` остаётся идентичной базе `6f481e816b7b85e06ef461e63255fcf9eda041d6`.
+- Прочитаны исходники Helios ephemeris, Program bootstrap, Meridian typed cargo, New Eden industry и соответствующие тесты Helios/Meridian/industry. Результат ограниченной статической проверки и SHA файлов внесены в `docs/reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md`. Подтверждённой безопасной code fix по просмотренному объёму не найдено; код не менялся.
+- Проверка локальной среды: dotnet отсутствует, локального checkout проекта нет. Release build, Server.Tests, fresh-server runtime, HTTP, persistence/restart здесь не выполнялись. APK 0.2.20 в BlueStacks и физическое ARM64 устройство не проверены. Actions не запускались.
+- Постоянное правило исполнения/фиксации добавлено: делать доступные аудиты и исправления; каждую блокировку записывать конкретно; каждый результат фиксировать с SHA и видом проверки; не подменять отсутствие runtime-проверки статическим чтением.
+- Следующий gate остаётся Issue #52 / fresh-server acceptance. Не переходить к Issue #51 до PASS.
+
+
+## Дополнительный аудит typed cargo и транспортной платформы · 15.12.2026
+
+- На integration SHA 6f481e816b7b85e06ef461e63255fcf9eda041d6 проверена цепочка Program bootstrap → AccountStore.AdvanceWorld → MeridianLogistics.Advance → Resource Ledger callbacks. Подключение typed cargo в исходниках подтверждено статически, runtime не подтверждён.
+- В 21 C# test-файле Server.Tests не найден отдельный typed-cargo test suite. MeridianOperationsTests содержит 12 тестов, но cargo сценарии в нём используют legacy ORE; в файле отсутствуют TypedItem/TypedCargo/VolumeM3. Не покрыты typed item config, inbound/outbound Ledger handoff, объёмный лимит, capacity wait, retry/idempotency/restart. Подробности и SHA — в CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md.
+- Статически обнаружено три blueprint одного класса TRANSPORTER: TRANSPORTER_GENERAL / TRANSPORTER_ORE / TRANSPORTER_GAS; отдельные cargo modules goods/ore/gas уже есть. Это расходится с утверждённой универсальной платформой. Исправление не внесено, поскольку нельзя выдумывать BOM базового корпуса. Требуется одна универсальная спецификация и cargo modules как сменные модули.
+- Gate A остаётся OPEN/BLOCKED. A2 также не может быть принят без typed-cargo тестов и подтверждённой конфигурации объёмов. Код, main/integration и production saves не изменялись; Actions не запускались.
+
+
+### Коррекция аудита typed cargo · 16.12.2026
+
+При повторной проверке полного Server.Tests/NewEdenIndustryTests.cs обнаружен end-to-end сценарий FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry. Он проверяет PU typed shipment в обе стороны, Resource Ledger debit/credit, четыре route legs, ожидание station capacity, restart через новый AccountStore на том же store, точный retry и нулевой SHIPMENT остаток. Поэтому прежнее утверждение об отсутствии typed-cargo тестов было неверным и исправлено в текущем аудиторском отчёте.
+
+Остаточные пробелы: тест использует один PU предмет и синтетические volume fixture values, не утверждённый игровой volume catalog; нет явной планетарной capacity-wait, multi-item/multi-owner общей вместимости, GU/EA shipment и полного набора config validation tests. A2 остаётся OPEN до утверждённого каталога объёмов и расширения этих сценариев. Это статическая проверка наличия/содержимого теста; тесты не запускались.
+
+
+### Универсальный транспортник · 16.12.2026
+
+- Найдено расхождение: три production blueprint одного класса TRANSPORTER, хотя goods/ore/gas cargo modules уже существуют. Создан отдельный candidate PR #57, branch `fix/universal-transporter-blueprint-2026-12-16`, base `integration/flight-module-candidate-2026-12-15`.
+- В текущем каталоге оставлен один BP_TRANSPORTER_GENERAL; старые BP_TRANSPORTER_ORE/GAS разрешаются только для persisted blueprint instances и используют canonical universal BOM. Новые grant/offer с этими ID запрещены. BuildOrder сохраняет исходный persisted BlueprintId/Version, чтобы lifecycle checks работали.
+- Обновлены transport catalog, ship production, module fitting и BOM docs. В тестах добавлены catalog assertions, module compatibility и полный legacy build lifecycle до REGISTERED.
+- PR #57 Draft, merge не выполнялся. dotnet build/test не запускались; no local .NET SDK/checkout. Активные legacy orders не мигрируются; проверить перед deployment. Production saves не изменялись.

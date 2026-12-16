@@ -1,5 +1,12 @@
 # План разработки Eternal Galaxy
 
+> **Повторный аудит 15.12.2026:** текущая база — `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 и документационный PR #56 остаются Draft. Ветка Gate A `codex/helios-meridian-fresh-server-acceptance-0-2-20` пока идентична базе (0 commits ahead): fresh-server acceptance НЕ выполнен. Следующий шаг — только Issue #52 / Gate A; после него typed warehouse/routes → первый реально произведённый Kern → его грузовой рейс → полная визуальная приёмка Новой Эдем. Подробный план и аудит: [CURRENT GATES RECONCILIATION](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
+> **Текущий gate Flight Test 0.2.20 · 15.12.2026**  
+> Актуальный интеграционный кандидат: `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. Интеграция flight + module-production и локальные тесты кандидата заявлены PASS; Android 0.2.20 пока не установлен в BlueStacks, GitHub Actions заблокированы до запуска из-за billing/spending limit. Следующий обязательный этап — fresh-server acceptance Helios/Meridian (Issue #52), затем фактическое производство первого «Керна» из добытых ресурсов (Issue #51), затем реальный грузовой рейс. Полная визуальная приёмка Новой Эдем остаётся отдельным открытым gate.  
+> Подробная матрица доказательств и критерии: [Current gates reconciliation 0.2.20](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
+
+
 [Городские и орбитальные рейсы «Керна» 0.2.8](../reports/NEW_EDEN_KERN_ROUTES_0_2_8.md).
 
 [Интерьер ангара «Меридиана» 0.2.5 и фотоотчёт](../reports/MERIDIAN_HANGAR_0_2_5.md).
@@ -289,3 +296,15 @@ Issue #51 остаётся открытой, но её исполнение на
 В исправляющей ветке `fix/module-production-output-recovery-0-1` устранён путь безвозвратной потери результата при ошибке финального зачисления модуля в Resource Ledger. Заказ теперь сохраняется в `OUTPUT_PENDING`; следующий производственный тик повторяет только идемпотентное зачисление результата. Уже израсходованные материалы и чертёж не расходуются повторно, а повторный тик после успешной выдачи не создаёт копию предмета. Добавлен регрессионный тест на конфликт категории склада, восстановление, сохранность входов и отсутствие дубликата.
 
 На ветке `codex/module-production-output-recovery-validation-0-2` подтверждены повторная ошибка выдачи, сохранение прогресса, освобождение слота, восстановление из старого FAILED-сохранения и единственное зачисление результата. Серверный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`. [Проверка 0.2](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [история исправления 0.1](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
+
+
+## Актуальные замечания аудита · 15.12.2026
+
+Перед сквозной typed logistics требуется добавить автоматизированное покрытие typed cargo на уровне AccountStore/Resource Ledger: конфигурация ItemId/unit/volume, inbound/outbound, вместимость, capacity wait, retry, idempotency и restart. Текущие MeridianOperationsTests покрывают legacy ORE и не заменяют эти проверки.
+
+Каталог производства содержит TRANSPORTER_GENERAL, TRANSPORTER_ORE и TRANSPORTER_GAS как отдельные blueprint-варианты одного класса. Это нужно привести к утверждённой модели одной универсальной платформы TRANSPORTER с заменяемыми cargo modules. Не придумывать новый BOM: сверить и сохранить только подтверждённые базовые компоненты, специализацию оставить модулям. До этой сверки не объявлять транспортную линейку окончательно принятой.
+
+
+### Уточнение критериев A2 после повторного аудита · 16.12.2026
+
+Уже существует один end-to-end typed cargo test для PU-предмета, обеих сторон маршрута, station capacity wait, restart и Ledger conservation (NewEdenIndustryTests). Не дублировать его как будто покрытия нет. До A2 PASS необходимо утвердить реальный игровой ItemId/Unit/VolumeM3 catalog и добавить сценарии GU/EA, planet-side capacity wait, multi-item/multi-owner capacity, invalid/duplicate/missing item configuration. Тестовые fixture volumes не являются игровыми данными и не должны переноситься в production configuration.

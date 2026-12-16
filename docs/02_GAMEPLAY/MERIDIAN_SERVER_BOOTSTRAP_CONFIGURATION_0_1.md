@@ -14,7 +14,7 @@ The ASP.NET Core configuration section is `Meridian`.
 
 Each entry under `Meridian:Berths` defines:
 - `Id`: stable logical berth ID (letters, digits, hyphens and underscores; unique);
-- `Zone`: one of `SMALL_MEDIUM`, `LARGE`, `HEAVY`;
+- `Zone`: one of `SMALL_MEDIUM`, `LARGE`, `HEAVY`, `CARGO_INDUSTRIAL`;
 - `AcceptedShipClasses`: one or more canonical class IDs from the existing 18-class catalog;
 - `Operational`: initial operational state for a newly created slot.
 
@@ -32,7 +32,7 @@ The numeric array indexes above are configuration key indexes only. They do not 
 
 `Meridian:Warehouse:OreCapacity` is optional. When supplied, it must be a positive integer and cannot be lower than the amount already stored. It can be supplied through `Meridian__Warehouse__OreCapacity`.
 
-No default capacity is assigned. If omitted, the current persisted capacity is preserved; on a fresh store it remains unset and arrived cargo waits safely for configuration.
+No default capacity is assigned. If omitted, the current persisted capacity is preserved; on a fresh store it remains unset and legacy ORE cargo waits safely for configuration. This option is specifically the legacy ORE capacity; it does not define a complete typed-item warehouse-volume catalog or capacity limits for every PU/GU/EA cargo ItemId. Those require the separate typed warehouse catalog gate and must not be inferred from this field.
 
 ## Startup and persistence behavior
 
