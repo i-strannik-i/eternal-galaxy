@@ -47,7 +47,8 @@
 | 00 | PASS. [Сверка исходного SHA `d5d5360`, GitHub и кадров](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_00_BASELINE_AND_RECONCILIATION.md). |
 | 01 | В работе. Серверный Release, локальный HTTPS-прогон, клиентская кнопка стыковки. |
 | 02 | PARTIAL, тесты `11bd56b`. [Производство на синтетических залежах и предложение на согласование](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_NEW_EDEN_INDUSTRY_AND_FIRST_KERN.md). |
-| 03–07 | В ожидании зависимостей. Независимые проверки выполняются отдельно. |
+| 03 | BLOCKED, тесты `11bd56b`. [NPC LOAD/UNLOAD, ёмкость, восстановление и граница рейса собственника](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_FIRST_KERN_ROUTE_AND_CARGO_ACCEPTANCE.md). |
+| 04–07 | В ожидании зависимостей. Независимые проверки выполняются отдельно. |
 
 ### STAGE 00 — Baseline, ветки и единый план исполнения
 

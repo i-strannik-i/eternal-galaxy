@@ -1,0 +1,204 @@
+{
+  "fixture": true,
+  "producedShipId": "f001d8cd-1fa7-4fe5-b176-81679c4e542c",
+  "waiting": {
+    "id": "b2e191bd-c403-4388-8404-de694c7e9fec",
+    "requestId": "f2fa59fe-6871-476c-a137-0e59bce4cadc",
+    "direction": "PLANET_TO_STATION",
+    "resource": "MAT_MINERAL_TAILINGS",
+    "quantity": 2,
+    "status": "ARRIVED_AWAITING_STATION_CAPACITY",
+    "currentNode": "MERIDIAN_CARGO_TERMINAL",
+    "routeLeg": 4,
+    "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+    "planetaryCarrierNpcId": "NPC-NE-007",
+    "orbitalCarrierNpcId": "NPC-HELIOS-ORBITAL-FREIGHT-01",
+    "createdAt": "2026-12-14T13:02:57+03:00",
+    "updatedAt": "2026-12-14T13:03:57+03:00",
+    "typedItem": {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "unit": "PU",
+      "volumeM3PerUnit": 0.6
+    }
+  },
+  "shipments": [
+    {
+      "id": "b2e191bd-c403-4388-8404-de694c7e9fec",
+      "requestId": "f2fa59fe-6871-476c-a137-0e59bce4cadc",
+      "direction": "PLANET_TO_STATION",
+      "resource": "MAT_MINERAL_TAILINGS",
+      "quantity": 2,
+      "status": "DELIVERED",
+      "currentNode": "MERIDIAN_CARGO_TERMINAL",
+      "routeLeg": 4,
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "planetaryCarrierNpcId": "NPC-NE-007",
+      "orbitalCarrierNpcId": "NPC-HELIOS-ORBITAL-FREIGHT-01",
+      "createdAt": "2026-12-14T13:02:57+03:00",
+      "updatedAt": "2026-12-14T13:05:27+03:00",
+      "typedItem": {
+        "itemId": "MAT_MINERAL_TAILINGS",
+        "category": 3,
+        "unit": "PU",
+        "volumeM3PerUnit": 0.6
+      }
+    },
+    {
+      "id": "78c6b8e1-3bb8-4e08-8f78-e381e46a674e",
+      "requestId": "205ec6d2-d221-4041-ab30-3ae1cc48f456",
+      "direction": "STATION_TO_PLANET",
+      "resource": "MAT_MINERAL_TAILINGS",
+      "quantity": 2,
+      "status": "DELIVERED",
+      "currentNode": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+      "routeLeg": 4,
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "planetaryCarrierNpcId": "NPC-NE-007",
+      "orbitalCarrierNpcId": "NPC-HELIOS-ORBITAL-FREIGHT-01",
+      "createdAt": "2026-12-14T13:05:42+03:00",
+      "updatedAt": "2026-12-14T13:07:12+03:00",
+      "typedItem": {
+        "itemId": "MAT_MINERAL_TAILINGS",
+        "category": 3,
+        "unit": "PU",
+        "volumeM3PerUnit": 0.6
+      }
+    }
+  ],
+  "cargoWorkOrders": [
+    {
+      "id": "a956528d-86be-437b-b4c8-5210a464f089",
+      "shipmentId": "b2e191bd-c403-4388-8404-de694c7e9fec",
+      "operation": "UNLOAD",
+      "status": "COMPLETED",
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "createdAt": "2026-12-14T13:04:57+03:00",
+      "updatedAt": "2026-12-14T13:05:27+03:00"
+    },
+    {
+      "id": "35794c44-a7b5-4482-9a81-a7ef9bffe9c6",
+      "shipmentId": "78c6b8e1-3bb8-4e08-8f78-e381e46a674e",
+      "operation": "LOAD",
+      "status": "COMPLETED",
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "createdAt": "2026-12-14T13:05:42+03:00",
+      "updatedAt": "2026-12-14T13:06:12+03:00"
+    }
+  ],
+  "ledgerRevision": 627,
+  "workshopTailingsPu": 680,
+  "stationTailingsPu": 0,
+  "shipmentBalances": [
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "B2E191BDC40343888404DE694C7E9FEC",
+      "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "B2E191BDC40343888404DE694C7E9FEC",
+      "locationId": "NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "B2E191BDC40343888404DE694C7E9FEC",
+      "locationId": "NEW_EDEN_MAIN_SPACEPORT",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "B2E191BDC40343888404DE694C7E9FEC",
+      "locationId": "NEW_EDEN_ORBITAL_CARGO_TERMINAL",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "B2E191BDC40343888404DE694C7E9FEC",
+      "locationId": "MERIDIAN_CARGO_TERMINAL",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "78C6B8E13BB84E088F78E381E46A674E",
+      "locationId": "MERIDIAN_CARGO_TERMINAL",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "78C6B8E13BB84E088F78E381E46A674E",
+      "locationId": "NEW_EDEN_ORBITAL_CARGO_TERMINAL",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "78C6B8E13BB84E088F78E381E46A674E",
+      "locationId": "NEW_EDEN_MAIN_SPACEPORT",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "78C6B8E13BB84E088F78E381E46A674E",
+      "locationId": "NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    },
+    {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "ownerType": "SHIPMENT",
+      "ownerId": "78C6B8E13BB84E088F78E381E46A674E",
+      "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+      "quantity": 0,
+      "reserved": 0,
+      "unit": "PU",
+      "revision": 2
+    }
+  ]
+}

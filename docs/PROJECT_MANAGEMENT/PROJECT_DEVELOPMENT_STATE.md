@@ -6,6 +6,8 @@
 
 Stage 02 — PARTIAL. Из 14 конечных синтетических залежей собран один «Керн». Для игрового прогона подготовлено предложение по секторам добычи, запасу и верфи. [Результаты и предложение](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_NEW_EDEN_INDUSTRY_AND_FIRST_KERN.md).
 
+Stage 03 — BLOCKED для собственного корабля. Типизированная NPC-логистика прошла двусторонний прогон Ledger. Заявке игрока требуется связка с произведённым кораблём и его грузовым отсеком. [Квитанции и ограничения](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_FIRST_KERN_ROUTE_AND_CARGO_ACCEPTANCE.md).
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Рабочая ветка Flight Alpha 0.2.1
