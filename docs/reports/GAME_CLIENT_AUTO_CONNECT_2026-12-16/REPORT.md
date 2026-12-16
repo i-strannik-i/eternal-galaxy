@@ -24,3 +24,7 @@
 ## Android и Google Play
 
 APK собирается для Android ARM64, с target SDK 36. Пакет сохраняет подпись предыдущей тестовой версии для обновления. Проверка Play Protect выполняется на Android-устройстве. Для публикации через Play Console доступна отдельная сборка Android App Bundle с зарегистрированным ключом загрузки. [Подпись Android-приложений](https://developer.android.com/studio/publish/app-signing) · [Как работает Play Protect](https://support.google.com/android/answer/2812853)
+
+Клиенты Windows x64 и Android 0.2.20 (30) собраны. В обоих пакетах проверена конфигурация доверия к серверу. Для APK проверены подпись v2, совместимость сертификата с прошлой сборкой, отсутствие флагов debuggable и testOnly, API 36 и выравнивание APK и ARM64-библиотек на 16 КБ. Прогон с Play Protect остаётся открытым, в доступном BlueStacks ADB отключён. [Параметры и контрольные суммы](evidence/builds.txt)
+
+Для официальной сборки Google Play редактор использует метод EternalGalaxy.Editor.NewEdenAndroidBuild.BuildGooglePlayGameClient. Он принимает зарегистрированный ключ загрузки через переменные EG_PLAY_KEYSTORE, EG_PLAY_KEYSTORE_PASSWORD, EG_PLAY_KEY_ALIAS и EG_PLAY_KEY_PASSWORD. Эта сборка не публиковалась в Play Console.

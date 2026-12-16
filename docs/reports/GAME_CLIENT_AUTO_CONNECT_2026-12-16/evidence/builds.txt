@@ -1,0 +1,28 @@
+Game client source: 6ea1ed5fada8fca11c4414e851381f4c50ee1a9b
+Windows x64 ZIP: 52133582 bytes
+Windows SHA-256: DA575636B7017FB1DE62117EA39345C3D3D95571F8D73BFE22A27F88E3AC6C1F
+Android APK: 36911468 bytes
+Android SHA-256: CE953BA88256650FA72531CD82C58F9B6158C6D7825DBDEFEEB944C5D3517DAA
+APK is not debuggable or testOnly.
+APK zipalign 16 KB verified.
+Signing certificate matches the previous test APK.
+package: name='com.eternalgalaxy.neweden.riverside' versionCode='30' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c5824408c60a2553be27aaf6f8eb4171dba090042e314c204aea0a7f7b85dea9
+libc++_shared.so minimum ELF LOAD alignment: 16384
+libgame.so minimum ELF LOAD alignment: 16384
+libil2cpp.so minimum ELF LOAD alignment: 16384
+libmain.so minimum ELF LOAD alignment: 16384
+libswappywrapper.so minimum ELF LOAD alignment: 16384
+libunity.so minimum ELF LOAD alignment: 16384
+package: com.eternalgalaxy.neweden.riverside
+uses-permission: name='android.permission.INTERNET'
+permission: com.eternalgalaxy.neweden.riverside.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='com.eternalgalaxy.neweden.riverside.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+Windows archive contents and x64 PE header verified.
+Provisioned production server trust embedded in the Windows and Android packages.
+APK permissions verified: Internet access and the app-scoped non-exported receiver permission.
