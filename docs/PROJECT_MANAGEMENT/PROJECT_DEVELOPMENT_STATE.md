@@ -1,3 +1,12 @@
+## Ship model ↔ blueprint registration · 16 December 2026
+
+- Working branch: `codex/ship-model-blueprint-registration-2026-12-16`; base `codex/ship-model-library` at `e1cfad30b8c933bfcee3a4a66d2a85ee3f5e58cc`.
+- «Керн» is mapped to the existing `BP_INDUSTRIAL_KERN` v1 / `INDUSTRIAL`; no duplicate blueprint was created.
+- «Рубеж R-07» has three visual configurations (ЛУЧ / ИМПУЛЬС / ВЕКТОР) registered in the art model manifest. It is not production-enabled because canonical class, dimensions and complete BOM are not approved/registered.
+- Model/blueprint matrix: [SHIP_MODEL_BLUEPRINT_BINDINGS_0_1.md](../02_GAMEPLAY/SHIP_MODEL_BLUEPRINT_BINDINGS_0_1.md). Model library: [Art/Ships](../../Art/Ships/README.md).
+- No server production code, recipes, offers, prices, save data or migrations changed. No build/tests or GitHub Actions run. No PR/merge/main/integration changes.
+- Next gate: approve R-07 class/dimensions and complete BOM, then add server production definitions and tests. The universal escape capsule remains a separate gameplay asset for all pilotable ships.
+
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 ## Alpha RC · задачи №60 и №62 · 16 декабря 2026
