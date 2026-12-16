@@ -918,3 +918,8 @@ Issue #50 закрыта как завершённая по своему сер�
 ### Коррекция покрытия typed cargo · 16.12.2026
 
 В NewEdenIndustryTests найден реальный end-to-end PU typed-cargo сценарий: обе стороны маршрута, Ledger conservation, station capacity wait, restart и exact retry. Предыдущий вывод об отсутствии typed-cargo тестов исправлен. Остаточный пробел — только один PU item и синтетические volume values; нет GU/EA, planet capacity wait, multi-item/multi-owner и полного config-validation покрытия. A2 остаётся OPEN, пока не утверждён игровой volume catalog и не расширены тесты. Подробности — в CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md.
+
+
+### Универсальная транспортная платформа · 16.12.2026
+
+Отдельный code candidate PR #57 сводит производство TRANSPORTER к одному BP_TRANSPORTER_GENERAL; товары/руда/газ — сменные cargo modules. Legacy ORE/GAS blueprint instances имеют compatibility resolution, но не могут выдаваться заново. Транспортные/BOM документы синхронизированы. PR Draft; build/tests не запускались. In-progress legacy orders не мигрируются автоматически; production saves не затронуты.
