@@ -241,20 +241,32 @@ Unity/Android полная интеграция системы, станции, 
 - Server/AccountStore.MeridianTypedCargo.cs (818a6d57fb2864d3f5224adfdc3233faf40c5363): конфигурация ItemId/unit/volume явная; резервирование партии переносит её из CHARACTER balance в SHIPMENT balance; маршрут использует один shipment ID и Ledger transfers.
 - Server/MeridianOperations.cs (0fc38473193144ff6337432ddb6164282ca2409d): typed cargo проходит те же четыре логистических перехода и ожидает конечную вместимость перед выгрузкой. Это подтверждает наличие source path, но не runtime correctness.
 
-### 7.2 Найденный пробел тестового покрытия
+### 7.2 Уточнение покрытия typed cargo: интеграционный тест найден
 
-В Server.Tests integration-кандидата перечислено 21 C# test-файл. В Server.Tests/MeridianOperationsTests.cs (fe1131008b2f52c4132d9f64684ec27e5321a320) — 12 тестов логистики/стыковки, но проверенные сценарии cargo используют только legacy ORE. Поиск по полному содержимому файла не обнаружил TypedItem, TypedCargo, VolumeM3 или typed-cargo. В списке Server.Tests нет отдельного typed-cargo test file.
+Первоначальный вывод об отсутствии typed-cargo теста был неполным. При повторной проверке полного файла Server.Tests/NewEdenIndustryTests.cs (SHA eacf5e62191c2ac33a7ebc02e1de1e9f993d7749) обнаружен сценарий FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry, который действительно проходит typed cargo через AccountStore и Resource Ledger.
 
-Следовательно, на этом SHA не найдено автоматизированного тестового доказательства для:
-- валидации typed ItemId/unit/volume catalog и обязательных warehouse volumes;
-- outbound и inbound typed transfer по всем четырём узлам;
-- корректной загрузки/выгрузки через Resource Ledger без изменения количества;
-- общего ограничения объёма склада при разных ItemId и разных владельцах;
-- ожидания capacity, повторного тика, retry и restart;
-- идемпотентности RequestId и защиты от повторного debit/credit;
-- отказа на неизвестном item, неверной единице, переполнении объёма и повреждённом Ledger.
+Сценарий подтверждает:
+- outbound typed shipment с PU-предметом MAT_MINERAL_TAILINGS;
+- debit CHARACTER → SHIPMENT и сохранение общего количества;
+- прохождение четырёх маршрутизируемых legs;
+- ожидание станции при нехватке объёмной вместимости;
+- продолжение после открытия нового AccountStore на том же persistence store (restart);
+- выгрузку и зачисление в CHARACTER balance на станции;
+- inbound typed shipment с LOAD work order и доставкой обратно на New Eden;
+- exact retry по тому же RequestId после завершения;
+- нулевые остатки SHIPMENT balance и проверку Resource Ledger invariants.
 
-Это не доказывает ошибку реализации, но является конкретным блокером приёмки A2 и сквозной typed logistics. До реального рейса нужен отдельный набор тестов на AccountStore с временным store и Ledger, а не только тесты чистой MeridianLogistics ORE-модели.
+Следовательно, typed cargo не является полностью непроверенным: один end-to-end сценарий уже есть. Предыдущую формулировку «отдельных typed-cargo тестов нет» считать исправленной. MeridianOperationsTests (SHA fe1131008b2f52c4132d9f64684ec27e5321a320) действительно содержит legacy ORE сценарии, но это не весь набор логистических тестов.
+
+Оставшиеся ограничения покрытия:
+- typed cargo end-to-end использует один PU предмет; отдельные GU и EA typed shipments не показаны;
+- объёмы в тесте прямо объявлены синтетическими fixture values, а не утверждённым игровым volume catalog;
+- не показана планетарная capacity-wait ветка (PlanetWarehouseVolumeM3 выставлен с большим запасом);
+- не показана конкуренция нескольких владельцев за одну общую вместимость склада и несколько разных item types;
+- нет отдельной проверки config rejection для неизвестного ItemId, неправильной Unit, повторного ItemId и неположительных/отсутствующих объёмов;
+- отдельного покрытия переполнения decimal volume arithmetic и изменения/удаления item definition при незавершённой перевозке не найдено.
+
+Это уже не блокер «нет typed cargo тестов», а конкретный остаточный тестовый/данный пробел: нужен подтверждённый игровой каталог item volumes и расширение тестов по GU/EA, планетарной вместимости, нескольким предметам/владельцам и ошибочной конфигурации. До этого A2 нельзя считать полностью принятым.
 
 ### 7.3 Обнаружено расхождение с утверждённой универсальной транспортной платформой
 
@@ -267,9 +279,9 @@ Unity/Android полная интеграция системы, станции, 
 ### 7.4 Что сделано и что остаётся
 
 - Статически подтверждена связка bootstrap → AccountStore world tick → typed cargo route → Resource Ledger callbacks.
-- Зафиксирован точный пробел typed-cargo test coverage и конкретный конфликт транспортных blueprint-вариантов с утверждённой моделью.
+- Уточнено покрытие typed cargo: найден существующий end-to-end PU тест в NewEdenIndustryTests (включает обе стороны маршрута, станционную capacity wait, restart и Ledger conservation); исправлен первоначальный ошибочный вывод об отсутствии тестов. Остались пробелы по игровому volume catalog, GU/EA, planet capacity и multi-item/multi-owner.
 - Код не изменён: устранение BOM-конфликта требует переноса существующих модульных функций в одну базовую спецификацию без выдумывания состава корпуса; тесты не могут быть запущены в текущем runtime.
-- Gate A остаётся OPEN/BLOCKED до Release build, полного Server.Tests и fresh-server acceptance. Typed cargo остаётся неподтверждённым; отсутствие dedicated tests дополнительно блокирует A2/реальный грузовой рейс.
+- Gate A остаётся OPEN/BLOCKED до Release build, полного Server.Tests и fresh-server acceptance. Typed cargo имеет один подтверждённый исходниками тестовый сценарий, но A2 остаётся OPEN до игрового volume catalog и расширенного покрытия GU/EA, planet capacity, multi-item/multi-owner и config validation.
 - Проверка выполнена чтением GitHub tree и файлов на точном integration SHA; C# build/tests/runtime не запускались.
 
 
