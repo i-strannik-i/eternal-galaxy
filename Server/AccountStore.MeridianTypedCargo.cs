@@ -63,13 +63,13 @@ internal sealed partial class AccountStore
             return (null, "typed-cargo-item-unconfigured");
         if (request.ShipId.HasValue || request.HoldId is not null)
         {
-            if (!outbound || request.ShipId is not { } shipId || request.HoldId != Hold(shipId))
+            if (request.ShipId is not { } shipId || request.HoldId != Hold(shipId))
                 return (null, "invalid-meridian-cargo-request");
             if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship) || ship.OwnerKind != "PLAYER"
                 || ship.OwnerAccountId != account || ship.OwnerCharacterId != character)
                 return (null, "ship-not-owned");
-            if (!IsKernAtCargoSpaceport(ship))
-                return (null, "ship-not-at-cargo-spaceport");
+            if (outbound ? !IsKernAtCargoSpaceport(ship) : !IsKernAtMeridian(ship))
+                return (null, outbound ? "ship-not-at-cargo-spaceport" : "ship-not-docked");
             if (item.Category is not (ResourceCategory.Material or ResourceCategory.Metal or ResourceCategory.Alloy
                 or ResourceCategory.Component or ResourceCategory.Module))
                 return (null, "cargo-hold-category");
@@ -156,7 +156,8 @@ internal sealed partial class AccountStore
         var item = shipment.TypedItem!;
         string terminal = MeridianLogistics.CargoRoute(shipment.Direction)[^1];
         string? error = HandOffTypedCargo(ledger, shipment.Id, "DELIVER", item, shipment.Quantity,
-            "SHIPMENT", shipment.Id, "CHARACTER", shipment.CharacterId, terminal, now, shipment.HoldId);
+            "SHIPMENT", shipment.Id, "CHARACTER", shipment.CharacterId, terminal, now,
+            shipment.LoadedOnShip ? shipment.HoldId : null);
         if (error is not null)
             throw new InvalidDataException($"Typed Meridian cargo could not be received: {error}.");
     }

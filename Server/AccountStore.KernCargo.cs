@@ -11,7 +11,15 @@ internal sealed partial class AccountStore
         ship is { VariantId: "INDUSTRIAL_KERN", ProductionOrderId: not null, OperationalStatus: "OPERATIONAL",
             StationPresence: "NONE", LocationKind: "SURFACE", LocationId: MeridianLogistics.PlanetMainSpaceport };
 
-    private static MeridianNavigationLegRecord[] KernCargoNavigationLegs() =>
+    private static bool IsKernAtMeridian(MeridianShipRecord ship) =>
+        ship is { VariantId: "INDUSTRIAL_KERN", ProductionOrderId: not null, OperationalStatus: "OPERATIONAL",
+            StationPresence: "DOCKED", LocationKind: "STATION", LocationId: "MERIDIAN" };
+
+    private static readonly int KernOrbitalTravelTicks =
+        (KernNetwork.LegSeconds(KernNetwork.Valley, KernNetwork.Meridian) + 14) / 15;
+
+    private static MeridianNavigationLegRecord[] KernCargoNavigationLegs(bool outbound) =>
+        outbound ?
     [
         new()
         {
@@ -22,7 +30,19 @@ internal sealed partial class AccountStore
         {
             RouteId = "KERN_MERIDIAN_APPROACH", FromLocationId = MeridianLogistics.PlanetOrbitalCargoTerminal,
             ToLocationId = KernNetwork.Meridian,
-            TravelTicks = (KernNetwork.LegSeconds(KernNetwork.Valley, KernNetwork.Meridian) + 14) / 15
+            TravelTicks = KernOrbitalTravelTicks
+        }
+    ] :
+    [
+        new()
+        {
+            RouteId = "KERN_NEW_EDEN_APPROACH", FromLocationId = KernNetwork.Meridian,
+            ToLocationId = MeridianLogistics.PlanetOrbitalCargoTerminal, TravelTicks = KernOrbitalTravelTicks
+        },
+        new()
+        {
+            RouteId = "KERN_NEW_EDEN_DESCENT", FromLocationId = MeridianLogistics.PlanetOrbitalCargoTerminal,
+            ToLocationId = MeridianLogistics.PlanetMainSpaceport, TravelTicks = 1, ArrivalLocationKind = "SURFACE"
         }
     ];
 
@@ -31,25 +51,42 @@ internal sealed partial class AccountStore
         if (!data.MeridianShips.Ships.TryGetValue(shipment.ShipId!.Value, out var ship)
             || ship.OwnerCharacterId != shipment.CharacterId || ship.OperationalStatus != "OPERATIONAL")
             return false;
-        return shipment.RouteLeg == MeridianLogistics.OutboundSpaceportLeg
-            ? ship.LocationId is MeridianLogistics.PlanetOrbitalCargoTerminal or KernNetwork.Meridian
-                || ship is { LocationId: "MERIDIAN", StationPresence: "DOCKED" }
-            : ship is { LocationId: "MERIDIAN", StationPresence: "DOCKED" };
+        if (shipment.Direction == "PLANET_TO_STATION")
+            return shipment.RouteLeg == MeridianLogistics.SpaceportLeg
+                ? ship.LocationId is MeridianLogistics.PlanetOrbitalCargoTerminal or KernNetwork.Meridian
+                    || IsKernAtMeridian(ship)
+                : IsKernAtMeridian(ship);
+        return shipment.RouteLeg == 0
+            ? ship.LocationId == MeridianLogistics.PlanetOrbitalCargoTerminal || IsKernAtCargoSpaceport(ship)
+            : IsKernAtCargoSpaceport(ship);
     }
 
     private bool LoadKernCargo(StoreData data, MeridianCargoShipment shipment, DateTimeOffset now)
     {
         var item = shipment.TypedItem!;
+        bool outbound = shipment.Direction == "PLANET_TO_STATION";
         if (!data.MeridianShips.Ships.TryGetValue(shipment.ShipId!.Value, out var ship)
-            || ship.OwnerCharacterId != shipment.CharacterId || !IsKernAtCargoSpaceport(ship)
+            || ship.OwnerCharacterId != shipment.CharacterId
+            || (outbound ? !IsKernAtCargoSpaceport(ship) : !IsKernAtMeridian(ship))
             || !typedCargoItems.TryGetValue(item.ItemId, out var configured) || configured != item)
             return false;
         string? error = ResourceLedger.Transfer(data.ResourceLedger,
             ModuleLedgerRequest(shipment.Id, "MERIDIAN_KERN_LOAD", item.ItemId), item.ItemId, "SHIPMENT",
-            shipment.Id.ToString("N"), MeridianLogistics.PlanetMainSpaceport, shipment.HoldId!, shipment.Quantity, now);
+            shipment.Id.ToString("N"), outbound ? MeridianLogistics.PlanetMainSpaceport
+                : MeridianLogistics.StationCargoTerminal, shipment.HoldId!, shipment.Quantity, now);
         if (error is not null)
             throw new InvalidDataException($"Kern cargo could not be loaded: {error}.");
         return true;
+    }
+
+    private static void UnloadKernAtSpaceport(ResourceLedgerState ledger, MeridianCargoShipment shipment, DateTimeOffset now)
+    {
+        string? error = ResourceLedger.Transfer(ledger,
+            ModuleLedgerRequest(shipment.Id, "MERIDIAN_KERN_UNLOAD", shipment.Resource),
+            shipment.Resource, "SHIPMENT", shipment.Id.ToString("N"), shipment.HoldId!,
+            MeridianLogistics.PlanetMainSpaceport, shipment.Quantity, now);
+        if (error is not null)
+            throw new InvalidDataException($"Kern cargo could not be unloaded: {error}.");
     }
 
     internal (MeridianCargoShipmentSnapshot? Shipment, string? Error) CancelKernCargo(
@@ -66,14 +103,16 @@ internal sealed partial class AccountStore
                 return (null, "shipment-not-found");
             if (shipment.Status == "CANCELLED")
                 return (MeridianLogistics.Snapshot(shipment), null);
-            if (shipment.LoadedOnShip)
+            if (shipment.LoadedOnShip || shipment.Status == "DELIVERED"
+                || (shipment.Direction == "STATION_TO_PLANET" && shipment.RouteLeg > 0))
                 return (null, "ship-cargo-already-loaded");
 
-            string source = MeridianLogistics.CargoRoute(shipment.Direction)[shipment.RouteLeg];
+            var route = MeridianLogistics.CargoRoute(shipment.Direction);
+            string source = route[shipment.RouteLeg];
             var ledger = ResourceLedger.Clone(data.ResourceLedger);
             string? error = HandOffTypedCargo(ledger, shipment.Id, "CANCEL", shipment.TypedItem!,
                 shipment.Quantity, "SHIPMENT", shipment.Id, "CHARACTER", character,
-                MeridianLogistics.PlanetWorkshopWarehouse, now, source);
+                route[0], now, source);
             if (error is not null)
                 return (null, error);
             if (ResourceLedger.ValidateInvariants(ledger) is { } invalid)

@@ -305,8 +305,15 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character,
             request with { Quantity = 201 }, true, time).Error);
 
-        var full = store.ReserveMeridianCargo(account, character,
-            request with { RequestId = Guid.NewGuid(), Quantity = 200 }, true, time).Shipment!;
+        var secondStore = Reopen();
+        var competing = new (MeridianCargoShipmentSnapshot? Shipment, string? Error)[2];
+        var firstFullRequest = request with { RequestId = Guid.NewGuid(), Quantity = 200 };
+        var secondFullRequest = firstFullRequest with { RequestId = Guid.NewGuid() };
+        Parallel.Invoke(
+            () => competing[0] = store.ReserveMeridianCargo(account, character, firstFullRequest, true, time),
+            () => competing[1] = secondStore.ReserveMeridianCargo(account, character, secondFullRequest, true, time));
+        var full = Assert.Single(competing, result => result.Error is null).Shipment!;
+        Assert.Single(competing, result => result.Error == "cargo-hold-capacity");
         Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character, request, true, time).Error);
         Tick(1);
         Assert.Equal(480, Balance(Read(), character, item));
@@ -367,7 +374,57 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             sourcePu = Balance(final, character, item), holdPu = HoldQuantity(),
             stationPu = Balance(final, character, item, MeridianLogistics.StationCargoTerminal),
             ledger = final.ResourceLedger.Transactions.Values.Where(x =>
-                x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
+                x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
+        }, Json));
+
+        var returnRequest = request with { RequestId = Guid.NewGuid() };
+        var inbound = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("ship-cargo-awaiting-load", store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+        Tick(2);
+        Assert.Equal(2, ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT", inbound.Id.ToString("N"), hold));
+        Assert.Null(store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+        Tick(2);
+        var returnNavigation = new MeridianNavigationRequest(Guid.NewGuid(), MeridianLogistics.PlanetMainSpaceport);
+        Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, returnNavigation, time).Error);
+        Tick(2);
+        Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        store = Reopen();
+        Tick(3);
+        Assert.Equal("SURFACE", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        profile.Cargo.PlanetWarehouseVolumeM3 = 100m;
+        store = Reopen();
+        Tick(5);
+        var waitingForWorkshop = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("ARRIVED_AWAITING_PLANET_CAPACITY", waitingForWorkshop.Status);
+        Assert.Equal(678, Balance(Read(), character, item));
+        Assert.Equal(2, ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT",
+            inbound.Id.ToString("N"), Warehouse));
+        profile.Cargo.PlanetWarehouseVolumeM3 = 10000m;
+        store = Reopen();
+        Tick(1);
+        var returned = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("DELIVERED", returned.Status);
+        Assert.Equal(inbound.Id, returned.Id);
+        Assert.Equal(ship.Id, returned.ShipId);
+        Assert.Equal(hold, returned.HoldId);
+        Assert.Equal(680, Balance(Read(), character, item));
+        Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
+        final = Read();
+        Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
+            balance => Assert.Equal(0, balance.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
+        state = store.GetMeridianLogistics(account, character).State!;
+        Assert.Equal(2, state.CargoWorkOrders.Count(x => x.ShipmentId == returned.Id && x.Status == "COMPLETED"));
+        evidence.WriteLine("RC62_CARGO_RETURN " + JsonSerializer.Serialize(new
+        {
+            ship.Id, ship.ProductionOrderId, hold, waitingForWorkshop, returned,
+            route = MeridianLogistics.CargoRoute(returned.Direction),
+            workOrders = state.CargoWorkOrders.Where(x => x.ShipmentId == returned.Id),
+            sourcePu = Balance(final, character, item),
+            holdPu = ResourceLedger.Available(final.ResourceLedger, item, "SHIPMENT", returned.Id.ToString("N"), hold),
+            stationPu = Balance(final, character, item, MeridianLogistics.StationCargoTerminal),
+            ledger = final.ResourceLedger.Transactions.Values.Where(x =>
+                x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
         }, Json));
 
         AccountStore Reopen()
