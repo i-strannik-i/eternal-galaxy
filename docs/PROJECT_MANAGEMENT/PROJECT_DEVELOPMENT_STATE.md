@@ -1,3 +1,18 @@
+# PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
+
+## Независимый аудит Stage 00 · 16.12.2026
+
+**Статус PARTIAL.** База аудита: `codex/eskin-market` @ `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Отчёт: [полный аудит проекта](../reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md). Рабочая ветка аудита: `audit/self-project-wide-review-2026-12-16`.
+
+Подтверждены серверное производство Kern, двусторонняя cargo логистика и двухклиентная репликация аватаров в стартовом районе по отчётам Issue #62. Не подтверждены Unity cargo runtime, полный пользовательский UI-путь производства через EGO и физическая репликация самостоятельных корабельных сущностей. Android — OWNER-CONFIRMED ACCEPTANCE (16.12.2026); растительность/карта Новой Эдем — DEFERRED BY USER.
+
+Статический просмотр выявил:
+- `WorldReplication` передаёт дискретное состояние корабля, но X/Z snapshot привязаны к аватару; Unity отображает ship label, не отдельную физическую сущность.
+- Production API и server tests существуют, но player-facing UI заказа/очереди верфи не подтверждён.
+- В выбранной базе уже есть один `TRANSPORTER_GENERAL`; PR #57 — устаревшая расходящаяся ветка, повторно переносить его не нужно.
+- `docs/STATUS.md` содержал исторический статус 0.2.20; добавлен актуальный срез, старый журнал сохранён.
+- Полный build/test/runtime аудит в этом сеансе не запускался: нет локального checkout/.NET SDK/Unity Editor.
+
 ## Ship model ↔ blueprint registration · 16 December 2026
 
 - Working branch: `codex/ship-model-blueprint-registration-2026-12-16`; base `codex/ship-model-library` at `e1cfad30b8c933bfcee3a4a66d2a85ee3f5e58cc`.
