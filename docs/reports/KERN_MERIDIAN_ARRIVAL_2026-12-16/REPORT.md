@@ -19,3 +19,7 @@ EGO обращается к диспетчеру после выхода на о
 - `dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj --nologo` — 226 тестов прошли.
 
 [Вывод двух прогонов Unity](evidence/unity-checks.txt)
+
+## Android
+
+Собран ARM64 APK 0.2.20 (27) для com.eternalgalaxy.neweden.riverside с поддержкой автономного режима и LAN. Проверены ABI и подпись v2. BlueStacks App Player 4 отклоняет ADB-команды при выключенном доступе ADB. Мобильный прогон этой сборки остаётся открытым. [Параметры сборки и SHA-256](evidence/android-apk.txt)

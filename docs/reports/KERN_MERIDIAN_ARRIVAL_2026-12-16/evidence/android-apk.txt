@@ -1,0 +1,11 @@
+Unity 6000.0.77f1 / Android Release / IL2CPP / LAN alpha
+Source: 970b15c2d96747baa12f7412335ddb21a5775cad
+File: EternalGalaxy-Meridian-Freight.apk
+Bytes: 36876058
+SHA-256: 29D85F9EABE95BA56A87B39B3F2754B20450CD93243661F95CDED9FF82C38FCD
+package: name='com.eternalgalaxy.neweden.riverside' versionCode='27' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c5824408c60a2553be27aaf6f8eb4171dba090042e314c204aea0a7f7b85dea9
