@@ -119,6 +119,8 @@ internal static class HeliosSurveyPlayModeValidation
             "A tree canopy overlaps the academy or spaceport foundation.");
         yield return game.StartCoroutine(CheckRiversideRoute(game));
         CheckPlanetMap(game);
+        if (!Application.isBatchMode && Environment.GetEnvironmentVariable("EG_NAVIGATOR_CAPTURE_DIR") is { } navigatorOutput)
+            yield return game.StartCoroutine(CaptureNavigator(game, navigatorOutput));
         CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
@@ -743,8 +745,75 @@ internal static class HeliosSurveyPlayModeValidation
         return coordinates;
     }
 
+    private static IEnumerator CaptureNavigator(PlanetStart game, string output)
+    {
+        Directory.CreateDirectory(output);
+        EditorWindow.GetWindow(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView", true)).Focus();
+        Call(game, "OpenPlanetMap");
+        typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, Time.unscaledTime + 20f);
+        Call(game, "ApplyColonyWeather", 1440d * .49);
+        for (int i = 0; i < 12; i++)
+            yield return new WaitForEndOfFrame();
+        Save("01-colony-route");
+
+        CharacterController walker = Get<CharacterController>(game, "walker");
+        Vector3 original = walker.transform.position;
+        var target = new object[3];
+        Require((bool)typeof(PlanetStart).GetMethod("TryNavigationGoal", Instance).Invoke(game, target),
+            "Navigator capture needs a goal.");
+        Vector3 goal = ((Transform)target[0]).position;
+        walker.enabled = false;
+        walker.transform.position = goal + new Vector3(0, .04f, -1.65f);
+        walker.enabled = true;
+        yield return new WaitForEndOfFrame();
+        Save("02-goal-nearby");
+        walker.enabled = false;
+        walker.transform.position = original;
+        walker.enabled = true;
+
+        typeof(PlanetStart).GetField("planetMapAtlas", Instance).SetValue(game, true);
+        yield return new WaitForEndOfFrame();
+        Save("03-planet-atlas");
+        typeof(PlanetStart).GetField("planetMapAtlas", Instance).SetValue(game, false);
+        object academy = Get<IEnumerable>(game, "edenSites").Cast<object>().Single(site =>
+            (string)site.GetType().GetField("Id").GetValue(site) == "academy");
+        var selected = typeof(PlanetStart).GetField("edenDestination", Instance);
+        selected.SetValue(game, academy);
+        yield return new WaitForEndOfFrame();
+        Require(Get<bool>(game, "routeFound"), "The navigator must show a walkable route to the selected academy.");
+        Save("04-academy-route");
+        selected.SetValue(game, null);
+        Call(game, "ClosePlanetMap");
+        typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+
+        void Save(string name)
+        {
+            Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+            try
+            {
+                Require(frame.width >= 640 && frame.height >= 360, "Game view is too small to review the navigator.");
+                File.WriteAllBytes(Path.Combine(output, name + ".jpg"), frame.EncodeToJPG(94));
+            }
+            finally
+            {
+                Object.Destroy(frame);
+            }
+        }
+    }
+
     private static void CheckPlanetMap(PlanetStart game)
     {
+        var placeGoal = typeof(PlanetStart).GetMethod("PlaceNavigatorGoal", Static);
+        Rect usable = new(0, 0, 240, 130);
+        foreach (Vector2 playerPin in new[] { new Vector2(70f, 60f), new Vector2(8f, 8f), new Vector2(230f, 120f) })
+        {
+            Vector2 actual = playerPin + Vector2.one;
+            Vector2 pin = (Vector2)placeGoal.Invoke(null, new object[] { usable, actual, playerPin });
+            Vector2 playerMarker = (Vector2)typeof(PlanetStart).GetMethod("PinInside", Static)
+                .Invoke(null, new object[] { usable, playerPin });
+            Require(usable.Contains(pin) && Vector2.Distance(pin, playerMarker) >= 24f,
+                "The goal pin must be visible and separate from the player for a nearby target.");
+        }
         Vector2 colony = MapPosition(game, false);
         object walkingMap = Get<object>(game, "colonyMapView");
         var goalArgs = new object[3];

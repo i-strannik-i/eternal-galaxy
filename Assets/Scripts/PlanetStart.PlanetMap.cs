@@ -54,7 +54,7 @@ namespace EternalGalaxy
         private bool PlanetMapCaptures(Vector2 point)
         {
             Rect chart = PlanetMapChart;
-            return planetMapOpen && new Rect(chart.x, chart.y - 30f, chart.width, chart.height + 55f).Contains(point);
+            return planetMapOpen && new Rect(chart.x, chart.y - 36f, chart.width, chart.height + 70f).Contains(point);
         }
         private const string PlanetMapTexturePath = "World/NewEdenNavigationMap_0_3";
         private const string PlanetMapLabelsPath = "World/NewEdenNavigationLabels_0_3";
@@ -271,124 +271,6 @@ namespace EternalGalaxy
             }
         }
 
-        private void DrawPlanetMap()
-        {
-            Rect chart = PlanetMapChart;
-            float top = chart.y - 28f;
-            float right = chart.xMax;
-            Color glass = new(.04f, .14f, .19f, .55f);
-            FillPanel(new Rect(chart.x, top, chart.width, 27f), glass);
-            FillPanel(new Rect(chart.x, chart.yMax, chart.width, 25f), glass);
-            FillPanel(new Rect(chart.x, chart.y, chart.width, 1f), Aqua);
-
-            if (CanShowColonyMap && DrawHudButton(new Rect(chart.x, top, 115f, 27f), ShowingColonyMap ? "Планета" : "Колония"))
-            {
-                planetMapAtlas = !planetMapAtlas;
-                planetMapFollowsPlayer = true;
-            }
-            if (DrawHudButton(new Rect(right - 30f, top, 30f, 27f), "×"))
-            {
-                ClosePlanetMap();
-                return;
-            }
-
-            bool local = ShowingColonyMap;
-            NewEdenMapViewport viewport = ActiveMapView;
-            Vector3 player = walker.transform.position;
-            Vector2 geographicPosition = CurrentPlanetMapPosition(out float heading, out bool aboard);
-            Vector2 position = local ? GroundMapPoint(player) : geographicPosition;
-            if (planetMapFollowsPlayer)
-                viewport.CentreOn(position);
-            ReadPlanetMapPointer();
-            if (DrawHudButton(new Rect(right - 166f, top, 32f, 27f), "−"))
-                viewport.ZoomAt(.5f, Vector2.one * .5f);
-            if (DrawHudButton(new Rect(right - 132f, top, 32f, 27f), "+"))
-                viewport.ZoomAt(2f, Vector2.one * .5f);
-            if (DrawHudButton(new Rect(right - 98f, top, 66f, 27f), "К себе", planetMapFollowsPlayer))
-            {
-                planetMapFollowsPlayer = true;
-                viewport.CentreOn(position);
-            }
-            if (!CanShowColonyMap)
-                GUI.Label(new Rect(chart.x + 7f, top, 120f, 27f), $"Новая Эдем ×{viewport.Zoom:0.#}", hudCaption);
-
-            planetMapRegionStyle ??= new GUIStyle(hudCaption)
-                { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 11 };
-            planetMapSiteStyle ??= new GUIStyle(hudCaption) { wordWrap = false, clipping = TextClipping.Clip, fontSize = 11 };
-
-            Transform goal = null;
-            string goalName = null;
-            if (CanShowColonyMap)
-                TryNavigationGoal(out goal, out goalName, out _);
-            if (local)
-                DrawColonyMap(chart, goal);
-            else
-            {
-                GUI.BeginGroup(chart);
-                DrawPlanetMapAtlas(chart.size);
-                GUI.EndGroup();
-                if (goal != null)
-                {
-                    Vector2 goalCoordinates = NewEdenPlanetFlight.ToCoordinates(DirectionAtValleyPosition(planetMapOrigin, goal.position));
-                    DrawMapGoal(chart, viewport.PointAt(goalCoordinates) * chart.size + chart.position, 8f);
-                }
-            }
-            DrawPlanetMapPosition(viewport, position, heading, aboard, chart);
-
-            Rect footer = new(chart.x + 7f, chart.yMax, chart.width - 14f, 25f);
-            if (local)
-            {
-                float distance = goal != null ? Vector2.Distance(position, GroundMapPoint(goal.position)) : 0f;
-                GUI.Label(new Rect(footer.x, footer.y, footer.width - 87f, footer.height),
-                    goal != null ? $"Цель · {goalName} · {distance:0} м" : "Нет цели", planetMapSiteStyle);
-                GUI.Label(new Rect(footer.xMax - 86f, footer.y, 86f, footer.height),
-                    $"Ширина {viewport.Span.x:0} м", planetMapSiteStyle);
-            }
-            else
-            {
-                string text = goal != null
-                    ? $"Цель · {goalName} · {Vector2.Distance(GroundMapPoint(player), GroundMapPoint(goal.position)):0} м · Колония"
-                    : $"{(aboard ? "Корабль" : "Пешком")} · {geographicPosition.y:0.00000}° / {geographicPosition.x:0.00000}°";
-                if (CanShowColonyMap)
-                {
-                    GUI.Label(new Rect(footer.x, footer.y, footer.width - 54f, footer.height), text, planetMapSiteStyle);
-                    GUI.Label(new Rect(footer.xMax - 49f, footer.y, 49f, footer.height), $"×{viewport.Zoom:0.#}", hudSmall);
-                }
-                else
-                    GUI.Label(footer, text, planetMapSiteStyle);
-                string location = PlanetMapNearby(geographicPosition);
-                if (location.Length > 0)
-                    GUI.Label(new Rect(footer.x, footer.yMax, footer.width, 20f), location, planetMapSiteStyle);
-            }
-        }
-
-        private void DrawColonyMap(Rect chart, Transform goal)
-        {
-            FillPanel(chart, new Color(.035f, .11f, .15f, .75f));
-            Vector2 Point(Vector2 metres) => colonyMapView.PointAt(metres) * chart.size + chart.position;
-            float pixelsPerMetre = chart.width / colonyMapView.Span.x;
-            foreach (var road in colonyMapRoads)
-                DrawClippedMapLine(chart, Point(road.Start), Point(road.End), Mathf.Min(12f, road.Width * pixelsPerMetre), HudRule);
-
-            foreach (EdenSite site in edenSites)
-            {
-                Vector2 marker = Point(GroundMapPoint(site.Anchor.position));
-                if (chart.Contains(marker))
-                    FillPanel(new Rect(marker.x - 2f, marker.y - 2f, 4f, 4f), HudMuted);
-            }
-
-            if (goal != null)
-            {
-                if (routeFound && routeAnchor == goal)
-                    for (int i = 1; i < groundRouteCorners.Length; i++)
-                        DrawClippedMapLine(chart, Point(GroundMapPoint(groundRouteCorners[i - 1])),
-                            Point(GroundMapPoint(groundRouteCorners[i])), 2f, Aqua);
-
-                DrawMapGoal(chart, Point(GroundMapPoint(goal.position)), 6f);
-            }
-            GUI.Label(new Rect(chart.xMax - 25f, chart.y + 2f, 19f, 21f), "С", planetMapRegionStyle);
-        }
-
         // DrawCompassLine rotates the root GUI matrix. Clip before drawing to keep lines inside the overlay.
         private static void DrawClippedMapLine(Rect chart, Vector2 from, Vector2 to, float width, Color tint)
         {
@@ -412,19 +294,6 @@ namespace EternalGalaxy
             return start < end;
         }
 
-        private static void DrawMapGoal(Rect chart, Vector2 actual, float radius)
-        {
-            const float edge = 10f;
-            Vector2 pin = new(Mathf.Clamp(actual.x, chart.xMin + edge, chart.xMax - edge),
-                Mathf.Clamp(actual.y, chart.yMin + edge, chart.yMax - edge));
-            DrawCompassLine(pin + Vector2.up * radius, pin + Vector2.right * radius, 2.4f, Signal);
-            DrawCompassLine(pin + Vector2.right * radius, pin + Vector2.down * radius, 2.4f, Signal);
-            DrawCompassLine(pin + Vector2.down * radius, pin + Vector2.left * radius, 2.4f, Signal);
-            DrawCompassLine(pin + Vector2.left * radius, pin + Vector2.up * radius, 2.4f, Signal);
-            if ((actual - pin).sqrMagnitude > 1f)
-                DrawCompassLine(pin, pin + (actual - pin).normalized * (edge - 1f), 1.8f, Signal);
-        }
-
         private void DrawPlanetMapAtlas(Vector2 size)
         {
             float zoom = planetMapView.Zoom;
@@ -432,7 +301,7 @@ namespace EternalGalaxy
             float left = .5f + centre.x / 360f - .5f / zoom;
             float bottom = .5f + centre.y / 180f - .5f / zoom;
             Color previous = GUI.color;
-            GUI.color = new Color(.78f, .94f, 1f, .54f);
+            GUI.color = new Color(.84f, .97f, 1f, .87f);
             GUI.DrawTextureWithTexCoords(new Rect(Vector2.zero, size), planetMapTexture, new Rect(left, bottom, 1f / zoom, 1f / zoom));
             GUI.color = previous;
             DrawPlanetMapLabels(size);
@@ -447,7 +316,7 @@ namespace EternalGalaxy
                 if (planetMapView.Zoom <= 2f)
                 {
                     DrawPlanetMapLabel(new Vector2(-140f, -4f), size, "Зап. океан", false);
-                    DrawPlanetMapLabel(new Vector2(145f, 17f), size, "Вост. океан", false);
+                    DrawPlanetMapLabel(new Vector2(145f, -23f), size, "Вост. океан", false);
                 }
             }
             if (planetMapView.Zoom >= 2f)
@@ -468,38 +337,21 @@ namespace EternalGalaxy
             Vector2 point = planetMapView.PointAt(coordinates) * size;
             if (point.x < 0f || point.x > size.x || point.y < 0f || point.y > size.y)
                 return;
+            GUIStyle style = site ? planetMapSiteStyle : planetMapRegionStyle;
+            float width = Mathf.Min(size.x - 56f, style.CalcSize(new GUIContent(title)).x + 6f);
+            float left = Mathf.Clamp(site ? point.x + 5f : point.x - width * .5f, 3f, size.x - 43f - width);
+            float top = Mathf.Clamp(point.y - 9f, 1f, size.y - 20f);
             if (site)
-            {
-                FillPanel(new Rect(point.x - 2, point.y - 2, 4, 4), HudMuted);
-                GUI.Label(new Rect(point.x + 5, point.y - 10, 227, 20), title, planetMapSiteStyle);
-            }
-            else
-                GUI.Label(new Rect(point.x - 88, point.y - 12, 176, 24), title, planetMapRegionStyle);
-        }
-
-        private void DrawPlanetMapPosition(NewEdenMapViewport viewport, Vector2 coordinates, float heading, bool aboard, Rect chart)
-        {
-            Vector2 position = viewport.PointAt(coordinates) * chart.size + chart.position;
-            const float edge = 14f;
-            Vector2 marker = new(Mathf.Clamp(position.x, chart.xMin + edge, chart.xMax - edge),
-                Mathf.Clamp(position.y, chart.yMin + edge, chart.yMax - edge));
-            Vector2 bearing = position - marker;
-            if (bearing.sqrMagnitude < 1f)
-            {
-                float radians = heading * Mathf.Deg2Rad;
-                bearing = new Vector2(Mathf.Sin(radians), -Mathf.Cos(radians));
-            }
-            bearing.Normalize();
-            Vector2 side = new(-bearing.y, bearing.x);
-            Color tint = Aqua;
-            Vector2 tip = marker + bearing * 12f;
-            DrawCompassLine(marker, tip, 2f, tint);
-            DrawCompassLine(tip, marker + bearing * 6f + side * 4f, 2f, tint);
-            DrawCompassLine(tip, marker + bearing * 6f - side * 4f, 2f, tint);
-            if (aboard)
-                DrawCompassLine(marker - side * 7f, marker + side * 7f, 3f, tint);
-            else
-                FillPanel(new Rect(marker.x - 4f, marker.y - 4f, 8f, 8f), tint);
+                NavigatorDisc(point, 2f, NavigatorQuiet);
+            Rect label = new(left, top, width, 18f);
+            if (navigatorLabels.Exists(used => used.Overlaps(label)))
+                label.y = Mathf.Clamp(top - 25f, 1f, size.y - 20f);
+            if (navigatorLabels.Exists(used => used.Overlaps(label)))
+                label.y = Mathf.Clamp(top + 23f, 1f, size.y - 20f);
+            if (navigatorLabels.Exists(used => used.Overlaps(label)))
+                return;
+            navigatorLabels.Add(label);
+            GUI.Label(label, title, style);
         }
 
         private string PlanetMapNearby(Vector2 coordinates)

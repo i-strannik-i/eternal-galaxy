@@ -1,0 +1,3 @@
+[Riverside] Glass shader and connected pedestrian navigation from the river through the garden to the academy.
+[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.
+[Helios acceptance] PLAY MODE PASS.

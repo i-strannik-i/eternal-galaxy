@@ -726,6 +726,8 @@ namespace EternalGalaxy
             Destroy(orbitSky);
             Destroy(riverMaterial);
             Destroy(gardenGlass);
+            Destroy(colonyMapTerrain);
+            Destroy(navigatorArrow);
             Destroy(surface);
         }
     }

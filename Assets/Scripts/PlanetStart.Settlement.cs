@@ -503,6 +503,9 @@ namespace EternalGalaxy
 
         private void DrawObjectiveCompass(string name, Vector3 position)
         {
+            if (planetMapOpen)
+                return;
+
             if (compassPlacement.Drag(chatOpen && ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
                 edenMapOpen = true;
             if (Event.current.type != EventType.Repaint)
