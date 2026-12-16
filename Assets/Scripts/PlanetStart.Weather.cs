@@ -57,17 +57,18 @@ namespace EternalGalaxy
             float light = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.23f, direction.y));
             float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y)) * (1f - cloud * 0.75f);
             float warmth = 1f - Mathf.InverseLerp(0f, 0.48f, Mathf.Abs(direction.y));
-            Color sunlight = Color.Lerp(new Color(1f, 0.93f, 0.83f), new Color(1f, 0.52f, 0.26f), warmth);
+            Color sunlight = Color.Lerp(new Color(1f, 0.93f, 0.83f), new Color(1f, 0.64f, 0.40f), warmth);
             Color zenith = Color.Lerp(new Color(0.009f, 0.016f, 0.036f), new Color(0.27f, 0.45f, 0.65f), light);
             Color horizon = Color.Lerp(new Color(0.031f, 0.049f, 0.092f), new Color(0.55f, 0.66f, 0.74f), light);
-            horizon = Color.Lerp(horizon, new Color(0.68f, 0.38f, 0.26f), warmth * light * (1f - cloud) * 0.66f);
+            horizon = Color.Lerp(horizon, new Color(0.77f, 0.48f, 0.34f), warmth * light * (1f - cloud) * 0.66f);
             horizon = Color.Lerp(horizon, new Color(0.40f, 0.47f, 0.54f) * Mathf.Lerp(0.26f, 1f, light), cloud * 0.62f);
             Color ambient = Color.Lerp(new Color(0.16f, 0.21f, 0.32f), new Color(0.70f, 0.76f, 0.86f), light);
 
             colonySun.transform.rotation = Quaternion.LookRotation(-direction);
             colonySun.color = sunlight;
             colonySun.intensity = sun;
-            SetColonyLighting(ambient, sunlight * sun, horizon, fog);
+            Color distanceHaze = Color.Lerp(horizon, new Color(.48f, .59f, .72f), light * (1 - cloud) * .54f);
+            SetColonyLighting(ambient, sunlight * sun, distanceHaze, fog);
             Shader.SetGlobalVector("_ColonySunDirection", direction);
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);

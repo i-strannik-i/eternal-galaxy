@@ -5,6 +5,8 @@ Shader "EternalGalaxy/ColonySurface"
         _Color ("Color", Color) = (1,1,1,1)
         _MainTex ("Albedo", 2D) = "white" {}
         _SkinTex ("Face", 2D) = "white" {}
+        _PhotoNormal ("Photographic normal", 2D) = "gray" {}
+        _PhotoNormalStrength ("Photographic relief", Range(0, 1)) = 0
         _SkinTint ("Complexion", Color) = (1,1,1,1)
         _Bottom ("Boot height", Float) = 0
         _BodyScale ("Character scale", Float) = 1
@@ -31,7 +33,8 @@ Shader "EternalGalaxy/ColonySurface"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
-            sampler2D _MainTex, _SkinTex;
+            sampler2D _MainTex, _SkinTex, _PhotoNormal;
+            half _PhotoNormalStrength;
             half4 _Color, _SkinTint;
             float _Bottom, _BodyScale, _Clothing, _WorldTile;
             half _Gloss, _Glow, _SurveyLight;
@@ -88,7 +91,11 @@ Shader "EternalGalaxy/ColonySurface"
                     albedo *= (0.75h + seam * 0.25h) * brushed * tile;
                 }
 
-                if (_TerrainDetail > .5h)
+                if (_TerrainDetail > 2.5h)
+                {
+                    albedo = lerp(albedo, i.tint.rgb, .22h + i.tint.a * .70h);
+                }
+                else if (_TerrainDetail > .5h)
                 {
                     float2 p = i.world.xz;
                     float warp = sin(p.x * .118 + sin(p.y * .211) * 1.9) * sin(p.y * .191 + p.x * .074);
@@ -114,6 +121,25 @@ Shader "EternalGalaxy/ColonySurface"
                     albedo = lerp(suitColor, face, smoothstep(1.485, 1.51, height));
                 }
 
+                // Keep relief on the foreground surfaces and fade into geometric normals in the distance.
+                float range = distance(_WorldSpaceCameraPos.xyz, i.world);
+                float2 normalUV = _WorldTile > 0 ? i.world.xz * _WorldTile : i.uv;
+                float2 uvX = ddx(normalUV);
+                float2 uvY = ddy(normalUV);
+                float3 worldX = ddx(i.world);
+                float3 worldY = ddy(i.world);
+                UNITY_BRANCH
+                if (_PhotoNormalStrength > 0 && range < 58)
+                {
+                    float3 tanX = cross(worldY, n) * uvX.x + cross(n, worldX) * uvY.x;
+                    float3 tanY = cross(worldY, n) * uvX.y + cross(n, worldX) * uvY.y;
+                    float normalization = rsqrt(max(.00000001, max(dot(tanX, tanX), dot(tanY, tanY))));
+                    half planar = _WorldTile > 0 ? smoothstep(.40h, .74h, n.y) : 1;
+                    half strength = _PhotoNormalStrength * (1 - smoothstep(25, 58, range)) * planar;
+                    half2 detail = (tex2Dgrad(_PhotoNormal, normalUV, uvX, uvY).rg * 2 - 1) * strength;
+                    n = normalize(n + (tanX * detail.x + tanY * detail.y) * normalization);
+                }
+
                 half3 sun = normalize(_WorldSpaceLightPos0.xyz);
                 half diffuse = saturate(dot(n, sun));
                 half sky = saturate(n.y * 0.5h + 0.5h);
@@ -127,7 +153,7 @@ Shader "EternalGalaxy/ColonySurface"
                 lit += (_Gloss * glint * shadow * sunlight + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;
                 half elevation = lerp(1, .53, smoothstep(5, 65, i.world.y) * step(.5, _TerrainDetail));
-                half fog = 1 - exp(-max(0, distance(_WorldSpaceCameraPos.xyz, i.world) - 12)
+                half fog = 1 - exp(-max(0, range - 12)
                     * _ColonyFog.a * elevation * (1 - _SurveyLight));
                 return half4(lerp(lit, _ColonyFog.rgb, fog), 1);
             }

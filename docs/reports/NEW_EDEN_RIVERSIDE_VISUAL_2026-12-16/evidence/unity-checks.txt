@@ -1,0 +1,4 @@
+[Riverside] Glass shader and connected pedestrian navigation from the river through the garden to the academy.
+[New Eden valley] 107 river sections, 62 forest batches, 504445 foliage vertices.
+[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.
+[Helios acceptance] PLAY MODE PASS.

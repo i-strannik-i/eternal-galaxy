@@ -42,59 +42,57 @@ namespace EternalGalaxy
 
         private void BuildVisualDevelopmentPass(Transform outpost)
         {
-            BuildDistantRidge(outpost, 0, 174f, 0.82f,
-                new Color32(110, 125, 117, 255), new Color32(119, 130, 137, 255));
-            BuildDistantRidge(outpost, 1, 197f, 1.15f,
-                new Color32(98, 115, 124, 255), new Color32(107, 125, 139, 255));
-            BuildDistantRidge(outpost, 2, 222f, 1.48f,
-                new Color32(90, 110, 126, 255), new Color32(121, 142, 157, 255));
+            BuildAlpineBackdrop(outpost);
             BuildValleyRiver(outpost);
             BuildRiverReeds(outpost);
             BuildRiverStones(outpost);
             BuildRiverMeadows(outpost);
         }
 
-        private void BuildDistantRidge(Transform parent, int layer, float depth, float heightScale,
-            Color lowerColor, Color upperColor)
+        private void BuildAlpineBackdrop(Transform parent)
         {
-            const int columns = 135;
-            const int rows = 23;
+            // A resampled relief mesh for the visible horizon, outside the playable terrain.
+            const int columns = 153;
+            const int rows = 65;
+            byte[] elevation = Resources.Load<TextAsset>("Colony/Riverside/AlpineRelief").bytes;
             var vertices = new List<Vector3>(columns * rows);
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>((columns - 1) * (rows - 1) * 6);
-            Color snow = new Color32(186, 196, 206, 255);
+            Color forest = new Color32(85, 109, 105, 255);
+            Color rock = new Color32(170, 172, 172, 255);
+            Color snow = new Color32(239, 230, 219, 255);
 
             for (int row = 0; row < rows; row++)
             for (int col = 0; col < columns; col++)
             {
-                float t = col / (float)(columns - 1);
-                float cross = row / (float)(rows - 1);
-                float x = Mathf.Lerp(-226f, 226f, t);
-                float crest = 1f - Mathf.Abs(Mathf.Sin(t * 11.6f + layer * 1.59f));
-                float folds = 1 - Mathf.Abs(2 * Mathf.PerlinNoise(t * 17 + layer * 2.7f, cross * 2.1f) - 1);
-                float fissures = 1 - Mathf.Abs(2 * Mathf.PerlinNoise(t * 54f + cross * 4f, layer * 3f + cross * 4.1f) - 1);
-                float profile = Mathf.Pow(Mathf.Max(0, Mathf.Sin(cross * Mathf.PI)), 1.35f);
-                float pass = 1f - .66f * Mathf.Exp(-Mathf.Pow((x - 37f - layer * 6f) / 29f, 2));
-                float peaks = (14 + 31 * Mathf.Pow(crest, 2.7f) + 24 * folds + 9 * fissures) * heightScale * pass;
-                float z = depth + Mathf.Lerp(-36f, 23f, cross) + Mathf.Sin(t * 15f + layer) * 8f;
-                float mountain = Mathf.Lerp(-1f, peaks, profile);
-                vertices.Add(new Vector3(x, mountain, z));
-                Color stone = Color.Lerp(lowerColor, upperColor, Mathf.InverseLerp(8,38,mountain));
-                float snowline = Mathf.InverseLerp(46 + fissures * 17, 74 + fissures * 13, mountain);
-                colors.Add(Color.Lerp(stone * (.67f + fissures * .35f), snow, snowline * .84f));
-
-                if (row < rows - 1 && col < columns - 1)
-                    AddLandscapeQuad(triangles, row * columns + col, columns);
+                int index = row * columns + col;
+                int metres = elevation[index * 2] | elevation[index * 2 + 1] << 8;
+                float u = col / (float)(columns - 1);
+                float v = row / (float)(rows - 1);
+                float edge = Mathf.Min(Mathf.Min(u, 1f - u), v);
+                float fade = Mathf.SmoothStep(0f, 1f, edge / .115f);
+                float x = Mathf.Lerp(-285f, 200f, u);
+                float z = Mathf.Lerp(164f, 344f, v);
+                float height = Mathf.Max(0f, metres - 1250f) * .034f;
+                vertices.Add(new Vector3(x, Mathf.Lerp(-2f, height, fade), z));
+                Color tint = Color.Lerp(forest, rock, Mathf.InverseLerp(1800f, 2990f, metres));
+                float line = 2930f + 280f * Mathf.PerlinNoise(u * 15f + 4f, v * 16f + 6f);
+                float ice = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(line, line + 600f, metres));
+                tint = Color.Lerp(tint, snow, ice);
+                tint.a = ice;
+                colors.Add(tint);
+                if (row + 1 < rows && col + 1 < columns)
+                    AddLandscapeQuad(triangles, index, columns);
             }
 
-            var mesh = new Mesh { name = $"New Eden distant mountain ridge {layer + 1}" };
+            var mesh = new Mesh { name = "New Eden · alpine horizon relief" };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
-            MeshRenderer ridge = AddLandscapeMesh(parent, mesh, Color.white, concreteTexture, .14f);
+            MeshRenderer ridge = AddLandscapeMesh(parent, mesh, Color.white, LoadRiversideTexture("Cliff"), .031f);
             ridge.shadowCastingMode = ShadowCastingMode.Off;
             ridge.receiveShadows = false;
-            SetTerrainDetail(ridge, 2);
+            SetTerrainDetail(ridge, 3f);
         }
 
         private void BuildValleyRiver(Transform parent)

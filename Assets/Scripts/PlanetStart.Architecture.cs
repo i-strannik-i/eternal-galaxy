@@ -80,7 +80,7 @@ namespace EternalGalaxy
             Panel(root, new Vector3(0, 0.29f, -2.96f), new Vector3(6.7f, 0.57f, 0.38f), Frame);
             Panel(root, new Vector3(0, 2.6f, -0.13f), new Vector3(7.12f, 0.31f, 6.7f), Ceramic);
             Panel(root, new Vector3(-0.88f, 1.56f, -2.95f), new Vector3(4.62f, 1.34f, 0.20f), Frame);
-            Panel(root, new Vector3(-0.88f, 1.58f, -3.08f), new Vector3(4.39f, 1.10f, 0.10f), Glass, gloss: 0.58f);
+            Panel(root, new Vector3(-0.88f, 1.58f, -3.08f), new Vector3(4.39f, 1.10f, 0.10f), WindowAmber, gloss: 0.42f, glow: 0.16f);
             for (int mullion = -2; mullion <= 2; mullion++)
                 Panel(root, new Vector3(-0.88f + mullion * 0.86f, 1.58f, -3.16f), new Vector3(0.065f, 1.18f, 0.12f), Frame);
             Panel(root, new Vector3(2.05f, 1.06f, -3.03f), new Vector3(1.34f, 2.11f, 0.23f), Frame);
@@ -142,6 +142,7 @@ namespace EternalGalaxy
             AddCargoCrate(root, new Vector3(2.81f, 0f, -4.46f), -9f);
             AddCargoCrate(root, new Vector3(3.85f, 0f, -4.37f), 12f);
             AddFacilitySign(root, new Vector3(-0.20f, 3.52f, -3.42f), "МАСТЕРСКАЯ", Safety);
+            DressWorkshopRiverFacade(root);
         }
 
         private void AddCargoCrate(Transform parent, Vector3 position, float angle)

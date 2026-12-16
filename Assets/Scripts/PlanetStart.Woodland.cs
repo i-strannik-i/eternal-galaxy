@@ -96,7 +96,7 @@ namespace EternalGalaxy
                 {
                     name = "New Eden bark and foliage"
                 };
-                woodlandAtlas = Resources.Load<Texture2D>("Colony/ValleyBranchAtlas");
+                woodlandAtlas = Resources.Load<Texture2D>("Colony/Riverside/ValleyPhotographicBranchAtlas");
             }
             MeshRenderer renderer = AddLandscapeMesh(parent, stand.Build(name), Color.white);
             renderer.sharedMaterial = woodlandMaterial;
@@ -152,7 +152,7 @@ namespace EternalGalaxy
                         float length = width * Range(rng, .73f, 1.29f);
                         Vector3 start = root + Vector3.up * (height * y) + lean * y - outward * length * .09f;
                         Vector3 end = start + outward * length + Vector3.up * (length * (broadleaf ? .38f : Mathf.Lerp(-.14f, .31f, ratio)));
-                        float spread = length * (broadleaf ? .51f : .58f);
+                        float spread = length * (broadleaf ? .51f : .74f);
                         float shade = tone * Mathf.Lerp(.59f, 1.04f, ratio);
                         if (detailed && tier % 4 == 0 && ratio < .75f)
                             Branch(start, Vector3.Lerp(start, end, .73f), height, length, root, rotation);

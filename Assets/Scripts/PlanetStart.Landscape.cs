@@ -127,7 +127,8 @@ namespace EternalGalaxy
             }
 
             Mesh ground = new Mesh { name = "New Eden terrain", vertices = points, colors = colors, triangles = indices };
-            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, groundTexture, 0.48f);
+            MeshRenderer terrain = AddLandscapeMesh(outpost, ground, Color.white, LoadRiversideTexture("Meadow"), .36f);
+            AddRiversideRelief(terrain, "MeadowNormal", .43f);
             terrain.gameObject.AddComponent<MeshCollider>().sharedMesh = ground;
             terrain.shadowCastingMode = ShadowCastingMode.Off;
             SetTerrainDetail(terrain, 1);
@@ -235,7 +236,7 @@ namespace EternalGalaxy
 
                 var root = new Vector3(x, SampleLandscapeSurface(x,z) - 0.025f, z);
                 Color tip = Color.Lerp(shadow, sunlit, rng.Next(36, 100) * 0.01f);
-                bool clear = OverlapsLaunchSite(x, z, .2f);
+                bool clear = OverlapsLaunchSite(x, z, .2f) || InsideGardenTerrace(x, z, .15f);
                 for (int blade = 0; blade < 4; blade++)
                 {
                     float angle = rng.Next(360) * Mathf.Deg2Rad;
@@ -375,7 +376,7 @@ namespace EternalGalaxy
                     float width = size * rng.Next(48, 78) * 0.01f;
                     float height = size * rng.Next(55, 105) * 0.01f;
                     Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
-                    if (OverlapsLaunchSite(lobeX, lobeZ, width))
+                    if (OverlapsLaunchSite(lobeX, lobeZ, width) || InsideGardenTerrace(lobeX, lobeZ, width))
                         continue;
                     int first = vertices.Count;
                     vertices.Add(center + Vector3.up * height);

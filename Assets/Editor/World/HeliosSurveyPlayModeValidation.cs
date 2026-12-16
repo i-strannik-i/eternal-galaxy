@@ -117,6 +117,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(Get<List<Vector4>>(game, "valleyCanopies").All(tree =>
                 !(bool)clearance.Invoke(null, new object[] { tree.x, tree.z, tree.w })),
             "A tree canopy overlaps the academy or spaceport foundation.");
+        yield return game.StartCoroutine(CheckRiversideRoute(game));
         CheckPlanetMap(game);
         CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
@@ -1164,6 +1165,37 @@ internal static class HeliosSurveyPlayModeValidation
         }
     }
 
+    private static IEnumerator CheckRiversideRoute(PlanetStart game)
+    {
+        Transform valley = GameObject.Find("New Eden · Arrival Outpost").transform;
+        Transform riverside = valley.Find("New Eden · Riverside terraces");
+        var glass = riverside.Find("Riverside · greenhouse glass").GetComponent<Renderer>();
+        Require(!ShaderUtil.ShaderHasError(glass.sharedMaterial.shader), "The greenhouse glass shader has a compile error.");
+
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while (Get<AsyncOperation>(game, "groundBake") != null && Time.realtimeSinceStartup < deadline)
+        {
+            Call(game, "UpdateGroundRoute");
+            yield return null;
+        }
+        var filter = Get<UnityEngine.AI.NavMeshQueryFilter>(game, "groundFilter");
+        var expected = new[]
+        {
+            new Vector3(40.3f, 1.15f, 10.1f), new Vector3(29.5f, 1.7f, 13.6f),
+            new Vector3(-12f, .12f, -13.6f)
+        };
+        var route = new UnityEngine.AI.NavMeshPath();
+        for (int i = 1; i < expected.Length; i++)
+        {
+            bool foundStart = UnityEngine.AI.NavMesh.SamplePosition(expected[i - 1], out var start, 1.2f, filter);
+            bool foundFinish = UnityEngine.AI.NavMesh.SamplePosition(expected[i], out var finish, 1.2f, filter);
+            Require(foundStart && foundFinish &&
+                UnityEngine.AI.NavMesh.CalculatePath(start.position, finish.position, filter, route) &&
+                route.status == UnityEngine.AI.NavMeshPathStatus.PathComplete,
+                $"Riverside foot route is disconnected between {expected[i - 1]} and {expected[i]}.");
+        }
+        Debug.Log("[Riverside] Glass shader and connected pedestrian navigation from the river through the garden to the academy.");
+    }
     private static void CheckValley(PlanetStart game, Camera camera, string output)
     {
         Transform valley = GameObject.Find("New Eden · Arrival Outpost").transform;
@@ -1226,6 +1258,16 @@ internal static class HeliosSurveyPlayModeValidation
         {
             Call(game, "ApplyColonyWeather", 1440d * .655);
             Capture(camera, output, "01-arrival");
+            Call(game, "ApplyColonyWeather", 1440d * .702);
+            CaptureValleyView(camera, output, "07-riverside-terrace",
+                new Vector3(37.2f, 3.35f, 9.0f), new Vector3(27.5f, 3.3f, 20.3f));
+            CaptureValleyView(camera, output, "08-riverside-low-flight",
+                new Vector3(52, 16, -3), new Vector3(25, 1.6f, 17));
+            CaptureValleyView(camera, output, "09-riverside-walk",
+                new Vector3(29.7f, 2.1f, 7.5f), new Vector3(29.6f, 3.6f, 19.5f));
+            CaptureValleyView(camera, output, "10-riverside-from-water",
+                new Vector3(47f, 3.8f, -3.2f), new Vector3(29.4f, 4.1f, 17.4f));
+            Call(game, "ApplyColonyWeather", 1440d * .655);
             CaptureValleyView(camera, output, "05-academy-kern",
                 new Vector3(-9.7f, 4.7f, -18.1f), new Vector3(-16.5f, 1.15f, -11.9f));
             CaptureValleyView(camera, output, "02-riverbank", new Vector3(37.8f, 3.8f, 3), new Vector3(48, 4.5f, 72));

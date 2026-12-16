@@ -115,6 +115,7 @@ namespace EternalGalaxy
             BuildEdenDistricts(outpost);
             BuildAcademy(outpost);
             BuildSpaceport(outpost);
+            BuildRiverside(outpost);
             PrepareGroundNavigation(outpost);
         }
 
@@ -205,7 +206,7 @@ namespace EternalGalaxy
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
             Vector3 position = walker.transform.position;
             Vector3 destination = position + movementVelocity * dt;
-            destination.x = Mathf.Clamp(destination.x, WalkMinX, WalkMaxX);
+            destination.x = Mathf.Clamp(destination.x, WalkMinX, Mathf.Min(WalkMaxX, WestBank(destination.z) - .65f));
             destination.z = Mathf.Clamp(destination.z, WalkMinZ, WalkMaxZ);
             walker.Move(destination - position + Vector3.up * (fallSpeed * dt));
             if (movementVelocity.sqrMagnitude > 0.04f)
@@ -724,6 +725,7 @@ namespace EternalGalaxy
             Destroy(sky);
             Destroy(orbitSky);
             Destroy(riverMaterial);
+            Destroy(gardenGlass);
             Destroy(surface);
         }
     }

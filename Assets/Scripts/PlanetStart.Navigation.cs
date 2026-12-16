@@ -10,7 +10,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const float WalkMinX = -29f;
-        private const float WalkMaxX = 29f;
+        private const float WalkMaxX = 42f;
         private const float WalkMinZ = -28f;
         private const float WalkMaxZ = 34f;
         private const string RoutePreference = "new-eden.show-route";
