@@ -1,7 +1,7 @@
 # Ship Production and Blueprint Market 0.1
 
 **Дата:** 14 декабря 2026  
-**Статус:** SOURCE IMPLEMENTED, BUILD VERIFIED, TESTS VERIFIED. Локальный Production TestServer и фоновый переход в очередь проверены на синтетических данных. Эксплуатационная конфигурация площадок и типизированное снабжение предстоят.
+**Статус:** SOURCE IMPLEMENTED; предыдущая версия production lifecycle имела локальные build/test результаты на синтетических данных. Текущий candidate с унификацией TRANSPORTER blueprint не прошёл повторный build/test в этой среде; его verification status — UNVERIFIED. Эксплуатационная конфигурация площадок и типизированное снабжение предстоят.
 
 **База:** Mining & Industry Ship Blueprint BOM 0.2 + Processing and Legacy Migration 1.0.
 
@@ -24,7 +24,7 @@
 9. `BP_ENGINEERING_SERVICE` — инженерно-сервисный корабль.
 10. `BP_KBT_FLEET_SUPPORT` — командно-снабженческий корабль.
 
-Старые `BP_TRANSPORTER_ORE` и `BP_TRANSPORTER_GAS` не являются текущими blueprint options и не могут выдаваться/продаваться заново. Для уже сохранённых экземпляров предусмотрено compatibility resolution: при новом заказе они используют BOM `BP_TRANSPORTER_GENERAL`, сохраняют собственный ID экземпляра в lifecycle и выпускают вариант `TRANSPORTER_GENERAL`.
+Старые `BP_TRANSPORTER_ORE` и `BP_TRANSPORTER_GAS` не являются текущими blueprint options и не могут выдаваться/продаваться заново. Для уже сохранённых экземпляров предусмотрено compatibility resolution: при новом заказе они используют BOM `BP_TRANSPORTER_GENERAL`, сохраняют собственный ID экземпляра в lifecycle и выпускают вариант `TRANSPORTER_GENERAL`. Уже созданные заказы, находившиеся в производстве до обновления каталога, не переписываются автоматически и сохраняют зафиксированный BOM/VariantId; до развёртывания нужно проверить отсутствие таких активных legacy orders. Миграция production saves в этом candidate не выполняется.
 
 `BP_INDUSTRIAL_KERN` версии `1` заказывается только на Новой Эдем. Это вариант `INDUSTRIAL_KERN` существующего класса `INDUSTRIAL`, 360 × 180 × 90 м, с обычным отсеком 100 м³ и промышленной ёмкостью 4 000 м³. Класс каждого варианта берётся из `MeridianShipClassCatalog`. Вариант оборудования определяется BlueprintId и BOM. Размеры корпуса — справочные и не участвуют в проверке виртуальных причалов.
 
