@@ -49,6 +49,7 @@
 | 02 | PARTIAL, тесты `11bd56b`. [Производство на синтетических залежах и предложение на согласование](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_NEW_EDEN_INDUSTRY_AND_FIRST_KERN.md). |
 | 03 | BLOCKED, тесты `11bd56b`. [NPC LOAD/UNLOAD, ёмкость, восстановление и граница рейса собственника](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_FIRST_KERN_ROUTE_AND_CARGO_ACCEPTANCE.md). |
 | 04 | PARTIAL. Проекция, визуальные кадры и профиль Windows готовы. Открыты pop-in и физический ARM64. [Отчёт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md). |
+| 05 | BLOCKED для телефона. APK ARM64 собран, BlueStacks и повторный вход прошли. [Отчёт, фото и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md). |
 | 04–07 | В ожидании зависимостей. Независимые проверки выполняются отдельно. |
 
 ### STAGE 00 — Baseline, ветки и единый план исполнения

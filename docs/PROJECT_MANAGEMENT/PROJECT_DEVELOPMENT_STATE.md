@@ -12,6 +12,8 @@ Stage 01 — PARTIAL. Гелиос и виртуальные причалы пр
 
 Stage 04 — PARTIAL. Изменения №58 перенесены в кандидат. Есть реальные кадры и профиль Windows; приёмка леса в движении и физический Android открыты. [Визуальная приёмка](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md).
 
+Stage 05 — BLOCKED для телефона. APK ARM64 0.2.20 (23) собран и проверен в BlueStacks, включая повторную авторизацию и загрузку персонажа. [Сборка и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md).
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Рабочая ветка Flight Alpha 0.2.1

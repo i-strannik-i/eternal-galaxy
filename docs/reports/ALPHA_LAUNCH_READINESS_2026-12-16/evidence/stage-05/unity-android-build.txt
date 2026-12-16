@@ -1,0 +1,2 @@
+[New Eden offline] APK created: Builds/Android/EternalGalaxy-RC60-Meridian.apk | scenes: Assets/Scenes/ArrivalTitle.unity, Assets/Scenes/PlanetStart.unity, Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity | size: 267000111 bytes
+Batchmode quit successfully invoked - shutting down!

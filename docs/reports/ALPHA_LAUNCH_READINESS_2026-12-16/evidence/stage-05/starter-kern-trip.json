@@ -1,0 +1,20 @@
+{
+  "shipId": "0bd4a90f-1347-49e1-b395-53cb782131b7",
+  "cargoLocation": "MERIDIAN_APPROACH",
+  "deliveries": 1,
+  "trips": [
+    {
+      "id": "7a9d9520-814a-4499-99f4-d200e183c7da",
+      "shipId": "0bd4a90f-1347-49e1-b395-53cb782131b7",
+      "stops": [
+        "NE-CITY-001",
+        "MERIDIAN_APPROACH"
+      ],
+      "leg": 0,
+      "status": "ARRIVED",
+      "legStart": "2026-12-16T13:09:04.5765414+03:00",
+      "legEnd": "2026-12-16T13:09:26.5765414+03:00",
+      "cargo": true
+    }
+  ]
+}
