@@ -1267,6 +1267,13 @@ internal static class HeliosSurveyPlayModeValidation
                 new Vector3(29.7f, 2.1f, 7.5f), new Vector3(29.6f, 3.6f, 19.5f));
             CaptureValleyView(camera, output, "10-riverside-from-water",
                 new Vector3(47f, 3.8f, -3.2f), new Vector3(29.4f, 4.1f, 17.4f));
+            foreach (var look in new[] { (time: 1440d * .49, frame: "11-riverside-day"),
+                (time: 1440d * .13, frame: "12-riverside-night"), (time: 1440d * .54, frame: "13-riverside-fog") })
+            {
+                Call(game, "ApplyColonyWeather", look.time);
+                CaptureValleyView(camera, output, look.frame,
+                    new Vector3(47f, 3.8f, -3.2f), new Vector3(29.4f, 4.1f, 17.4f));
+            }
             Call(game, "ApplyColonyWeather", 1440d * .655);
             CaptureValleyView(camera, output, "05-academy-kern",
                 new Vector3(-9.7f, 4.7f, -18.1f), new Vector3(-16.5f, 1.15f, -11.9f));
