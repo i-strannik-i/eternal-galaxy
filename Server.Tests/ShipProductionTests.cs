@@ -455,6 +455,11 @@ public sealed class ShipProductionTests : IDisposable
         var transporterBlueprints = ShipProductionCatalog.All.Where(x => x.ClassId == "TRANSPORTER").ToArray();
         Assert.Single(transporterBlueprints);
         Assert.Equal("TRANSPORTER_GENERAL", transporterBlueprints[0].VariantId);
+        Assert.All(new[] { "MODULE_CARGO_GOODS_M", "MODULE_CARGO_ORE_M", "MODULE_CARGO_GAS_M" }, itemId =>
+        {
+            var module = ShipModuleCatalog.Find(itemId)!;
+            Assert.True(ShipModuleCatalog.IsClassCompatible(module, "TRANSPORTER"));
+        });
         Assert.Equal("TRANSPORTER_GENERAL", ShipProductionCatalog.Find("BP_TRANSPORTER_ORE", "0.2")!.VariantId);
         Assert.Equal("TRANSPORTER_GENERAL", ShipProductionCatalog.Find("BP_TRANSPORTER_GAS", "0.2")!.VariantId);
         Assert.False(ProductionBlueprintCatalog.IsKnown("BP_TRANSPORTER_ORE", "0.2"));
