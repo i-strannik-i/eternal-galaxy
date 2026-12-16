@@ -1,3 +1,4 @@
+[Meridian freight] Lift, climb, same hull and camera, planet-centered orbit, EGO gating and automatic docking passed.
 [Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.
 [Edge navigation] All registered surface sites have a pad. Asterion and starter spaceport touchdown passed.
 [Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.

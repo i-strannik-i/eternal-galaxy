@@ -1,0 +1,11 @@
+Unity 6000.0.77f1 / Android Release / IL2CPP / LAN alpha
+Source: eb90405c64ce55c1809690eb8e43a85c6d87284e
+File: EternalGalaxy-Object-Navigation.apk
+Bytes: 36918758
+SHA-256: 5366E40FFBB05E08E90DC646555A7F5F0FD26C3BE7ACC32EB01F93CEDCBDCD61
+package: name='com.eternalgalaxy.neweden.riverside' versionCode='28' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c5824408c60a2553be27aaf6f8eb4171dba090042e314c204aea0a7f7b85dea9

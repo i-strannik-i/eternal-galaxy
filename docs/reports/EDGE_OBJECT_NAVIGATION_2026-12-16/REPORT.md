@@ -13,3 +13,7 @@
 
 - Unity 6000.0.77f1, Windows D3D11, `HeliosSurveyPlayModeValidation.RunEskinOffline`. Проверены полный каталог, размеры свёрнутой панели, взаимное положение двух меню, отсутствие перекрытия диалогов в полёте, доступность площадок в реестре, посадки в Астерионе и стартовой колонии. Кадры сняты из Game View. [Вывод Play Mode](evidence/unity-checks.txt)
 - IMGUI использует общий код панели в кабине и на карте. После первой визуальной проверки пиктограммы переведены на кэшированные текстуры, а панель управления на планете поднята над диалогами. [Руководство Unity по элементам IMGUI](https://docs.unity.com/en-us/engine/6000.0/manual/uitoolkits/uielements/ui-imgui/gui-controls) · [Расположение элементов IMGUI](https://docs.unity.com/en-us/engine/6000.0/manual/uitoolkits/uielements/ui-imgui/gui-layout)
+
+## Android
+
+Собран ARM64 APK 0.2.20 (28) с поддержкой автономного режима и LAN. Проверены ABI и подпись v2. Прогон этого APK в BlueStacks и на физическом Android остаётся открытым. [Параметры сборки и SHA-256](evidence/android-apk.txt)
