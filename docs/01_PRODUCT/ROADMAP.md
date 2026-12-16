@@ -303,3 +303,8 @@ Issue #51 остаётся открытой, но её исполнение на
 Перед сквозной typed logistics требуется добавить автоматизированное покрытие typed cargo на уровне AccountStore/Resource Ledger: конфигурация ItemId/unit/volume, inbound/outbound, вместимость, capacity wait, retry, idempotency и restart. Текущие MeridianOperationsTests покрывают legacy ORE и не заменяют эти проверки.
 
 Каталог производства содержит TRANSPORTER_GENERAL, TRANSPORTER_ORE и TRANSPORTER_GAS как отдельные blueprint-варианты одного класса. Это нужно привести к утверждённой модели одной универсальной платформы TRANSPORTER с заменяемыми cargo modules. Не придумывать новый BOM: сверить и сохранить только подтверждённые базовые компоненты, специализацию оставить модулям. До этой сверки не объявлять транспортную линейку окончательно принятой.
+
+
+### Уточнение критериев A2 после повторного аудита · 16.12.2026
+
+Уже существует один end-to-end typed cargo test для PU-предмета, обеих сторон маршрута, station capacity wait, restart и Ledger conservation (NewEdenIndustryTests). Не дублировать его как будто покрытия нет. До A2 PASS необходимо утвердить реальный игровой ItemId/Unit/VolumeM3 catalog и добавить сценарии GU/EA, planet-side capacity wait, multi-item/multi-owner capacity, invalid/duplicate/missing item configuration. Тестовые fixture volumes не являются игровыми данными и не должны переноситься в production configuration.
