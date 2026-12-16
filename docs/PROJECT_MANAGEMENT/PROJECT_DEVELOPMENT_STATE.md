@@ -14,6 +14,8 @@ Stage 04 — PARTIAL. Изменения №58 перенесены в канд�
 
 Stage 05 — BLOCKED для телефона. APK ARM64 0.2.20 (23) собран и проверен в BlueStacks, включая повторную авторизацию и загрузку персонажа. [Сборка и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md).
 
+Stage 06 — PARTIAL. Есть два независимых HTTP-профиля, проверка владения, лимит входа и восстановление из копии. Синхронизация игровой сцены двух клиентов остаётся блокировкой запуска. [Эксплуатация и доказательства](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_MULTIPLAYER_SECURITY_OPERATIONS.md).
+
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 
 ## Рабочая ветка Flight Alpha 0.2.1

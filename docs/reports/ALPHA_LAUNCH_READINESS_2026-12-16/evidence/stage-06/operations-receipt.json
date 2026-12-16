@@ -1,0 +1,40 @@
+{
+  "ownerChecks": {
+    "character": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    },
+    "ship": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    },
+    "edenWarehouse": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    },
+    "stationCargo": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    },
+    "stationOverview": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    },
+    "productionOrders": {
+      "owner": 200,
+      "anonymous": 401,
+      "independentAccount": 404
+    }
+  },
+  "backupSha256": "2277131ff009c6257051a5dd5a06998533e1056fcfde785f57a264c6511daaed",
+  "preStartRestoreByteIdentical": true,
+  "originalAndBackupUnchangedAfterRestore": true,
+  "restoredAccounts": 2,
+  "restoredShipId": "79c6a12d-fcbe-4ffa-9a3a-34e12f57731d",
+  "repeatedClaimSameShip": true
+}
