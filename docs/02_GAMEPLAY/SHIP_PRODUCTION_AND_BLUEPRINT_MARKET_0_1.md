@@ -35,7 +35,7 @@
 Экземпляр чертежа хранится отдельно от корабля и материалов:
 
 - `BlueprintInstanceId` — уникальный ID конкретного экземпляра;
-- `BlueprintId` и `BlueprintVersion` образуют ключ версии одного из 11 текущих blueprint definitions;
+- `BlueprintId` и `BlueprintVersion` образуют ключ версии одного из 11 текущих ship blueprint definitions;
 - `OwnerKind` / `OwnerId` определяют владельца и право использования экземпляра. Для организационных экземпляров проверяется роль `owner` в Corporate Registry;
 - `AcquiredAt`, `Source`, `Revision`, `LifecycleState`.
 
