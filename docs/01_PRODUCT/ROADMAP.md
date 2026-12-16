@@ -1,5 +1,9 @@
 # План разработки Eternal Galaxy
 
+## Самостоятельная сверка Stage 00 · 16.12.2026
+
+Полный статический аудит выбранной рабочей базы опубликован в [отчёте Stage 00](../reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_00_FULL_PROJECT_AUDIT.md). База: `codex/eskin-market` @ `d94ff6c1e920c374325f18ad0934cdab3e101f5e`. Результат PARTIAL: серверные результаты Issue #62 подтверждены по отчётам; player-facing production UI, Unity cargo runtime и физическая репликация кораблей остаются открытыми. Android подтверждён владельцем; растительность/карта отложены. Alpha RC остаётся NO-GO.
+
 ## Alpha RC — актуальный статус на 16.12.2026
 
 Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Приоритеты уточнены в [задаче №62](https://github.com/i-strannik-i/eternal-galaxy/issues/62). Владелец подтвердил работу Android 16 декабря 2026 года без привязки к APK SHA. Публичный GO пока не выдан.
