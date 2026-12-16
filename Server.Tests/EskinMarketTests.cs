@@ -140,6 +140,46 @@ public sealed class EskinMarketTests : IDisposable
         Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
     }
 
+    [Theory]
+    [InlineData("BP_TRANSPORTER_ORE")]
+    [InlineData("BP_TRANSPORTER_GAS")]
+    public void MarketPublishesExistingLegacyTransporterOnlyWhenOwnedOrListed(string legacyId)
+    {
+        var store = new AccountStore(path, null);
+        var seller = Pilot(store, "Legacy Seller");
+        var buyer = Pilot(store, "Legacy Buyer");
+        string key = EskinMarketCatalog.BlueprintKey(legacyId, "0.2");
+        var empty = store.GetEskinMarket(buyer.Account, buyer.Character, now)!;
+        Assert.Single(empty.Items, x => x.Key == "BP_TRANSPORTER_GENERAL@0.2");
+        Assert.DoesNotContain(empty.Items, x => x.Key == key);
+
+        var snapshot = Read();
+        Guid blueprintId = Guid.NewGuid();
+        snapshot.ShipProduction.Blueprints.Add(blueprintId, new BlueprintInstance(blueprintId, legacyId, "0.2",
+            "CHARACTER", seller.Character, new("CONTRACT", "legacy", "audit"), now, 1, "AVAILABLE"));
+        AccountStore.WriteSnapshot(path, snapshot, overwrite: true);
+        var owned = store.GetEskinMarket(seller.Account, seller.Character, now)!;
+        Assert.Equal("Выпускает универсальный корпус.", Assert.Single(owned.Items, x => x.Key == key).Note);
+        Assert.Contains(owned.Holdings, x => x.ItemKey == key);
+
+        var order = Assert.IsType<BlueprintListing>(store.ListBlueprintForSale(seller.Account, seller.Character,
+            new(Guid.NewGuid(), blueprintId, 5, now.AddDays(1)), now).Listing);
+        var available = store.GetEskinMarket(buyer.Account, buyer.Character, now)!;
+        Assert.Contains(available.Items, x => x.Key == key);
+        Assert.Contains(available.Offers, x => x.ItemKey == key && x.CanBuy);
+
+        var purchase = new BlueprintBuyRequest(Guid.NewGuid());
+        var bought = store.BuyBlueprintListing(buyer.Account, buyer.Character, order.ListingId, purchase, now);
+        Assert.Equal(blueprintId, bought.Blueprint!.BlueprintInstanceId);
+        Assert.Equal(legacyId, bought.Blueprint.BlueprintId);
+
+        store = new AccountStore(path, null);
+        Assert.Equal(blueprintId, store.BuyBlueprintListing(buyer.Account, buyer.Character, order.ListingId, purchase,
+            now.AddMinutes(1)).Blueprint!.BlueprintInstanceId);
+        Assert.Equal(15, store.GetEskinMarket(buyer.Account, buyer.Character, now)!.Credits);
+        Assert.DoesNotContain(store.GetEskinMarket(seller.Account, seller.Character, now)!.Items, x => x.Key == key);
+    }
+
     private (Guid Account, Guid Character, string Token) Pilot(AccountStore store, string name)
     {
         var session = Assert.IsType<AlphaSession>(store.RegisterAlpha(new(name, Tokens.Create()), now).Session);

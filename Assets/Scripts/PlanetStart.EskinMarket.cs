@@ -29,9 +29,8 @@ namespace EternalGalaxy
         private MarketRow[] marketRows = Array.Empty<MarketRow>();
         private KeyValuePair<string, string[]>[] marketCategories = Array.Empty<KeyValuePair<string, string[]>>();
         private MarketRow marketSelection;
-        private bool marketLoading, marketSending;
-        private string pendingMarketRoute, pendingMarketCharacter;
-        private ArrivalServer.MarketRequest pendingMarketRequest;
+        private bool marketLoading, marketRefreshQueued, marketSending;
+        private ArrivalServer.PendingMarketAction pendingMarketAction;
         private string marketPrice = "", marketQuantity = "1";
         private TouchScreenKeyboard marketKeyboard;
         private bool marketEditingQuantity;
@@ -43,9 +42,16 @@ namespace EternalGalaxy
             {
                 marketSnapshot = null;
                 marketCharacter = worldCharacterId;
+                pendingMarketAction = string.IsNullOrEmpty(marketCharacter) ? null
+                    : ArrivalServer.RestoreMarketAction(marketCharacter);
+                marketMessage = pendingMarketAction == null ? null : "Есть сделка без подтверждения.";
                 RebuildMarketRows();
             }
-            if (!EskinOffline && ArrivalServer.SignedIn && !marketLoading)
+            if (EskinOffline || !ArrivalServer.SignedIn)
+                return;
+            if (marketLoading)
+                marketRefreshQueued = true;
+            else
                 StartCoroutine(LoadEskinMarket(marketCharacter));
         }
 
@@ -64,6 +70,11 @@ namespace EternalGalaxy
                 RebuildMarketRows();
             });
             marketLoading = false;
+            if (marketRefreshQueued)
+            {
+                marketRefreshQueued = false;
+                RefreshEskinMarket();
+            }
         }
 
         private void SetMarketKind(string kind)
@@ -166,7 +177,7 @@ namespace EternalGalaxy
             }, eskinText);
             if (DrawEskinButton(new Rect(820, 167, 133, 29), "Обновить") && !marketSending)
             {
-                if (pendingMarketRequest == null)
+                if (pendingMarketAction == null)
                     marketMessage = null;
                 RefreshEskinMarket();
             }
@@ -180,12 +191,12 @@ namespace EternalGalaxy
             else if (marketLoading)
                 GUI.Label(new Rect(272, 206, 400, 29), "Загружаем рынок…", eskinDim);
 
-            if (pendingMarketRequest != null && !marketSending)
+            if (pendingMarketAction != null && !marketSending)
             {
                 if (DrawEskinButton(new Rect(790, 371, 163, 25), "Проверить сделку"))
                     SendPendingMarketAction();
             }
-            GUI.Label(new Rect(47, 371, pendingMarketRequest == null ? 899 : 737, 25),
+            GUI.Label(new Rect(47, 371, pendingMarketAction == null ? 899 : 737, 25),
                 marketSending ? "Отправляем операцию…" : marketMessage ?? "", marketRowText);
         }
 
@@ -315,8 +326,9 @@ namespace EternalGalaxy
             }
 
             GUI.Label(new Rect(678, 205, 264, 44), MarketName(row.Item), marketDetailTitle);
-            GUI.Label(new Rect(678, 245, 264, 21), MarketSummary(row), eskinDim);
-            bool ready = !marketLoading && !marketSending && pendingMarketRequest == null;
+            string summary = row.Holding != null && row.Item.note != null ? row.Item.note : MarketSummary(row);
+            GUI.Label(new Rect(678, 245, 264, 21), summary, eskinDim);
+            bool ready = !marketLoading && !marketSending && pendingMarketAction == null;
             if (row.Holding is { } holding)
             {
                 GUI.Label(new Rect(678, 268, 117, 20), "Цена лота, кр.", eskinDim);
@@ -338,8 +350,11 @@ namespace EternalGalaxy
             else if (row.Offer is { } offer)
             {
                 string location = MarketLocation(offer.locationId);
-                if (location != null)
-                    GUI.Label(new Rect(678, 268, 264, 32), location, eskinDim);
+                if (location != null || row.Item.note != null)
+                    GUI.Label(new Rect(678, 267, 264, 24), location ?? row.Item.note, eskinDim);
+                if (DateTimeOffset.TryParse(offer.expiresAt, CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out DateTimeOffset expires))
+                    GUI.Label(new Rect(678, 291, 264, 22), $"До {expires.ToLocalTime():dd.MM HH:mm}", eskinDim);
                 if (marketMode == MarketMode.Orders)
                 {
                     if (MarketActionButton("Снять с продажи", ready && offer.canCancel))
@@ -475,41 +490,54 @@ namespace EternalGalaxy
 
         private void QueueMarketAction(string route, ArrivalServer.MarketRequest request)
         {
-            if (pendingMarketRequest != null)
+            if (pendingMarketAction != null)
                 return;
+
             request.requestId = Guid.NewGuid().ToString("D");
-            pendingMarketRoute = route;
-            pendingMarketCharacter = worldCharacterId;
-            pendingMarketRequest = request;
+            var action = new ArrivalServer.PendingMarketAction { route = route, request = request };
+            try { ArrivalServer.SaveMarketAction(worldCharacterId, action); }
+            catch (PlayerPrefsException)
+            {
+                marketMessage = "Не удалось сохранить номер сделки на устройстве.";
+                return;
+            }
+
+            pendingMarketAction = action;
             SendPendingMarketAction();
         }
 
         private void SendPendingMarketAction()
         {
-            if (marketSending || pendingMarketRequest == null)
+            if (marketSending || pendingMarketAction == null || marketCharacter != worldCharacterId
+                || !ArrivalServer.SignedIn)
                 return;
-            if (pendingMarketCharacter != worldCharacterId)
-            {
-                pendingMarketRequest = null;
-                return;
-            }
-            StartCoroutine(CommitEskinMarket());
+            StartCoroutine(CommitEskinMarket(marketCharacter, pendingMarketAction));
         }
 
-        private IEnumerator CommitEskinMarket()
+        private IEnumerator CommitEskinMarket(string character, ArrivalServer.PendingMarketAction action)
         {
             marketSending = true;
             bool confirm = false;
-            yield return ArrivalServer.PostMarket(pendingMarketCharacter, pendingMarketRoute, pendingMarketRequest,
-                (error, uncertain) =>
+            yield return ArrivalServer.PostMarket(character, action.route, action.request, (error, uncertain) =>
+            {
+                confirm = !uncertain;
+                if (confirm)
                 {
-                    confirm = !uncertain;
-                    marketMessage = error ?? (pendingMarketRoute.EndsWith("/purchase", StringComparison.Ordinal)
-                        ? "Покупка выполнена." : pendingMarketRoute.EndsWith("/cancel", StringComparison.Ordinal)
-                            ? "Лот снят с продажи." : "Лот выставлен.");
-                    if (confirm)
-                        pendingMarketRequest = null;
-                });
+                    try { ArrivalServer.SaveMarketAction(character, null); }
+                    catch (PlayerPrefsException)
+                    {
+                        confirm = false;
+                        error = "Не удалось записать подтверждение. Проверьте ту же сделку.";
+                    }
+                }
+                if (worldCharacterId != character)
+                    return;
+                marketMessage = error ?? (action.route.EndsWith("/purchase", StringComparison.Ordinal)
+                    ? "Покупка выполнена." : action.route.EndsWith("/cancel", StringComparison.Ordinal)
+                        ? "Лот снят с продажи." : "Лот выставлен.");
+                if (confirm)
+                    pendingMarketAction = null;
+            });
             marketSending = false;
             if (confirm)
                 RefreshEskinMarket();

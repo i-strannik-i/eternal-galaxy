@@ -9,7 +9,7 @@ namespace EternalGalaxy
         [Serializable]
         internal sealed class MarketItem
         {
-            public string key, name, kind, category, subcategory, unit, version;
+            public string key, name, kind, category, subcategory, unit, version, note;
         }
 
         [Serializable]
@@ -46,6 +46,53 @@ namespace EternalGalaxy
             public long priceCredits;
         }
 
+        [Serializable]
+        internal sealed class PendingMarketAction
+        {
+            public string route;
+            public MarketRequest request;
+        }
+
+        private static string MarketActionPreference(string characterId) =>
+            "market-pending-" + AlphaDevice.StorageId($"{serverIdentity}|{characterId}");
+
+        internal static PendingMarketAction RestoreMarketAction(string characterId)
+        {
+            string saved = PlayerPrefs.GetString(MarketActionPreference(characterId), "");
+            if (string.IsNullOrEmpty(saved))
+                return null;
+
+            PendingMarketAction pending;
+            try { pending = JsonUtility.FromJson<PendingMarketAction>(saved); }
+            catch (ArgumentException) { return null; }
+            return pending?.request != null && Guid.TryParse(pending.request.requestId, out var requestId)
+                && requestId != Guid.Empty && IsMarketActionRoute(pending.route) ? pending : null;
+        }
+
+        internal static void SaveMarketAction(string characterId, PendingMarketAction pending)
+        {
+            string key = MarketActionPreference(characterId);
+            if (pending == null)
+                PlayerPrefs.DeleteKey(key);
+            else
+                PlayerPrefs.SetString(key, JsonUtility.ToJson(pending));
+            PlayerPrefs.Save();
+        }
+
+        private static bool IsMarketActionRoute(string route)
+        {
+            if (route is "ship-production/listings" or "ship-production/offers/purchase" or "market/goods/listings")
+                return true;
+            if (route == null)
+                return false;
+
+            string[] parts = route.Split('/');
+            if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] == "listings")
+                return Guid.TryParseExact(parts[2], "D", out _) && parts[3] is "purchase" or "cancel";
+            return parts.Length == 5 && parts[0] == "market" && parts[1] == "goods" && parts[2] == "listings"
+                && Guid.TryParseExact(parts[3], "D", out _) && parts[4] is "purchase" or "cancel";
+        }
+
         internal static IEnumerator ReadMarket(string characterId, Action<MarketSnapshot, string> complete)
         {
             using var request = Request("GET", $"/characters/{characterId}/market", null);
@@ -65,7 +112,7 @@ namespace EternalGalaxy
             request.Timeout = 8;
             yield return request.Send();
             complete(request.Success ? null : MarketFailure(request),
-                request.ResponseCode == 0 || request.ResponseCode >= 500);
+                request.ResponseCode is 0 or 401 or 408 or 429 || request.ResponseCode >= 500);
         }
 
         private static string MarketFailure(ArrivalRequest request)

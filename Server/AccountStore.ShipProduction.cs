@@ -27,7 +27,7 @@ internal sealed partial class AccountStore
 
         Guid? organization = blueprint.OwnerKind == "ORGANIZATION" ? blueprint.OwnerId : null;
         var order = new BuildOrder(Guid.NewGuid(), request.RequestId, account, character, organization,
-            blueprint.BlueprintInstanceId, bom.BlueprintId, bom.Version, bom.VariantId, bom.ClassId, bom.SiteId,
+            blueprint.BlueprintInstanceId, blueprint.BlueprintId, blueprint.Version, bom.VariantId, bom.ClassId, bom.SiteId,
             site.InputLocationId, site.ShipOutputLocation, bom.Inputs, site.WorkTicks, site.TickSeconds,
             now, now, "REQUESTED", [new("REQUESTED", now)]);
         order = order.Move("VALIDATING", now);

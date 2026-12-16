@@ -1,7 +1,7 @@
 namespace EternalGalaxy.Server;
 
 internal sealed record EskinMarketItem(string Key, string Name, string Kind, string Category,
-    string Subcategory, string Unit, string? Version = null);
+    string Subcategory, string Unit, string? Version = null, string? Note = null);
 
 internal static class EskinMarketCatalog
 {
@@ -39,6 +39,19 @@ internal static class EskinMarketCatalog
         .ThenBy(x => x.Name).ThenBy(x => x.Key, StringComparer.Ordinal).ToArray();
 
     internal static string BlueprintKey(string id, string version) => $"{id}@{version}";
+
+    internal static EskinMarketItem? LegacyHullItem(string blueprintId, string version)
+    {
+        if (ShipProductionCatalog.IsCurrent(blueprintId, version)
+            || ShipProductionCatalog.Find(blueprintId, version) is not { } current)
+            return null;
+
+        var item = ToHullBlueprint(current);
+        string name = blueprintId == "BP_TRANSPORTER_ORE" ? "Транспортер · прежний рудный чертёж"
+            : "Транспортер · прежний газовый чертёж";
+        return item with { Key = BlueprintKey(blueprintId, version), Name = name, Version = version,
+            Note = "Выпускает универсальный корпус." };
+    }
 
     private static EskinMarketItem ToGoodsItem(ProductionInput goods)
     {
@@ -98,7 +111,8 @@ internal static class EskinMarketCatalog
         if (kind.StartsWith("POWER_CORE_", StringComparison.Ordinal)) return ("Инженерный такелаж", "Энергетика");
         if (kind.StartsWith("FIGHTER_", StringComparison.Ordinal)) return ("Дроны и истребители", "Истребители");
         if (kind.Contains("_DRONE_", StringComparison.Ordinal)) return ("Дроны и истребители", "Дроны");
-        return ("Разведка", "Сканеры");
+        if (kind.StartsWith("SCANNER_", StringComparison.Ordinal)) return ("Разведка", "Сканеры");
+        return ("Прочее оборудование", "Модули");
     }
 
     private static string MaterialName(string itemId)
@@ -110,9 +124,7 @@ internal static class EskinMarketCatalog
     private static string HullName(string id) => id switch
     {
         "INDUSTRIAL_KERN" => "Керн",
-        "TRANSPORTER_GENERAL" => "Транспортер · товарная комплектация",
-        "TRANSPORTER_ORE" => "Транспортер · рудная комплектация",
-        "TRANSPORTER_GAS" => "Транспортер · газовая комплектация",
+        "TRANSPORTER_GENERAL" => "Транспортер · универсальный корпус",
         "INDUSTRIAL_HEAVY_CARGO" => "Тяжёлый промышленный грузовоз",
         "KBT_BULK_CARRIER" => "Балкер КБТ",
         "FRIGATE_PROSPECTOR" => "Фрегат-старатель",

@@ -37,18 +37,21 @@ internal sealed partial class AccountStore
                     holdings.Add(new(balance.LocationId, balance.ItemId, available, balance.LocationId));
             }
 
-            holdings.AddRange(state.Blueprints.Values
-                .Where(x => x.OwnerKind == "CHARACTER" && x.OwnerId == character && x.State == "AVAILABLE")
-                .Select(x => new EskinMarketHolding(x.BlueprintInstanceId.ToString("D"),
-                    EskinMarketCatalog.BlueprintKey(x.BlueprintId, x.Version), 1, null)));
+            var ownedBlueprints = state.Blueprints.Values
+                .Where(x => x.OwnerKind == "CHARACTER" && x.OwnerId == character && x.State == "AVAILABLE").ToArray();
+            holdings.AddRange(ownedBlueprints.Select(x => new EskinMarketHolding(x.BlueprintInstanceId.ToString("D"),
+                EskinMarketCatalog.BlueprintKey(x.BlueprintId, x.Version), 1, null)));
 
+            var blueprintLots = state.Listings.Values.Where(x => x.State == "ACTIVE" && x.ExpiresAt > now).ToArray();
+            var legacyItems = ownedBlueprints.Select(x => (x.BlueprintId, x.Version))
+                .Concat(blueprintLots.Select(x => (x.BlueprintId, x.Version))).Distinct()
+                .Select(x => EskinMarketCatalog.LegacyHullItem(x.BlueprintId, x.Version)).OfType<EskinMarketItem>();
             var offers = state.Offers.Values.Where(x => blueprintOffers.ContainsKey(x.OfferId))
                 .Select(x => Restock(x, blueprintOffers[x.OfferId], now))
                 .Where(x => x.RemainingStock > 0)
                 .Select(x => new EskinMarketOffer(x.OfferId, EskinMarketCatalog.BlueprintKey(x.BlueprintId, x.Version),
                     "NPC_BLUEPRINT", x.RemainingStock, x.PriceCredits, null, true, false))
-                .Concat(state.Listings.Values.Where(x => x.State == "ACTIVE" && x.ExpiresAt > now)
-                    .Select(x => new EskinMarketOffer(x.ListingId.ToString("D"),
+                .Concat(blueprintLots.Select(x => new EskinMarketOffer(x.ListingId.ToString("D"),
                         EskinMarketCatalog.BlueprintKey(x.BlueprintId, x.Version), "PLAYER_BLUEPRINT", 1, x.PriceCredits,
                         null, x.SellerAccountId != account, x.SellerCharacterId == character, x.ExpiresAt)))
                 .Concat(state.GoodsListings.Values.Where(x => x.State == "ACTIVE" && x.ExpiresAt > now)
@@ -57,7 +60,7 @@ internal sealed partial class AccountStore
                 .OrderBy(x => x.PriceCredits).ThenBy(x => x.Id, StringComparer.Ordinal).ToArray();
 
             long credits = data.EdenCitizens.GetValueOrDefault(character)?.Credits ?? new EdenCitizen().Credits;
-            return new(now, credits, EskinMarketCatalog.Items, offers, holdings.ToArray());
+            return new(now, credits, [.. EskinMarketCatalog.Items, .. legacyItems], offers, holdings.ToArray());
         }
     }
 
