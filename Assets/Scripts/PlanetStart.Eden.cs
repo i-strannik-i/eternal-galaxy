@@ -30,7 +30,6 @@ namespace EternalGalaxy
         private bool edenWaiting;
         private string worldCharacterId;
         private ArrivalServer.EdenState edenState;
-        private string edenNotice;
 
         private void BuildEdenDistricts(Transform outpost)
         {
@@ -147,12 +146,11 @@ namespace EternalGalaxy
             caption = nearby.Name;
             if (open)
             {
-                dialogueScroll = Vector2.zero;
                 edenOpen = nearby;
                 if (edenDestination == nearby)
                     edenDestination = null;
-                edenNotice = null;
                 edenState = null;
+                AddDialogueLine(nearby.Contact, EdenConversationText(nearby), openConversation: true);
                 if (nearby.Id is not ("reserve" or AcademyId or SpaceportId))
                     SendEdenOrder();
             }
@@ -163,21 +161,22 @@ namespace EternalGalaxy
         {
             if (edenWaiting || string.IsNullOrEmpty(worldCharacterId))
                 return;
+            EdenSite requestedSite = edenOpen;
             ArrivalServer.EdenOrder order = action == null ? null : new ArrivalServer.EdenOrder
             {
-                site = edenOpen.Id,
+                site = requestedSite.Id,
                 action = action,
                 revision = edenState.revision,
                 price = price
             };
             edenWaiting = true;
-            edenNotice = "Связь с колонией…";
             StartCoroutine(ArrivalServer.Eden(worldCharacterId, order, (snapshot, error) =>
             {
-                edenState = snapshot;
-                edenNotice = error == null ? action == null ? null : "Операция проведена." : EdenError(error);
-                if (!string.IsNullOrEmpty(edenNotice))
-                    AddSystemLine(edenNotice);
+                if (edenOpen == requestedSite)
+                    edenState = snapshot;
+                string result = error == null ? action == null ? null : "Операция проведена." : EdenError(error);
+                if (!string.IsNullOrEmpty(result))
+                    AddDialogueLine(requestedSite.Contact, result);
                 edenWaiting = false;
             }));
         }
@@ -219,111 +218,99 @@ namespace EternalGalaxy
             }
         }
 
-        private void DrawEdenService()
+        private string EdenConversationText(EdenSite site)
         {
-            if (edenOpen.Id == AcademyId)
+            if (site.Id == AcademyId)
             {
-                DrawAcademyBriefing();
-                return;
+                int record = PlayerPrefs.GetInt(AcademyPreference, 0);
+                var briefing = new System.Text.StringBuilder("Учебный «Керн» всегда бесплатен.");
+                for (int i = 0; i < LessonNames.Length; i++)
+                    briefing.AppendLine().Append(i < record ? "✓ " : $"{i + 1}. ").Append(LessonNames[i]);
+                return briefing.ToString();
             }
-            if (edenOpen.Id == SpaceportId)
-            {
-                DrawSpaceport();
-                return;
-            }
-            const float width = 414;
-            const float x = (1000f - width) * 0.5f;
-            const float left = x + 14;
-            const float content = width - 28;
+
+            if (site.Id is not ("reserve" or SpaceportId) && string.IsNullOrEmpty(worldCharacterId))
+                return site.Rules + "\n\nДля операций требуется вход на сервер.";
+            return site.Rules;
+        }
+
+        private void DrawEdenService(Rect area)
+        {
             EdenSite site = edenOpen;
-            ArrivalServer.EdenState state = edenState;
-            bool reserve = site.Id == "reserve";
-            bool market = site.Id == "market";
-            bool offline = string.IsNullOrEmpty(worldCharacterId);
-            string notice = offline ? "Вы играете без сервера. При переходе ко входу местные задания начнутся заново." : edenNotice;
-            bool retry = !reserve && state == null && !edenWaiting && !offline;
-            float body = Mathf.Min(63f, MeasureHudText(site.Rules, content, dialogueText) + 6f);
-            float status = reserve || string.IsNullOrEmpty(notice) ? 0 : MeasureHudText(notice, content, hudCaption) + 10;
-            float operations = reserve ? 0 : state == null ? (retry || offline ? 38 : 0)
-                : market ? 145 : site.Id == "refinery" ? 112 : 88;
-            float height = 50 + body + operations + status;
-            float y = 455f - height;
-            bool hasPortrait = residents.ContainsKey(site.Anchor);
-            DrawHudCard(new Rect(x, y, width, height), hasPortrait ? DialogueBrass : Aqua);
-            if (hasPortrait)
-                DrawPortraitFrame(new Rect(left, y + 7, 29, 29));
-            float titleInset = hasPortrait ? 39f : 0f;
-            GUI.Label(new Rect(left + titleInset, y + 8, content - 43 - titleInset, 26), site.Contact, dialogueTitle);
-            if (DrawHudButton(new Rect(x + width - 44, y + 8, 30, 28), "×"))
+            if (site.Id == AcademyId)
             {
-                edenOpen = null;
+                DrawAcademyBriefing(area);
                 return;
             }
-            DrawCompactDialogueText(new Rect(left, y + 41, content, body), site.Rules);
-            if (reserve)
+            if (site.Id == SpaceportId)
+            {
+                DrawSpaceport(area);
+                return;
+            }
+            if (site.Id == "reserve")
                 return;
 
-            float row = y + 46 + body;
+            ArrivalServer.EdenState state = edenState;
             if (state == null)
             {
-                if (status > 0)
-                    GUI.Label(new Rect(left, row, content, status - 10), notice, hudCaption);
-                var buttonArea = new Rect(left, row + status, content, 32);
-                if (offline && DrawHudButton(buttonArea, "Перейти ко входу", primary: true))
-                    ArrivalTitle.ReturnToServerEntry();
-                else if (retry && DrawHudButton(buttonArea, "Повторить запрос"))
+                if (string.IsNullOrEmpty(worldCharacterId))
+                {
+                    if (DrawHudButton(new Rect(area.x, area.y, area.width, 34), "Перейти ко входу", primary: true))
+                        ArrivalTitle.ReturnToServerEntry();
+                }
+                else if (edenWaiting)
+                    GUI.Label(new Rect(area.x, area.y, area.width, 26), "Связь с колонией…", hudCaption);
+                else if (DrawHudButton(new Rect(area.x, area.y, area.width, 34), "Повторить запрос"))
                     SendEdenOrder();
                 return;
             }
 
-            FillPanel(new Rect(left, row + 2, content, 27), new Color32(23, 45, 59, 255));
-            GUI.Label(new Rect(left + 8, row + 2, content - 16, 27),
+            float x = area.x;
+            float y = area.y;
+            float width = area.width;
+            FillPanel(new Rect(x, y, width, 24), new Color32(23, 45, 59, 255));
+            GUI.Label(new Rect(x + 7, y, width - 14, 24),
                 $"{state.credits} кр.     Руда {state.ore}     Сплав {state.alloy}", hudCaption);
 
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !edenWaiting;
-            var action = new Rect(left, row + 54, content, 30);
+            var caption = new Rect(x, y + 27, width, 24);
+            var action = new Rect(x, y + 55, width, 33);
             switch (site.Id)
             {
                 case "office":
-                    GUI.Label(new Rect(left, row + 32, content, 22),
-                        state.permit ? "Разрешение действует" : "Разрешение ещё не оформлено", hudSmall);
+                    GUI.Label(caption, state.permit ? "Разрешение действует" : "Разрешение ещё не оформлено", hudSmall);
                     if (!state.permit && DrawHudButton(action,
                         $"Оформить разрешение · {state.permitFee} кр.", primary: true))
                         SendEdenOrder("permit");
                     break;
                 case "quarry":
-                    GUI.Label(new Rect(left, row + 32, content, 22),
-                        $"Запас {state.quarry} ед.   Остаток квоты {state.remainingQuota} ед.", hudSmall);
+                    GUI.Label(caption, $"Запас {state.quarry} ед.   Остаток квоты {state.remainingQuota} ед.", hudSmall);
                     if (DrawHudButton(action, "Добыть 1 ед. руды", primary: true))
                         SendEdenOrder("extract");
                     break;
                 case "refinery":
-                    GUI.Label(new Rect(left, row + 32, content, 22),
-                        $"Лев · {state.workshopJobsCompleted} партий · склад {state.oreStock} руды / {state.alloyStock} сплава", hudSmall);
-                    if (DrawHudButton(new Rect(left, row + 58, content, 30), $"Руда → сплав · {state.refineryFee} кр.", primary: true))
+                    GUI.Label(caption, $"Лев · {state.workshopJobsCompleted} партий · склад {state.oreStock} / {state.alloyStock}", hudSmall);
+                    if (DrawHudButton(action, $"Руда → сплав · {state.refineryFee} кр.", primary: true))
                         SendEdenOrder("refine");
                     break;
                 case "market":
-                    GUI.Label(new Rect(left, row + 32, content, 23),
-                        $"Сбор при продаже {state.salesLevy} кр. уже учтён в цене.", hudSmall);
-                    DrawMarketRow(left, row + 53, "Руда", state.oreStock, state.buyOre, state.sellOre, "ore");
-                    DrawMarketRow(left, row + 86, "Сплав", state.alloyStock, state.buyAlloy, state.sellAlloy, "alloy");
-                    GUI.Label(new Rect(left, row + 119, content, 22),
-                        $"Фонд колонии: {state.treasury} кр. · сбор уже включён в цену продажи", hudSmall);
+                    GUI.Label(caption, $"Фонд {state.treasury} кр. · сбор {state.salesLevy} кр. учтён", hudSmall);
+                    DrawMarketRow(new Rect(x, y + 55, width, 33), "Руда", state.oreStock, state.buyOre, state.sellOre, "ore");
+                    DrawMarketRow(new Rect(x, y + 94, width, 33), "Сплав", state.alloyStock, state.buyAlloy, state.sellAlloy, "alloy");
                     break;
             }
             GUI.enabled = wasEnabled;
-            if (status > 0)
-                GUI.Label(new Rect(left, row + operations - 1, content, status - 10), notice, hudCaption);
         }
 
-        private void DrawMarketRow(float x, float y, string name, int stock, int buy, int sell, string item)
+        private void DrawMarketRow(Rect area, string name, int stock, int buy, int sell, string item)
         {
-            GUI.Label(new Rect(x, y, 102, 30), $"{name} · {stock}", hudSmall);
-            if (DrawHudButton(new Rect(x + 105, y, 135, 30), $"Купить · {buy} кр."))
+            const float nameWidth = 97f;
+            float button = (area.width - nameWidth - 10f) * .5f;
+            GUI.Label(new Rect(area.x, area.y, nameWidth, area.height), $"{name} · {stock}", hudSmall);
+            if (DrawHudButton(new Rect(area.x + nameWidth, area.y, button, area.height), $"Купить · {buy} кр."))
                 SendEdenOrder("buy-" + item, buy);
-            if (DrawHudButton(new Rect(x + 245, y, 141, 30), $"Продать · {sell} кр."))
+            if (DrawHudButton(new Rect(area.xMax - button, area.y, button, area.height), $"Продать · {sell} кр."))
                 SendEdenOrder("sell-" + item, sell);
         }
 

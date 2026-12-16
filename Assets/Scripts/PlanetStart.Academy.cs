@@ -62,25 +62,15 @@ namespace EternalGalaxy
             AddEdenRoad(outpost, new Vector2(-12.2f, -14.9f), new Vector2(-3.28f, -14.9f));
         }
 
-        private void DrawAcademyBriefing()
+        private void DrawAcademyBriefing(Rect area)
         {
-            DrawHudCard(new Rect(302, 209, 396, 255), DialogueBrass);
-            GUI.Label(new Rect(314, 219, 335, 26), "Академия ВКС · Курс пилота", dialogueTitle);
-            GUI.Label(new Rect(314, 250, 372, 25), "Учебный «Керн» всегда бесплатен", hudCaption);
-            if (DrawHudButton(new Rect(657, 217, 29, 28), "×"))
-            {
-                edenOpen = null;
-                return;
-            }
-            int record = PlayerPrefs.GetInt(AcademyPreference, 0);
-            for (int i = 0; i < LessonNames.Length; i++)
-                GUI.Label(new Rect(315, 282 + 24 * i, 371, 22),
-                    $"{(i < record ? "✓" : (i + 1).ToString())}   {LessonNames[i]}", i < record ? hudCaption : hudSmall);
-            bool launch = DrawHudButton(new Rect(314, 419, record >= 5 ? 151 : 372, 33),
-                record >= 5 ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true);
-            bool free = record >= 5 && DrawHudButton(new Rect(472, 419, 214, 33), "Свободный полёт · 0 кр.");
-            if (launch || free)
-                StartAcademyFlight(free);
+            bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length;
+            float half = (area.width - 8f) * .5f;
+            if (DrawHudButton(new Rect(area.x, area.y, qualified ? half : area.width, 35),
+                qualified ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true))
+                StartAcademyFlight(false);
+            if (qualified && DrawHudButton(new Rect(area.xMax - half, area.y, half, 35), "Свободный полёт · 0 кр."))
+                StartAcademyFlight(true);
         }
 
         private void StartAcademyFlight(bool free) => ConfigureFlight(free, false);

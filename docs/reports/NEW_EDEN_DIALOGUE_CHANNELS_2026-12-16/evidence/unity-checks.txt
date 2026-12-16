@@ -1,0 +1,3 @@
+[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.
+[Dialogue channels] Channel isolation, replay deduplication, unread isolation, quest cancel and spaceport transcript passed.
+[Helios acceptance] PLAY MODE PASS.

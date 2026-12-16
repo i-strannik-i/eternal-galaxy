@@ -488,6 +488,7 @@ namespace EternalGalaxy
             public long id;
             public string channel;
             public string author;
+            public string sentAt;
             public string text;
         }
 

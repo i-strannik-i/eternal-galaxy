@@ -7,36 +7,89 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private const float ChatContentX = 139f;
-        private const float ChatComposerY = 218f;
-        private const float ChatHeaderButtonsWidth = 147f;
-        private static readonly Rect ChatTimeline = new Rect(ChatContentX, 43, 298, 166);
-        private Rect ChatHitArea => chatPlacement.Area;
-        private static readonly string[] ChatChannels = { "system", "local", "rookies" };
-        private const int ChatLimit = 240;
+        private const string DialogueChannel = "dialogue";
         private const string ChatInput = "new-eden-chat-input";
-        private readonly List<ArrivalServer.ChatMessage> chatLog = new List<ArrivalServer.ChatMessage>();
+        private const int ChatLimit = 240;
+        private const int ChannelHistoryLimit = 160;
+        private const float ChatContentX = 143f;
+        private const float ChatHeaderHeight = 42f;
+        private const float ChatBodyTop = 49f;
+        private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies" };
+        private static readonly Color MessagePanel = new Color32(11, 24, 34, 249);
+        private static readonly Color MessageCard = new Color32(25, 45, 59, 255);
+        private static readonly Color MessageAccent = new Color32(117, 230, 209, 255);
+        private static readonly Color MessageNew = new Color32(239, 191, 111, 255);
+        private static readonly Color MessageMuted = new Color32(170, 192, 203, 255);
+
+        private sealed class ChannelLine
+        {
+            public readonly ArrivalServer.ChatMessage Message;
+            public readonly string Time;
+            public bool Unread = true;
+            public float HighlightUntil;
+
+            public ChannelLine(ArrivalServer.ChatMessage message)
+            {
+                Message = message;
+                DateTimeOffset sent = DateTimeOffset.TryParse(message.sentAt, out DateTimeOffset serverTime)
+                    ? serverTime.ToLocalTime() : DateTimeOffset.Now;
+                Time = sent.ToString("HH:mm");
+            }
+        }
+
+        private sealed class ChannelView
+        {
+            public readonly List<ChannelLine> Lines = new();
+            public int Unread
+            {
+                get
+                {
+                    int count = 0;
+                    foreach (ChannelLine line in Lines)
+                        if (line.Unread)
+                            count++;
+                    return count;
+                }
+            }
+            public float Scroll;
+            public float ScrollLimit;
+            public bool Follow = true;
+            public ChannelLine Reveal;
+            public string Draft = "";
+            public string Status;
+            public ArrivalServer.ChatDraft Pending;
+        }
+
+        private readonly ChannelView[] channelViews = { new(), new(), new(), new() };
+        private ChannelView ActiveChannel => channelViews[chatChannel];
+        private bool CanPostToChat => ChatChannels[chatChannel] is "local" or "rookies";
+        private bool ShowingConversation => ChatChannels[chatChannel] == DialogueChannel
+            && (activeDialogue != null || edenOpen != null);
         private string chatStream;
         private long chatAfter;
         private int? heliosPlayers;
         private string lastChatObjective;
-        private string chatDraft = "";
-        private string chatStatus;
-        private ArrivalServer.ChatDraft pendingChat;
         private bool chatOpen;
         private bool chatTyping;
         private bool chatAvailable;
         private bool chatSending;
-        private int chatChannel;
+        private int chatChannel = 1;
         private int chatScrollFinger = -1;
-        private float chatScrollLimit;
-        private Vector2 chatScroll;
-        private bool chatFollow = true;
-        private GUIStyle chatText;
-        private GUIStyle chatSender;
-        private GUIStyle chatPreviewText;
-        private GUIStyle chatInputStyle;
+        private Rect chatSafeBounds = new(3, 3, 994, 474);
+        private Rect ChatHitArea => chatOpen ? chatPlacement.Area : ChatDockArea;
+        private Rect ChatDockArea => new(chatSafeBounds.xMin + 9f, chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f),
+            119f + 106f * UnreadChannelCount(), 32f);
+        private GUIStyle chatText, chatSender, chatTitle, chatTime, chatPreviewText, chatInputStyle, chatButtonText, chatBadge;
         private TouchScreenKeyboard chatKeyboard;
+
+        private int UnreadChannelCount()
+        {
+            int count = 0;
+            foreach (ChannelView channel in channelViews)
+                if (channel.Unread > 0)
+                    count++;
+            return count;
+        }
 
         private void BeginWorldChat()
         {
@@ -50,32 +103,35 @@ namespace EternalGalaxy
             var interval = new WaitForSecondsRealtime(2.5f);
             while (ArrivalServer.SignedIn)
             {
-                yield return ArrivalServer.ReadChat(worldCharacterId, chatStream, chatAfter, feed =>
-                {
-                    chatAvailable = feed != null;
-                    heliosPlayers = feed?.presence?.systemId == "HELIOS" ? feed.presence.players : null;
-                    if (feed == null)
-                        return;
-                    if (chatStream != feed.stream)
-                    {
-                        chatLog.RemoveAll(message => message.id > 0);
-                        chatStream = feed.stream;
-                        chatAfter = 0;
-                    }
-                    if (feed.messages == null)
-                        return;
-                    foreach (ArrivalServer.ChatMessage message in feed.messages)
-                    {
-                        if (message == null || message.id <= chatAfter)
-                            continue;
-                        AppendChat(message);
-                        chatAfter = message.id;
-                    }
-                });
+                yield return ArrivalServer.ReadChat(worldCharacterId, chatStream, chatAfter, ReadChatFeed);
                 yield return interval;
             }
             chatAvailable = false;
             heliosPlayers = null;
+        }
+
+        private void ReadChatFeed(ArrivalServer.ChatFeed feed)
+        {
+            chatAvailable = feed != null;
+            heliosPlayers = feed?.presence?.systemId == "HELIOS" ? feed.presence.players : null;
+            if (feed == null)
+                return;
+            if (chatStream != feed.stream)
+            {
+                foreach (ChannelView channel in channelViews)
+                    channel.Lines.RemoveAll(line => line.Message.id > 0);
+                chatStream = feed.stream;
+                chatAfter = 0;
+            }
+            if (feed.messages == null)
+                return;
+            foreach (ArrivalServer.ChatMessage message in feed.messages)
+            {
+                if (message == null || message.id <= chatAfter)
+                    continue;
+                AppendChat(message);
+                chatAfter = message.id;
+            }
         }
 
         private void AddSystemLine(string message, string author = "Система") => AppendChat(new ArrivalServer.ChatMessage
@@ -83,11 +139,32 @@ namespace EternalGalaxy
             channel = "system", author = author, text = message
         });
 
-        private void AppendChat(ArrivalServer.ChatMessage message)
+        private void AddDialogueLine(string author, string message, bool openConversation = false)
         {
-            if (chatLog.Count >= 160)
-                chatLog.RemoveAt(0);
-            chatLog.Add(message);
+            ChannelLine line = AppendChat(new ArrivalServer.ChatMessage
+            {
+                channel = DialogueChannel, author = author, text = message
+            });
+            if (!openConversation)
+                return;
+            SelectChatChannel(0);
+            SetChatOpen(true);
+            // Show the beginning of a briefing even if it is taller than the transcript.
+            ActiveChannel.Reveal = line;
+            ActiveChannel.Follow = false;
+        }
+
+        private ChannelLine AppendChat(ArrivalServer.ChatMessage message)
+        {
+            int index = Array.IndexOf(ChatChannels, message.channel);
+            if (index < 0 || string.IsNullOrWhiteSpace(message.text))
+                return null;
+            ChannelView channel = channelViews[index];
+            if (channel.Lines.Count >= ChannelHistoryLimit)
+                channel.Lines.RemoveAt(0);
+            var line = new ChannelLine(message);
+            channel.Lines.Add(line);
+            return line;
         }
 
         private void TickChat()
@@ -103,21 +180,29 @@ namespace EternalGalaxy
             if (chatKeyboard != null)
             {
                 if (chatKeyboard.status != TouchScreenKeyboard.Status.Canceled)
-                    chatDraft = chatKeyboard.text;
+                    ActiveChannel.Draft = chatKeyboard.text;
                 if (chatKeyboard.status != TouchScreenKeyboard.Status.Visible)
                     chatKeyboard = null;
             }
             if (!chatOpen)
                 return;
+            if (chatKeyboard == null && Input.GetKeyDown(KeyCode.Escape))
+            {
+                SetChatOpen(false);
+                return;
+            }
+
             if (Input.touchCount == 0)
                 chatScrollFinger = -1;
             Rect area = InterfaceArea(out float scale);
-            var scrollArea = new Rect(ChatHitArea.position + ChatTimeline.position, ChatTimeline.size);
+            Rect transcript = ChatTranscript(chatPlacement.Area.size);
+            transcript.position += ChatHitArea.position;
+            ChannelView channel = ActiveChannel;
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
                 if (touch.phase == TouchPhase.Began && chatScrollFinger < 0 &&
-                    scrollArea.Contains(InterfacePoint(touch.position, area, scale)))
+                    transcript.Contains(InterfacePoint(touch.position, area, scale)))
                     chatScrollFinger = touch.fingerId;
                 if (touch.fingerId != chatScrollFinger)
                     continue;
@@ -125,138 +210,256 @@ namespace EternalGalaxy
                     chatScrollFinger = -1;
                 else if (touch.phase == TouchPhase.Moved)
                 {
-                    chatScroll.y = Mathf.Clamp(chatScroll.y + touch.deltaPosition.y / scale, 0, chatScrollLimit);
-                    chatFollow = chatScroll.y >= chatScrollLimit - 4f;
+                    channel.Scroll = Mathf.Clamp(channel.Scroll + touch.deltaPosition.y / scale, 0, channel.ScrollLimit);
+                    channel.Follow = channel.Scroll >= channel.ScrollLimit - 4f;
                 }
             }
+        }
+
+        private void SelectChatChannel(int channel)
+        {
+            if (channel == chatChannel)
+                return;
+            ReleaseChatInput();
+            chatChannel = channel;
+        }
+
+        private void ReleaseChatInput()
+        {
+            chatScrollFinger = -1;
+            chatTyping = false;
+            if (chatKeyboard != null)
+            {
+                if (chatKeyboard.status != TouchScreenKeyboard.Status.Canceled)
+                    ActiveChannel.Draft = chatKeyboard.text;
+                chatKeyboard.active = false;
+                chatKeyboard = null;
+            }
+            if (Event.current != null)
+                GUI.FocusControl(null);
         }
 
         private void SetChatOpen(bool open)
         {
             chatOpen = open;
-            chatFollow = true;
             if (open)
+            {
+                edenMapOpen = false;
+                ClosePlanetMap();
                 return;
-            chatScrollFinger = -1;
-            chatTyping = false;
-            if (chatKeyboard != null)
-                chatKeyboard.active = false;
-            chatKeyboard = null;
-            if (Event.current != null)
-                GUI.FocusControl(null);
+            }
+            ReleaseChatInput();
+            CloseActiveConversation();
+        }
+
+        private void CloseActiveConversation()
+        {
+            activeDialogue = null;
+            dialogueSpeaker = null;
+            edenOpen = null;
+        }
+
+        private void EnsureMessageStyles()
+        {
+            chatText ??= new GUIStyle(dialogueText)
+                { fontSize = 17, richText = false, alignment = TextAnchor.UpperLeft, wordWrap = true, clipping = TextClipping.Clip };
+            chatSender ??= new GUIStyle(hudSmall) { fontSize = 13, richText = false, wordWrap = false, clipping = TextClipping.Clip };
+            chatTitle ??= NavigatorStyle(17, NavigatorText, TextAnchor.MiddleLeft, FontStyle.Bold);
+            chatTime ??= NavigatorStyle(11, MessageMuted, TextAnchor.MiddleRight);
+            chatPreviewText ??= new GUIStyle(chatText) { wordWrap = false, alignment = TextAnchor.MiddleLeft };
+            chatInputStyle ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, richText = false };
+            chatButtonText ??= NavigatorStyle(14, NavigatorText, TextAnchor.MiddleCenter, FontStyle.Bold);
+            chatBadge ??= NavigatorStyle(11, MessagePanel, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         private void DrawWorldChat()
         {
+            EnsureMessageStyles();
             if (!chatOpen)
+            {
+                DrawChatDock();
                 return;
-            chatText ??= new GUIStyle(dialogueText) { fontSize = 15, richText = false };
-            chatSender ??= new GUIStyle(hudCaption) { fontSize = 13, richText = false, wordWrap = false };
-            chatPreviewText ??= new GUIStyle(chatText) { wordWrap = false, clipping = TextClipping.Clip };
-            chatInputStyle ??= new GUIStyle(GUI.skin.textField) { fontSize = 16, richText = false };
+            }
+
             Rect panel = chatPlacement.Area;
-            chatPlacement.Drag(new Rect(panel.x, panel.y, panel.width - ChatHeaderButtonsWidth, 40));
+            chatPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 44f, ChatHeaderHeight));
             GUI.BeginGroup(chatPlacement.Area);
             DrawChatContents();
             GUI.EndGroup();
         }
 
+        private void DrawChatDock()
+        {
+            Rect dock = ChatDockArea;
+            Rect open = new(dock.x, dock.y, 113, dock.height);
+            int unread = 0;
+            foreach (ChannelView channel in channelViews)
+                unread += channel.Unread;
+            if (MessageButton(open, unread == 0 ? "Диалоги" : $"Диалоги · {UnreadText(unread)}"))
+                SetChatOpen(true);
+
+            float left = open.xMax + 6f;
+            for (int i = 0; i < channelViews.Length; i++)
+            {
+                int count = channelViews[i].Unread;
+                if (count == 0)
+                    continue;
+                if (MessageButton(new Rect(left, dock.y + 2f, 100f, dock.height - 4f),
+                    $"{ChannelName(ChatChannels[i])} {UnreadText(count)}", small: true, accent: true))
+                {
+                    SelectChatChannel(i);
+                    SetChatOpen(true);
+                }
+                left += 106f;
+            }
+        }
+
         private void DrawChatContents()
         {
             Vector2 size = chatPlacement.Area.size;
-            DrawHudCard(new Rect(Vector2.zero, size), Aqua);
-            GUI.Label(new Rect(12, 6, 116, 30), "Каналы", dialogueTitle);
-            GUI.Label(new Rect(ChatContentX, 6, 160, 30), ChannelName(ChatChannels[chatChannel]), dialogueTitle);
-            if (DrawHudButton(new Rect(size.x - 39, 7, 27, 28), "×"))
+            NavigatorBox(new Rect(Vector2.zero, size), MessagePanel, 12f);
+            NavigatorBox(new Rect(4, 4, ChatContentX - 11, size.y - 8), new Color32(20, 37, 49, 255), 9f);
+            FillPanel(new Rect(ChatContentX, ChatHeaderHeight, size.x - ChatContentX - 12, 1), HudRule);
+            GUI.Label(new Rect(15, 5, ChatContentX - 24, 30), "Связь", chatTitle);
+
+            bool portrait = ShowingConversation &&
+                (dialogueSpeaker != null && residents.ContainsKey(dialogueSpeaker) ||
+                    edenOpen != null && residents.ContainsKey(edenOpen.Anchor));
+            float titleX = ChatContentX;
+            if (portrait)
+            {
+                DrawPortraitFrame(new Rect(titleX, 7, 28, 28));
+                titleX += 36;
+            }
+            string header = ShowingConversation ? ConversationHeading() : ChannelName(ChatChannels[chatChannel]);
+            GUI.Label(new Rect(titleX, 5, size.x - titleX - 47, 31), header, chatTitle);
+            if (MessageButton(new Rect(size.x - 39, 7, 28, 28), "×"))
             {
                 SetChatOpen(false);
                 return;
             }
-            if (DrawHudButton(new Rect(size.x - 147, 7, 103, 28), "Навигатор"))
+
+            for (int i = 0; i < ChatChannels.Length; i++)
             {
-                OpenEskin();
+                int unread = channelViews[i].Unread;
+                Rect row = new(10, ChatBodyTop + 43f * i, ChatContentX - 24, 38);
+                if (MessageButton(row, ChannelName(ChatChannels[i]), selected: i == chatChannel,
+                    badge: unread > 0 ? UnreadText(unread) : null))
+                    SelectChatChannel(i);
+            }
+            if (!ShowingConversation && MessageButton(new Rect(10, size.y - 42, ChatContentX - 24, 31), "Навигатор", small: true))
+            {
+                OpenEskin(EskinSection.Navigation);
                 return;
             }
 
-            FillPanel(new Rect(ChatContentX - 8, 41, 1, size.y - 53), HudRule);
-            for (int i = 0; i < ChatChannels.Length; i++)
-                if (DrawHudButton(new Rect(11, 43 + 32 * i, 114, 28), ChannelName(ChatChannels[i]), i == chatChannel))
-                {
-                    chatChannel = i;
-                    chatFollow = true;
-                    chatTyping = false;
-                    GUI.FocusControl(null);
-                }
-
-            DrawChatTimeline();
-            DrawChatComposer();
+            Rect transcript = ChatTranscript(size);
+            DrawChatTimeline(transcript);
+            if (ShowingConversation)
+                DrawConversationActions(new Rect(transcript.x, transcript.yMax + 9f, transcript.width,
+                    size.y - transcript.yMax - 18f));
+            else if (CanPostToChat)
+                DrawChatComposer(new Rect(transcript.x, transcript.yMax + 7f, transcript.width,
+                    size.y - transcript.yMax - 13f));
         }
 
-        private void DrawChatTimeline()
+        private Rect ChatTranscript(Vector2 size)
         {
-            string channel = ChatChannels[chatChannel];
-            float width = ChatTimeline.width - 18;
-            float height = 0;
-            foreach (ArrivalServer.ChatMessage entry in chatLog)
-                if (chatChannel == 0 || entry.channel == channel)
-                    height += 22 + MeasureHudText(entry.text, width, chatText);
+            float reserved = ShowingConversation ? ConversationActionsHeight() + 18f
+                : CanPostToChat ? (string.IsNullOrEmpty(ActiveChannel.Status) ? 52f : 70f) : 11f;
+            return new Rect(ChatContentX, ChatBodyTop, size.x - ChatContentX - 12f, size.y - ChatBodyTop - reserved);
+        }
 
-            if (height <= 0f)
+        private void DrawChatTimeline(Rect viewport)
+        {
+            ChannelView channel = ActiveChannel;
+            float width = viewport.width - 18f;
+            if (channel.Lines.Count == 0)
             {
-                chatScrollLimit = 0;
-                chatScroll = Vector2.zero;
-                GUI.Label(new Rect(ChatTimeline.x + 5, ChatTimeline.y + 8, width, 28), "Сообщений пока нет", chatText);
+                channel.Scroll = channel.ScrollLimit = 0f;
+                GUI.Label(new Rect(viewport.x + 5, viewport.y + 8, width - 5, 28), "Сообщений пока нет", chatText);
                 return;
             }
 
-            chatScrollLimit = Mathf.Max(0, height - ChatTimeline.height);
-            if (chatFollow)
-                chatScroll.y = chatScrollLimit;
-            float previous = chatScroll.y;
-            chatScroll = GUI.BeginScrollView(ChatTimeline, chatScroll, new Rect(0, 0, width + 3, height));
-            float y = 0;
-            foreach (ArrivalServer.ChatMessage entry in chatLog)
+            const float header = 23f;
+            const float gap = 9f;
+            float contentWidth = width - 22f;
+            float height = 0f;
+            float revealAt = -1f;
+            foreach (ChannelLine line in channel.Lines)
             {
-                if (chatChannel != 0 && entry.channel != channel)
-                    continue;
-                string sender = chatChannel == 0 && entry.channel != "system" ?
-                    $"{ChannelName(entry.channel)} · {entry.author}" : entry.author;
-                float textHeight = MeasureHudText(entry.text, width, chatText);
-                GUI.Label(new Rect(0, y, width, 16), sender, chatSender);
-                GUI.Label(new Rect(0, y + 16, width, textHeight), entry.text, chatText);
-                y += textHeight + 22;
+                if (line == channel.Reveal)
+                    revealAt = height;
+                height += header + MeasureHudText(line.Message.text, contentWidth, chatText) + gap;
+            }
+            channel.ScrollLimit = Mathf.Max(0, height - viewport.height);
+            if (revealAt >= 0f)
+            {
+                channel.Scroll = Mathf.Clamp(revealAt, 0f, channel.ScrollLimit);
+                channel.Reveal = null;
+            }
+            else if (channel.Follow)
+                channel.Scroll = channel.ScrollLimit;
+
+            float previous = channel.Scroll;
+            Vector2 scroll = GUI.BeginScrollView(viewport, new Vector2(0, Mathf.Clamp(previous, 0, channel.ScrollLimit)),
+                new Rect(0, 0, width, height), false, height > viewport.height);
+            channel.Scroll = scroll.y;
+            float y = 0;
+            foreach (ChannelLine line in channel.Lines)
+            {
+                float body = MeasureHudText(line.Message.text, contentWidth, chatText);
+                float bottom = y + header + body;
+                if (bottom >= scroll.y && y < scroll.y + viewport.height)
+                {
+                    NavigatorBox(new Rect(1, y + 1, width - 2, header + body + 3), MessageCard, 6);
+                    if (line.Unread || Time.unscaledTime < line.HighlightUntil)
+                        FillPanel(new Rect(2, y + 5, 2, header + body - 5), MessageNew);
+                    GUI.Label(new Rect(10, y + 3, width - 67, 17), line.Message.author, chatSender);
+                    GUI.Label(new Rect(width - 49, y + 3, 40, 17), line.Time, chatTime);
+                    GUI.Label(new Rect(10, y + header, contentWidth, body), line.Message.text, chatText);
+                    if (line.Unread && Event.current.type == EventType.Repaint && bottom <= scroll.y + viewport.height &&
+                        bottom >= scroll.y + 6f)
+                    {
+                        line.Unread = false;
+                        line.HighlightUntil = Time.unscaledTime + 2.5f;
+                    }
+                }
+                y = bottom + gap;
             }
             GUI.EndScrollView();
-            if (!Mathf.Approximately(chatScroll.y, previous))
-                chatFollow = chatScroll.y >= chatScrollLimit - 4f;
+            if (!Mathf.Approximately(previous, scroll.y))
+                channel.Follow = scroll.y >= channel.ScrollLimit - 4f;
+
+            if (channel.Unread > 0 && channel.Scroll < channel.ScrollLimit - 5f &&
+                MessageButton(new Rect(viewport.xMax - 126, viewport.yMax - 31, 108, 27), "К новым ↓", small: true))
+                channel.Follow = true;
         }
 
-        private void DrawChatComposer()
+        private void DrawChatComposer(Rect area)
         {
-            if (chatChannel == 0 || !chatAvailable)
+            ChannelView channel = ActiveChannel;
+            if (!chatAvailable)
             {
                 chatTyping = false;
-                GUI.Label(new Rect(ChatContentX, ChatComposerY, 298, 28), chatChannel == 0 ? "Общая лента колонии" :
-                    "Подключитесь к серверу для чата.", chatSender);
+                GUI.Label(new Rect(area.x, area.y, area.width, 30), "Подключитесь к серверу для чата.", chatSender);
                 return;
             }
 
             bool mobile = Application.isMobilePlatform;
-            var field = new Rect(ChatContentX, ChatComposerY, mobile ? 151 : 200, 28);
+            var field = new Rect(area.x, area.y, area.width - (mobile ? 161 : 110), 34);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !chatSending;
             GUI.SetNextControlName(ChatInput);
             if (chatKeyboard == null)
-                chatDraft = GUI.TextField(field, chatDraft, ChatLimit, chatInputStyle);
+                channel.Draft = GUI.TextField(field, channel.Draft, ChatLimit, chatInputStyle);
             else
-                GUI.Label(field, chatDraft, chatPreviewText);
-            if (mobile && DrawHudButton(new Rect(field.xMax + 5, ChatComposerY, 44, 28), "Ввод"))
-            {
-                chatKeyboard = TouchScreenKeyboard.Open(chatDraft, TouchScreenKeyboardType.Default,
+                GUI.Label(field, channel.Draft, chatPreviewText);
+            if (mobile && MessageButton(new Rect(field.xMax + 5, area.y, 45, 34), "Ввод", small: true))
+                chatKeyboard = TouchScreenKeyboard.Open(channel.Draft, TouchScreenKeyboardType.Default,
                     false, false, false, false, "Сообщение", ChatLimit);
-            }
             chatTyping = chatKeyboard != null || GUI.GetNameOfFocusedControl() == ChatInput;
-            bool submit = DrawHudButton(new Rect(ChatContentX + 205, ChatComposerY, 93, 28), "Отправить", primary: true);
+            bool submit = MessageButton(new Rect(area.xMax - 103, area.y, 103, 34), "Отправить", selected: true);
             Event input = Event.current;
             if (chatTyping && input.type == EventType.KeyDown && input.keyCode is KeyCode.Return or KeyCode.KeypadEnter)
             {
@@ -264,36 +467,62 @@ namespace EternalGalaxy
                 input.Use();
             }
             GUI.enabled = enabled;
-            if (submit && !chatSending && !string.IsNullOrWhiteSpace(chatDraft))
+            if (submit && !chatSending && !string.IsNullOrWhiteSpace(channel.Draft))
                 PostChatMessage();
-            if (!string.IsNullOrEmpty(chatStatus))
-                GUI.Label(new Rect(ChatContentX, ChatComposerY + 28, 298, 17), chatStatus, chatSender);
+            if (!string.IsNullOrEmpty(channel.Status))
+                GUI.Label(new Rect(area.x, area.y + 36, area.width, 17), channel.Status, chatSender);
         }
 
         private void PostChatMessage()
         {
-            string text = chatDraft.Trim();
+            ChannelView view = ActiveChannel;
+            string text = view.Draft.Trim();
             string channel = ChatChannels[chatChannel];
-            if (pendingChat == null || pendingChat.text != text || pendingChat.channel != channel)
-                pendingChat = new ArrivalServer.ChatDraft { channel = channel, text = text, clientId = Guid.NewGuid().ToString("D") };
+            if (view.Pending == null || view.Pending.text != text)
+                view.Pending = new ArrivalServer.ChatDraft { channel = channel, text = text, clientId = Guid.NewGuid().ToString("D") };
             chatSending = true;
-            chatStatus = null;
-            StartCoroutine(ArrivalServer.SendChat(worldCharacterId, pendingChat, error =>
+            view.Status = null;
+            StartCoroutine(ArrivalServer.SendChat(worldCharacterId, view.Pending, error =>
             {
                 chatSending = false;
-                chatStatus = error;
+                view.Status = error;
                 if (error == null)
                 {
-                    if (chatDraft.Trim() == text)
-                        chatDraft = "";
-                    pendingChat = null;
-                    chatFollow = true;
+                    if (view.Draft.Trim() == text)
+                        view.Draft = "";
+                    view.Pending = null;
+                    view.Follow = true;
                 }
             }));
         }
 
+        private bool MessageButton(Rect area, string title, bool selected = false, bool small = false,
+            bool accent = false, string badge = null)
+        {
+            bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
+            NavigatorBox(area, selected ? new Color32(41, 79, 84, 255) : hover ? new Color32(43, 69, 84, 255)
+                : new Color32(28, 49, 64, 250), 7f);
+            if (selected)
+                FillPanel(new Rect(area.x + 2, area.y + 6, 2, area.height - 12), MessageAccent);
+            chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : accent ? MessageNew : selected ? MessageAccent : NavigatorText;
+            chatButtonText.fontSize = small ? 12 : 14;
+            Rect label = area;
+            if (badge != null)
+            {
+                label.width -= 25f;
+                Rect mark = new(area.xMax - 30, area.center.y - 10, 25, 20);
+                NavigatorBox(mark, MessageNew, 6f);
+                GUI.Label(mark, badge, chatBadge);
+            }
+            GUI.Label(label, title, chatButtonText);
+            return GUI.Button(area, GUIContent.none, GUIStyle.none);
+        }
+
+        private static string UnreadText(int unread) => unread > 99 ? "99+" : unread.ToString();
+
         private static string ChannelName(string id) => id switch
         {
+            DialogueChannel => "Диалоги",
             "local" => "Локальный",
             "rookies" => "Новички",
             _ => "Система"

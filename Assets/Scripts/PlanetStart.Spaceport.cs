@@ -34,20 +34,13 @@ namespace EternalGalaxy
             AddEdenRoad(outpost, new Vector2(3.2f, -15.75f), new Vector2(11.9f, -15.75f));
         }
 
-        private void DrawSpaceport()
+        private void DrawSpaceport(Rect area)
         {
-            DrawHudCard(new Rect(315, 266, 370, 198), Aqua);
-            GUI.Label(new Rect(327, 276, 297, 26), "Космопорт Новой Эдем", dialogueTitle);
-            if (DrawHudButton(new Rect(644, 274, 29, 28), "×"))
-            {
-                edenOpen = null;
-                return;
-            }
-            GUI.Label(new Rect(327, 307, 346, 49), edenOpen.Rules, dialogueText);
-            if (DrawHudButton(new Rect(327, 375, 346, 34), "Терминал «Керна» · 0 кр.", true))
+            if (DrawHudButton(new Rect(area.x, area.y, area.width, 34), "Терминал «Керна» · 0 кр.", true))
                 OpenKernDispatcher();
             bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= 5;
-            if (DrawHudButton(new Rect(327, 420, 346, 34), qualified ? "Свободный вылет · 0 кр." : "Учебный вылет · 0 кр.", true))
+            if (DrawHudButton(new Rect(area.x, area.y + 41, area.width, 34),
+                qualified ? "Свободный вылет · 0 кр." : "Учебный вылет · 0 кр.", true))
                 StartAcademyFlight(qualified);
         }
 

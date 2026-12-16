@@ -537,7 +537,7 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
-            if (PlanetMapCaptures(point) || (selectedSpaceTarget >= 0 && SpaceOrderMenu.Contains(point)) ||
+            if (PlanetMapCaptures(point) || (kernRideTerrain == null && ChatHitArea.Contains(point)) || (selectedSpaceTarget >= 0 && SpaceOrderMenu.Contains(point)) ||
                 speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
                 return false;
             if (kernRideTerrain != null)

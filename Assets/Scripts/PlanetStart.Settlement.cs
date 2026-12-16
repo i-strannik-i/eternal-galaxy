@@ -234,33 +234,32 @@ namespace EternalGalaxy
 
         private void Interact()
         {
-            if (edenOpen != null || edenMapOpen)
+            if (edenMapOpen)
             {
-                edenOpen = null;
                 edenMapOpen = false;
                 return;
             }
-            if (activeDialogue != null)
+            if (edenOpen != null || activeDialogue != null)
             {
-                var finished = activeDialogue;
-                activeDialogue = null;
-                dialogueSpeaker = null;
-                int progress = quests.Progress;
-                finished.Confirm();
-                SaveQuestProgress(progress);
+                if (!ShowingConversation)
+                    SelectChatChannel(0);
+                else if (activeDialogue != null)
+                    ConfirmNpcDialogue();
+                else
+                    CloseActiveConversation();
                 return;
             }
 
             Site site = NearestSite(false, InteractionRange);
             if (UseEdenService(site, true, out _) || site == null)
                 return;
-            dialogueScroll = Vector2.zero;
+
             int previousProgress = quests.Progress;
             activeDialogue = quests.Open(site.Place);
             SaveQuestProgress(previousProgress);
             dialogueSpeaker = activeDialogue != null ? site.Anchor : null;
             if (activeDialogue != null)
-                AddSystemLine(activeDialogue.Text, activeDialogue.Name);
+                AddDialogueLine(activeDialogue.Name, activeDialogue.Text, openConversation: true);
             if (quests.HasSample(site.Place))
                 site.Anchor.gameObject.SetActive(false);
         }
@@ -338,9 +337,9 @@ namespace EternalGalaxy
                 DrawFlightHud();
                 return;
             }
-            if (edenOpen != null)
+            if (edenOpen != null || activeDialogue != null)
             {
-                DrawEdenService();
+                DrawWorldChat();
                 return;
             }
             if (edenMapOpen)
@@ -348,11 +347,7 @@ namespace EternalGalaxy
                 DrawEdenMap();
                 return;
             }
-            if (activeDialogue != null)
-            {
-                DrawNpcDialogue();
-                return;
-            }
+
 
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
@@ -361,10 +356,13 @@ namespace EternalGalaxy
                 TogglePlanetMap();
             }
             Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
-            DrawHudCard(questPanel);
-            GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
-            GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), quests.Instruction, dialogueText);
+            if (!chatOpen || !ChatHitArea.Overlaps(questPanel))
+            {
+                DrawHudCard(questPanel);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
+                    quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), quests.Instruction, dialogueText);
+            }
             DrawSettlementClock(safe);
 
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
@@ -378,7 +376,7 @@ namespace EternalGalaxy
             Site nearby = NearestSite(false, InteractionRange);
             bool service = UseEdenService(nearby, false, out string serviceName);
             string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
-            if (action != null && DrawHudButton(InteractionButton, action, primary: true))
+            if (action != null && (!chatOpen || !ChatHitArea.Overlaps(InteractionButton)) && DrawHudButton(InteractionButton, action, primary: true))
                 Interact();
         }
 
@@ -456,49 +454,54 @@ namespace EternalGalaxy
             GUI.color = previous;
         }
 
-        private Vector2 dialogueScroll;
-
-        private void DrawNpcDialogue()
+        private void ConfirmNpcDialogue()
         {
-            const float width = 382f;
-            const float x = (1000f - width) * 0.5f;
-            bool hasPortrait = dialogueSpeaker != null && residents.ContainsKey(dialogueSpeaker);
-            const float left = x + 12f;
-            const float content = width - 24f;
-            float body = Mathf.Min(70f, MeasureHudText(activeDialogue.Text, content, dialogueText) + 6f);
-            float height = 88f + body;
-            float y = 464f - height;
-            DrawHudCard(new Rect(x, y, width, height), DialogueBrass);
-            if (hasPortrait)
-                DrawPortraitFrame(new Rect(left, y + 7, 29, 29));
-            float titleInset = hasPortrait ? 39f : 0f;
-            GUI.Label(new Rect(left + titleInset, y + 9, content - titleInset, 26), activeDialogue.Name, dialogueTitle);
-            FillPanel(new Rect(left, y + 40, content, 1), HudRule);
-            DrawCompactDialogueText(new Rect(left, y + 44, content, body), activeDialogue.Text);
-            if (activeDialogue.Action != "Закрыть" &&
-                DrawHudButton(new Rect(left, y + height - 38, 84, 30), "Уйти"))
-            {
-                activeDialogue = null;
-                dialogueSpeaker = null;
-                return;
-            }
-            if (DrawHudButton(new Rect(x + width - 212, y + height - 38, 200, 30),
-                activeDialogue.Action, primary: true))
-                Interact();
+            SettlementQuests.Dialogue finished = activeDialogue;
+            CloseActiveConversation();
+            int progress = quests.Progress;
+            finished.Confirm();
+            SaveQuestProgress(progress);
         }
 
-        private void DrawCompactDialogueText(Rect area, string text)
+        private string ConversationHeading() => activeDialogue?.Name ?? (edenOpen.Id switch
         {
-            if (MeasureHudText(text, area.width, dialogueText) + 6f <= area.height)
+            SpaceportId => "Космопорт Новой Эдем",
+            AcademyId => "Академия ВКС · Курс пилота",
+            _ => edenOpen.Contact
+        });
+
+        private float ConversationActionsHeight()
+        {
+            if (activeDialogue != null)
+                return 36f;
+            return edenOpen.Id switch
             {
-                GUI.Label(area, text, dialogueText);
+                SpaceportId => 78f,
+                AcademyId => 36f,
+                "reserve" => 0f,
+                _ when edenState == null => 38f,
+                "market" => 134f,
+                _ => 91f
+            };
+        }
+
+        private void DrawConversationActions(Rect area)
+        {
+            if (activeDialogue == null)
+            {
+                DrawEdenService(area);
                 return;
             }
-            float width = area.width - 22f;
-            float height = MeasureHudText(text, width, dialogueText) + 6f;
-            dialogueScroll = GUI.BeginScrollView(area, dialogueScroll, new Rect(0, 0, width, height), false, true);
-            GUI.Label(new Rect(0, 0, width, height), text, dialogueText);
-            GUI.EndScrollView();
+
+            string action = activeDialogue.Action;
+            if (action != "Закрыть" && DrawHudButton(new Rect(area.x, area.y, 96, 35), "Уйти"))
+            {
+                CloseActiveConversation();
+                return;
+            }
+
+            if (DrawHudButton(new Rect(area.xMax - 208, area.y, 208, 35), action, primary: true))
+                ConfirmNpcDialogue();
         }
 
         private void DrawObjectiveCompass(string name, Vector3 position)
@@ -506,8 +509,11 @@ namespace EternalGalaxy
             if (planetMapOpen)
                 return;
 
-            if (compassPlacement.Drag(chatOpen && ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
+            if (compassPlacement.Drag(ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
+            {
+                SetChatOpen(false);
                 edenMapOpen = true;
+            }
             if (Event.current.type != EventType.Repaint)
                 return;
 

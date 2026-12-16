@@ -1,0 +1,10 @@
+{
+  "syntheticPlayers": 2,
+  "serverChannels": [
+    "local",
+    "rookies"
+  ],
+  "messagesPerChannel": 1,
+  "sameChannelTagsForBothPlayers": true,
+  "messagesAfterLastCursor": 0
+}

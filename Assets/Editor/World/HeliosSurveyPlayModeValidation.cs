@@ -121,6 +121,7 @@ internal static class HeliosSurveyPlayModeValidation
         CheckPlanetMap(game);
         if (!Application.isBatchMode && Environment.GetEnvironmentVariable("EG_NAVIGATOR_CAPTURE_DIR") is { } navigatorOutput)
             yield return game.StartCoroutine(CaptureNavigator(game, navigatorOutput));
+        yield return game.StartCoroutine(CheckDialogueChannels(game));
         CheckQuestPrompts(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
@@ -867,6 +868,119 @@ internal static class HeliosSurveyPlayModeValidation
         Debug.Log("[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.");
     }
 
+    private static IEnumerator CheckDialogueChannels(PlanetStart game)
+    {
+        Type feedType = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.ArrivalServer+ChatFeed", true);
+        object feed = JsonUtility.FromJson(
+            @"{""stream"":""test-dialogues"",""messages"":[
+            {""id"":1,""channel"":""system"",""author"":""Система"",""text"":""Проверка уведомлений колонии.""},
+            {""id"":2,""channel"":""local"",""author"":""Илья"",""text"":""Подход к космопорту свободен. Контейнеры у площадки готовы к выдаче.""},
+            {""id"":3,""channel"":""rookies"",""author"":""Ника"",""text"":""Где найти инструктора для первого учебного вылета?""}]}", feedType);
+        Call(game, "ReadChatFeed", feed);
+        Call(game, "ReadChatFeed", feed);
+        Array channels = Get<Array>(game, "channelViews");
+        var system = History(1);
+        var local = History(2);
+        var rookies = History(3);
+        Require(local.Count == 1 && rookies.Count == 1 && Unread(2) == 1 && Unread(3) == 1 &&
+            Contains(system, "Проверка уведомлений колонии.") && !Contains(system, "Подход к космопорту свободен"),
+            "The same network feed must not duplicate deliveries or blend channel histories.");
+
+        string output = Application.isBatchMode ? null : Environment.GetEnvironmentVariable("EG_DIALOGUE_CAPTURE_DIR");
+        if (output != null)
+        {
+            Directory.CreateDirectory(output);
+            EditorWindow.GetWindow(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView", true)).Focus();
+            typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, Time.unscaledTime + 22f);
+            Call(game, "ApplyColonyWeather", 1440d * .49);
+            for (int i = 0; i < 12; i++)
+                yield return new WaitForEndOfFrame();
+            Save("01-unread-channels");
+        }
+
+        CharacterController walker = Get<CharacterController>(game, "walker");
+        Vector3 previous = walker.transform.position;
+        object quests = Get<object>(game, "quests");
+        var progress = quests.GetType().GetProperty("Progress");
+        int before = (int)progress.GetValue(quests);
+        var target = new object[3];
+        Require((bool)typeof(PlanetStart).GetMethod("TryNavigationGoal", Instance).Invoke(game, target)
+            && (string)target[1] == "Мира", "The dialogue check starts at the initial quest.");
+        Transform mira = (Transform)target[0];
+        PlaceAt(mira.position - Vector3.forward * 1.15f);
+        Call(game, "Interact");
+        Require(Get<bool>(game, "chatOpen") && Get<int>(game, "chatChannel") == 0 &&
+            Contains(History(0), "Ретранслятор на площади") && !Contains(system, "Ретранслятор на площади замолчал"),
+            "NPC dialogue must open in the conversation channel without copying it to System.");
+        if (output != null)
+        {
+            for (int i = 0; i < 3; i++)
+                yield return new WaitForEndOfFrame();
+            Save("02-mira-conversation");
+        }
+
+        Call(game, "SetChatOpen", false);
+        Require(Get<object>(game, "activeDialogue") == null && (int)progress.GetValue(quests) == before,
+            "Closing the common window must not confirm an unfinished quest.");
+
+        object port = Get<IEnumerable>(game, "edenSites").Cast<object>().Single(site =>
+            (string)site.GetType().GetField("Id").GetValue(site) == "spaceport");
+        Transform portAnchor = (Transform)port.GetType().GetField("Anchor").GetValue(port);
+        PlaceAt(portAnchor.position);
+        Call(game, "Interact");
+        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Contains(History(0), "выдаётся бесплатно."),
+            "The entire spaceport briefing must be preserved in the common transcript.");
+        Call(game, "SelectChatChannel", 2);
+        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Unread(3) == 1,
+            "Changing channels must preserve an active conversation and unrelated unread messages.");
+        if (output != null)
+        {
+            yield return new WaitForEndOfFrame();
+            Require(Unread(2) == 0 && Unread(3) == 1, "Only the channel displayed in the game view becomes read.");
+            yield return new WaitForEndOfFrame();
+            Save("03-local-and-rookies-unread");
+        }
+        Call(game, "SelectChatChannel", 0);
+        if (output != null)
+        {
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            Save("04-spaceport-window");
+        }
+        Call(game, "SetChatOpen", false);
+        PlaceAt(previous);
+        typeof(PlanetStart).GetField("nextWeatherUpdate", Instance).SetValue(game, 0f);
+        Debug.Log("[Dialogue channels] Channel isolation, replay deduplication, unread isolation, quest cancel and spaceport transcript passed.");
+
+        IList History(int index) => (IList)channels.GetValue(index).GetType().GetField("Lines").GetValue(channels.GetValue(index));
+        int Unread(int index) => (int)channels.GetValue(index).GetType().GetProperty("Unread").GetValue(channels.GetValue(index));
+        bool Contains(IList history, string fragment) => history.Cast<object>().Any(line =>
+        {
+            object message = line.GetType().GetField("Message").GetValue(line);
+            return ((string)message.GetType().GetField("text").GetValue(message)).Contains(fragment, StringComparison.Ordinal);
+        });
+
+        void PlaceAt(Vector3 position)
+        {
+            walker.enabled = false;
+            walker.transform.position = position + Vector3.up * .05f;
+            walker.enabled = true;
+        }
+
+        void Save(string name)
+        {
+            Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+            try
+            {
+                Require(frame.width >= 640 && frame.height >= 360, "Game view is too small to review conversations.");
+                File.WriteAllBytes(Path.Combine(output, name + ".jpg"), frame.EncodeToJPG(94));
+            }
+            finally
+            {
+                Object.Destroy(frame);
+            }
+        }
+    }
     private static void CheckQuestPrompts(PlanetStart game)
     {
         Type questType = Get<object>(game, "quests").GetType();

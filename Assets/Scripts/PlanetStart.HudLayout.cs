@@ -7,7 +7,7 @@ namespace EternalGalaxy
         private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
         private readonly HudPlacement mapPlacement = new HudPlacement("colony-districts", new Rect(24, 225, 300, 233));
         private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner", new Rect(12, 12, 46, 46), insetFromTopLeft: true);
-        private readonly HudPlacement chatPlacement = new HudPlacement("chat", new Rect(24, 108, 450, 264));
+        private readonly HudPlacement chatPlacement = new HudPlacement("dialogue-dock", new Rect(9, 9, 550, 316), insetFromBottomLeft: true);
 
         private void UpdateHudPlacementBounds(Rect layout, float scale)
         {
@@ -15,6 +15,7 @@ namespace EternalGalaxy
             compassPlacement.SetBounds(bounds);
             mapPlacement.SetBounds(bounds);
             eskinPlacement.SetBounds(bounds);
+            chatSafeBounds = bounds;
             chatPlacement.SetBounds(bounds);
         }
 
@@ -35,18 +36,21 @@ namespace EternalGalaxy
             private Rect bounds;
             private Vector2 preferredPosition;
             private readonly bool insetFromTopLeft;
+            private readonly bool insetFromBottomLeft;
             private bool hasSavedPosition;
-            private Vector2 RestingPosition => insetFromTopLeft && !hasSavedPosition
-                ? bounds.min + preferredPosition : preferredPosition;
+            private Vector2 RestingPosition => hasSavedPosition ? preferredPosition : insetFromBottomLeft
+                ? new Vector2(bounds.xMin + preferredPosition.x, bounds.yMax - Area.height - preferredPosition.y)
+                : insetFromTopLeft ? bounds.min + preferredPosition : preferredPosition;
             private Vector2 grab;
             private Vector2 pressPosition;
             private bool dragging;
             private bool moved;
             public Rect Area { get; private set; }
 
-            public HudPlacement(string name, Rect initial, bool insetFromTopLeft = false)
+            public HudPlacement(string name, Rect initial, bool insetFromTopLeft = false, bool insetFromBottomLeft = false)
             {
                 this.insetFromTopLeft = insetFromTopLeft;
+                this.insetFromBottomLeft = insetFromBottomLeft;
                 key = "new-eden.hud." + name;
                 controlHint = key.GetHashCode();
                 preferredPosition = initial.position;

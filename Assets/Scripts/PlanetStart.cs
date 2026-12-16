@@ -287,7 +287,7 @@ namespace EternalGalaxy
                 mouseMoving = false;
             if (Input.GetMouseButtonDown(lookButton))
             {
-                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
+                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && !ChatHitArea.Contains(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
                 lastLookPointer = pointer;
             }
             if (!Input.GetMouseButton(lookButton))
@@ -383,12 +383,12 @@ namespace EternalGalaxy
             !OnJoystick(point)
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
-            && (!chatOpen || !ChatHitArea.Contains(point))
+            && !ChatHitArea.Contains(point)
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
-            && (!chatOpen || !ChatHitArea.Contains(point)) && !eskinOpen
+            && !ChatHitArea.Contains(point) && !eskinOpen
             && !compassPlacement.Area.Contains(point);
 
         private void RotateView(Vector2 delta)
