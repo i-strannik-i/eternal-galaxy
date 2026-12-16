@@ -34,6 +34,27 @@ namespace EternalGalaxy.Editor.World
             CheckTerrainImport();
         }
 
+        public static void BuildWindowsIntegrationCandidate()
+        {
+            string originalCompanyName = PlayerSettings.companyName;
+            string originalProductName = PlayerSettings.productName;
+            string originalVersion = PlayerSettings.bundleVersion;
+            try
+            {
+                PlayerSettings.companyName = "ETERNAL GALAXY";
+                PlayerSettings.productName = NewEdenAndroidBuild.FlightTestProductName;
+                PlayerSettings.bundleVersion = NewEdenAndroidBuild.IntegrationCandidateVersion;
+                NewEdenTerrainGridImporter.ImportFromRepository();
+                BuildWindows();
+            }
+            finally
+            {
+                PlayerSettings.companyName = originalCompanyName;
+                PlayerSettings.productName = originalProductName;
+                PlayerSettings.bundleVersion = originalVersion;
+            }
+        }
+
         public static void BuildWindows()
         {
             const string output = "Build/NewEden-Windows/NewEden.exe";
