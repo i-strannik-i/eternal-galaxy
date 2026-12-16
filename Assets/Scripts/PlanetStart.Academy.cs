@@ -5,6 +5,10 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const string AcademyId = "academy";
+        private const float TrainingKernLength = 4.75f;
+        private const float AcademyPadTop = 0.065f;
+        private static readonly Vector3 AcademySite = new(-16.5f, 0.18f, -11.9f);
+        private static readonly Vector2 AcademyFoundation = new(11.6f, 8.6f);
         private enum FlightStage { Launch, Gates, Dock, Freight, Survey, FreeFlight }
         private static readonly string[] LessonNames =
         {
@@ -23,7 +27,7 @@ namespace EternalGalaxy
         private float flightPitch;
         private Transform orbit;
         private Transform trainingShip;
-        private Transform departureCadet;
+        private Transform departureShip;
         private Transform academyDisplay;
         private Vector3 departurePoint;
         private float departureElapsed;
@@ -31,10 +35,13 @@ namespace EternalGalaxy
 
         private void BuildAcademy(Transform outpost)
         {
-            Transform academy = Building(outpost, "Академия ВКС", new Vector3(-16.5f, 0.18f, -11.9f));
-            Part(academy, PrimitiveType.Cube, new Vector3(0, -0.10f, 0), new Vector3(11.6f, 0.2f, 8.6f),
+            Transform academy = Building(outpost, "Академия ВКС", AcademySite);
+            Part(academy, PrimitiveType.Cube, new Vector3(0, -0.10f, 0),
+                new Vector3(AcademyFoundation.x, 0.2f, AcademyFoundation.y),
                 Alloy, true, concreteTexture, 0.45f);
-            Panel(academy, new Vector3(0, 0.02f, -0.36f), new Vector3(7.7f, 0.09f, 6.4f), Frame);
+            const float padThickness = 0.09f;
+            Panel(academy, new Vector3(0, AcademyPadTop - padThickness * 0.5f, -0.36f),
+                new Vector3(7.7f, padThickness, 6.4f), Frame);
             for (int side = -1; side <= 1; side += 2)
             {
                 Panel(academy, new Vector3(side * 4.5f, 0.76f, 1.65f), new Vector3(0.31f, 1.65f, 0.35f), Alloy);
@@ -44,39 +51,22 @@ namespace EternalGalaxy
             Panel(academy, new Vector3(0, 2.26f, 2.8f), new Vector3(10.3f, 0.23f, 1.45f), Ceramic);
             Panel(academy, new Vector3(0, 1.78f, 3.25f), new Vector3(10.5f, 0.73f, 0.28f), Frame);
             AddFacilitySign(academy, new Vector3(0, 2.04f, 2.96f), "АКАДЕМИЯ ВКС", Aqua);
-            academyDisplay = BuildCadet(academy, new Vector3(-1.1f, 0.78f, 0.25f), 0.82f);
-            academyDisplay.localRotation = Quaternion.Euler(0, 160, 0);
+            academyDisplay = KernVisual.Create(academy, new Vector3(-1.1f, 0, -0.36f), TrainingKernLength);
+            float hullBottom = float.PositiveInfinity;
+            foreach (MeshRenderer renderer in academyDisplay.GetComponentsInChildren<MeshRenderer>())
+                hullBottom = Mathf.Min(hullBottom, renderer.bounds.min.y);
+            academyDisplay.position += Vector3.up * (academy.position.y + AcademyPadTop - hullBottom);
             AddEdenSite(academy, new Vector3(4.05f, 0, -2.57f), AcademyId, "Академия ВКС", "Тая · инструктор полётов",
-                "Курс пилота Вооружённых космических сил. Учебный «Кадет» доступен бесплатно при каждом вылете.",
+                "Курс пилота Вооружённых космических сил. Учебный «Керн» доступен бесплатно при каждом вылете.",
                 true, new Color32(68, 96, 143, 255));
             AddEdenRoad(outpost, new Vector2(-12.2f, -14.9f), new Vector2(-3.28f, -14.9f));
-        }
-
-        private Transform BuildCadet(Transform parent, Vector3 position, float scale)
-        {
-            Transform ship = Building(parent, "КВ-01 «Кадет»", position);
-            ship.localScale = Vector3.one * scale;
-            Part(ship, PrimitiveType.Sphere, Vector3.zero, new Vector3(1.82f, 0.72f, 4.75f), Ceramic, false, gloss: 0.44f);
-            Part(ship, PrimitiveType.Sphere, new Vector3(0, 0.29f, 0.74f), new Vector3(1.24f, 0.64f, 2.25f), Glass, false, gloss: 0.68f);
-            Panel(ship, new Vector3(0, -0.26f, -0.05f), new Vector3(1.43f, 0.26f, 2.7f), Frame);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                GameObject wing = Panel(ship, new Vector3(side * 1.41f, -0.02f, -0.53f),
-                    new Vector3(2.07f, 0.12f, 0.85f), Alloy, gloss: 0.46f);
-                wing.transform.localRotation = Quaternion.Euler(0, side * 23, 0);
-                Part(ship, PrimitiveType.Sphere, new Vector3(side * 1.33f, 0, -1.02f),
-                    new Vector3(0.68f, 0.68f, 2.53f), Frame, false);
-                Panel(ship, new Vector3(side * 1.33f, 0.04f, -2.09f), new Vector3(0.34f, 0.18f, 0.13f), Aqua, glow: 0.92f);
-                Panel(ship, new Vector3(side * 2.22f, 0.05f, -0.85f), new Vector3(0.19f, 0.08f, 0.38f), Safety, glow: 0.72f);
-            }
-            return ship;
         }
 
         private void DrawAcademyBriefing()
         {
             DrawHudCard(new Rect(302, 209, 396, 255), DialogueBrass);
             GUI.Label(new Rect(314, 219, 335, 26), "Академия ВКС · Курс пилота", dialogueTitle);
-            GUI.Label(new Rect(314, 250, 372, 25), "Учебный «Кадет» всегда бесплатен", hudCaption);
+            GUI.Label(new Rect(314, 250, 372, 25), "Учебный «Керн» всегда бесплатен", hudCaption);
             if (DrawHudButton(new Rect(657, 217, 29, 28), "×"))
             {
                 edenOpen = null;
@@ -87,7 +77,7 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(315, 282 + 24 * i, 371, 22),
                     $"{(i < record ? "✓" : (i + 1).ToString())}   {LessonNames[i]}", i < record ? hudCaption : hudSmall);
             bool launch = DrawHudButton(new Rect(314, 419, record >= 5 ? 151 : 372, 33),
-                record >= 5 ? "Повторить курс" : "Вылететь на «Кадете» · 0 кр.", primary: true);
+                record >= 5 ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true);
             bool free = record >= 5 && DrawHudButton(new Rect(472, 419, 214, 33), "Свободный полёт · 0 кр.");
             if (launch || free)
                 StartAcademyFlight(free);
@@ -132,26 +122,30 @@ namespace EternalGalaxy
             throttle = shipSpeed = shipHeading = flightPitch = 0;
             inAcademyFlight = true;
             departureElapsed = 0f;
-            departurePoint = fromPort ? SpaceportPad : new Vector3(-17.6f, 0.96f, -11.65f);
-            departureCadet = kernManualFlight ? KernVisual.Create(transform, departurePoint, 6.7f)
-                : BuildCadet(transform, departurePoint, 1f);
+            departurePoint = fromPort ? SpaceportPad : academyDisplay.position;
+            departureShip = KernVisual.Create(transform, departurePoint, kernManualFlight ? 6.7f : TrainingKernLength);
             if (!fromPort)
                 academyDisplay.gameObject.SetActive(false);
             view.transform.position = departurePoint + new Vector3(6, 3.8f, -8);
             view.transform.LookAt(departurePoint + Vector3.up);
-            AddSystemLine(kernManualFlight ? "Офлайн-полёт на «Керне»." : "«Кадет» выделен академией бесплатно.");
+            AddSystemLine(kernManualFlight ? "Офлайн-полёт на «Керне»." : "«Керн» выделен академией бесплатно.");
         }
 
         private void EnterTrainingOrbit()
         {
-            if (departureCadet != null)
-            {
-                Destroy(departureCadet.gameObject);
-                departureCadet = null;
-            }
-            academyDisplay.gameObject.SetActive(true);
+            ClearDepartureShip();
             BuildOrbit();
             ActivateTrainingOrbitView(false);
+        }
+
+        private void ClearDepartureShip()
+        {
+            if (departureShip != null)
+            {
+                Destroy(departureShip.gameObject);
+                departureShip = null;
+            }
+            academyDisplay.gameObject.SetActive(true);
         }
 
         private void ActivateTrainingOrbitView(bool preserveCamera)
@@ -185,6 +179,7 @@ namespace EternalGalaxy
             kernManualFlight = false;
             SetChatOpen(false);
             eskinOpen = false;
+            ClearDepartureShip();
             RestoreValleyAfterFlight();
             DestroyOrbit();
             HideOrbitSky();

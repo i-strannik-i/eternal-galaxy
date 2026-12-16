@@ -219,10 +219,16 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 
 ## New Eden vegetation + interactive map workstream · 16.12.2026
 
-- **STATUS:** TASK MAP SAVED / IMPLEMENTATION NOT STARTED.
+- **STATUS:** Stage 00 PARTIAL. Unity Play Mode офлайн и шесть контрольных кадров подтверждены на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. Профиль производительности и Android ARM64 остаются открытыми. [Отчёт Stage 00](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md).
 - **Branch:** `codex/new-eden-vegetation-map-taskmap-2026-12-16`.
 - **Task map:** `docs/tasks/NEW_EDEN_VEGETATION_AND_INTERACTIVE_MAP_TASKMAP_0_1.md`.
 - **Scope:** current vegetation renderer audit; perspective LOD and culling; foot/flight presentation adaptive to AGL altitude, speed and heading; full interactive planetary map with real-time player/ship marker, coordinates, zoom/pan/recenter; Android profiling and visual acceptance.
 - **Mandatory evidence:** one report per stage, exact SHAs, commands, test results, screenshots/video and performance measurements. No GitHub Actions, no merge without approval.
 - **Geography / world population:** no changes; approved physical map remains canonical; 1000 NPC for the whole planet remains unchanged.
-- **Next action:** Codex executes Stage 00 baseline audit, then proceeds through all unblocked stages in order; BLOCKED must be documented and never reported as PASS.
+- **Следующая контрольная точка:** снять профиль на фиксированных ракурсах и переходах скорости для обоснования порогов Stage 01.
+Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
+Stage 02 · LOD долины проверен в Unity Play Mode; Android-профиль открыт. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_02_VEGETATION_IMPLEMENTATION.md).
+Stage 03 · Загрузка растительности с учётом курса, скорости и AGL прошла сценарий полёта Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_03_FLIGHT_ADAPTATION.md).
+Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).
+Stage 05 · Локальные сравнения профиля и ARM64-сборка. Критерии Android-устройства открыты. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_05_INTEGRATION_PERFORMANCE.md).
+Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Компактная проекция, панель слева внизу и плавные переходы леса. Unity Play Mode и ARM64-сборка прошли. [Матрица, измерения и предложения](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_06_VISUAL_ACCEPTANCE.md).

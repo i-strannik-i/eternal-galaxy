@@ -49,6 +49,14 @@ namespace EternalGalaxy
         public static float ExportTerrainStride => TerrainStride;
         public static float ExportTerrainStartZ => TerrainStartZ;
 
+        private static bool OverlapsLaunchSite(float x, float z, float margin) =>
+            Inside(x, z, AcademySite, AcademyFoundation, margin) ||
+            Inside(x, z, SpaceportSite, SpaceportFoundation, margin);
+
+        private static bool Inside(float x, float z, Vector3 center, Vector2 size, float margin) =>
+            Mathf.Abs(x - center.x) <= size.x * .5f + margin &&
+            Mathf.Abs(z - center.z) <= size.y * .5f + margin;
+
         private static float GroundHeight(float x, float z)
         {
             float edge = Mathf.Max(Mathf.Abs(x) - 25f, Mathf.Max(z - 31f, -z - 22f));
@@ -227,11 +235,14 @@ namespace EternalGalaxy
 
                 var root = new Vector3(x, SampleLandscapeSurface(x,z) - 0.025f, z);
                 Color tip = Color.Lerp(shadow, sunlit, rng.Next(36, 100) * 0.01f);
+                bool clear = OverlapsLaunchSite(x, z, .2f);
                 for (int blade = 0; blade < 4; blade++)
                 {
                     float angle = rng.Next(360) * Mathf.Deg2Rad;
                     var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
                     float height = rng.Next(11, 42) * 0.01f;
+                    if (clear)
+                        continue;
                     int first = points.Count;
                     points.Add(root - side * 0.016f);
                     points.Add(root + side * 0.016f);
@@ -243,16 +254,7 @@ namespace EternalGalaxy
                 }
             }
 
-            var mesh = new Mesh { name = "Clumped meadow grasses" };
-            mesh.SetVertices(points);
-            mesh.SetColors(colors);
-            var normals = new List<Vector3>(points.Count);
-            for (int i = 0; i < points.Count; i++)
-                normals.Add(Vector3.up);
-            mesh.SetNormals(normals);
-            mesh.SetTriangles(indices, 0);
-            MeshRenderer grass = AddLandscapeMesh(parent, mesh, Color.white);
-            grass.shadowCastingMode = ShadowCastingMode.Off;
+            MountGroundVegetation(parent, "Clumped meadow grasses", points, colors, indices, .10f, flatNormals: true);
         }
 
         private void BuildRiverMeadows(Transform parent)
@@ -372,6 +374,9 @@ namespace EternalGalaxy
                     Vector3 center = new Vector3(lobeX, GroundHeight(lobeX, lobeZ) - 0.025f, lobeZ);
                     float width = size * rng.Next(48, 78) * 0.01f;
                     float height = size * rng.Next(55, 105) * 0.01f;
+                    Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
+                    if (OverlapsLaunchSite(lobeX, lobeZ, width))
+                        continue;
                     int first = vertices.Count;
                     vertices.Add(center + Vector3.up * height);
                     vertices.Add(center + Vector3.right * width);
@@ -379,7 +384,6 @@ namespace EternalGalaxy
                     vertices.Add(center + Vector3.forward * width);
                     vertices.Add(center - Vector3.forward * width * 0.78f + Vector3.up * height * 0.25f);
                     vertices.Add(center);
-                    Color shade = Color.Lerp(deep, leaf, rng.Next(100) * 0.01f);
                     Color crown = Color.Lerp(leaf, sunlit, rng.Next(100) * 0.01f);
                     colors.Add(crown);
                     colors.Add(shade);
@@ -393,13 +397,64 @@ namespace EternalGalaxy
                 }
             }
 
-            var mesh = new Mesh { name = "New Eden native shrub clusters" };
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(triangles, 0);
-            MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            MountGroundVegetation(parent, "New Eden native shrub clusters", vertices, colors, triangles, .062f);
+        }
+
+        private void MountGroundVegetation(Transform parent, string name, List<Vector3> vertices, List<Color> colors,
+            List<int> triangles, float minimumScreenFraction, bool flatNormals = false)
+        {
+            // Keep each connected tuft or shrub in a single cell, including where it straddles a border.
+            var cells = new Dictionary<Vector2Int, (List<Vector3> Points, List<Color> Colors,
+                List<int> Triangles, Dictionary<int, int> Remap)>();
+            const float cellSize = 24f;
+            int verticesPerPlant = flatNormals ? 12 : 6;
+            for (int i = 0; i < triangles.Count; i += 3)
+            {
+                int plantStart = triangles[i] / verticesPerPlant * verticesPerPlant;
+                Vector3 root = vertices[plantStart];
+                Vector2Int key = new(Mathf.FloorToInt(root.x / cellSize), Mathf.FloorToInt(root.z / cellSize));
+                if (!cells.TryGetValue(key, out var cell))
+                {
+                    cell = (new(), new(), new(), new());
+                    cells.Add(key, cell);
+                }
+
+                for (int corner = 0; corner < 3; corner++)
+                {
+                    int original = triangles[i + corner];
+                    if (!cell.Remap.TryGetValue(original, out int local))
+                    {
+                        local = cell.Points.Count;
+                        cell.Remap.Add(original, local);
+                        cell.Points.Add(vertices[original]);
+                        cell.Colors.Add(colors[original]);
+                    }
+                    cell.Triangles.Add(local);
+                }
+            }
+
+            foreach (var entry in cells)
+            {
+                var cell = entry.Value;
+                var mesh = new Mesh { name = $"{name} {entry.Key.x},{entry.Key.y}" };
+                mesh.SetVertices(cell.Points);
+                mesh.SetColors(cell.Colors);
+                mesh.SetTriangles(cell.Triangles, 0);
+                if (flatNormals)
+                {
+                    var normals = new Vector3[cell.Points.Count];
+                    System.Array.Fill(normals, Vector3.up);
+                    mesh.normals = normals;
+                }
+                MeshRenderer renderer = AddLandscapeMesh(parent, mesh, Color.white);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = flatNormals;
+                mesh.UploadMeshData(true);
+                ConfigureVegetationLods(renderer.gameObject, new[]
+                {
+                    new LOD(minimumScreenFraction, new Renderer[] { renderer }) { fadeTransitionWidth = .25f }
+                });
+            }
         }
 
         private void BuildGranite(Transform parent)

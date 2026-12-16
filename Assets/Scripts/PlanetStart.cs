@@ -142,7 +142,17 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
-            if (surveySceneOpen || kernPanel)
+            if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
+                ClosePlanetMap();
+            if (planetMapOpen)
+                ReadPlanetMapInput();
+            if (surveySceneOpen)
+            {
+                if (eskinOpen)
+                    TickEskinSearch();
+                return;
+            }
+            if (kernPanel)
                 return;
             UpdateColonyWeather();
             if (kernRideTerrain != null)
@@ -276,7 +286,7 @@ namespace EternalGalaxy
                 mouseMoving = false;
             if (Input.GetMouseButtonDown(lookButton))
             {
-                mouseLooking = !mobile || CanStartLook(pointUnderMouse);
+                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
                 lastLookPointer = pointer;
             }
             if (!Input.GetMouseButton(lookButton))
@@ -368,7 +378,7 @@ namespace EternalGalaxy
         private void ApplyCameraZoom(float factor) =>
             desiredCameraZoom = Mathf.Clamp(desiredCameraZoom * factor, MinCameraZoom, MaxCameraZoom);
 
-        private bool CanStartLook(Vector2 point) =>
+        private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
@@ -376,7 +386,7 @@ namespace EternalGalaxy
             && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
-        private bool CanStartMovement(Vector2 point) => OnJoystick(point) && !eskinPlacement.Area.Contains(point)
+        private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
             && (!chatOpen || !ChatHitArea.Contains(point)) && !eskinOpen
             && !compassPlacement.Area.Contains(point);
 
@@ -474,7 +484,23 @@ namespace EternalGalaxy
                 GUI.matrix = oldMatrix;
                 return;
             }
-            if (surveySceneOpen || flightCapturePending)
+            if (surveySceneOpen)
+            {
+                if ((activeSystemSurvey != null || activePlanetSurvey != null) && (eskinOpen || meridianEgoOpen))
+                {
+                    Rect overlayArea = InterfaceArea(out float overlayScale);
+                    Matrix4x4 oldMatrix = GUI.matrix;
+                    int oldDepth = GUI.depth;
+                    GUI.matrix = Matrix4x4.TRS(new Vector3(overlayArea.x, overlayArea.y), Quaternion.identity,
+                        new Vector3(overlayScale, overlayScale, 1));
+                    GUI.depth = -20;
+                    DrawSettlementHud(overlayArea, overlayScale);
+                    GUI.depth = oldDepth;
+                    GUI.matrix = oldMatrix;
+                }
+                return;
+            }
+            if (flightCapturePending)
                 return;
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 22 };
@@ -491,6 +517,8 @@ namespace EternalGalaxy
             else
                 DrawSettlementHud(area, scale);
 
+            if (planetMapOpen && CanOpenNewEdenMap)
+                DrawPlanetMap();
             DrawSpeedSelector();
             if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
                 DrawFrameRate();
@@ -619,6 +647,7 @@ namespace EternalGalaxy
             }
             creator.Apply(character);
             worldCharacterId = character.id;
+            LoadQuestProgress();
             Spawn();
         }
 

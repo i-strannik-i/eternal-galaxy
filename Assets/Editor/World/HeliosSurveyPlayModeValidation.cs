@@ -106,6 +106,20 @@ internal static class HeliosSurveyPlayModeValidation
         server.GetProperty("OfflineMode", Static).SetValue(null, true);
         Call(game, "Spawn");
         yield return null;
+        var parked = Get<Transform>(game, "academyDisplay");
+        var hull = typeof(PlanetStart).Assembly.GetType("EternalGalaxy.KernVisual", throwOnError: true);
+        Require(parked.GetComponent(hull) != null &&
+            Mathf.Abs(parked.GetComponentsInChildren<MeshRenderer>().Min(renderer => renderer.bounds.min.y)
+                - parked.parent.position.y - .065f) < .02f,
+            "The academy must display a Kern resting on its landing pad.");
+        var clearance = typeof(PlanetStart).GetMethod("OverlapsLaunchSite", Static);
+        Require(Get<List<Vector4>>(game, "valleyCanopies").All(tree =>
+                !(bool)clearance.Invoke(null, new object[] { tree.x, tree.z, tree.w })),
+            "A tree canopy overlaps the academy or spaceport foundation.");
+        CheckPlanetMap(game);
+        CheckQuestPrompts(game);
+        yield return game.StartCoroutine(CheckEskinCargoContracts(game));
+        yield return game.StartCoroutine(CheckOrbitalCourierView(game));
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
@@ -125,13 +139,19 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SearchEskin");
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
+        string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
+        if (!string.IsNullOrEmpty(valleyOutput))
+            CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
         yield return game.StartCoroutine(CheckValleyFlight(game));
         yield return game.StartCoroutine(CheckPlanetFlight(game));
         Call(game, "StartAcademyFlight", true);
+        Require(Get<Transform>(game, "departureShip").GetComponent(hull) != null && !parked.gameObject.activeSelf,
+            "The academy launch must use the Kern without keeping its parked copy.");
         float flightUntil = Time.realtimeSinceStartup + 10;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
             yield return null;
-        Require(Get<object>(game, "trainingShip") != null, "The training flight must start.");
+        Require(Get<Transform>(game, "trainingShip")?.GetComponent(hull) != null,
+            "The academy must use the Kern after reaching orbit.");
         Call(game, "OpenEskin", overview);
         Require(EskinText(game, "EskinLocation").Contains("Учебный полёт"), "The shared dashboard must show the flight context.");
         yield return null;
@@ -190,8 +210,99 @@ internal static class HeliosSurveyPlayModeValidation
         float starSeparation = Vector3.Distance(models["Star_A"].localPosition, models["Star_C"].localPosition);
         Require(starSeparation > 155f && starSeparation < 160f,
             "The full view must preserve the AB–C separation with its linear AU scale.");
-        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
+        Call(survey, "Inspect", "MERIDIAN");
+        yield return null;
+        yield return null;
+        Vector3 stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
+        Require((string)Call(survey, "PickSurveyObject", new Vector2(stationPixel.x, Screen.height - stationPixel.y)) == "MERIDIAN",
+            "The rendered station must be selectable by tapping its model.");
 
+        var catalog = (IReadOnlyList<(string Id, string Name)>)survey.GetType()
+            .GetProperty("Catalog", Instance).GetValue(survey);
+        Require(models.Keys.All(id => catalog.Any(entry => entry.Id == id)) &&
+            catalog.Count > models.Count && catalog.Select(entry => entry.Id).Distinct().Count() == catalog.Count,
+            "Eskin must list every body, station and tracer, as well as the belts.");
+        Call(survey, "FocusCatalogObject", "MERIDIAN");
+        yield return null;
+        stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
+        Require(!models["MERIDIAN"].gameObject.activeSelf &&
+            (string)Call(survey, "PickSurveyObject", new Vector2(stationPixel.x, Screen.height - stationPixel.y)) == "MERIDIAN",
+            "A map marker must be selectable independently of its model's render scale.");
+
+        var gameType = typeof(PlanetStart);
+        var state = gameType.GetField("kernState", Instance);
+        var tracking = gameType.GetField("kernTracking", Instance);
+        object previousState = state.GetValue(game);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        state.SetValue(game, JsonUtility.FromJson(
+            "{\"trip\":{\"status\":\"IN_TRANSIT\",\"cargo\":true,\"legFrom\":\"MERIDIAN_APPROACH\",\"legTo\":\"SELENA_FREIGHT_ORBIT\","
+            + $"\"legStartUnix\":{now - 20},\"legEndUnix\":{now + 5}" + "}}", state.FieldType));
+        tracking.SetValue(game, true);
+        yield return null;
+        yield return null;
+        Transform courier = Get<Transform>(survey, "routeMarker");
+        Vector3 freightPixel = camera.WorldToViewportPoint(courier.position);
+        Require(Get<bool>(survey, "followingFreighter") &&
+            Mathf.Abs(freightPixel.x - .5f) < .01f && Mathf.Abs(freightPixel.y - .5f) < .01f,
+            "The orbital cargo view must center the ship while it moves.");
+        Call(survey, "FocusCatalogObject", "Planet_2");
+        yield return null;
+        Require(!Get<bool>(survey, "followingFreighter"), "Changing the map focus must take precedence during a leg.");
+        Call(survey, "FocusOnFreighter");
+        yield return null;
+        Require(Get<bool>(survey, "followingFreighter"), "The player must be able to resume following the ship.");
+        tracking.SetValue(game, false);
+        state.SetValue(game, previousState);
+        Debug.Log("[Helios courier navigation] Catalog coverage, marker picking and moving ship focus passed.");
+        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview, object picking and full system spacing passed.");
+
+    }
+
+    private static IEnumerator CheckOrbitalCourierView(PlanetStart game)
+    {
+        Type type = typeof(PlanetStart);
+        FieldInfo state = type.GetField("kernState", Instance);
+        FieldInfo tracking = type.GetField("kernTracking", Instance);
+        object previous = state.GetValue(game);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        state.SetValue(game, JsonUtility.FromJson(
+            "{\"trip\":{\"status\":\"IN_TRANSIT\",\"legFrom\":\"NE-CITY-001\",\"legTo\":\"NE-CITY-002\","
+                + $"\"legStartUnix\":{now},\"legEndUnix\":{now + 60}" + "}}", state.FieldType));
+        tracking.SetValue(game, true);
+        Coroutine journey = game.StartCoroutine((IEnumerator)Call(game, "TrackKernJourney"));
+        NewEdenOrbitalVisualSlice survey = null;
+        try
+        {
+            float until = Time.realtimeSinceStartup + 8f;
+            while (survey == null && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                survey = Get<NewEdenOrbitalVisualSlice>(game, "activePlanetSurvey");
+            }
+            Require(survey != null && Get<bool>(game, "surveySceneOpen") && Get<object>(game, "kernRideTerrain") == null,
+                "A scheduled surface courier leg must open the orbital globe instead of the low-altitude view.");
+            until = Time.realtimeSinceStartup + 6f;
+            Transform courier = Get<Transform>(survey, "courier");
+            while (courier == null && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                courier = Get<Transform>(survey, "courier");
+            }
+            Require(courier != null && Get<Action<Rect>>(survey, "drawEskin") != null &&
+                !survey.GetComponent<NewEdenMacroFrameRateDisplay>().enabled,
+                "The route globe must display the ship and Eskin without frame diagnostics.");
+            Vector3 pixel = FindSurveyCamera(survey).WorldToViewportPoint(courier.position);
+            Require(Mathf.Abs(pixel.x - .5f) < .02f && Mathf.Abs(pixel.y - .5f) < .02f,
+                "The planetary route must center the ship.");
+        }
+        finally
+        {
+            game.StopCoroutine(journey);
+            tracking.SetValue(game, false);
+            state.SetValue(game, previous);
+        }
+        yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", survey.gameObject.scene));
+        Debug.Log("[Courier view] Scheduled surface flights use the orbital globe.");
     }
 
     private static IEnumerator CheckValleyFlight(PlanetStart game)
@@ -257,7 +368,6 @@ internal static class HeliosSurveyPlayModeValidation
             Mathf.Abs(ship.localPosition.z - 209f) < .1f && Get<float>(game, "shipSpeed") == 0f,
             "Transfer must stop on the existing local station approach.");
         CheckSpaceFlight(game, ship, camera);
-        Call(game, "EndAcademyFlight");
         Require(outpost.gameObject.activeSelf && !Get<bool>(game, "inAcademyFlight"),
             "The valley and walking controls must return after flight.");
         yield return null;
@@ -284,6 +394,19 @@ internal static class HeliosSurveyPlayModeValidation
         var classType = planet.GetType();
         Vector2 At() => (Vector2)classType.GetProperty("Coordinates", Instance).GetValue(planet);
         Vector2 start = At();
+        Require(Vector2.Distance(MapPosition(game, true), start) < .00001f, "The map must read the live ship coordinates.");
+        Call(game, "OpenPlanetMap");
+        Rect chart = (Rect)type.GetProperty("PlanetMapChart", Instance).GetValue(game);
+        Require(chart.xMin > 650f && chart.width <= 300f &&
+            !(bool)Call(game, "CanStartOrbitLook", chart.center) &&
+            (bool)Call(game, "CanStartOrbitLook", new Vector2(510f, 245f)),
+            "The projection must leave the centre of the flight view and its camera controls available.");
+        Call(game, "ClosePlanetMap");
+        Rect controls = (Rect)type.GetProperty("ActivePlanetCommands", Instance).GetValue(game);
+        Rect throttle = (Rect)type.GetProperty("PlanetSpeedPanel", Static).GetValue(null);
+        Require(controls.xMax < throttle.xMin && Mathf.Abs(controls.yMax - throttle.yMax) < 3f &&
+            !(bool)Call(game, "CanStartOrbitLook", controls.center),
+            "Flight commands must stay at the lower left and block camera input in the panel only.");
         Require(Vector2.Distance(start, new Vector2(13.5f, 38.5f)) < .003f,
             "Planetary flight must begin at the canonical start coordinates.");
         Vector3 ToDirection(Vector2 coordinates) =>
@@ -311,6 +434,9 @@ internal static class HeliosSurveyPlayModeValidation
             maxVerticalStep = Mathf.Max(maxVerticalStep, Mathf.Abs(ship.position.y - previousHeight));
             previousHeight = ship.position.y;
         }
+        Require(Vector2.Distance(MapPosition(game, true), At()) < .00001f, "The map marker must move with the ship.");
+        Require((int)classType.GetProperty("FlightWoodlandTileCount", Instance).GetValue(planet) > 0,
+            "Manual flight must render streamed woodland after leaving the developed area.");
         float travelled = DistanceKm(ToDirection(start), ToDirection(At()));
         Require(travelled is > .65f and < 2.1f && maxVerticalStep < .5f
             && (int)classType.GetProperty("PatchRevision", Instance).GetValue(planet) > revision,
@@ -527,6 +653,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(field != null && !ShaderUtil.ShaderHasError(field.GetComponent<MeshRenderer>().sharedMaterial.shader) &&
             ship.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("graphite hardware")),
             "The landed Kern needs its detailed render model and a compiled safety-field shader.");
+        Vector2 mapWalkStart = MapPosition(game, false);
         Vector2 walkStart = Get<Vector2>(game, "planetWalkerOffset");
         float walkYaw = Get<float>(game, "orbitCameraYaw");
         typeof(PlanetStart).GetField("orbitCameraYaw", Instance).SetValue(game, 0f);
@@ -553,6 +680,8 @@ internal static class HeliosSurveyPlayModeValidation
             Tick(start.normalized);
         Require(Vector3.Distance(feet, pilot.position) > .08f && Vector3.Distance(ship.position, parked) < .001f,
             "Walking must move the pilot while leaving the ship parked.");
+        Require(Vector2.Distance(MapPosition(game, false), mapWalkStart) > .000003f,
+            "The map must move its walking marker independently of the parked ship.");
         if (!string.IsNullOrEmpty(pictures))
         {
             var yawField = typeof(PlanetStart).GetField("orbitCameraYaw", Instance);
@@ -583,6 +712,142 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static string EskinText(PlanetStart game, string property) =>
         (string)typeof(PlanetStart).GetProperty(property, Instance).GetValue(game);
+
+    private static Vector2 MapPosition(PlanetStart game, bool aboard)
+    {
+        Call(game, "OpenPlanetMap");
+        Require(Get<bool>(game, "planetMapOpen"), "Surface mode must be able to open the map.");
+        var args = new object[] { 0f, false };
+        var coordinates = (Vector2)typeof(PlanetStart).GetMethod("CurrentPlanetMapPosition", Instance).Invoke(game, args);
+        typeof(PlanetStart).GetField("planetMapOpen", Instance).SetValue(game, false);
+        Require((bool)args[1] == aboard && float.IsFinite((float)args[0]), "Incorrect map marker mode or heading.");
+        return coordinates;
+    }
+
+    private static void CheckPlanetMap(PlanetStart game)
+    {
+        Vector2 colony = MapPosition(game, false);
+        object walkingMap = Get<object>(game, "colonyMapView");
+        var goalArgs = new object[3];
+        Require((bool)typeof(PlanetStart).GetMethod("TryNavigationGoal", Instance).Invoke(game, goalArgs)
+            && (string)goalArgs[1] == "Мира", "The minimap must use the active quest target.");
+        Vector3 player = Get<CharacterController>(game, "walker").transform.position;
+        Vector3 goal = ((Transform)goalArgs[0]).position;
+        var playerMetres = new Vector2(player.x, player.z);
+        var goalMetres = new Vector2(goal.x, goal.z);
+        Call(walkingMap, "CentreOn", playerMetres);
+        Vector2 centrePoint = Vector2.one * .5f;
+        Vector2 goalPoint = (Vector2)Call(walkingMap, "PointAt", goalMetres);
+        Require(Vector2.Distance(goalPoint, centrePoint) > .05f && new Rect(0f, 0f, 1f, 1f).Contains(goalPoint),
+            "The nearby quest target must be separate from the centred player and visible at walking scale.");
+        Call(walkingMap, "ZoomAt", 2f, centrePoint);
+        Vector2 enlarged = (Vector2)Call(walkingMap, "PointAt", goalMetres);
+        Require(Vector2.Distance(enlarged - centrePoint, (goalPoint - centrePoint) * 2f) < .0001f,
+            "Local zoom must double the visible separation without moving the centred player.");
+        Call(walkingMap, "Pan", new Vector2(.1f, 0f));
+        Require(Vector2.Distance((Vector2)Call(walkingMap, "PointAt", playerMetres), centrePoint) > .09f,
+            "Panning must release the player from the centre.");
+        Call(walkingMap, "CentreOn", playerMetres);
+        Require(Vector2.Distance((Vector2)Call(walkingMap, "PointAt", playerMetres), centrePoint) < .0001f,
+            "Player recenter must preserve the walking scale.");
+        Call(walkingMap, "ZoomAt", .5f, centrePoint);
+        var mapTexture = Get<Texture2D>(game, "planetMapTexture");
+        Require(mapTexture.width == 1440 && mapTexture.height == 720 && mapTexture.wrapModeU == TextureWrapMode.Repeat,
+            "The complete navigation map and longitude wrapping must be packaged.");
+        Require(Vector2.Distance(colony, new Vector2(13.5f, 38.5f)) < .003f,
+            "The valley marker must use the existing geo-reference.");
+        object chart = Get<object>(game, "planetMapView");
+        Vector2 centre = Vector2.one * .5f;
+        Vector2 point = new(.75f, .4f);
+        Call(chart, "CentreOn", new Vector2(179.9f, 12f));
+        Call(chart, "ZoomAt", 16f, centre);
+        Call(chart, "CentreOn", new Vector2(179.9f, 12f));
+        Vector2 coordinate = (Vector2)Call(chart, "CoordinatesAt", point);
+        Require(coordinate.x < -170f && Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) < .0001f,
+            "The atlas chart must round-trip points over the date line.");
+        Call(chart, "ZoomAt", 1.5f, point);
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) < .0001f,
+            "Zooming must preserve the geographical point under the gesture.");
+        Call(chart, "Pan", new Vector2(.1f, 0f));
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), point) > .08f,
+            "Panning must move the chart.");
+        Call(chart, "CentreOn", coordinate);
+        Require(Vector2.Distance((Vector2)Call(chart, "PointAt", coordinate), centre) < .0001f,
+            "Recenter must return the marker to the middle.");
+        Call(chart, "ZoomAt", .0001f, centre);
+        Call(chart, "CentreOn", Vector2.zero);
+        Debug.Log("[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.");
+    }
+
+    private static void CheckQuestPrompts(PlanetStart game)
+    {
+        Type questType = Get<object>(game, "quests").GetType();
+        object quest = Activator.CreateInstance(questType, nonPublic: true);
+        Type place = questType.GetNestedType("Place");
+        Type mission = questType.GetNestedType("Mission");
+        object Site(string name) => Enum.Parse(place, name);
+        string Status(string name) => questType.GetMethod("Status").Invoke(quest, new[] { Enum.Parse(mission, name) }).ToString();
+        bool Available(string name) => (bool)questType.GetMethod("Available").Invoke(quest, new[] { Site(name) });
+        void Confirm(string name)
+        {
+            object dialogue = questType.GetMethod("Open").Invoke(quest, new[] { Site(name) });
+            dialogue.GetType().GetMethod("Confirm").Invoke(dialogue, null);
+        }
+
+        Require(Available("Mira") && !Available("Lev"), "Only the current quest contact should offer a quest conversation.");
+        Require(Status("FirstSignal") == "Available" && Status("FieldSamples") == "Locked", "The journal must only offer the unlocked quest.");
+        Confirm("Mira");
+        Require(!Available("Mira") && Available("Relay"), "The completed conversation must stop offering an interaction.");
+        Require(Status("FirstSignal") == "Active", "Accepting the dialogue must move the quest to accepted tasks.");
+        Confirm("Relay");
+        Require(Available("Mira") && !Available("Relay"), "The prompt must return when the dispatcher is the next objective.");
+        Confirm("Mira");
+        Require(!Available("Mira") && Available("Lev") && Available("Medic"),
+            "After the handoff the technician and optional medic should be available.");
+        Require(Status("FirstSignal") == "Completed" && Status("FieldSamples") == "Available", "The next quest must unlock after the handoff.");
+        Confirm("Lev");
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleOne") });
+        object saved = questType.GetProperty("Progress").GetValue(quest);
+        quest = Activator.CreateInstance(questType, nonPublic: true);
+        questType.GetMethod("Restore").Invoke(quest, new[] { saved });
+        Require(Status("FieldSamples") == "Active" && !Available("SampleOne") && Available("SampleTwo"),
+            "Restoring the journal must preserve accepted quests and collected samples.");
+        Debug.Log("[Settlement quests] Interaction prompts follow the current objective and preserve optional medical dialogue.");
+    }
+
+    private static IEnumerator CheckEskinCargoContracts(PlanetStart game)
+    {
+        Type gameType = typeof(PlanetStart);
+        FieldInfo localService = gameType.GetField("offlineKern", Instance);
+        FieldInfo serviceState = gameType.GetField("kernState", Instance);
+        object previousService = localService.GetValue(game);
+        object previousState = serviceState.GetValue(game);
+        object service = Activator.CreateInstance(localService.FieldType, nonPublic: true);
+        object state = service.GetType().GetProperty("State", Instance).GetValue(service);
+        var routes = Get<List<(string Destination, int Seconds)>>(game, "eskinCargoRoutes");
+        localService.SetValue(game, service);
+        try
+        {
+            state.GetType().GetField("shipId").SetValue(state, "test-kern");
+            state.GetType().GetField("shipStatus").SetValue(state, "OPERATIONAL");
+            state.GetType().GetField("locationId").SetValue(state, "NE-CITY-001");
+            state.GetType().GetField("cargoLocation").SetValue(state, "NE-CITY-002");
+            state.GetType().GetField("trip").SetValue(state, null);
+            yield return game.StartCoroutine((IEnumerator)Call(game, "RefreshEskinContracts"));
+            Require(routes.Count == 0, "A container at another settlement must not have available cargo routes.");
+            state.GetType().GetField("cargoLocation").SetValue(state, "NE-CITY-001");
+            yield return game.StartCoroutine((IEnumerator)Call(game, "RefreshEskinContracts"));
+            Require(routes.Count == 14 && routes.Contains(("MERIDIAN_APPROACH", 22)),
+                "The board must list actual reachable destinations and their courier times.");
+            Debug.Log("[Eskin contracts] Available cargo routes follow the issued ship and current container location.");
+        }
+        finally
+        {
+            routes.Clear();
+            localService.SetValue(game, previousService);
+            serviceState.SetValue(game, previousState);
+        }
+    }
 
     private static void CheckWoodlandWindMesh()
     {
@@ -903,21 +1168,39 @@ internal static class HeliosSurveyPlayModeValidation
 
         int stands = 0;
         int forestVertices = 0;
-        foreach (var renderer in valley.GetComponentsInChildren<MeshRenderer>())
+        int shadowCasters = 0;
+        foreach (var group in valley.GetComponentsInChildren<LODGroup>())
         {
-            if (!renderer.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
+            if (!group.name.StartsWith("New Eden forest patch", StringComparison.Ordinal))
                 continue;
-            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
-            var foliage = new MaterialPropertyBlock();
-            renderer.GetPropertyBlock(foliage);
-            Require(mesh.vertexCount < ushort.MaxValue && foliage.GetTexture("_BranchAtlas") != null &&
-                !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
-                $"Invalid forest batch {renderer.name}, {mesh.vertexCount} vertices, texture " +
-                $"{foliage.GetTexture("_BranchAtlas")} and shader {renderer.sharedMaterial.shader.name}.");
-            forestVertices += mesh.vertexCount;
+            LOD[] lods = group.GetLODs();
+            Require(lods.Length == 3 && group.fadeMode == LODFadeMode.CrossFade, "A forest patch must fade across three LODs.");
+            int previousIndices = int.MaxValue;
+            for (int i = 0; i < lods.Length; i++)
+            {
+                var renderer = (MeshRenderer)lods[i].renderers.Single();
+                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                Require(mesh.GetIndexCount(0) < previousIndices && mesh.vertexCount < ushort.MaxValue &&
+                    renderer.sharedMaterial.GetTexture("_BranchAtlas") != null &&
+                    !ShaderUtil.ShaderHasError(renderer.sharedMaterial.shader),
+                    $"Invalid forest LOD {group.name}/{i}.");
+                if (renderer.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On)
+                {
+                    Require(i == 0, "Only the near woodland LOD should cast shadows.");
+                    shadowCasters++;
+                }
+                previousIndices = (int)mesh.GetIndexCount(0);
+                if (i == 0)
+                    forestVertices += mesh.vertexCount;
+            }
             stands++;
         }
         Require(stands >= 25 && forestVertices > 12000 && forestVertices < 640000, "The valley forest was not generated.");
+        Require(shadowCasters > 0 && shadowCasters < stands, "Valley woodland shadows must be selective.");
+        Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
+            group.name.StartsWith("Clumped meadow grasses", StringComparison.Ordinal)) > 1, "Meadow grass must be split into local bounds.");
+        Require(valley.GetComponentsInChildren<LODGroup>().Count(group =>
+            group.name.StartsWith("New Eden native shrub clusters", StringComparison.Ordinal)) > 1, "Shrubs must be split into local bounds.");
 
         Vector3 oldPosition = camera.transform.position;
         Quaternion oldRotation = camera.transform.rotation;
@@ -925,6 +1208,8 @@ internal static class HeliosSurveyPlayModeValidation
         {
             Call(game, "ApplyColonyWeather", 1440d * .655);
             Capture(camera, output, "01-arrival");
+            CaptureValleyView(camera, output, "05-academy-kern",
+                new Vector3(-9.7f, 4.7f, -18.1f), new Vector3(-16.5f, 1.15f, -11.9f));
             CaptureValleyView(camera, output, "02-riverbank", new Vector3(37.8f, 3.8f, 3), new Vector3(48, 4.5f, 72));
             CaptureValleyView(camera, output, "03-aerial", new Vector3(34, 57, 34), new Vector3(44, 8, 118));
             var optics = new MaterialPropertyBlock();
@@ -1087,12 +1372,20 @@ internal static class HeliosSurveyPlayModeValidation
             Tick();
         Require(Get<float>(game, "shipSpeed") == 0f && Vector3.Distance(brakingPoint, ship.localPosition) > 20f,
             "Kern did not finish its braking run.");
-        SetOrder("Orbit");
+        var actions = type.Assembly.GetType("EternalGalaxy.SpaceTargetActions", throwOnError: true);
+        int edenIndex = (int)type.GetField("EdenIndex", Static).GetRawConstantValue();
+        int stationIndex = (int)type.GetField("StationIndex", Static).GetRawConstantValue();
+        var actionFor = type.GetMethod("SpaceActions", Static);
+        Require(actionFor.Invoke(null, new object[] { stationIndex }).ToString() == "Dock" &&
+            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land",
+            "The station must offer docking, while New Eden offers orbit and landing.");
+        Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
+        Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
         bool established = false;
         Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
         float travelledAngle = 0f;
         Vector3 lastRadial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
-        for (int i = 0; i < 2700; i++)
+        for (int i = 0; i < 5400; i++)
         {
             Tick();
             Vector3 radial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
@@ -1103,11 +1396,22 @@ internal static class HeliosSurveyPlayModeValidation
             }
             lastRadial = radial;
         }
-        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - 72f) < 3f,
-            "The autopilot did not establish and complete a lap around Meridian.");
+        float orbitRadius = (float)type.GetProperty("OrbitRadius", Instance).GetValue(game);
+        Vector3 approach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
+        Require(centre == new Vector3(117f, -130f, 393f) && Vector3.Distance(centre, approach) > 100f,
+            "The orbit centre must be the planet centre, separate from the arrival marker.");
+        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - orbitRadius) < 3f,
+            "The autopilot did not establish and complete a lap around New Eden.");
         Call(game, "SetSchoolThrottle", .35f);
         Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
-        Debug.Log("[Space flight] Kern docked, left via the bay corridor, accelerated, braked, completed a Meridian lap and returned to manual control.");
+        Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Land"));
+        Require(Get<object>(game, "flightOrder").ToString() == "Land", "The planet's landing command must start descent guidance.");
+        Vector3 descentGate = Get<Vector3>(game, "planetLandingGate");
+        Require(Vector3.Distance(centre, descentGate) > 126f, "The descent gate must remain outside the body.");
+        for (int i = 0; i < 6000 && Get<bool>(game, "inAcademyFlight"); i++)
+            Tick();
+        Require(!Get<bool>(game, "inAcademyFlight"), "New Eden landing did not return the pilot to the spaceport.");
+        Debug.Log("[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.");
     }
 
     private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)
@@ -1138,7 +1442,7 @@ internal static class HeliosSurveyPlayModeValidation
             var hangarType = hangar.GetType();
             var camera = (Camera)hangarType.GetProperty("Camera", Instance).GetValue(hangar);
             var root = (Transform)hangarType.GetProperty("Root", Instance).GetValue(hangar);
-            Require(camera.enabled && root.Find("КВ-01 «Кадет»") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
+            Require(camera.enabled && root.Find("Керн · INDUSTRIAL_KERN") != null && root.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3000,
                 "The bay geometry or docked ship is missing.");
             if (!string.IsNullOrEmpty(output))
                 Capture(camera, output, "01-ship-in-hangar");

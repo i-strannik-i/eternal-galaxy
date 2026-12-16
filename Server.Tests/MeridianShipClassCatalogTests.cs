@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EternalGalaxy.Server;
 using Xunit;
 
@@ -15,6 +16,14 @@ public sealed class MeridianShipClassCatalogTests
         Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "LARGE"));
         Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "HEAVY"));
         Assert.Equal(3, MeridianShipClassCatalog.All.Count(x => x.StationZone == "CARGO_INDUSTRIAL"));
+
+        using var catalogFile = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "SHIP_CLASS_DIMENSIONS_0_1.json"));
+        using var catalog = JsonDocument.Parse(catalogFile);
+        var documentedClasses = catalog.RootElement.GetProperty("classes").EnumerateArray().ToDictionary(
+            entry => entry.GetProperty("class_id").GetString()!, entry => entry.GetProperty("station_zone").GetString());
+        Assert.Equal(MeridianShipClassCatalog.All.Count, documentedClasses.Count);
+        foreach (var profile in MeridianShipClassCatalog.All)
+            Assert.Equal(profile.StationZone, documentedClasses[profile.ClassId]);
     }
 
     [Fact]

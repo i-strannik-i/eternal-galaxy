@@ -225,3 +225,10 @@
 Работать поэтапно, не перескакивать через этапы. Не просить владельца повторять утверждённые требования. Если обнаружено противоречие документации/кода, зафиксировать его с точными путями и предложить минимальное решение; не менять географическую основу самостоятельно.
 
 **Первое действие Codex:** выполнить только Stage 00, сохранить отчёт и commit, затем продолжить Stage 01. Не останавливать работу после сообщения «план готов». Довести все незаблокированные этапы до результата, сохраняя отчёты по каждому.
+`Stage 00 — PARTIAL` на `d13ff7b23bd110aefa249c62a8e17f17c21edcd3`. [Отчёт, 6 кадров Play Mode и матрица](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_00_BASELINE_AUDIT.md). Открыты профиль, дополнительные ракурсы и Android ARM64.
+Stage 01 · Проектные пороги зафиксированы, бюджет Android открыт. Вход `921cf92ee8a8d9ce6b295adfa6d25cb7e35366e8`. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_01_RENDERING_DESIGN.md).
+Stage 02 · LOD долины проверен в Unity Play Mode; Android-профиль открыт. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_02_VEGETATION_IMPLEMENTATION.md).
+Stage 03 · Загрузка растительности с учётом курса, скорости и AGL прошла сценарий полёта Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_03_FLIGHT_ADAPTATION.md).
+Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).
+Stage 05 · Локальные сравнения профиля и ARM64-сборка. Критерии Android-устройства открыты. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_05_INTEGRATION_PERFORMANCE.md).
+Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Компактная проекция, панель слева внизу и плавные переходы леса. Unity Play Mode и ARM64-сборка прошли. [Матрица, измерения и предложения](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_06_VISUAL_ACCEPTANCE.md).

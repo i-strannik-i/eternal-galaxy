@@ -167,9 +167,14 @@ public sealed class ShipProductionTests : IDisposable
         Assert.Equal(Freighter.Inputs, result.Order.Inputs);
         AssertPhase(result.Order, "QUEUED", 1);
         AssertPhase(result.Order, "IN_PROGRESS", 2);
+        AssertPhase(result.Order, "IN_PROGRESS", 7);
         AssertPhase(result.Order, "READY", 12);
         AssertPhase(result.Order, "REGISTERED", 13);
+        var registered = Open().GetShipBuild(pilotAccount, pilot, result.Order.BuildOrderId)!;
+        AssertPhase(result.Order, "REGISTERED", 14);
         var ship = Assert.Single(Open().ListMeridianShips(pilotAccount, pilot));
+        Assert.Equal(registered.ShipId, ship.Id);
+        Assert.Equal(result.Order.BuildOrderId, ship.ProductionOrderId);
         Assert.Equal("TRANSPORTER_GENERAL", ship.VariantId);
     }
 

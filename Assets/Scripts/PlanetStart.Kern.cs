@@ -24,8 +24,7 @@ namespace EternalGalaxy
 
         private void OpenKernDispatcher(string suggested = null)
         {
-            kernCities ??= JsonUtility.FromJson<CityRegistryAsset>(
-                Resources.Load<TextAsset>("World/new_eden_city_registry_0_1").text).cities;
+            LoadKernCities();
             kernPanel = true;
             kernError = null;
             if (suggested != KernNetwork.Valley || kernState?.locationId != KernNetwork.Valley)
@@ -33,6 +32,9 @@ namespace EternalGalaxy
             if (!kernBusy)
                 StartCoroutine(KernRequest(null));
         }
+
+        private void LoadKernCities() => kernCities ??= JsonUtility.FromJson<CityRegistryAsset>(
+            Resources.Load<TextAsset>("World/new_eden_city_registry_0_1").text).cities;
 
         private IEnumerator KernRequest(string operation, ArrivalServer.KernDispatch request = null)
         {
@@ -103,16 +105,10 @@ namespace EternalGalaxy
                 else
                 {
                     CloseKernSystemView();
-                    if (activePlanetSurvey != null)
-                        yield return CloseOrbitalTerrain(activePlanetSurvey.gameObject.scene);
-                    if (!kernTracking)
-                        yield break;
-                    if (!ShowKernOverflight(trip))
-                    {
-                        if (activePlanetSurvey == null)
-                            yield return OpenOrbitalTerrain();
-                        activePlanetSurvey?.CloseSettlement();
-                    }
+                    CloseKernOverflight();
+                    if (activePlanetSurvey == null)
+                        yield return OpenOrbitalTerrain();
+                    activePlanetSurvey?.CloseSettlement();
                 }
 
                 yield return new WaitForSecondsRealtime(.8f);
@@ -240,10 +236,7 @@ namespace EternalGalaxy
             GUI.enabled = enabled;
             if (route.Length > 1)
             {
-                int duration = 0;
-                for (int i = 1; i < route.Length; i++)
-                    duration += KernNetwork.LegSeconds(route[i - 1], route[i]);
-                GUI.Label(new Rect(356, 362, 378, 24), $"{KernPlace(kernDestination)} · {duration} с · участков: {route.Length - 1}", hudSmall);
+                GUI.Label(new Rect(356, 362, 378, 24), $"{KernPlace(kernDestination)} · {KernRouteSeconds(route)} с · участков: {route.Length - 1}", hudSmall);
             }
             if (IsLocalKern && !kernBusy)
             {
@@ -258,6 +251,14 @@ namespace EternalGalaxy
             }
             else if (!IsLocalKern && !kernBusy && DrawHudButton(new Rect(356, 414, 378, 29), "Обновить состояние"))
                 StartCoroutine(KernRequest(null));
+        }
+
+        private static int KernRouteSeconds(string[] route)
+        {
+            int duration = 0;
+            for (int i = 1; i < route.Length; i++)
+                duration += KernNetwork.LegSeconds(route[i - 1], route[i]);
+            return duration;
         }
 
         private void DrawKernStop(string id, int row)

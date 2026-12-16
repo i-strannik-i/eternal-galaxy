@@ -18,6 +18,7 @@ namespace EternalGalaxy.World.Orbital
 
         internal int BuildingCount { get; private set; }
         internal float MainStreet { get; private set; }
+        internal GroveExclusion VegetationExclusion { get; private set; }
         internal Vector2 Project(Vector2 point) => Place(point);
 
         internal NewEdenRegionalStructures(NewEdenRegionalTerrain terrain, CityDefinition site)
@@ -54,6 +55,8 @@ namespace EternalGalaxy.World.Orbital
                 Strip(new Vector2(offset, -edge), new Vector2(offset, edge), 0.013f, asphalt, 0.004f);
             }
             float easternEdge = terrain.HasChannel ? Mathf.Min(edge, 0.16f) : edge;
+            VegetationExclusion = new GroveExclusion(centre, right, forward, edge, easternEdge,
+                small ? .64f : 1.6f, MainStreet, farming);
             for (int i = -blocks; i <= blocks + 1; i++)
             {
                 float offset = (i - 0.5f) * cell;
@@ -117,6 +120,34 @@ namespace EternalGalaxy.World.Orbital
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             return mesh;
+        }
+
+        internal readonly struct GroveExclusion
+        {
+            private readonly Vector2 centre, right, forward;
+            private readonly Rect blocks, accessRoad, fields;
+
+            internal GroveExclusion(Vector2 centre, Vector2 right, Vector2 forward, float edge, float easternEdge,
+                float roadLength, float mainStreet, bool farming)
+            {
+                this.centre = centre;
+                this.right = right;
+                this.forward = forward;
+                // The regional layout bends roads and block edges by up to 90 m.
+                const float bendMargin = .11f;
+                blocks = Rect.MinMaxRect(-edge - bendMargin, -edge - bendMargin,
+                    easternEdge + bendMargin, edge + bendMargin);
+                accessRoad = Rect.MinMaxRect(-edge - roadLength - bendMargin, mainStreet - bendMargin,
+                    -edge + bendMargin, mainStreet + bendMargin);
+                fields = farming ? Rect.MinMaxRect(-edge - 1.36f, -1.2f, edge + 1.36f, 1.2f) : Rect.zero;
+            }
+
+            internal bool Contains(Vector2 position)
+            {
+                Vector2 relative = position - centre;
+                Vector2 local = new(Vector2.Dot(relative, right), Vector2.Dot(relative, forward));
+                return blocks.Contains(local) || accessRoad.Contains(local) || fields.Contains(local);
+            }
         }
 
         private void AddTerminal(Vector2 point, float cell, bool industrial)

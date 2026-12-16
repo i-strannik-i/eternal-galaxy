@@ -12,7 +12,10 @@ namespace EternalGalaxy
 
         private void BuildArrivalRoad(Transform outpost)
         {
-            Part(outpost, PrimitiveType.Cube, new Vector3(0, -0.02f, 0), new Vector3(5.3f, 0.10f, 35),
+            const float roadWidth = 5.3f;
+            const float roadLength = 35f;
+            RegisterColonyMapRoad(outpost, Vector2.down * roadLength * .5f, Vector2.up * roadLength * .5f, roadWidth);
+            Part(outpost, PrimitiveType.Cube, new Vector3(0, -0.02f, 0), new Vector3(roadWidth, 0.10f, roadLength),
                 new Color32(161, 152, 137, 255), false, concreteTexture, 0.48f);
             BuildDeck(outpost, Arrival, new Vector3(7.7f, 0.08f, 7.7f));
             Part(outpost, PrimitiveType.Cylinder, Arrival + Vector3.up * 0.08f, new Vector3(7.26f, 0.018f, 7.26f),

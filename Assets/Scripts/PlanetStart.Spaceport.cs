@@ -5,13 +5,16 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const string SpaceportId = "spaceport";
+        private static readonly Vector3 SpaceportSite = new(17f, 0.14f, -13.6f);
+        private static readonly Vector2 SpaceportFoundation = new(15.7f, 10.1f);
         private static readonly Vector3 SpaceportArrival = new Vector3(12.8f, 0.18f, -16.7f);
         private static readonly Vector3 SpaceportPad = new Vector3(17.8f, 0.93f, -13.6f);
 
         private void BuildSpaceport(Transform outpost)
         {
-            Transform port = Building(outpost, "Космопорт Новой Эдем", new Vector3(17, 0.14f, -13.6f));
-            Part(port, PrimitiveType.Cube, new Vector3(0, -0.07f, 0), new Vector3(15.7f, 0.19f, 10.1f),
+            Transform port = Building(outpost, "Космопорт Новой Эдем", SpaceportSite);
+            Part(port, PrimitiveType.Cube, new Vector3(0, -0.07f, 0),
+                new Vector3(SpaceportFoundation.x, 0.19f, SpaceportFoundation.y),
                 Alloy, true, concreteTexture, 0.48f);
             Panel(port, new Vector3(0.7f, 0.03f, 0), new Vector3(9.4f, 0.08f, 8.6f), Frame);
             Panel(port, new Vector3(0.8f, 0.09f, 0f), new Vector3(0.15f, 0.024f, 6.4f), Ceramic);
@@ -26,7 +29,7 @@ namespace EternalGalaxy
             for (int i = 0; i < 3; i++)
                 AddCargoCrate(port, new Vector3(5.5f, 0.06f, -2.35f + i * 1.18f), 90);
             AddEdenSite(port, SpaceportArrival - port.position, SpaceportId, "Космопорт", "Рэй · диспетчер космопорта",
-                "Первый «Керн», рейсы между городами и станциями. Учебный «Кадет» остаётся доступен.",
+                "Первый «Керн», рейсы между городами и станциями. Для учебного вылета «Керн» выдаётся бесплатно.",
                 false, Alloy);
             AddEdenRoad(outpost, new Vector2(3.2f, -15.75f), new Vector2(11.9f, -15.75f));
         }
