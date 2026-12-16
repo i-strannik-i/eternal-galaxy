@@ -37,6 +37,8 @@ namespace EternalGalaxy.World.Topology
 
         public float Distance => distance;
 
+        internal void RefreshTargetPosition() => ApplyOrbit();
+
         internal void SetTarget(Transform target, float minimum, float maximum)
         {
             orbitTarget = target;

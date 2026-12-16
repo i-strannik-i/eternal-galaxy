@@ -27,6 +27,7 @@ Shader "EternalGalaxy/ColonySurface"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
@@ -61,6 +62,7 @@ Shader "EternalGalaxy/ColonySurface"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                UNITY_APPLY_DITHER_CROSSFADE(i.pos.xy);
                 half3 n = normalize(i.normal);
                 half3 textureColor;
                 if (_WorldTile > 0)

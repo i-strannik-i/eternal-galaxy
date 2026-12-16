@@ -5,7 +5,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
-        private readonly HudPlacement mapPlacement = new HudPlacement("colony-map", new Rect(676, 110, 300, 333));
+        private readonly HudPlacement mapPlacement = new HudPlacement("colony-districts", new Rect(24, 225, 300, 233));
         private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner", new Rect(12, 12, 46, 46), insetFromTopLeft: true);
         private readonly HudPlacement chatPlacement = new HudPlacement("chat", new Rect(24, 108, 450, 264));
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using EternalGalaxy.World.Topology;
 using UnityEngine;
@@ -10,6 +11,9 @@ namespace EternalGalaxy.World.Orbital
         internal const string SceneName = "NewEdenOrbitalVisualSliceV1";
 
         private System.Action returnToFlight;
+        private Func<bool> overlayOpen;
+        private Action<Rect> drawEskin;
+        private Func<string, string> freightPlace;
         private const float OverviewDistance = 380f;
         private const float RegionDistance = 207f;
         private const float NearThreshold = 330f;
@@ -140,6 +144,8 @@ namespace EternalGalaxy.World.Orbital
         private void Update()
         {
             UpdateCourier();
+            if (overlayOpen?.Invoke() == true)
+                return;
             if (regionalView != null)
             {
                 regionalView.UpdateStreet();
@@ -171,23 +177,38 @@ namespace EternalGalaxy.World.Orbital
             returnToFlight = action;
         }
 
+        internal void AttachEskin(Func<bool> isOpen, Action<Rect> draw, Func<string, string> place)
+        {
+            overlayOpen = isOpen;
+            drawEskin = draw;
+            freightPlace = place;
+            if (TryGetComponent(out NewEdenMacroFrameRateDisplay diagnostics))
+                diagnostics.enabled = false;
+        }
+
+        private KernJourney DisplayedJourney => courier != null && courier.gameObject.activeSelf
+            && readJourney?.Invoke() is { status: "IN_TRANSIT" } journey ? journey : null;
+
         private Rect Controls()
         {
             Rect safe = Screen.safeArea;
             float scale = HeliosSurvey.SurveyUiScale;
             float width = Mathf.Min(safe.width / scale - 24f, 396f);
-            float height = regionalView != null ? 191f : returnToFlight != null ? 218f : 155f;
+            float height = DisplayedJourney != null && drawEskin != null ? 118f
+                : regionalView != null ? 191f : returnToFlight != null ? 218f : 155f;
             return new Rect(safe.xMin / scale + 12f, (Screen.height - safe.yMin) / scale - height - 12f, width, height);
         }
 
         private bool OverControls(Vector2 position)
         {
             var guiPoint = new Vector2(position.x, Screen.height - position.y) / HeliosSurvey.SurveyUiScale;
-            return Controls().Contains(guiPoint) || IsSettlementControl(guiPoint);
+            return overlayOpen?.Invoke() == true || Controls().Contains(guiPoint) || IsSettlementControl(guiPoint);
         }
 
         private void OnGUI()
         {
+            if (overlayOpen?.Invoke() == true)
+                return;
             float scale = HeliosSurvey.SurveyUiScale;
             Matrix4x4 matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
@@ -228,11 +249,21 @@ namespace EternalGalaxy.World.Orbital
             float x = panel.x + 8;
             float y = panel.y + 6;
             float w = panel.width - 16;
+            if (DisplayedJourney is { } trip && drawEskin != null)
+            {
+                drawEskin(new Rect(x, y, w, 33));
+                GUI.Label(new Rect(x, y + 34, w, 21), trip.cargo ? "«Керн» · доставка груза" : "«Керн» · перелёт", titleStyle);
+                long seconds = Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                GUI.Label(new Rect(x, y + 55, w, 22), $"{freightPlace?.Invoke(trip.legTo)} · {seconds} с", infoStyle);
+                if (GUI.Button(new Rect(x, y + 80, w, 25), "Закрыть обзор", controlStyle))
+                    ReturnToFlight();
+                else
+                    DrawSettlementMarkers();
+                return;
+            }
             if (returnToFlight != null && GUI.Button(new Rect(x, y + 150, w, 22), "Закрыть обзор", controlStyle))
             {
-                var action = returnToFlight;
-                returnToFlight = null;
-                action();
+                ReturnToFlight();
                 return;
             }
 
@@ -274,6 +305,13 @@ namespace EternalGalaxy.World.Orbital
             DrawSettlementMarkers();
             if (catalogueOpen && regionalView == null)
                 DrawCatalogue();
+        }
+
+        private void ReturnToFlight()
+        {
+            var action = returnToFlight;
+            returnToFlight = null;
+            action?.Invoke();
         }
 
         private void OnDestroy()

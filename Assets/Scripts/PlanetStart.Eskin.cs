@@ -1,14 +1,16 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum EskinSection { Overview, Finance, Assets, Contracts, Development, Social, Settings }
+        private enum EskinSection { Overview, Finance, Assets, Tasks, Contracts, Navigation, Development, Social, Settings }
 
         private static readonly string[] EskinTabs =
-            { "Обзор", "Финансы", "Имущество", "Контракты", "Развитие", "Общение", "Настройки" };
+            { "Обзор", "Финансы", "Имущество", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
         private static readonly Color EskinBlue = new Color32(99, 215, 255, 255);
         private static readonly Color EskinEdge = new Color32(41, 101, 149, 255);
         private static readonly Color EskinPanelBlue = new Color32(9, 29, 50, 250);
@@ -27,11 +29,21 @@ namespace EternalGalaxy
         private long? eskinCredits;
         private Vector2 eskinMailScroll;
         private bool eskinInMotion = true;
+        private static readonly SettlementQuests.Mission[] EskinMissions =
+            { SettlementQuests.Mission.FirstSignal, SettlementQuests.Mission.FieldSamples };
+        private readonly List<(string Destination, int Seconds)> eskinCargoRoutes = new();
+        private bool eskinContractsWaiting;
+        private string eskinContractsMessage;
+        private string eskinCargoOrigin;
+        private Vector2 eskinContractsScroll;
+        private Vector2 eskinNavigationScroll;
 
         private bool EskinOffline => ArrivalServer.OfflineMode || string.IsNullOrEmpty(worldCharacterId);
         private string EskinConnection => EskinOffline ? "Автономно" : serverReachable ? "На связи" : "Связь недоступна";
         private Color EskinSignal => EskinOffline ? EskinBlue : serverReachable ? ServerOnline : ServerOffline;
-        private string EskinLocation => stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
+        private string EskinLocation => activeSystemSurvey != null ? "Гелиос / Карта системы"
+            : activePlanetSurvey != null ? "Гелиос / Новая Эдем / Обзор с орбиты"
+            : stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
             : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
             : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
 
@@ -52,6 +64,8 @@ namespace EternalGalaxy
             eskinMailScroll = Vector2.zero;
             if (!EskinOffline && eskinSection is EskinSection.Overview or EskinSection.Finance)
                 RefreshEskinFinance();
+            if (eskinSection == EskinSection.Contracts)
+                StartEskinContractsRefresh();
         }
 
         private void CloseEskin()
@@ -143,14 +157,26 @@ namespace EternalGalaxy
                 SearchEskin();
         }
 
-        private void DrawEskinDashboard()
+        private void EnsureEskinStyles()
         {
             eskinTitle ??= HudStyle(25, FontStyle.Bold, new Color32(226, 246, 255, 255));
             eskinText ??= HudStyle(16, FontStyle.Bold, new Color32(222, 243, 255, 255));
             eskinDim ??= HudStyle(14, FontStyle.Normal, new Color32(166, 202, 228, 255));
             eskinCentered ??= new GUIStyle(eskinText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
             eskinField ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, padding = new RectOffset(10, 10, 7, 5) };
+        }
 
+        private void DrawSurveyEskin(Rect area)
+        {
+            EnsureEskinStyles();
+            if (DrawEskinButton(area, "Эскин"))
+                OpenEskin(EskinSection.Navigation);
+            PaintEskinIcon(new Rect(area.x, area.y, 37f, area.height));
+        }
+
+        private void DrawEskinDashboard()
+        {
+            EnsureEskinStyles();
             if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
             {
                 CloseEskin();
@@ -168,9 +194,11 @@ namespace EternalGalaxy
             GUI.Label(new Rect(528, 33, 349, 25), EskinLocation, eskinDim);
             GUI.Label(new Rect(886, 33, 72, 25), $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00}", eskinText);
 
+            const float gap = 3f;
+            float tabWidth = (940f - gap * (EskinTabs.Length - 1)) / EskinTabs.Length;
             for (int i = 0; i < EskinTabs.Length; ++i)
             {
-                if (DrawEskinButton(new Rect(30 + i * 135, 73, 132, 38), EskinTabs[i], (int)eskinSection == i))
+                if (DrawEskinButton(new Rect(30 + i * (tabWidth + gap), 73, tabWidth, 38), EskinTabs[i], (int)eskinSection == i))
                     SelectEskinSection((EskinSection)i);
             }
 
@@ -216,13 +244,10 @@ namespace EternalGalaxy
             GUI.Label(new Rect(250, 171, 395, 26), eskinFeedback ?? quests.Title, eskinDim);
             DrawEskinTile(new Rect(250, 201, 192, 69), "Финансы", EskinBalance(), EskinSection.Finance);
             DrawEskinTile(new Rect(454, 201, 195, 69), "Имущество", "Корабли и грузы", EskinSection.Assets);
-            DrawEskinTile(new Rect(250, 278, 192, 69), "Контракты", "Задания и перевозки", EskinSection.Contracts);
+            DrawEskinTile(new Rect(250, 278, 192, 69), "Задания", "Принятые и доступные", EskinSection.Tasks);
             DrawEskinTile(new Rect(454, 278, 195, 69), "Уведомления", $"Непрочитанных · {EskinUnread()}", EskinSection.Social);
             if (DrawEskinButton(new Rect(250, 355, 399, 33), "Карта и маршрут"))
-            {
-                CloseEskin();
-                OpenEskinMap();
-            }
+                SelectEskinSection(EskinSection.Navigation);
 
             DrawEskinFrame(new Rect(675, 120, 295, 279), EskinTileBlue, EskinEdge);
             GUI.Label(new Rect(689, 132, 266, 30), "События", eskinTitle);
@@ -259,10 +284,14 @@ namespace EternalGalaxy
                     if (!EskinOffline && ArrivalServer.SignedIn)
                         DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
                     break;
+                case EskinSection.Tasks:
+                    DrawEskinTasks();
+                    break;
                 case EskinSection.Contracts:
-                    GUI.Label(new Rect(47, 203, 890, 32), quests.Title, eskinText);
-                    GUI.Label(new Rect(47, 240, 890, 36), quests.Instruction, eskinDim);
-                    DrawEskinLink(297, "Перевозки «Керна»", () => OpenKernDispatcher());
+                    DrawEskinContracts();
+                    break;
+                case EskinSection.Navigation:
+                    DrawEskinNavigation();
                     break;
                 case EskinSection.Development:
                     string lesson = ValleyFlightActive ? "Свободный полёт над Новой Эдем"
@@ -292,6 +321,189 @@ namespace EternalGalaxy
                     DrawEskinUpdate();
                     break;
             }
+        }
+
+        private void DrawEskinNavigation()
+        {
+            if (activePlanetSurvey != null)
+            {
+                DrawEskinLink(203, "Карта Гелиоса", () => StartCoroutine(LeavePlanetSurvey(OpenSystemSurvey)));
+                if (DrawEskinButton(new Rect(47, 251, 286, 38), "К обзору Новой Эдем"))
+                    CloseEskin();
+                return;
+            }
+            if (activeSystemSurvey == null)
+            {
+                DrawEskinLink(203, "Карта Гелиоса", OpenSystemSurvey);
+                DrawEskinLink(251, "Местная карта", OpenEskinMap);
+                return;
+            }
+
+            if (DrawEskinButton(new Rect(755, 134, 197, 34), "К карте Гелиоса"))
+                CloseEskin();
+
+            HeliosSurvey survey = activeSystemSurvey;
+            var catalog = survey.Catalog;
+            if (catalog == null)
+            {
+                GUI.Label(new Rect(47, 185, 600, 33), "Загружаем объекты Гелиоса…", eskinDim);
+                return;
+            }
+
+            eskinNavigationScroll = GUI.BeginScrollView(new Rect(47, 178, 905, 204), eskinNavigationScroll,
+                new Rect(0, 0, 880, Mathf.Max(204, ((catalog.Count + 1) / 2) * 41)));
+            string selected = null;
+            for (int i = 0; i < catalog.Count; i++)
+                if (DrawEskinButton(new Rect(i % 2 * 443, i / 2 * 41, 435, 36), catalog[i].Name))
+                    selected = catalog[i].Id;
+            GUI.EndScrollView();
+            if (selected != null)
+            {
+                survey.FocusCatalogObject(selected);
+                CloseEskin();
+            }
+        }
+
+        private void DrawEskinTasks()
+        {
+            DrawEskinFrame(new Rect(47, 175, 447, 208), EskinTileBlue, EskinEdge);
+            DrawEskinFrame(new Rect(506, 175, 447, 208), EskinTileBlue, EskinEdge);
+            GUI.Label(new Rect(60, 184, 421, 27), "Принятые задания", eskinText);
+            GUI.Label(new Rect(519, 184, 421, 27), "Доступные задания", eskinText);
+            bool active = false;
+            bool available = false;
+            int completed = 0;
+            foreach (SettlementQuests.Mission mission in EskinMissions)
+            {
+                string title = SettlementQuests.MissionTitle(mission);
+                switch (quests.Status(mission))
+                {
+                    case SettlementQuests.MissionStatus.Active:
+                        active = true;
+                        DrawEskinTaskCard(60, title, "К цели");
+                        break;
+                    case SettlementQuests.MissionStatus.Available:
+                        available = true;
+                        DrawEskinTaskCard(519, title, "К месту получения");
+                        break;
+                    case SettlementQuests.MissionStatus.Completed:
+                        GUI.Label(new Rect(60, 311 + completed++ * 24, 421, 24), $"{title} · Завершено", eskinDim);
+                        break;
+                }
+            }
+            if (!active)
+                GUI.Label(new Rect(60, 219, 421, 30), "Активных заданий нет", eskinDim);
+            if (!available)
+                GUI.Label(new Rect(519, 219, 421, 30), "Новых заданий пока нет", eskinDim);
+        }
+
+        private void DrawEskinTaskCard(float x, string title, string action)
+        {
+            GUI.Label(new Rect(x, 218, 421, 30), title, eskinText);
+            GUI.Label(new Rect(x, 250, 421, 29), quests.Instruction, eskinDim);
+            if (CanShowColonyMap && DrawEskinButton(new Rect(x, 280, 205, 31), action))
+            {
+                edenDestination = null;
+                CloseEskin();
+                if (activePlanetSurvey != null)
+                {
+                    StartCoroutine(LeavePlanetSurvey(OpenPlanetMap));
+                    return;
+                }
+                if (activeSystemSurvey != null)
+                {
+                    kernTracking = false;
+                    CloseKernSystemView();
+                }
+                OpenPlanetMap();
+            }
+        }
+
+        private void StartEskinContractsRefresh()
+        {
+            if (eskinContractsWaiting)
+                return;
+            eskinContractsScroll = Vector2.zero;
+            StartCoroutine(RefreshEskinContracts());
+        }
+
+        private IEnumerator RefreshEskinContracts()
+        {
+            eskinContractsWaiting = true;
+            eskinCargoRoutes.Clear();
+            eskinCargoOrigin = null;
+            LoadKernCities();
+            while (kernBusy)
+                yield return null;
+            yield return KernRequest(null);
+            if (kernError != null || kernState == null)
+                eskinContractsMessage = "Не удалось получить доступные контракты";
+            else if (string.IsNullOrEmpty(kernState.shipId) || kernState.shipStatus == "DESTROYED")
+                eskinContractsMessage = "Получите «Керн» в терминале рейсов";
+            else if (kernState.trip?.status == "IN_TRANSIT")
+                eskinContractsMessage = $"Рейс в пути · {KernPlace(kernState.trip.destination)}";
+            else if (kernState.shipStatus != "OPERATIONAL" || kernState.cargoLocation != kernState.locationId)
+                eskinContractsMessage = "Для перевозки нужен исправный корабль у контейнера";
+            else
+            {
+                eskinContractsMessage = null;
+                if (!IsLocalKern)
+                {
+                    ArrivalServer.MeridianShipStatus[] ships = null;
+                    yield return ArrivalServer.ReadMeridianShips(worldCharacterId, result => ships = result);
+                    var ship = Array.Find(ships ?? Array.Empty<ArrivalServer.MeridianShipStatus>(),
+                        item => item?.ship?.id == kernState.shipId)?.ship;
+                    if (ship == null || string.IsNullOrEmpty(ship.stationPresence) || ship.locationId != kernState.locationId)
+                        eskinContractsMessage = "Не удалось подтвердить, что корабль готов к рейсу";
+                    else if (ship.stationPresence != "NONE" || ship.locationKind == "TRANSIT" || ship.operationalStatus != "OPERATIONAL")
+                        eskinContractsMessage = "Корабль занят. Состояние видно в реестре «Меридиана»";
+                }
+                if (eskinContractsMessage == null)
+                {
+                    eskinCargoOrigin = kernState.locationId;
+                    foreach (var city in kernCities)
+                        AddEskinCargoRoute(city.id);
+                    AddEskinCargoRoute(KernNetwork.Meridian);
+                    AddEskinCargoRoute(KernNetwork.Selena);
+                    eskinCargoRoutes.Sort((left, right) => left.Seconds.CompareTo(right.Seconds));
+                }
+            }
+            eskinContractsWaiting = false;
+        }
+
+        private void AddEskinCargoRoute(string destination)
+        {
+            int seconds = KernRouteSeconds(KernNetwork.Plan(eskinCargoOrigin, destination));
+            if (seconds > 0)
+                eskinCargoRoutes.Add((destination, seconds));
+        }
+
+        private void DrawEskinContracts()
+        {
+            GUI.Label(new Rect(47, 175, 570, 29), "Доступные контракты", eskinText);
+            if (!eskinContractsWaiting && DrawEskinButton(new Rect(770, 174, 182, 31), "Обновить"))
+                StartEskinContractsRefresh();
+            if (eskinContractsWaiting || eskinCargoRoutes.Count == 0)
+                GUI.Label(new Rect(47, 221, 898, 35), eskinContractsWaiting ? "Загружаем контракты…"
+                    : eskinContractsMessage ?? "Доступных контрактов пока нет", eskinDim);
+            else
+            {
+                GUI.Label(new Rect(47, 208, 898, 24), $"Служебный контейнер · {KernPlace(eskinCargoOrigin)} · выберите один маршрут", eskinDim);
+                eskinContractsScroll = GUI.BeginScrollView(new Rect(47, 237, 905, 104), eskinContractsScroll,
+                    new Rect(0, 0, 887, eskinCargoRoutes.Count * 36));
+                for (int i = 0; i < eskinCargoRoutes.Count; i++)
+                {
+                    var (destination, seconds) = eskinCargoRoutes[i];
+                    GUI.Label(new Rect(10, i * 36, 655, 32), $"{KernPlace(eskinCargoOrigin)} → {KernPlace(destination)} · {seconds} с", eskinText);
+                    if (DrawEskinButton(new Rect(680, i * 36, 196, 32), "Условия рейса"))
+                    {
+                        CloseEskin();
+                        OpenKernDispatcher(destination);
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            DrawEskinLink(350, "Терминал рейсов «Керна»", () => OpenKernDispatcher());
         }
 
         private void DrawEskinSocial()
@@ -371,15 +583,16 @@ namespace EternalGalaxy
 
             if (MatchesEskin(query, "почта", "уведомления", "каналы"))
                 SelectEskinSection(EskinSection.Social);
+            else if (MatchesEskin(query, "принятые задания", "доступные задания"))
+                SelectEskinSection(EskinSection.Tasks);
+            else if (MatchesEskin(query, "доступные контракты", "перевозки"))
+                SelectEskinSection(EskinSection.Contracts);
             else if (MatchesEskin(query, "корабли", "керн", "рейсы"))
                 SelectEskinSection(EskinSection.Assets);
             else if (MatchesEskin(query, "баланс", "кредиты"))
                 SelectEskinSection(EskinSection.Finance);
             else if (MatchesEskin(query, "карта", "маршрут"))
-            {
-                CloseEskin();
-                OpenEskinMap();
-            }
+                SelectEskinSection(EskinSection.Navigation);
             else
                 eskinFeedback = "Раздел не найден. Попробуйте «почта», «Керн» или «баланс».";
         }
@@ -396,10 +609,14 @@ namespace EternalGalaxy
             eskinMailScroll = Vector2.zero;
             if (section == EskinSection.Finance && !eskinCredits.HasValue)
                 RefreshEskinFinance();
+            if (section == EskinSection.Contracts)
+                StartEskinContractsRefresh();
         }
 
         private void OpenEskinMap()
         {
+            if (activeSystemSurvey != null || activePlanetSurvey != null)
+                return;
             if (stationDocked || hangarPreview)
                 OpenSystemSurveyAt(true);
             else if (ValleyFlightActive)

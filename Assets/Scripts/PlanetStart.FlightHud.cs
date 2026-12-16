@@ -51,10 +51,10 @@ namespace EternalGalaxy
                 DrawFlightViewMenu();
                 return;
             }
-            if (departureCadet != null)
+            if (departureShip != null)
             {
                 DrawHudCard(FlightBrief, DialogueBrass);
-                GUI.Label(new Rect(117, 87, 332, 26), kernManualFlight ? "«Керн»" : "КВ-01 «Кадет»", dialogueTitle);
+                GUI.Label(new Rect(117, 87, 332, 26), "«Керн»", dialogueTitle);
                 GUI.Label(new Rect(117, 121, 332, 28), "Выход на орбиту", hudCaption);
                 return;
             }
@@ -106,6 +106,7 @@ namespace EternalGalaxy
             DrawFlightAdjustmentPreview();
             DrawFlightViewMenu();
             DrawChatAndEskin();
+            DrawSpaceObjectMenu();
         }
 
         private bool DrawFlightBrief()
@@ -190,6 +191,7 @@ namespace EternalGalaxy
             DrawHudCard(FlightTargetChip, flightActionsOpen ? Aqua : null);
             if (GUI.Button(FlightTargetChip, GUIContent.none, GUIStyle.none))
             {
+                selectedSpaceTarget = -1;
                 if (FlightRouteReady)
                     flightActionsOpen = !flightActionsOpen;
                 else
@@ -215,9 +217,13 @@ namespace EternalGalaxy
             GUI.enabled = enabled && FlightRouteReady;
             if (DrawFlightPad(approach, "approach", Aqua, flightOrder == FlightOrder.Approach))
                 StartFlightOrder(FlightOrder.Approach);
-            UpdateFlightAdjustment(FlightPadArea(orbitAction), FlightAdjustment.Orbit, Mathf.RoundToInt(OrbitRadius),
-                OrbitMinimum, OrbitMaximum);
-            PaintFlightPad(orbitAction, "orbit", Aqua, flightOrder == FlightOrder.Orbit || flightAdjustment == FlightAdjustment.Orbit);
+            if (flightStage == FlightStage.Survey ||
+                (flightStage == FlightStage.FreeFlight && (SpaceActions(orbitalTarget) & SpaceTargetActions.Orbit) != 0))
+            {
+                UpdateFlightAdjustment(FlightPadArea(orbitAction), FlightAdjustment.Orbit, Mathf.RoundToInt(OrbitRadius),
+                    OrbitMinimum, OrbitMaximum);
+                PaintFlightPad(orbitAction, "orbit", Aqua, flightOrder == FlightOrder.Orbit || flightAdjustment == FlightAdjustment.Orbit);
+            }
             if (DrawFlightPad(hold, "hold", Aqua, flightOrder == FlightOrder.Hold))
                 StartFlightOrder(FlightOrder.Hold);
             GUI.enabled = enabled;
@@ -280,6 +286,7 @@ namespace EternalGalaxy
             FlightOrder.Manual => shipSpeed < throttle * MaximumSchoolSpeed - .4f ? "Разгон"
                 : shipSpeed > throttle * MaximumSchoolSpeed + .4f ? "Торможение" : "Ручной полёт",
             FlightOrder.Orbit => LocalOrbitEstablished ? "Орбита цели" : "Выход на орбиту цели",
+            FlightOrder.Land => "Подход к Новой Эдем · высадка",
             FlightOrder.Dock => "Подход к шлюзу",
             FlightOrder.Hold => "Удержание дистанции",
             FlightOrder.Warp => "Варп",
@@ -530,13 +537,15 @@ namespace EternalGalaxy
 
         private bool CanStartOrbitLook(Vector2 point)
         {
-            if (speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
+            if (PlanetMapCaptures(point) || (selectedSpaceTarget >= 0 && SpaceOrderMenu.Contains(point)) ||
+                speedMode != SpeedMode.None || (flightViewMenu && FlightViewMenuArea.Contains(point)))
                 return false;
             if (kernRideTerrain != null)
                 return !KernRideStatus.Contains(point) && !KernRideClose.Contains(point) && !KernRideLight.Contains(point);
             if (ValleyFlightActive)
                 return !ValleyFlightPanel.Contains(point) && (ValleyTransferActive ||
-                    (!(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) && !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
+                    (!PlanetFlightMapButton.Contains(point) && !(HasPlanetCruise ? ActivePlanetCommands : ValleyCommands).Contains(point) &&
+                        !(HasPlanetCruise ? PlanetSpeedPanel : ValleyThrottle).Contains(point) &&
                         !eskinPlacement.Area.Contains(point) && (!planetCourseOpen || !PlanetCoursePanel.Contains(point))
                         && (!Application.isMobilePlatform || !OnJoystick(point))));
             if (OnDockCorridor)

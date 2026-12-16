@@ -245,7 +245,9 @@ namespace EternalGalaxy
                 var finished = activeDialogue;
                 activeDialogue = null;
                 dialogueSpeaker = null;
+                int progress = quests.Progress;
                 finished.Confirm();
+                SaveQuestProgress(progress);
                 return;
             }
 
@@ -253,12 +255,32 @@ namespace EternalGalaxy
             if (UseEdenService(site, true, out _) || site == null)
                 return;
             dialogueScroll = Vector2.zero;
+            int previousProgress = quests.Progress;
             activeDialogue = quests.Open(site.Place);
+            SaveQuestProgress(previousProgress);
             dialogueSpeaker = activeDialogue != null ? site.Anchor : null;
             if (activeDialogue != null)
                 AddSystemLine(activeDialogue.Text, activeDialogue.Name);
             if (quests.HasSample(site.Place))
                 site.Anchor.gameObject.SetActive(false);
+        }
+
+        private string QuestProgressKey => "new-eden.quest-progress." + worldCharacterId;
+
+        private void LoadQuestProgress()
+        {
+            quests.Restore(PlayerPrefs.GetInt(QuestProgressKey));
+            foreach (Site site in sites)
+                if (quests.HasSample(site.Place))
+                    site.Anchor.gameObject.SetActive(false);
+        }
+
+        private void SaveQuestProgress(int previous)
+        {
+            if (string.IsNullOrEmpty(worldCharacterId) || quests.Progress == previous)
+                return;
+            PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
+            PlayerPrefs.Save();
         }
 
         private Site NearestSite(bool objective, float maximumDistance)
@@ -309,6 +331,10 @@ namespace EternalGalaxy
             }
             if (inAcademyFlight)
             {
+                if (CanOpenNewEdenMap && !flightHudHidden && DrawHudButton(PlanetFlightMapButton, "Карта"))
+                {
+                    TogglePlanetMap();
+                }
                 DrawFlightHud();
                 return;
             }
@@ -330,6 +356,10 @@ namespace EternalGalaxy
 
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
+            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35), "Карта"))
+            {
+                TogglePlanetMap();
+            }
             Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
             DrawHudCard(questPanel);
             GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
