@@ -193,7 +193,9 @@ internal static class ShipModuleCatalog
 
 internal static class ProductionBlueprintCatalog
 {
+    // Deprecated transporter aliases are build-compatibility only. Do not allow new
+    // grants or NPC offers to create more specialised transporter blueprint instances.
     internal static bool IsKnown(string? blueprintId, string? version) =>
-        ShipProductionCatalog.Find(blueprintId, version) is not null
+        ShipProductionCatalog.IsCurrent(blueprintId, version)
         || ShipModuleCatalog.FindBlueprint(blueprintId, version) is not null;
 }

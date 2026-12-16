@@ -26,8 +26,11 @@ internal sealed partial class AccountStore
             return new(problem);
 
         Guid? organization = blueprint.OwnerKind == "ORGANIZATION" ? blueprint.OwnerId : null;
+        // Keep the persisted blueprint identity on the order. A deprecated transporter
+        // blueprint may resolve to the canonical universal BOM, but its instance ID remains
+        // the one reserved/consumed by the order lifecycle.
         var order = new BuildOrder(Guid.NewGuid(), request.RequestId, account, character, organization,
-            blueprint.BlueprintInstanceId, bom.BlueprintId, bom.Version, bom.VariantId, bom.ClassId, bom.SiteId,
+            blueprint.BlueprintInstanceId, blueprint.BlueprintId, blueprint.Version, bom.VariantId, bom.ClassId, bom.SiteId,
             site.InputLocationId, site.DeliveryLocationId, bom.Inputs, site.WorkTicks, site.TickSeconds,
             now, now, "REQUESTED", [new("REQUESTED", now)]);
         order = order.Move("VALIDATING", now);
