@@ -146,6 +146,27 @@ public sealed class ShipProductionTests : IDisposable
         AssertInputs(Freighter, pilot, 0, reserved: false, consumed: true);
     }
 
+    [Theory]
+    [InlineData("BP_TRANSPORTER_ORE")]
+    [InlineData("BP_TRANSPORTER_GAS")]
+    public void PersistedSpecialisedTransporterBlueprintBuildsTheUniversalHull(string legacyBlueprintId)
+    {
+        var data = Read();
+        var legacy = new BlueprintInstance(Guid.NewGuid(), legacyBlueprintId, "0.2",
+            "CHARACTER", pilot, new("CONTRACT", "legacy-import", legacyBlueprintId), Now, 1, "AVAILABLE");
+        data.ShipProduction.Blueprints.Add(legacy.BlueprintInstanceId, legacy);
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        Supply(Freighter, pilot);
+
+        var result = Open().RequestShipBuild(pilotAccount, pilot,
+            new(Guid.NewGuid(), legacy.BlueprintInstanceId, Freighter.SiteId), Now);
+
+        Assert.Null(result.Error);
+        Assert.Equal("BP_TRANSPORTER_GENERAL", result.Order!.BlueprintId);
+        Assert.Equal("TRANSPORTER_GENERAL", result.Order.VariantId);
+        Assert.Equal(Freighter.Inputs, result.Order.Inputs);
+    }
+
     [Fact]
     public void LedgerDefinitionMismatchDoesNotReserveEarlierPositions()
     {
