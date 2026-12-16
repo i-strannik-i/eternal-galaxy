@@ -162,9 +162,15 @@ public sealed class ShipProductionTests : IDisposable
             new(Guid.NewGuid(), legacy.BlueprintInstanceId, Freighter.SiteId), Now);
 
         Assert.Null(result.Error);
-        Assert.Equal("BP_TRANSPORTER_GENERAL", result.Order!.BlueprintId);
+        Assert.Equal(legacyBlueprintId, result.Order!.BlueprintId);
         Assert.Equal("TRANSPORTER_GENERAL", result.Order.VariantId);
         Assert.Equal(Freighter.Inputs, result.Order.Inputs);
+        AssertPhase(result.Order, "QUEUED", 1);
+        AssertPhase(result.Order, "IN_PROGRESS", 2);
+        AssertPhase(result.Order, "READY", 12);
+        AssertPhase(result.Order, "REGISTERED", 13);
+        var ship = Assert.Single(Open().ListMeridianShips(pilotAccount, pilot));
+        Assert.Equal("TRANSPORTER_GENERAL", ship.VariantId);
     }
 
     [Fact]
