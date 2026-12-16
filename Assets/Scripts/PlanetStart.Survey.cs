@@ -93,7 +93,8 @@ namespace EternalGalaxy
                 kernTracking = false;
                 OpenMeridianHangarPreview();
             }, station, !ArrivalServer.SignedIn);
-            activeSystemSurvey.AttachCourier(() => ActiveKernJourney, OpenKernDispatcher);
+            activeSystemSurvey.AttachCourier(() => ActiveKernJourney, KernPlace);
+            activeSystemSurvey.AttachEskin(() => eskinOpen || kernPanel || meridianEgoOpen, DrawSurveyEskin);
             activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
         }
         private void DrawExplorationMenu()

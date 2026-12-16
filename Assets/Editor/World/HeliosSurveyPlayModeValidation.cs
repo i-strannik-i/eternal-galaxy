@@ -203,6 +203,44 @@ internal static class HeliosSurveyPlayModeValidation
         Vector3 stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
         Require((string)Call(survey, "PickSurveyObject", new Vector2(stationPixel.x, Screen.height - stationPixel.y)) == "MERIDIAN",
             "The rendered station must be selectable by tapping its model.");
+
+        var catalog = (IReadOnlyList<(string Id, string Name)>)survey.GetType()
+            .GetProperty("Catalog", Instance).GetValue(survey);
+        Require(models.Keys.All(id => catalog.Any(entry => entry.Id == id)) &&
+            catalog.Count > models.Count && catalog.Select(entry => entry.Id).Distinct().Count() == catalog.Count,
+            "Eskin must list every body, station and tracer, as well as the belts.");
+        Call(survey, "FocusCatalogObject", "MERIDIAN");
+        yield return null;
+        stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
+        Require(!models["MERIDIAN"].gameObject.activeSelf &&
+            (string)Call(survey, "PickSurveyObject", new Vector2(stationPixel.x, Screen.height - stationPixel.y)) == "MERIDIAN",
+            "A map marker must be selectable independently of its model's render scale.");
+
+        var gameType = typeof(PlanetStart);
+        var state = gameType.GetField("kernState", Instance);
+        var tracking = gameType.GetField("kernTracking", Instance);
+        object previousState = state.GetValue(game);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        state.SetValue(game, JsonUtility.FromJson(
+            "{\"trip\":{\"status\":\"IN_TRANSIT\",\"cargo\":true,\"legFrom\":\"MERIDIAN_APPROACH\",\"legTo\":\"SELENA_FREIGHT_ORBIT\","
+            + $"\"legStartUnix\":{now - 20},\"legEndUnix\":{now + 5}" + "}}", state.FieldType));
+        tracking.SetValue(game, true);
+        yield return null;
+        yield return null;
+        Transform courier = Get<Transform>(survey, "routeMarker");
+        Vector3 freightPixel = camera.WorldToViewportPoint(courier.position);
+        Require(Get<bool>(survey, "followingFreighter") &&
+            Mathf.Abs(freightPixel.x - .5f) < .01f && Mathf.Abs(freightPixel.y - .5f) < .01f,
+            "The orbital cargo view must center the ship while it moves.");
+        Call(survey, "FocusCatalogObject", "Planet_2");
+        yield return null;
+        Require(!Get<bool>(survey, "followingFreighter"), "Changing the map focus must take precedence during a leg.");
+        Call(survey, "FocusOnFreighter");
+        yield return null;
+        Require(Get<bool>(survey, "followingFreighter"), "The player must be able to resume following the ship.");
+        tracking.SetValue(game, false);
+        state.SetValue(game, previousState);
+        Debug.Log("[Helios courier navigation] Catalog coverage, marker picking and moving ship focus passed.");
         Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview, object picking and full system spacing passed.");
 
     }

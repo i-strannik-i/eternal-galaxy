@@ -31,6 +31,7 @@ namespace EternalGalaxy
         private readonly List<(string Id, string ParentId, LineRenderer Line)> plots = new();
         private readonly List<Object> owned = new();
         private ArrivalServer.HeliosSnapshot snapshot;
+        internal IReadOnlyList<(string Id, string Name)> Catalog { get; private set; }
         private NewEdenMacroOrbitControls cameraControls;
         private Camera view;
         private Transform cameraTarget;
@@ -46,14 +47,17 @@ namespace EternalGalaxy
         private Transform routeMarker;
         private Vector3 routeModelScale;
         private Func<KernJourney> routeJourney;
-        private Action<string> openFreight;
+        private Func<string, string> freightPlace;
         private string framedFreightLeg;
+        private bool followingFreighter;
+        private Func<bool> overlayOpen;
+        private Action<Rect> drawEskin;
         private string detail;
         private bool widePhase;
         private string selectedBelt;
         private string selectedBeltName;
         private readonly Dictionary<string, Material> bodyMaterials = new();
-        private readonly List<Rect> markerLabels = new();
+        private readonly List<(Rect Area, string Id)> markerLabels = new();
         private Material lineMaterial;
         private Material rockMaterial;
         private Action close;
@@ -113,16 +117,17 @@ namespace EternalGalaxy
             string selected = null;
             foreach (var body in Bodies())
             {
-                if (!models.TryGetValue(body.id, out Transform model) || !model.gameObject.activeInHierarchy)
+                if (!models.TryGetValue(body.id, out Transform model) || (detail != null && detail != body.id))
                     continue;
                 Vector3 centre = view.WorldToScreenPoint(model.position);
-                if (centre.z <= view.nearClipPlane || centre.z >= nearest)
+                if (centre.z <= view.nearClipPlane || centre.z >= view.farClipPlane)
                     continue;
-                float radius = Vector2.Distance(centre,
-                    view.WorldToScreenPoint(model.position + view.transform.right * (model.lossyScale.x * .5f)));
-                if (Vector2.Distance(screen, centre) > Mathf.Max(19f, radius))
+                float radius = model.gameObject.activeInHierarchy ? Vector2.Distance(centre,
+                    view.WorldToScreenPoint(model.position + view.transform.right * (model.lossyScale.x * .5f))) : 0f;
+                float distance = Vector2.Distance(screen, centre);
+                if (distance > Mathf.Max(19f, radius) || distance >= nearest)
                     continue;
-                nearest = centre.z;
+                nearest = distance;
                 selected = body.id;
             }
             return selected;
@@ -140,7 +145,14 @@ namespace EternalGalaxy
                 selectionStart = null;
                 if ((input.mousePosition - start).sqrMagnitude <= 64f && !Panel().Contains(input.mousePosition))
                 {
-                    string id = PickSurveyObject(input.mousePosition);
+                    string id = null;
+                    foreach (var marker in markerLabels)
+                        if (marker.Area.Contains(input.mousePosition))
+                        {
+                            id = marker.Id;
+                            break;
+                        }
+                    id ??= PickSurveyObject(input.mousePosition);
                     if (id != null)
                     {
                         selectedObject = id;
@@ -175,6 +187,8 @@ namespace EternalGalaxy
                         frames.Add(item.id, item);
                     if (first)
                     {
+                        Catalog = Bodies().Select(body => (body.id, BodyName(body)))
+                            .Concat(snapshot.belts.Select(belt => (belt.id, belt.name))).ToArray();
                         Build(reply.orbitGuides);
                         if (startAtStation && models.ContainsKey("MERIDIAN"))
                             Inspect("MERIDIAN");
@@ -190,6 +204,33 @@ namespace EternalGalaxy
 
         private IEnumerable<ArrivalServer.HeliosObject> Bodies() =>
             snapshot.massiveBodies.Concat(snapshot.stations).Concat(snapshot.tracers);
+
+        private static string BodyName(ArrivalServer.HeliosObject body) => body.id switch
+        {
+            "Planet_2" => "Новая Эдем",
+            "Moon_2_1" => "Селена-II",
+            _ => body.name
+        };
+
+        internal void FocusCatalogObject(string id)
+        {
+            if (frames.TryGetValue(id, out var body))
+            {
+                bool local = UsesLocalScale(id);
+                float diameter = (float)(body.radiusKm * 2 * (local ? LocalScale : SystemScale) / KmPerAu);
+                FocusOn(id, Mathf.Max(local ? 34f : 5f, diameter * 3f));
+                selectedObject = id;
+                return;
+            }
+
+            var belt = Array.Find(snapshot.belts, item => item.id == id);
+            if (belt == null)
+                return;
+            FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 5.2f, 15f, 1500f));
+            selectedObject = null;
+            selectedBelt = belt.id;
+            selectedBeltName = belt.name;
+        }
 
         private Material MaterialFor(Shader shader, Color color)
         {
@@ -390,18 +431,23 @@ namespace EternalGalaxy
             double elapsed = (offline ? Time.unscaledTime - receivedAt :
                 Math.Min(RefreshSeconds, Time.unscaledTime - receivedAt)) / SecondsPerYear;
             frames.TryGetValue(focus ?? "ABC", out var origin);
-            bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
-            KernJourney freight = routeJourney?.Invoke();
-            if (freight?.status == "IN_TRANSIT" && (KernNetwork.IsOrbital(freight.legFrom) || KernNetwork.IsOrbital(freight.legTo)))
+            bool local = UsesLocalScale(focus);
+            KernJourney freight = OrbitalJourney;
+            if (freight != null)
             {
                 string key = freight.legFrom + "/" + freight.legTo;
                 if (framedFreightLeg != key)
                 {
                     framedFreightLeg = key;
-                    FocusOn("MERIDIAN", freight.legFrom == KernNetwork.Selena || freight.legTo == KernNetwork.Selena ? 125f : 34f, true);
+                    FocusOnFreighter();
                     frames.TryGetValue("MERIDIAN", out origin);
                     local = true;
                 }
+            }
+            else
+            {
+                followingFreighter = false;
+                framedFreightLeg = null;
             }
             bool inspecting = detail != null;
             float scale = local ? LocalScale : SystemScale;
@@ -422,8 +468,8 @@ namespace EternalGalaxy
                 }
             }
 
+            UpdateFreightMarker(freight, origin, elapsed, scale);
             UpdateSky(origin, elapsed, scale);
-            UpdateFreightMarker(origin, elapsed, scale);
             Vector3 trojanAxis = FromOrigin(frames["Planet_6"], frames["ABC"], elapsed, 1f);
             float trojanRotation = Mathf.Atan2(trojanAxis.z, trojanAxis.x) * Mathf.Rad2Deg;
             Quaternion trojanOrientation = Quaternion.Euler(0, -trojanRotation, 0);
@@ -459,10 +505,35 @@ namespace EternalGalaxy
             }
         }
 
-        internal void AttachCourier(Func<KernJourney> source, Action<string> open)
+        internal void AttachCourier(Func<KernJourney> source, Func<string, string> place)
         {
             routeJourney = source;
-            openFreight = open;
+            freightPlace = place;
+        }
+
+        internal void AttachEskin(Func<bool> isOpen, Action<Rect> draw)
+        {
+            overlayOpen = isOpen;
+            drawEskin = draw;
+        }
+
+        private static bool UsesLocalScale(string id) => id is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+
+        private KernJourney OrbitalJourney
+        {
+            get
+            {
+                KernJourney trip = routeJourney?.Invoke();
+                return trip?.status == "IN_TRANSIT" &&
+                    (KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo)) ? trip : null;
+            }
+        }
+
+        private void FocusOnFreighter()
+        {
+            FocusOn("MERIDIAN", 17f, true);
+            selectedObject = null;
+            followingFreighter = true;
         }
 
         internal void InspectFreightTerminal(string location)
@@ -485,11 +556,9 @@ namespace EternalGalaxy
         private static string KernFrame(string terminal) => terminal == KernNetwork.Meridian ? "MERIDIAN"
             : terminal == KernNetwork.Selena ? "Moon_2_1" : "Planet_2";
 
-        private void UpdateFreightMarker(ArrivalServer.HeliosObject origin, double elapsed, float scale)
+        private void UpdateFreightMarker(KernJourney trip, ArrivalServer.HeliosObject origin, double elapsed, float scale)
         {
-            KernJourney trip = routeJourney?.Invoke();
-            bool visible = detail == null && trip?.status == "IN_TRANSIT" &&
-                (KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo));
+            bool visible = detail == null && trip != null;
             if (routeMarker != null)
                 routeMarker.gameObject.SetActive(visible);
             if (!visible)
@@ -504,12 +573,17 @@ namespace EternalGalaxy
             var from = FromOrigin(frames[KernFrame(trip.legFrom)], origin, elapsed, scale);
             var to = FromOrigin(frames[KernFrame(trip.legTo)], origin, elapsed, scale);
             float progress = trip.Progress(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d);
-            Vector3 offset = Vector3.up * (Mathf.Sin(Mathf.PI * progress) * 9f + 1.5f);
+            Vector3 offset = Vector3.up * ((Mathf.Sin(Mathf.PI * progress) * 9f + 1.5f) * scale / LocalScale);
             routeMarker.localPosition = Vector3.Lerp(from, to, progress) + offset;
-            float size = Mathf.Clamp(cameraControls.Distance * .022f, .73f, 43f);
+            float size = Mathf.Clamp(cameraControls.Distance * (followingFreighter ? .29f : .022f), .73f, 43f);
             routeMarker.localScale = routeModelScale * (size / 14f);
             if ((to - from).sqrMagnitude > .00001f)
                 routeMarker.localRotation = Quaternion.LookRotation(to - from);
+            if (followingFreighter)
+            {
+                cameraTarget.localPosition = routeMarker.localPosition;
+                cameraControls.RefreshTargetPosition();
+            }
         }
 
         private void LightFromStars(ArrivalServer.HeliosObject body, double elapsed, Material material)
@@ -544,18 +618,16 @@ namespace EternalGalaxy
             Rect panel = Panel();
             Rect safe = Screen.safeArea;
             markerLabels.Clear();
-            bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
-            var labelled = local ? snapshot.stations.Concat(snapshot.massiveBodies.Where(body => body.id is "Planet_2" or "Moon_2_1"))
-                : snapshot.massiveBodies.AsEnumerable();
-            foreach (var body in labelled)
+            foreach (var body in Bodies())
             {
                 Vector3 projected = view.WorldToScreenPoint(models[body.id].position);
-                if (projected.z <= view.nearClipPlane || !safe.Contains(new Vector2(projected.x, projected.y)))
+                if (projected.z <= view.nearClipPlane || projected.z >= view.farClipPlane ||
+                    !safe.Contains(new Vector2(projected.x, projected.y)))
                     continue;
                 Vector2 pixel = new(projected.x, Screen.height - projected.y);
                 if (panel.Contains(pixel))
                     continue;
-                var name = new GUIContent(body.name);
+                var name = new GUIContent(BodyName(body));
                 Vector2 labelSize = mapLabel.CalcSize(name) + new Vector2(6f, 4f);
                 float left = pixel.x + 7f;
                 if (left + labelSize.x > safe.xMax)
@@ -565,13 +637,15 @@ namespace EternalGalaxy
                 var area = new Rect(left, top, labelSize.x, labelSize.y);
                 Color previous = GUI.color;
                 bool star = body.id.StartsWith("Star_", StringComparison.Ordinal);
-                GUI.color = star ? HeliosStarlight.Tint(body.id) : new Color(.63f,.83f,.94f);
-                float pointSize = star ? 6f : 4f;
+                bool selected = body.id == selectedObject;
+                GUI.color = selected ? new Color(.49f, 1f, .9f)
+                    : star ? HeliosStarlight.Tint(body.id) : new Color(.63f, .83f, .94f);
+                float pointSize = selected ? 8f : star ? 6f : 4f;
                 GUI.DrawTexture(new Rect(pixel.x - pointSize * .5f, pixel.y - pointSize * .5f, pointSize, pointSize),
                     Texture2D.whiteTexture);
-                if (area.xMin >= safe.xMin && !area.Overlaps(panel) && !markerLabels.Any(rect => rect.Overlaps(area)))
+                if (area.xMin >= safe.xMin && !area.Overlaps(panel) && !markerLabels.Any(marker => marker.Area.Overlaps(area)))
                 {
-                    markerLabels.Add(area);
+                    markerLabels.Add((area, body.id));
                     GUI.Label(area, name, mapLabel);
                 }
                 GUI.color = previous;
@@ -580,7 +654,7 @@ namespace EternalGalaxy
 
         private void DrawMapScale()
         {
-            bool local = focus is "Planet_2" or "Moon_2_1" or "MERIDIAN";
+            bool local = UsesLocalScale(focus);
             double kilometresPerUnit = KmPerAu / (local ? LocalScale : SystemScale);
             Vector3 center = cameraTarget.position;
             float pixelsPerUnit = (view.WorldToScreenPoint(center + view.transform.right) -
@@ -613,7 +687,7 @@ namespace EternalGalaxy
             Rect safe = Screen.safeArea;
             float scale = SurveyUiScale;
             return new Rect(safe.xMin + 8, Screen.height - safe.yMax + 8,
-                Mathf.Min(304f * scale, safe.width * .42f), Mathf.Min(566f * scale, safe.height - 16f));
+                Mathf.Min(278f * scale, safe.width * .42f), Mathf.Min(483f * scale, safe.height - 16f));
         }
 
         private void EnsureSurveyStyles()
@@ -633,17 +707,18 @@ namespace EternalGalaxy
 
         private bool SurveyButton(string text) => GUILayout.Button(text, surveyButton, GUILayout.MinHeight(31f));
 
-        private static bool OverControls(Vector2 point) =>
+        private bool OverControls(Vector2 point) => overlayOpen?.Invoke() == true ||
             Panel().Contains(new Vector2(point.x, Screen.height - point.y));
 
         private void OnGUI()
         {
+            if (overlayOpen?.Invoke() == true)
+            {
+                selectionStart = null;
+                return;
+            }
             ReadSurveySelection();
             EnsureSurveyStyles();
-            Rect safe = Screen.safeArea;
-            if (Time.smoothDeltaTime > 0)
-                GUI.Box(new Rect(safe.center.x - 50, Screen.height - safe.yMax + 8, 100, 25),
-                    $"{Mathf.RoundToInt(1f / Time.smoothDeltaTime)} FPS");
             if (snapshot != null && detail == null && Event.current.type == EventType.Repaint)
             {
                 DrawMapMarkers();
@@ -666,7 +741,9 @@ namespace EternalGalaxy
         private void DrawSurveyPanel(Rect area)
         {
             GUILayout.BeginArea(area, GUI.skin.box);
-            GUILayout.Label(offline ? "Гелиос · Офлайн-снимок v4.1" : "Гелиос · Эфемерида сервера", surveyTitle);
+            if (drawEskin != null)
+                drawEskin(GUILayoutUtility.GetRect(0f, 37f, GUILayout.ExpandWidth(true)));
+            GUILayout.Label("Карта Гелиоса", surveyTitle);
             if (SurveyButton("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
             {
                 GUILayout.EndArea();
@@ -677,21 +754,21 @@ namespace EternalGalaxy
             }
 
             if (snapshot == null)
-                GUILayout.Label(connected ? "Загрузка…" : "Ожидаем серверную геометрию Гелиоса.", surveyLabel);
+                GUILayout.Label("Загружаем карту…", surveyLabel);
             else
             {
                 surveyScroll = GUILayout.BeginScrollView(surveyScroll, false, true);
                 if (!offline && (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f))
                     GUILayout.Label("Показан последний полученный снимок", surveyLabel);
-                GUILayout.Label($"Эпоха + {snapshot.julianYearsFromEpoch:F8} ю. г.", surveyLabel);
-                if (openFreight != null && SurveyButton("Рейсы «Керна»"))
+                if (OrbitalJourney is { } trip)
                 {
-                    string terminal = detail == "MERIDIAN" ? KernNetwork.Meridian
-                        : detail == "Moon_2_1" ? KernNetwork.Selena : null;
-                    openFreight(terminal);
+                    string destination = freightPlace?.Invoke(trip.legTo);
+                    GUILayout.Label(trip.cargo ? "«Керн» · доставка груза" : "«Керн» · перелёт", surveyTitle);
+                    long seconds = Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    GUILayout.Label($"{destination} · {seconds} с", surveyLabel);
+                    if (SurveyButton("К кораблю"))
+                        FocusOnFreighter();
                 }
-                if (routeJourney?.Invoke() is { status: "IN_TRANSIT" } trip)
-                    GUILayout.Label($"{(trip.cargo ? "Контейнер" : "Перелёт")} · {Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds())} с", surveyLabel);
                 if (DrawSelectedObject())
                 {
                     GUILayout.EndScrollView();
@@ -700,9 +777,7 @@ namespace EternalGalaxy
                 }
                 if (detail != null)
                 {
-                    GUILayout.Label(frames[detail].name + " · осмотр модели", surveyTitle);
-                    if (frames[detail].radiusKm > 0)
-                        GUILayout.Label($"Радиус: {frames[detail].radiusKm:N0} км", surveyLabel);
+                    GUILayout.Label(BodyName(frames[detail]), surveyTitle);
                     if (detail == "MERIDIAN")
                     {
                         if (showHangar != null && SurveyButton("Осмотреть ангар изнутри"))
@@ -720,8 +795,8 @@ namespace EternalGalaxy
                     if (SurveyButton("Положение на орбите"))
                         FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
                 }
-                else
-                    GUILayout.Label(selectedBeltName ?? "Координаты и орбиты в масштабе. Пыль поясов схематична.", surveyLabel);
+                else if (selectedBeltName != null)
+                    GUILayout.Label(selectedBeltName, surveyTitle);
                 if (SurveyButton("Вся система"))
                     FocusOn(null, SystemDistance);
                 GUILayout.BeginHorizontal();
@@ -732,17 +807,6 @@ namespace EternalGalaxy
                 GUILayout.EndHorizontal();
                 if (SurveyButton("Окрестности Новой Эдем"))
                     FocusOn("Planet_2", 190f);
-                foreach (var body in Bodies())
-                    if (SurveyButton(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
-                        selectedObject = body.id;
-                foreach (var belt in snapshot.belts)
-                    if (SurveyButton(belt.name))
-                    {
-                        bool trojan = belt.librationCenters?.Length == 2;
-                        FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 5.2f, 15f, 1500f));
-                        selectedBelt = belt.id;
-                        selectedBeltName = belt.name + (trojan ? " · скопления L4 и L5" : " · схематичное поле");
-                    }
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
@@ -753,7 +817,8 @@ namespace EternalGalaxy
             string id = selectedObject;
             if (id == null || !frames.TryGetValue(id, out var body))
                 return false;
-            GUILayout.Label(body.name, surveyTitle);
+            if (detail != id)
+                GUILayout.Label(BodyName(body), surveyTitle);
             SpaceTargetActions actions = availableFlightOrders?.Invoke(id) ?? SpaceTargetActions.None;
             if ((actions & SpaceTargetActions.Orbit) != 0 && SurveyButton("Выйти на орбиту"))
             {
@@ -770,7 +835,7 @@ namespace EternalGalaxy
                 sendFlightOrder(id, SpaceTargetActions.Land);
                 return true;
             }
-            if (SurveyButton("Осмотреть объект"))
+            if (detail != id && SurveyButton("Осмотреть объект"))
                 Inspect(id);
             if (id == "Planet_2" && showNewEden != null && SurveyButton("Новая Эдем с орбиты"))
             {
@@ -784,6 +849,7 @@ namespace EternalGalaxy
 
         private void FocusOn(string id, float zoom, bool immediate = false)
         {
+            followingFreighter = false;
             view.fieldOfView = SurveyFieldOfView;
             cameraTarget.localPosition = Vector3.zero;
             cameraControls.SetTarget(cameraTarget, 4.1f, MaximumMapDistance);

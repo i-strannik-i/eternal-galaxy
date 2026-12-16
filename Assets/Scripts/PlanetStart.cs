@@ -146,7 +146,13 @@ namespace EternalGalaxy
                 ClosePlanetMap();
             if (planetMapOpen)
                 ReadPlanetMapInput();
-            if (surveySceneOpen || kernPanel)
+            if (surveySceneOpen)
+            {
+                if (activeSystemSurvey != null && eskinOpen)
+                    TickEskinSearch();
+                return;
+            }
+            if (kernPanel)
                 return;
             UpdateColonyWeather();
             if (kernRideTerrain != null)
@@ -478,7 +484,23 @@ namespace EternalGalaxy
                 GUI.matrix = oldMatrix;
                 return;
             }
-            if (surveySceneOpen || flightCapturePending)
+            if (surveySceneOpen)
+            {
+                if (activeSystemSurvey != null && (eskinOpen || meridianEgoOpen))
+                {
+                    Rect overlayArea = InterfaceArea(out float overlayScale);
+                    Matrix4x4 oldMatrix = GUI.matrix;
+                    int oldDepth = GUI.depth;
+                    GUI.matrix = Matrix4x4.TRS(new Vector3(overlayArea.x, overlayArea.y), Quaternion.identity,
+                        new Vector3(overlayScale, overlayScale, 1));
+                    GUI.depth = -20;
+                    DrawSettlementHud(overlayArea, overlayScale);
+                    GUI.depth = oldDepth;
+                    GUI.matrix = oldMatrix;
+                }
+                return;
+            }
+            if (flightCapturePending)
                 return;
             label ??= new GUIStyle(GUI.skin.box) { fontSize = 21, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             button ??= new GUIStyle(GUI.skin.button) { fontSize = 22 };
