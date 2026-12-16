@@ -231,3 +231,4 @@ Stage 02 · LOD долины проверен в Unity Play Mode; Android-про
 Stage 03 · Загрузка растительности с учётом курса, скорости и AGL прошла сценарий полёта Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_03_FLIGHT_ADAPTATION.md).
 Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).
 Stage 05 · Локальные сравнения профиля и ARM64-сборка. Критерии Android-устройства открыты. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_05_INTEGRATION_PERFORMANCE.md).
+Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Компактная проекция, панель слева внизу и плавные переходы леса. Unity Play Mode и ARM64-сборка прошли. [Матрица, измерения и предложения](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_06_VISUAL_ACCEPTANCE.md).
