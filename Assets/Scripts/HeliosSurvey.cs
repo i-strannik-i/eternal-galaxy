@@ -37,6 +37,10 @@ namespace EternalGalaxy
         private int stationSector = -1;
         private Action showNewEden;
         private Action showHangar;
+        private Func<string, SpaceTargetActions> availableFlightOrders;
+        private Action<string, SpaceTargetActions> sendFlightOrder;
+        private string selectedObject;
+        private Vector2? selectionStart;
         private bool startAtStation;
         private bool offline;
         private Transform routeMarker;
@@ -94,6 +98,56 @@ namespace EternalGalaxy
             rockMaterial.SetColor("_Secondary", new Color(.51f,.46f,.40f));
             rockMaterial.SetFloat("_Style", 3f);
             StartCoroutine(Refresh());
+        }
+
+        internal void AttachFlightOrders(Func<string, SpaceTargetActions> available, Action<string, SpaceTargetActions> send)
+        {
+            availableFlightOrders = available;
+            sendFlightOrder = send;
+        }
+
+        private string PickSurveyObject(Vector2 point)
+        {
+            Vector2 screen = new(point.x, Screen.height - point.y);
+            float nearest = float.PositiveInfinity;
+            string selected = null;
+            foreach (var body in Bodies())
+            {
+                if (!models.TryGetValue(body.id, out Transform model) || !model.gameObject.activeInHierarchy)
+                    continue;
+                Vector3 centre = view.WorldToScreenPoint(model.position);
+                if (centre.z <= view.nearClipPlane || centre.z >= nearest)
+                    continue;
+                float radius = Vector2.Distance(centre,
+                    view.WorldToScreenPoint(model.position + view.transform.right * (model.lossyScale.x * .5f)));
+                if (Vector2.Distance(screen, centre) > Mathf.Max(19f, radius))
+                    continue;
+                nearest = centre.z;
+                selected = body.id;
+            }
+            return selected;
+        }
+
+        private void ReadSurveySelection()
+        {
+            Event input = Event.current;
+            if (snapshot == null || input.button != 0)
+                return;
+            if (input.type == EventType.MouseDown)
+                selectionStart = Panel().Contains(input.mousePosition) ? null : input.mousePosition;
+            else if (input.type == EventType.MouseUp && selectionStart is Vector2 start)
+            {
+                selectionStart = null;
+                if ((input.mousePosition - start).sqrMagnitude <= 64f && !Panel().Contains(input.mousePosition))
+                {
+                    string id = PickSurveyObject(input.mousePosition);
+                    if (id != null)
+                    {
+                        selectedObject = id;
+                        input.Use();
+                    }
+                }
+            }
         }
 
         private IEnumerator Refresh()
@@ -584,6 +638,7 @@ namespace EternalGalaxy
 
         private void OnGUI()
         {
+            ReadSurveySelection();
             EnsureSurveyStyles();
             Rect safe = Screen.safeArea;
             if (Time.smoothDeltaTime > 0)
@@ -637,6 +692,12 @@ namespace EternalGalaxy
                 }
                 if (routeJourney?.Invoke() is { status: "IN_TRANSIT" } trip)
                     GUILayout.Label($"{(trip.cargo ? "Контейнер" : "Перелёт")} · {Math.Max(0, trip.legEndUnix - DateTimeOffset.UtcNow.ToUnixTimeSeconds())} с", surveyLabel);
+                if (DrawSelectedObject())
+                {
+                    GUILayout.EndScrollView();
+                    GUILayout.EndArea();
+                    return;
+                }
                 if (detail != null)
                 {
                     GUILayout.Label(frames[detail].name + " · осмотр модели", surveyTitle);
@@ -673,16 +734,7 @@ namespace EternalGalaxy
                     FocusOn("Planet_2", 190f);
                 foreach (var body in Bodies())
                     if (SurveyButton(body.id == "Planet_2" ? "Новая Эдем (Elysium)" : body.name))
-                    {
-                        if (body.id == "Planet_2" && showNewEden != null)
-                        {
-                            gameObject.SetActive(false);
-                            showNewEden();
-                            Destroy(gameObject);
-                        }
-                        else
-                            Inspect(body.id);
-                    }
+                        selectedObject = body.id;
                 foreach (var belt in snapshot.belts)
                     if (SurveyButton(belt.name))
                     {
@@ -694,6 +746,40 @@ namespace EternalGalaxy
                 GUILayout.EndScrollView();
             }
             GUILayout.EndArea();
+        }
+
+        private bool DrawSelectedObject()
+        {
+            string id = selectedObject;
+            if (id == null || !frames.TryGetValue(id, out var body))
+                return false;
+            GUILayout.Label(body.name, surveyTitle);
+            SpaceTargetActions actions = availableFlightOrders?.Invoke(id) ?? SpaceTargetActions.None;
+            if ((actions & SpaceTargetActions.Orbit) != 0 && SurveyButton("Выйти на орбиту"))
+            {
+                sendFlightOrder(id, SpaceTargetActions.Orbit);
+                return true;
+            }
+            if ((actions & SpaceTargetActions.Dock) != 0 && SurveyButton("Стыковка"))
+            {
+                sendFlightOrder(id, SpaceTargetActions.Dock);
+                return true;
+            }
+            if ((actions & SpaceTargetActions.Land) != 0 && SurveyButton("Высадка"))
+            {
+                sendFlightOrder(id, SpaceTargetActions.Land);
+                return true;
+            }
+            if (SurveyButton("Осмотреть объект"))
+                Inspect(id);
+            if (id == "Planet_2" && showNewEden != null && SurveyButton("Новая Эдем с орбиты"))
+            {
+                gameObject.SetActive(false);
+                showNewEden();
+                Destroy(gameObject);
+                return true;
+            }
+            return false;
         }
 
         private void FocusOn(string id, float zoom, bool immediate = false)

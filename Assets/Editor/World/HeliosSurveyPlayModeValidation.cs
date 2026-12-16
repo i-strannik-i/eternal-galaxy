@@ -107,6 +107,7 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "Spawn");
         yield return null;
         CheckPlanetMap(game);
+        yield return game.StartCoroutine(CheckOrbitalCourierView(game));
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
@@ -194,8 +195,48 @@ internal static class HeliosSurveyPlayModeValidation
         float starSeparation = Vector3.Distance(models["Star_A"].localPosition, models["Star_C"].localPosition);
         Require(starSeparation > 155f && starSeparation < 160f,
             "The full view must preserve the AB–C separation with its linear AU scale.");
-        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview and full system spacing passed.");
+        Call(survey, "Inspect", "MERIDIAN");
+        yield return null;
+        yield return null;
+        Vector3 stationPixel = camera.WorldToScreenPoint(models["MERIDIAN"].position);
+        Require((string)Call(survey, "PickSurveyObject", new Vector2(stationPixel.x, Screen.height - stationPixel.y)) == "MERIDIAN",
+            "The rendered station must be selectable by tapping its model.");
+        Debug.Log("[Offline Helios scale] Meridian angles, three stars, inner overview, object picking and full system spacing passed.");
 
+    }
+
+    private static IEnumerator CheckOrbitalCourierView(PlanetStart game)
+    {
+        Type type = typeof(PlanetStart);
+        FieldInfo state = type.GetField("kernState", Instance);
+        FieldInfo tracking = type.GetField("kernTracking", Instance);
+        object previous = state.GetValue(game);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        state.SetValue(game, JsonUtility.FromJson(
+            "{\"trip\":{\"status\":\"IN_TRANSIT\",\"legFrom\":\"NE-CITY-001\",\"legTo\":\"NE-CITY-002\","
+                + $"\"legStartUnix\":{now},\"legEndUnix\":{now + 60}" + "}}", state.FieldType));
+        tracking.SetValue(game, true);
+        Coroutine journey = game.StartCoroutine((IEnumerator)Call(game, "TrackKernJourney"));
+        NewEdenOrbitalVisualSlice survey = null;
+        try
+        {
+            float until = Time.realtimeSinceStartup + 8f;
+            while (survey == null && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                survey = Get<NewEdenOrbitalVisualSlice>(game, "activePlanetSurvey");
+            }
+            Require(survey != null && Get<bool>(game, "surveySceneOpen") && Get<object>(game, "kernRideTerrain") == null,
+                "A scheduled surface courier leg must open the orbital globe instead of the low-altitude view.");
+        }
+        finally
+        {
+            game.StopCoroutine(journey);
+            tracking.SetValue(game, false);
+            state.SetValue(game, previous);
+        }
+        yield return game.StartCoroutine((IEnumerator)Call(game, "CloseOrbitalTerrain", survey.gameObject.scene));
+        Debug.Log("[Courier view] Scheduled surface flights use the orbital globe.");
     }
 
     private static IEnumerator CheckValleyFlight(PlanetStart game)
@@ -261,7 +302,6 @@ internal static class HeliosSurveyPlayModeValidation
             Mathf.Abs(ship.localPosition.z - 209f) < .1f && Get<float>(game, "shipSpeed") == 0f,
             "Transfer must stop on the existing local station approach.");
         CheckSpaceFlight(game, ship, camera);
-        Call(game, "EndAcademyFlight");
         Require(outpost.gameObject.activeSelf && !Get<bool>(game, "inAcademyFlight"),
             "The valley and walking controls must return after flight.");
         yield return null;
@@ -1170,12 +1210,20 @@ internal static class HeliosSurveyPlayModeValidation
             Tick();
         Require(Get<float>(game, "shipSpeed") == 0f && Vector3.Distance(brakingPoint, ship.localPosition) > 20f,
             "Kern did not finish its braking run.");
-        SetOrder("Orbit");
+        var actions = type.Assembly.GetType("EternalGalaxy.SpaceTargetActions", throwOnError: true);
+        int edenIndex = (int)type.GetField("EdenIndex", Static).GetRawConstantValue();
+        int stationIndex = (int)type.GetField("StationIndex", Static).GetRawConstantValue();
+        var actionFor = type.GetMethod("SpaceActions", Static);
+        Require(actionFor.Invoke(null, new object[] { stationIndex }).ToString() == "Dock" &&
+            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land",
+            "The station must offer docking, while New Eden offers orbit and landing.");
+        Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
+        Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
         bool established = false;
         Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
         float travelledAngle = 0f;
         Vector3 lastRadial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
-        for (int i = 0; i < 2700; i++)
+        for (int i = 0; i < 5400; i++)
         {
             Tick();
             Vector3 radial = Vector3.ProjectOnPlane(ship.localPosition - centre, Vector3.up);
@@ -1186,11 +1234,22 @@ internal static class HeliosSurveyPlayModeValidation
             }
             lastRadial = radial;
         }
-        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - 72f) < 3f,
-            "The autopilot did not establish and complete a lap around Meridian.");
+        float orbitRadius = (float)type.GetProperty("OrbitRadius", Instance).GetValue(game);
+        Vector3 approach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
+        Require(centre == new Vector3(117f, -130f, 393f) && Vector3.Distance(centre, approach) > 100f,
+            "The orbit centre must be the planet centre, separate from the arrival marker.");
+        Require(established && travelledAngle > 350f && Mathf.Abs(lastRadial.magnitude - orbitRadius) < 3f,
+            "The autopilot did not establish and complete a lap around New Eden.");
         Call(game, "SetSchoolThrottle", .35f);
         Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
-        Debug.Log("[Space flight] Kern docked, left via the bay corridor, accelerated, braked, completed a Meridian lap and returned to manual control.");
+        Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Land"));
+        Require(Get<object>(game, "flightOrder").ToString() == "Land", "The planet's landing command must start descent guidance.");
+        Vector3 descentGate = Get<Vector3>(game, "planetLandingGate");
+        Require(Vector3.Distance(centre, descentGate) > 126f, "The descent gate must remain outside the body.");
+        for (int i = 0; i < 6000 && Get<bool>(game, "inAcademyFlight"); i++)
+            Tick();
+        Require(!Get<bool>(game, "inAcademyFlight"), "New Eden landing did not return the pilot to the spaceport.");
+        Debug.Log("[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.");
     }
 
     private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)

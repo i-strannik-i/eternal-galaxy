@@ -103,16 +103,10 @@ namespace EternalGalaxy
                 else
                 {
                     CloseKernSystemView();
-                    if (activePlanetSurvey != null)
-                        yield return CloseOrbitalTerrain(activePlanetSurvey.gameObject.scene);
-                    if (!kernTracking)
-                        yield break;
-                    if (!ShowKernOverflight(trip))
-                    {
-                        if (activePlanetSurvey == null)
-                            yield return OpenOrbitalTerrain();
-                        activePlanetSurvey?.CloseSettlement();
-                    }
+                    CloseKernOverflight();
+                    if (activePlanetSurvey == null)
+                        yield return OpenOrbitalTerrain();
+                    activePlanetSurvey?.CloseSettlement();
                 }
 
                 yield return new WaitForSecondsRealtime(.8f);

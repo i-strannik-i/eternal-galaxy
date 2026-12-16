@@ -25,6 +25,7 @@ namespace EternalGalaxy
         }
 
         private const int StationIndex = 5;
+        private const int EdenIndex = 2;
         private const int MoonIndex = 3;
         private static readonly Vector3 MeridianCenter = new Vector3(0, 9, 305);
         private static readonly Vector3 MeridianBayRadial = MeridianStationVisual.HangarRadial(3);
@@ -59,6 +60,7 @@ namespace EternalGalaxy
             ResetFlightVelocity();
             orbit = Building(transform, "Система Гелиос", sectorOrigin ?? new Vector3(0, 100, 2200));
             orbitalTarget = StationIndex;
+            selectedSpaceTarget = -1;
             surveyRouteSet = false;
             trainingShip = existingShip ?? (kernManualFlight ? KernVisual.Create(orbit, Vector3.zero, 6.7f)
                 : BuildCadet(orbit, Vector3.zero, 1f));
@@ -215,6 +217,10 @@ namespace EternalGalaxy
             CloseDockedHangar(true);
             DisposePlanetFlight();
             offlineSkyBodies = null;
+            nearbySpaceBody = null;
+            nearbySpaceBodyIndex = -1;
+            selectedSpaceTarget = -1;
+            spaceSelectionPress = null;
             offlineSkyCatalog.Clear();
             offlineSunlight = null;
             if (orbit != null)

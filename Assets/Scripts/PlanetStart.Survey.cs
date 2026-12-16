@@ -94,6 +94,7 @@ namespace EternalGalaxy
                 OpenMeridianHangarPreview();
             }, station, !ArrivalServer.SignedIn);
             activeSystemSurvey.AttachCourier(() => ActiveKernJourney, OpenKernDispatcher);
+            activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
         }
         private void DrawExplorationMenu()
         {

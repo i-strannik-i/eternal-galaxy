@@ -24,6 +24,9 @@ namespace EternalGalaxy.Editor
         public static void BuildVegetationMapAcceptance() => BuildPlayer("Builds/Android/NewEden-VegetationMap-Acceptance.apk",
             "ETERNAL GALAXY - New Eden Map", "com.eternalgalaxy.neweden.vegetationmap", "0.2.20", 3);
 
+        public static void BuildInteractiveSpaceAcceptance() => BuildPlayer("Builds/Android/NewEden-InteractiveSpace.apk",
+            "ETERNAL GALAXY - New Eden Map", "com.eternalgalaxy.neweden.vegetationmap", "0.2.20", 4);
+
         public static void BuildFlightTest() => BuildPlayer("Builds/Android/EternalGalaxy-FlightTest-0.1.2.apk",
             "ETERNAL GALAXY - Flight Test", "com.eternalgalaxy.neweden.flighttest", "0.1.2", 2);
 
