@@ -180,3 +180,11 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 При повторной проверке полного Server.Tests/NewEdenIndustryTests.cs обнаружен end-to-end сценарий FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry. Он проверяет PU typed shipment в обе стороны, Resource Ledger debit/credit, четыре route legs, ожидание station capacity, restart через новый AccountStore на том же store, точный retry и нулевой SHIPMENT остаток. Поэтому прежнее утверждение об отсутствии typed-cargo тестов было неверным и исправлено в текущем аудиторском отчёте.
 
 Остаточные пробелы: тест использует один PU предмет и синтетические volume fixture values, не утверждённый игровой volume catalog; нет явной планетарной capacity-wait, multi-item/multi-owner общей вместимости, GU/EA shipment и полного набора config validation tests. A2 остаётся OPEN до утверждённого каталога объёмов и расширения этих сценариев. Это статическая проверка наличия/содержимого теста; тесты не запускались.
+
+
+### Универсальный транспортник · 16.12.2026
+
+- Найдено расхождение: три production blueprint одного класса TRANSPORTER, хотя goods/ore/gas cargo modules уже существуют. Создан отдельный candidate PR #57, branch `fix/universal-transporter-blueprint-2026-12-16`, base `integration/flight-module-candidate-2026-12-15`.
+- В текущем каталоге оставлен один BP_TRANSPORTER_GENERAL; старые BP_TRANSPORTER_ORE/GAS разрешаются только для persisted blueprint instances и используют canonical universal BOM. Новые grant/offer с этими ID запрещены. BuildOrder сохраняет исходный persisted BlueprintId/Version, чтобы lifecycle checks работали.
+- Обновлены transport catalog, ship production, module fitting и BOM docs. В тестах добавлены catalog assertions, module compatibility и полный legacy build lifecycle до REGISTERED.
+- PR #57 Draft, merge не выполнялся. dotnet build/test не запускались; no local .NET SDK/checkout. Активные legacy orders не мигрируются; проверить перед deployment. Production saves не изменялись.
