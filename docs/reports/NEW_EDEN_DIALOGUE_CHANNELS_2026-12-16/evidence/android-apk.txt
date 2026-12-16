@@ -1,0 +1,26 @@
+Source e2b12d9ab45e3f2dd538225602e62c03d085edcd
+Unity 6000.0.77f1 / Gradle / IL2CPP / ARM64
+SHA256: FA876CA4ADE004681EC69AF9040EC0289E0CDE20EE2869B3A06C33D7097CFEDF
+Bytes: 36866806
+package: name='com.eternalgalaxy.neweden.riverside' versionCode='26' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+Signing certificate matches the previous navigator preview.
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+Signer #1 certificate SHA-256 digest: c5824408c60a2553be27aaf6f8eb4171dba090042e314c204aea0a7f7b85dea9
+Signer #1 certificate SHA-1 digest: c059531e424e890e57c13b17ed426a7d9c881b0a
+Signer #1 certificate MD5 digest: 873b61862221e543c7ce93e5f64019a6
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 2bf38cf28d3c60188e94e608c5ebb26983a015e8e1ae0bdfcdf821f67a0e1781
+Signer #1 public key SHA-1 digest: b43b67a043ba82bdfcfd54c8431792c0f5753839
+Signer #1 public key MD5 digest: 04a0b77fa58a507d0166ed26a88bddf0
