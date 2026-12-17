@@ -125,3 +125,18 @@ GitHub recursive tree на code candidate SHA:
 
 ## 9. Codex independent audit
 Issue #66 contains the full read-only task, required deliverables and owner constraints. It has not yet been executed by Codex. Its report is to be compared with this audit before any implementation task is created.
+
+
+## 10. Дополнительная проверка Unity-проекта и документационных расхождений
+- Полный набор C# файлов в code candidate инвентаризирован и просмотрен на уровне файлов/ключевых вызовов: 79 Unity runtime scripts, 46 server C# files, 22 test files; дополнительно просмотрены Editor build/import/validation tools и сцены. Это не заменяет Unity compile/Play Mode запуск.
+- `NewEdenPlanetFlight.cs` и `NewEdenOrbitalVisualSlice.cs` используют 1° DEM asset, климатические поля и локальную детализацию; это реальная source implementation планетарного полёта/визуализации, а не только макро-preview. DEM ScriptableObject генерируется `NewEdenTerrainGridImporter` из versioned 64,800-cell CSV. Android build script вызывает importer перед BuildPlayer.
+- `NewEdenAndroidBuild.OfflineScenes` явно включает только ArrivalTitle, PlanetStart и NewEdenOrbitalVisualSliceV1. Хотя candidate relocation preview присутствует в EditorBuildSettings, Android build script его не включает в свой список сцен.
+- Текущие GUID-ссылки в ArrivalTitle, PlanetStart и FlightPrototype сценах совпадают с GUID в соответствующих .cs.meta файлах на Stage01 SHA. Старое утверждение в topology import document о ссылках этих сцен на удалённые MonoBehaviour GUID не соответствует проверенной Stage01 snapshot и должно считаться stale documentation, а не подтверждённым текущим дефектом.
+- `NewEdenPlanetTopologyPreview` — диагностический preview candidate topology mask; он прямо помечает данные как candidate/not-approved и не подменяет DEM-driven `NewEdenPlanetFlight`.
+- `README.md` на code candidate всё ещё описывает старый Flight Alpha 0.1/0.2.1 baseline и старые ссылки. Это документационное расхождение с текущим ROADMAP/Stage01 evidence; не основание откатывать рабочие системы.
+- `NewEdenOrbitalSettlements` использует city registry, который прямо маркирован `DESIGN_PROPOSAL_NOT_APPROVED_CANON`. Это отдельный статус данных: визуальная интеграция существует, но координаты не должны автоматически считаться утверждённым каноном.
+
+## 11. Финальный вывод по полноте аудита
+Репозиторий и его кодовая база были инвентаризированы полностью на уровне файлов: все Unity runtime scripts, server C# files, test files, Editor build/import tools и шесть сцен; ключевые client/server call chains и связанные тесты/отчёты прослежены. Документационный корпус из 500 entries проиндексирован; проверены управляющие документы и все релевантные gameplay, technical, world, market, production, topology, authentication, corporate, operations и Alpha evidence документы. Исторические результаты не переносились на другие SHA.
+
+Новые build/test/runtime проверки не выполнялись, потому что в доступной среде нет Unity/.NET/Android toolchain. Их отсутствие явно отражено в матрицах и не замещено предположениями.
