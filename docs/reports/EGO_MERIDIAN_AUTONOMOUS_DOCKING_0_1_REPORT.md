@@ -46,7 +46,8 @@ Added `Assets/Scripts/PlanetStart.MeridianAutonomy.cs`.
 - `PlanetStart.MeridianAutonomy.cs`: `c6958166ac097e625a73d11696d2ce8b21c9a811`
 - `PlanetStart.cs`: `eb6e83734e05f100094b51476a11c0f9d8ab3ea3`
 - `PlanetStart.Survey.cs`: `92b3f197364cd0f33c373b2458f8023ac6972881`
-- `ArrivalServer.cs` (unchanged base): `5974a43036d8887e07fc0be78880b19e5da003aa`
+- `ArrivalServer.cs` (response parsing hardened in this branch): `0249764ca687f3943f0623250fa793e4466dd586`
+- `Server.Tests/MeridianDockingTests.cs` (EGO overview ownership/active-order regression test): `e039fcf676515c483b88ddf45440779b6734d8c5`
 - `Server/MeridianDocking.cs` (unchanged base): `f741b1af7812e5139eda4b53fdd4185fb12e65e5`
 
 ## Static verification performed
@@ -57,11 +58,13 @@ Added `Assets/Scripts/PlanetStart.MeridianAutonomy.cs`.
 - Confirmed the authoritative server advances already-created requests; no server docking code was changed.
 - Confirmed EGO client polling is invoked outside the EGO-window-only path and manual docking button code is removed.
 - Confirmed per-ship suppression prevents automatic re-docking after a player-requested departure.
+- Hardened overview/order response parsing: malformed successful payloads are not interpreted as an empty fleet; a successful but unreadable docking response is treated as ambiguous and retried with the same persisted RequestId.
+- Added a server regression test for EGO overview: all ships of the current character are returned, active docking order is attached to the correct ship, idle ships have no active order, and another character's ship is not exposed.
 
 ## Not run / remaining acceptance
 
 - No local Unity Editor or Android runtime is available in this environment. Unity compilation, Android APK build, emulator/BlueStacks test and visual runtime acceptance were **not run**.
-- No .NET server tests were rerun because server code was not changed and previous server docking tests remain valid for their covered scenarios.
+- The new .NET regression test was added but not executed in this environment. Existing server tests cover request idempotency, persistence across AccountStore restart, duplicate active-order rejection and station lifecycle. No server runtime was changed.
 - GitHub Actions were not run.
 - This branch must be built and tested locally in Unity/BlueStacks before Gate 1 can be marked PASS. Required runtime scenario: Kern arrives at `MERIDIAN_APPROACH`; player does not touch the docking UI; EGO creates exactly one request; server log shows request and automatic state progression QUEUED → RESERVED → APPROACHING → DOCKED; client reconnects during the flow without creating a duplicate; EGO reports final DOCKED status. Then request undocking and verify no immediate re-dock until the ship leaves the approach zone.
 
