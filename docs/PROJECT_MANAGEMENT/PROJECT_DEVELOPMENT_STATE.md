@@ -279,3 +279,13 @@ Stage 03 · Загрузка растительности с учётом кур
 Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).
 Stage 05 · Локальные сравнения профиля и ARM64-сборка. Критерии Android-устройства открыты. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_05_INTEGRATION_PERFORMANCE.md).
 Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Компактная проекция, панель слева внизу и плавные переходы леса. Unity Play Mode и ARM64-сборка прошли. [Матрица, измерения и предложения](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_06_VISUAL_ACCEPTANCE.md).
+
+
+## Gate 0 overlay compatibility review · 2026-12-17
+
+- Gate 0 remains PARTIAL / NOT CLOSED. The EGO autonomous Meridian branch and universal TRANSPORTER PR #57 were compared against Issue #62 Stage C; neither overlay is integrated.
+- EGO overlay: Stage C and the EGO branch diverge from common ancestor 72ad7b7. Three Unity client files overlap (ArrivalServer.cs, PlanetStart.Survey.cs, PlanetStart.cs); MeridianDockingTests.cs also differs. Port surgically; do not merge the branch wholesale. Its regression test remains unrun.
+- TRANSPORTER overlay: PR #57 is OPEN/Draft and its head diverges from Stage C. Server/AccountStore.ShipProduction.cs overlaps later Stage C production/Ledger work; port only the intended legacy-alias behavior while preserving Stage C lifecycle evidence. Existing active legacy orders require inspection before deployment. Build/tests remain unrun.
+- PR #58/#60/#62 direct PR metadata lookup continues to return 404; do not infer their PR status from Issue #62 or references in other PR bodies.
+- Detailed source/diff findings: docs/reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md, commit f816fbd414743ce18aa51e3813ba3fdeda067e6c.
+- No code, main/integration, production saves, merges, Actions or runtime tests changed/performed in this audit pass.
