@@ -1,0 +1,88 @@
+SHA 2d635a0c7dee3c8146165b4554b30b1ab8d23136
+Windows 11 Pro x64 10.0.26300, Unity 6000.0.77f1, .NET SDK 10.0.405, Python 3.11.9
+scene-and-windows 0
+eskin-offline 0
+helios-play 1
+eskin-photos 0
+helios-isolated 1
+helios-repeat 1
+helios-core 0
+dotnet test Release exit 0: 234 passed, 0 failed, 0 skipped
+python unittest topology exit 0: 24 passed
+TRX SHA256 229395d961ce256849349f48477ac61f1ac5f6658befea888df0e41d76faa2a5
+Windows NewEden.exe SHA256 6b7c119f6c7aa482fd44b2fd70267a2fa31d7e9eed5164fe6b7f3b5681244692
+
+scene-and-windows · raw log SHA256 db7b4de5fa3999d007cc0c3e79b3a14214200b54e20b1c9ea22c20fe333e1b4d
+[Unity validation] Windows x64 Player built: 125673111 bytes.
+[Unity validation] Assets/Scenes/PlanetStart.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/ArrivalTitle.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/FlightPrototype.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: opened with no missing scripts.
+[Unity validation] Terrain grid imported twice at the same path and GUID.
+
+eskin-offline · raw log SHA256 27798cbad3252b51674e57e033e3fa52a65f981b449890fc60cfec85c7a65fad
+[Speed selector] Tap, drag, cancel, hold and radial bounds passed.
+[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.
+[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.
+[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.
+[Terrain cruise] Recording start 38.475°N 13.626°E crossed at 295 m/s; full throttle, clearance and bounded vertical steps passed.
+[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.
+[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.
+[Helios courier navigation] Catalog coverage, marker picking and moving ship focus passed.
+[Offline Helios scale] Meridian angles, three stars, inner overview, object picking and full system spacing passed.
+[Helios acceptance] PLAY MODE PASS.
+
+helios-play · raw log SHA256 05a6b313031e25eafe71f26b9663b57c7267a5c3e8d5e903e26d829ef49ebcef
+[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.
+[Helios acceptance] PLAY MODE FAIL. System.InvalidOperationException: Alpha sign-in failed: Этот ник уже зарегистрирован на другом устройстве.
+
+eskin-photos · raw log SHA256 a551972bbe7eb7a5a360344b10a57e9937aeeb924e2d9c39d8ba71386e4eaa27
+[Speed selector] Tap, drag, cancel, hold and radial bounds passed.
+[New Eden map] Quest target, walking scale, atlas, date line, focal zoom, pan and recenter passed.
+[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.
+[Valley flight] Surface control, canopy clearance, orbit/pinch, continuous ascent and Meridian approach passed.
+[Terrain cruise] Recording start 38.475°N 13.626°E crossed at 295 m/s; full throttle, clearance and bounded vertical steps passed.
+[Planetary flight] Former edge, smooth manual flight, forest, landing, walking, Asterion, date line, pole and return passed.
+[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.
+[Helios courier navigation] Catalog coverage, marker picking and moving ship focus passed.
+[Offline Helios scale] Meridian angles, three stars, inner overview, object picking and full system spacing passed.
+[Helios acceptance] PLAY MODE PASS.
+
+helios-isolated · raw log SHA256 2f0fb08f8213d1f216c6a14dfd06ddf91899c7b3f382e91e4b394cd529806482
+[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.
+[Meridian hangar] Client presence received from the updated host: 1 player.
+[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.
+[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.
+[Helios acceptance] Planetary DEM, clouds and atmosphere live, 9 mesh renderers.
+[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.
+[Helios acceptance] Isolated lunar inspection and climate raster verified.
+[Helios acceptance] Live authenticated snapshot drew 18 bodies, virtual station and four belts. Motion verified.
+[Helios acceptance] Training return and camera restoration confirmed.
+[Helios acceptance] PLAY MODE FAIL. System.InvalidOperationException: The route must open a terrain camera behind and above Kern.
+
+helios-repeat · raw log SHA256 0ab635ec3c8756e64ed4ba93606c0c4efd2ae3797b5064063ca27e8b12319a43
+[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.
+[Meridian hangar] Client presence received from the updated host: 1 player.
+[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.
+[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.
+[Helios acceptance] Planetary DEM, clouds and atmosphere live, 9 mesh renderers.
+[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.
+[Helios acceptance] Isolated lunar inspection and climate raster verified.
+[Helios acceptance] Live authenticated snapshot drew 18 bodies, virtual station and four belts. Motion verified.
+[Helios acceptance] Training return and camera restoration confirmed.
+[Helios acceptance] PLAY MODE FAIL. System.InvalidOperationException: The route must open a terrain camera behind and above Kern.
+
+helios-core · raw log SHA256 7e1de1eb71a5a3968593023055709180285e6ffd495884bace069670356c78f9
+[Woodland] Shared trunk, branches and crown sway passed for both terrain scales and species.
+[Meridian hangar] Client presence received from the updated host: 1 player.
+[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.
+[Meridian hangar] Dock and undock, both interior angles, cargo and persistent mail verified.
+[Helios acceptance] Planetary DEM, clouds and atmosphere live, 9 mesh renderers.
+[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.
+[Helios acceptance] Isolated lunar inspection and climate raster verified.
+[Helios acceptance] Live authenticated snapshot drew 18 bodies, virtual station and four belts. Motion verified.
+[Helios acceptance] Training return and camera restoration confirmed.
+[Helios acceptance] PLAY MODE PASS.
