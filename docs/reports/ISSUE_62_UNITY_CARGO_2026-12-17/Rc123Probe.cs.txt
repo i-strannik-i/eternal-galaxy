@@ -1,0 +1,226 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace EternalGalaxy
+{
+    internal sealed class Rc123Probe : MonoBehaviour
+    {
+        private string folder;
+        private string endpoint;
+        private string token;
+        private const BindingFlags StaticFields = BindingFlags.Static | BindingFlags.NonPublic;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void StartProbe()
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("EG_RC123_PROBE")))
+                return;
+            var root = new GameObject("Local RC123 acceptance");
+            DontDestroyOnLoad(root);
+            root.AddComponent<Rc123Probe>();
+        }
+
+        internal void LogResult(string label)
+        {
+            Debug.Log("[RC123] " + label);
+            File.AppendAllText(Path.Combine(folder, "player-receipt.txt"), label + "\n");
+        }
+
+        internal IEnumerator Capture(string label)
+        {
+            yield return new WaitForEndOfFrame();
+            var frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            frame.Apply();
+            File.WriteAllBytes(Path.Combine(folder, label + ".png"), frame.EncodeToPNG());
+            Destroy(frame);
+        }
+
+        private IEnumerator Start()
+        {
+            folder = Environment.GetEnvironmentVariable("EG_RC123_PROBE");
+            endpoint = Environment.GetEnvironmentVariable("EG_RC123_ENDPOINT");
+            token = File.ReadAllText(Path.Combine(folder, "pilot-token.txt")).Trim();
+            Application.runInBackground = true;
+            Application.targetFrameRate = 30;
+            typeof(ArrivalServer).GetField("endpoint", StaticFields).SetValue(null, endpoint);
+            typeof(ArrivalServer).GetField("serverIdentity", StaticFields).SetValue(null, endpoint);
+            typeof(ArrivalServer).GetField("token", StaticFields).SetValue(null, token);
+            ArrivalServer.Character pilot = null;
+            yield return ArrivalServer.List(list => pilot = list.FirstOrDefault(),
+                error => LogResult("FAIL roster: " + error));
+            if (pilot == null)
+            {
+                Application.Quit(1);
+                yield break;
+            }
+            yield return SceneManager.LoadSceneAsync("PlanetStart");
+            yield return null;
+            PlanetStart game = FindAnyObjectByType<PlanetStart>();
+            game.EnterCharacterForRc123(pilot);
+            IEnumerator scenario = game.RunRc123(this);
+            while (true)
+            {
+                object next;
+                try
+                {
+                    if (!scenario.MoveNext())
+                        break;
+                    next = scenario.Current;
+                }
+                catch (Exception error)
+                {
+                    LogResult("FAIL " + error.Message);
+                    Application.Quit(1);
+                    yield break;
+                }
+                yield return next;
+            }
+            LogResult("PASS target Windows runtime");
+            Application.Quit(0);
+        }
+    }
+
+    public sealed partial class PlanetStart
+    {
+        internal void EnterCharacterForRc123(ArrivalServer.Character pilot) => EnterCharacter(pilot);
+
+        internal IEnumerator RunRc123(Rc123Probe probe)
+        {
+            const string item = "MAT_MINERAL_TAILINGS";
+            const int quantity = 2;
+            OpenKernDispatcher();
+            OpenProducedCargo();
+
+            float limit = Time.realtimeSinceStartup + 20;
+            while (cargoShips.Length == 0 && Time.realtimeSinceStartup < limit)
+                yield return null;
+            var shipEntry = cargoShips.SingleOrDefault();
+            RequireRc123(shipEntry?.ship != null, "No produced Kern in the terminal.");
+            string shipId = shipEntry.ship.id;
+            string hold = shipEntry.ship.cargoHoldId;
+            RequireRc123(Guid.TryParse(shipEntry.ship.productionOrderId, out _), "Kern lacks its original production order.");
+            RequireRc123(shipEntry.ship.locationId == CargoSpaceport, "Produced Kern is not at the spaceport.");
+            int initial = cargoStock.Single(x => x.itemId == item && x.locationId == CargoWorkshop).available;
+            probe.LogResult($"produced ship={shipId} order={shipEntry.ship.productionOrderId} hold={hold} initial={initial}");
+            RequireRc123(initial == 680, "Unrecognized production fixture.");
+            yield return probe.Capture("01-produced-kern-terminal");
+
+            var outbound = new ArrivalServer.ProducedCargoRequest
+            {
+                requestId = Guid.NewGuid().ToString("D"), shipId = shipId, holdId = hold,
+                itemId = item, quantity = quantity, route = "meridian/logistics/outbound"
+            };
+            yield return SubmitProducedCargo(outbound);
+            RequireRc123(cargoPending == null && cargoMessage == null, "Could not reserve outbound freight: " + cargoMessage);
+            limit = Time.realtimeSinceStartup + 160;
+            while (!cargoShipments.Any(x => x.shipId == shipId && x.direction == "PLANET_TO_STATION" && x.loadedOnShip)
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            var batch = cargoShipments.SingleOrDefault(x => x.shipId == shipId && x.direction == "PLANET_TO_STATION");
+            RequireRc123(batch?.loadedOnShip == true && batch.holdId == hold && batch.quantity == quantity, "NPC LOAD was not confirmed.");
+            probe.LogResult($"outbound LOAD batch={batch.id} hold={batch.holdId} quantity={batch.quantity}");
+
+            yield return SubmitProducedCargo(new ArrivalServer.ProducedCargoRequest
+            {
+                requestId = Guid.NewGuid().ToString("D"), shipId = shipId,
+                destinationLocationId = KernNetwork.Meridian, route = $"ships/{shipId}/navigation"
+            });
+            RequireRc123(cargoPending == null && cargoMessage == null, "Outward navigation rejected: " + cargoMessage);
+            limit = Time.realtimeSinceStartup + 20;
+            while (cargoShips.Single(x => x.ship.id == shipId).navigationOrder?.status != "IN_TRANSIT"
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            var order = cargoShips.Single(x => x.ship.id == shipId).navigationOrder;
+            RequireRc123(order?.status == "IN_TRANSIT", "No outward flight to track.");
+            yield return WatchProducedCargo(order);
+            limit = Time.realtimeSinceStartup + 32;
+            while ((activeSystemSurvey == null || !activeSystemSurvey.isActiveAndEnabled || cargoJourney == null)
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            RequireRc123(activeSystemSurvey != null && cargoJourney?.id == order.id, "Freight camera did not open for the navigation order.");
+            yield return probe.Capture("02-outbound-flight");
+            while (cargoWatching)
+                yield return null;
+            CloseKernSystemView();
+            OpenKernDispatcher();
+            OpenProducedCargo();
+
+            limit = Time.realtimeSinceStartup + 170;
+            while (!cargoShipments.Any(x => x.id == batch.id && x.status == "DELIVERED")
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            var received = cargoShipments.Single(x => x.id == batch.id);
+            var landed = cargoShips.Single(x => x.ship.id == shipId);
+            RequireRc123(received.status == "DELIVERED" && landed.ship.stationPresence == "DOCKED"
+                && cargoStock.Single(x => x.itemId == item && x.locationId == CargoMeridian).available == quantity,
+                "Meridian did not dock and unload the same produced Kern.");
+            probe.LogResult($"outbound UNLOAD batch={batch.id} ship={shipId} station={quantity} · EGO DOCKED");
+            yield return probe.Capture("03-meridian-unloaded");
+
+            yield return SubmitProducedCargo(new ArrivalServer.ProducedCargoRequest
+            {
+                requestId = Guid.NewGuid().ToString("D"), shipId = shipId, holdId = hold,
+                itemId = item, quantity = quantity, route = "meridian/logistics/inbound"
+            });
+            RequireRc123(cargoPending == null && cargoMessage == null, "Could not reserve return freight: " + cargoMessage);
+            limit = Time.realtimeSinceStartup + 75;
+            while (!cargoShipments.Any(x => x.shipId == shipId && x.direction == "STATION_TO_PLANET" && x.loadedOnShip)
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            var returned = cargoShipments.Single(x => x.shipId == shipId && x.direction == "STATION_TO_PLANET");
+            RequireRc123(returned.loadedOnShip && returned.holdId == hold, "Meridian NPC did not reload cargo.");
+            probe.LogResult($"inbound LOAD batch={returned.id} hold={returned.holdId}");
+            yield return SendMeridianOrder(shipId, true);
+            limit = Time.realtimeSinceStartup + 90;
+            while (cargoShips.Single(x => x.ship.id == shipId).ship.stationPresence != "NONE"
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            RequireRc123(cargoShips.Single(x => x.ship.id == shipId).ship.stationPresence == "NONE", "Undock did not free the ship.");
+
+            yield return SubmitProducedCargo(new ArrivalServer.ProducedCargoRequest
+            {
+                requestId = Guid.NewGuid().ToString("D"), shipId = shipId,
+                destinationLocationId = CargoSpaceport, route = $"ships/{shipId}/navigation"
+            });
+            RequireRc123(cargoPending == null && cargoMessage == null, "Homeward navigation rejected: " + cargoMessage);
+            limit = Time.realtimeSinceStartup + 20;
+            while (cargoShips.Single(x => x.ship.id == shipId).navigationOrder?.status != "IN_TRANSIT"
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            order = cargoShips.Single(x => x.ship.id == shipId).navigationOrder;
+            RequireRc123(order?.status == "IN_TRANSIT", "No return flight to track.");
+            yield return WatchProducedCargo(order);
+            yield return probe.Capture("04-return-flight");
+            while (cargoWatching)
+                yield return null;
+            CloseKernSystemView();
+            OpenKernDispatcher();
+            OpenProducedCargo();
+
+            limit = Time.realtimeSinceStartup + 170;
+            while (!cargoShipments.Any(x => x.id == returned.id && x.status == "DELIVERED")
+                && Time.realtimeSinceStartup < limit)
+                yield return null;
+            RequireRc123(cargoShipments.Single(x => x.id == returned.id).status == "DELIVERED"
+                && cargoShips.Single(x => x.ship.id == shipId).ship.locationId == CargoSpaceport,
+                "Return freight was not delivered to New Eden on the same ship.");
+            int final = cargoStock.Single(x => x.itemId == item && x.locationId == CargoWorkshop).available;
+            RequireRc123(final == initial && !cargoStock.Any(x => x.itemId == item && x.locationId == CargoMeridian),
+                "Cargo did not reconcile at final warehouse.");
+            probe.LogResult($"inbound UNLOAD batch={returned.id} ship={shipId} workshop={final}");
+            yield return probe.Capture("05-return-receipt");
+        }
+
+        private static void RequireRc123(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}

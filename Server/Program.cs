@@ -31,8 +31,8 @@ var meridianBootstrapOptions = builder.Configuration.GetSection("Meridian")
 var accountStore = new AccountStore(storePath, builder.Configuration["Yandex:OwnerId"],
     builder.Configuration["Alpha:OwnerKeyHash"]);
 accountStore.InitializeMeridian(meridianBootstrapOptions, DateTimeOffset.UtcNow);
-accountStore.InitializeMeridianTypedCargo(builder.Configuration.GetSection("Meridian:TypedCargo")
-    .Get<MeridianTypedCargoOptions>() ?? new());
+var typedCargoOptions = builder.Configuration.GetSection("Meridian:TypedCargo")
+    .Get<MeridianTypedCargoOptions>();
 var meridianNpcFleetOptions = builder.Configuration.GetSection("Meridian:NpcFleet")
     .Get<MeridianNpcFleetBootstrapOptions>() ?? new MeridianNpcFleetBootstrapOptions();
 MeridianNpcFleetBootstrap.Apply(meridianNpcFleetOptions, accountStore, DateTimeOffset.UtcNow);
@@ -41,9 +41,21 @@ var meridianAcquisitionNavigationOptions = builder.Configuration.GetSection("Mer
 accountStore.InitializeMeridianAcquisitionNavigation(meridianAcquisitionNavigationOptions);
 var shipProductionOptions = builder.Configuration.GetSection("ShipProduction")
     .Get<ShipProductionOptions>() ?? new ShipProductionOptions();
+var industryOptions = builder.Configuration.GetSection("NewEdenIndustry")
+    .Get<NewEdenIndustryOptions>() ?? new();
+if (builder.Configuration["NewEdenIndustryProfile"] is { } industryProfile)
+{
+    if (industryProfile != "kern-alpha-rc")
+        throw new InvalidOperationException("Unknown New Eden industry profile.");
+    var kern = NewEdenKernProfile.Load();
+    industryOptions = kern.Industry;
+    typedCargoOptions ??= kern.Cargo;
+    shipProductionOptions.Sites = shipProductionOptions.Sites
+        .Where(site => site.SiteId != ShipProductionCatalog.NewEden).Append(kern.Site).ToArray();
+}
+accountStore.InitializeMeridianTypedCargo(typedCargoOptions ?? new());
 accountStore.InitializeShipProduction(shipProductionOptions, DateTimeOffset.UtcNow);
-accountStore.InitializeNewEdenIndustry(builder.Configuration.GetSection("NewEdenIndustry")
-    .Get<NewEdenIndustryOptions>() ?? new());
+accountStore.InitializeNewEdenIndustry(industryOptions);
 var heliosEphemeris = HeliosSystemEphemeris.LoadDefault();
 var heliosSystem = new HeliosSystemState(heliosEphemeris);
 heliosSystem.Refresh(DateTimeOffset.UtcNow);
@@ -64,6 +76,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+var worldReplication = new WorldReplication();
 if (lan is not null)
 {
     app.Lifetime.ApplicationStarted.Register(() =>
@@ -107,6 +120,20 @@ app.MapGet("/system/helios", (HttpContext context, AccountStore store, HeliosSys
     return context.Request.Query["geometry"] == "true"
         ? Results.Ok(new { system = system.Current, orbitGuides = system.OrbitGuides })
         : Results.Ok(new { system = system.Current });
+});
+
+app.MapGet("/system/helios/traffic",
+    (HttpContext context, AccountStore store, HeliosSystemState helios, TimeProvider time) =>
+{
+    DateTimeOffset now = time.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } viewer)
+        return Results.Unauthorized();
+    var system = helios.Current;
+    return Results.Ok(new
+    {
+        observedAt = now, system.JulianYearsFromEpoch,
+        ships = store.ReadHeliosTraffic(viewer, system, now)
+    });
 });
 
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new
@@ -154,7 +181,7 @@ app.MapPost("/auth/logout", (HttpContext context, AccountStore store) =>
     string? token = Bearer(context);
     if (store.Authenticate(token, DateTimeOffset.UtcNow) is null)
         return Results.Unauthorized();
-    store.Revoke(token!);
+    worldReplication.SignOut(store, token!);
     return Results.NoContent();
 });
 app.MapGet("/organizations", (HttpContext context, AccountStore store) =>
@@ -431,6 +458,18 @@ app.MapPost("/characters/{id:guid}/meridian/logistics/outbound", (Guid id,
         _ => Results.Conflict(new { error })
     };
 });
+app.MapPost("/characters/{id:guid}/meridian/logistics/{shipmentId:guid}/cancel", (Guid id, Guid shipmentId,
+    HttpContext context, AccountStore store, TimeProvider time) =>
+{
+    DateTimeOffset now = time.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } owner)
+        return Results.Unauthorized();
+    var (shipment, error) = store.CancelKernCargo(owner, id, shipmentId, now);
+    if (shipment is not null)
+        return Results.Ok(new { shipment });
+    return error is "character-not-found" or "shipment-not-found"
+        ? Results.NotFound(new { error }) : Results.Conflict(new { error });
+});
 app.MapPost("/characters/{id:guid}/meridian/logistics/inbound", (Guid id,
     MeridianCargoRequest request, HttpContext context, AccountStore store) =>
 {
@@ -496,8 +535,11 @@ app.MapPost("/characters/{id:guid}/new-eden/logistics/dispatch", (Guid id,
     };
 });
 ColonyChat.Map(app, Bearer);
+worldReplication.Map(app, Bearer);
 
 app.MapShipProduction(Bearer);
+app.MapEskinMarket(Bearer);
+app.MapEskinAgents(Bearer);
 app.MapShipFitting(Bearer);
 app.Run();
 
@@ -537,7 +579,7 @@ internal sealed class NewEdenWorldTicker(AccountStore store, HeliosSystemState h
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(AccountStore.StationWorldTickSeconds));
         while (!stoppingToken.IsCancellationRequested)
         {
             try

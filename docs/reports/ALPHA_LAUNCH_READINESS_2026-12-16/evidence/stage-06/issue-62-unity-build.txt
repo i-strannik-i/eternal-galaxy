@@ -1,0 +1,21 @@
+eternal-galaxy-issue62-unity-build.log
+Built from '6000.6/respin/6000.6.12f1-9a7125b7478e' branch; Version is '6000.6.12f1 (ab2f669eaf9f) revision 11218790'; Using compiler version '194234433'; Build Type 'Release'
+Build Finished, Result: Success.
+[Unity validation] Windows x64 Player built: 133649229 bytes.
+[Unity validation] Assets/Scenes/PlanetStart.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/ArrivalTitle.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/FlightPrototype.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: 19 meshes, 1036800 vertices, 5 materials, generation 207 ms (Edit Mode).
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity: 19 meshes, 1036800 vertices, 5 materials, generation 166 ms (Edit Mode).
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: opened with no missing scripts.
+[Unity validation] Assets/Scenes/NewEdenPlanetPreview.unity: 19 meshes, 1036800 vertices, 5 materials, generation 167 ms (Edit Mode).
+[Unity validation] Terrain grid imported twice at the same path and GUID.
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 0
+eternal-galaxy-issue62-unity-harness.log
+Built from '6000.6/respin/6000.6.12f1-9a7125b7478e' branch; Version is '6000.6.12f1 (ab2f669eaf9f) revision 11218790'; Using compiler version '194234433'; Build Type 'Release'
+Build Finished, Result: Success.
+[RC62 runtime] Harness Windows build succeeded.
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 0

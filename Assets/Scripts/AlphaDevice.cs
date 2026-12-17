@@ -32,17 +32,26 @@ namespace EternalGalaxy
             using var rng = RandomNumberGenerator.Create();
             rng.GetBytes(bytes);
             string key = Base64Url(bytes);
+            string pending = Path.Combine(folder, $".alpha-device-{Guid.NewGuid():N}.tmp");
             try
             {
-                using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                byte[] encoded = Encoding.ASCII.GetBytes(key);
-                stream.Write(encoded, 0, encoded.Length);
-                stream.Flush(true);
+                using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    byte[] encoded = Encoding.ASCII.GetBytes(key);
+                    stream.Write(encoded, 0, encoded.Length);
+                    stream.Flush(true);
+                }
+                // A second process can only discover the final filename after the key is complete.
+                File.Move(pending, file);
                 return key;
             }
             catch (IOException) when (File.Exists(file))
             {
                 return Read(file);
+            }
+            finally
+            {
+                File.Delete(pending);
             }
         }
 

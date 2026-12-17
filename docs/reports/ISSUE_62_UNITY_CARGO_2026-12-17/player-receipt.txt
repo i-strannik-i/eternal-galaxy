@@ -1,0 +1,6 @@
+produced ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe order=82a8fd83-5274-4505-876c-9e947edd508b hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe initial=680
+outbound LOAD batch=4443d316-de90-429e-b8c9-6bc2f21f4656 hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe quantity=2
+outbound UNLOAD batch=4443d316-de90-429e-b8c9-6bc2f21f4656 ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe station=2 · EGO DOCKED
+inbound LOAD batch=815e3cc7-381f-4610-9320-b3670834763d hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe
+inbound UNLOAD batch=815e3cc7-381f-4610-9320-b3670834763d ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe workshop=680
+PASS target Windows runtime

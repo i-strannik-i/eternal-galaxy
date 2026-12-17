@@ -1,0 +1,168 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace EternalGalaxy
+{
+    [DefaultExecutionOrder(10000)]
+    internal sealed class Issue62LocalAcceptance : MonoBehaviour
+    {
+        private string folder, pilot, role;
+        private PlanetStart planet;
+        private CharacterController walker;
+        private Camera view;
+        private const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
+        private string Marker(string label) => Path.Combine(folder, label);
+        private void Record(string message)
+        {
+            Debug.Log("[RC62 runtime] " + message);
+            File.AppendAllText(Marker(role + ".txt"), DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void StartHarness()
+        {
+            if (!Environment.GetCommandLineArgs().Contains("-rc62Pilot")) return;
+            var root = new GameObject("Local RC62 runtime acceptance");
+            DontDestroyOnLoad(root);
+            root.AddComponent<Issue62LocalAcceptance>();
+        }
+
+        private IEnumerator Start()
+        {
+            string Arg(string label)
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                return args[Array.IndexOf(args, label) + 1];
+            }
+
+            folder = Arg("-rc62Out");
+            role = Arg("-rc62Pilot");
+            pilot = role == "A" ? "Orion Pilot" : "Nova Pilot";
+            Application.runInBackground = true;
+            Application.targetFrameRate = 60;
+            const BindingFlags statics = BindingFlags.Static | BindingFlags.NonPublic;
+            string endpoint = Arg("-rc62Endpoint");
+            typeof(ArrivalServer).GetField("endpoint", statics).SetValue(null, endpoint);
+            typeof(ArrivalServer).GetField("serverIdentity", statics).SetValue(null, endpoint);
+            bool registered = false;
+            yield return ArrivalServer.RegisterByNickname(pilot, () => registered = true, err => Record("FAIL register: " + err));
+            if (!registered) yield break;
+
+            ArrivalServer.Character current = null;
+            yield return ArrivalServer.List(list => current = list.FirstOrDefault(x => x.name == pilot),
+                err => Record("FAIL roster: " + err));
+            if (current == null)
+                yield return ArrivalServer.Save(new ArrivalServer.Character { name = pilot, female = role != "A" },
+                    saved => current = saved, err => Record("FAIL character: " + err));
+            if (current == null) yield break;
+            yield return SceneManager.LoadSceneAsync("PlanetStart");
+            yield return null;
+            planet = FindAnyObjectByType<PlanetStart>();
+            typeof(PlanetStart).GetMethod("EnterCharacter", Internal).Invoke(planet, new object[] { current });
+            walker = (CharacterController)typeof(PlanetStart).GetField("walker", Internal).GetValue(planet);
+            view = (Camera)typeof(PlanetStart).GetField("view", Internal).GetValue(planet);
+            Record("Entered " + current.id + " at frame " + Time.frameCount);
+
+            bool reconnect = role == "B-return";
+            yield return WaitFor(() => FindRemote() != null, "remote colonist");
+            if (FindRemote() == null) yield break;
+            float walkUntil = Time.realtimeSinceStartup + 1.65f;
+            float direction = role == "A" ? 1f : -1f;
+            while (Time.realtimeSinceStartup < walkUntil)
+            {
+                walker.Move(new Vector3(direction * 2.45f * Time.deltaTime, 0, 0));
+                typeof(PlanetStart).GetField("actorYaw", Internal).SetValue(planet, direction > 0 ? 270f : 90f);
+                yield return null;
+            }
+            Record("Moved local=" + walker.transform.position + " remote=" + FindRemote()?.transform.position);
+            yield return Frame(reconnect ? "reconnected" : "movement");
+            if (reconnect)
+            {
+                File.WriteAllText(Marker("returned"), current.id);
+                yield break;
+            }
+
+            if (role == "A")
+            {
+                yield return ArrivalServer.ExchangeKern(current.id, "claim", null,
+                    (state, err) => Record(err == null ? "Kern claimed" : "FAIL claim: " + err));
+                yield return ArrivalServer.ExchangeKern(current.id, "dispatch", new ArrivalServer.KernDispatch
+                {
+                    requestId = Guid.NewGuid().ToString("D"), destination = "MERIDIAN_APPROACH", cargo = false
+                }, (state, err) => Record(err == null ? "Kern dispatched" : "FAIL dispatch: " + err));
+                yield return Frame("dispatch");
+                yield return WaitFor(() => File.Exists(Marker("B-done")), "B snapshot");
+                yield return WaitFor(() => FindRemote() == null, "stale remote removed");
+                if (FindRemote() == null)
+                {
+                    yield return Frame("disconnected");
+                    File.WriteAllText(Marker("stale"), current.id);
+                }
+                yield return WaitFor(() => File.Exists(Marker("returned")) && FindRemote() != null, "B reconnect");
+                if (FindRemote() != null)
+                    yield return Frame("reconnected");
+            }
+            else
+            {
+                yield return WaitFor(() => FindObjectsByType<TextMesh>()
+                    .Any(label => label.text.Contains("Orion Pilot") && label.text.Contains("в рейсе")), "replicated Kern transit");
+                yield return Frame("dispatch");
+                File.WriteAllText(Marker("B-done"), current.id);
+                Application.Quit();
+            }
+        }
+
+        private IEnumerator WaitFor(Func<bool> ready, string condition)
+        {
+            float until = Time.realtimeSinceStartup + 36f;
+            while (!ready() && Time.realtimeSinceStartup < until) yield return null;
+            Record((ready() ? "Observed " : "FAIL waiting for ") + condition);
+        }
+
+        private IEnumerator Frame(string tag)
+        {
+            yield return new WaitForEndOfFrame();
+            string filename = Marker(role + "-" + tag + ".png");
+            const int width = 1280, height = 720;
+            var target = RenderTexture.GetTemporary(width, height, 24);
+            var active = RenderTexture.active;
+            var oldTarget = view.targetTexture;
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                view.targetTexture = target;
+                view.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(filename, image.EncodeToPNG());
+                Record(tag + " " + width + "x" + height + " frame " + Time.frameCount);
+            }
+            finally
+            {
+                view.targetTexture = oldTarget;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(target);
+                Destroy(image);
+            }
+        }
+
+        private static GameObject FindRemote() => GameObject.Find("Remote colonist");
+
+        private void LateUpdate()
+        {
+            if (walker == null || view == null) return;
+            var local = walker.transform.position;
+            var other = FindRemote();
+            var center = other == null ? local : (local + other.transform.position) * 0.5f;
+            var camera = view.transform;
+            camera.position = center + new Vector3(role == "A" ? 1.0f : -1.0f, 4.0f, -8.5f);
+            camera.LookAt(center + Vector3.up);
+        }
+    }
+}

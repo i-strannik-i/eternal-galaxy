@@ -1,0 +1,27 @@
+from pathlib import Path
+p=Path("Server.Tests/NewEdenIndustryTests.cs")
+s=p.read_text(encoding="utf-8-sig")
+s=s.replace("private readonly Guid account = Guid.NewGuid();","private Guid account = Guid.NewGuid();")
+at="        Guid character = CreatePilotWithPermit(store);"
+pos=s.index(at)
+s=s[:pos]+'''        string? fixtureDirectory = configuredProfile ? Environment.GetEnvironmentVariable("EG_RC_CARGO_FIXTURE") : null;
+        string? fixtureToken = null;
+        if (!string.IsNullOrEmpty(fixtureDirectory))
+        {
+            var registration = store.RegisterAlpha(
+                new AlphaRegistration("CargoRuntimePilot", new string('C', 43)), DateTimeOffset.UtcNow);
+            Assert.Null(registration.Error);
+            fixtureToken = registration.Session!.Token;
+            account = store.Authenticate(fixtureToken, DateTimeOffset.UtcNow)!.Value;
+        }
+'''+s[pos:]
+at="        if (profile is not null)\n        {\n            VerifyShipBoundCargo(profile, character, ship, time);"
+assert s.count(at)==1
+s=s.replace(at,'''        if (profile is not null && !string.IsNullOrEmpty(fixtureDirectory))
+        {
+            Directory.CreateDirectory(fixtureDirectory);
+            File.Copy(path, Path.Combine(fixtureDirectory, "players.json"), true);
+            File.WriteAllText(Path.Combine(fixtureDirectory, "pilot-token.txt"), fixtureToken!);
+        }
+'''+at)
+p.write_text(s,encoding="utf-8")

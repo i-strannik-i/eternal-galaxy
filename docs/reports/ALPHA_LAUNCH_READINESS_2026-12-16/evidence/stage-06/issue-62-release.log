@@ -1,0 +1,73 @@
+.NET SDK:
+ Version:           10.0.405
+ Commit:            13555f31c6
+ Workload version:  10.0.400-manifests.66f4e42f
+ MSBuild version:   18.9.25+13555f31c
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.26300
+ OS Platform: Windows
+ RID:         win-x64
+ Base Path:   C:\Users\stran\.codex\dotnet-10.0.405\sdk\10.0.405\
+
+.NET workloads installed:
+There are no installed workloads to display.
+Configured to use workload sets when installing new manifests.
+No workload sets are installed. Run "dotnet workload restore" to install a workload set.
+
+Host:
+  Version:      10.0.16
+  Architecture: x64
+  Commit:       70751fcf86
+
+.NET SDKs installed:
+  10.0.405 [C:\Users\stran\.codex\dotnet-10.0.405\sdk]
+
+.NET runtimes installed:
+  Microsoft.AspNetCore.App 10.0.16 [C:\Users\stran\.codex\dotnet-10.0.405\shared\Microsoft.AspNetCore.App]
+  Microsoft.NETCore.App 10.0.16 [C:\Users\stran\.codex\dotnet-10.0.405\shared\Microsoft.NETCore.App]
+  Microsoft.WindowsDesktop.App 10.0.16 [C:\Users\stran\.codex\dotnet-10.0.405\shared\Microsoft.WindowsDesktop.App]
+
+Other architectures found:
+  None
+
+Environment variables:
+  Not set
+
+global.json file:
+  Not found
+
+Learn more:
+  https://aka.ms/dotnet/info
+
+Download .NET:
+  https://aka.ms/dotnet/download
+2f393705557c6297d71fd21902157f903826788e
+dotnet restore Server.Tests/EternalGalaxy.Server.Tests.csproj
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+Exit code: 0
+dotnet build Server.Tests/EternalGalaxy.Server.Tests.csproj -c Release --no-restore
+  EternalGalaxy.Server -> C:\Users\stran\.codex\worktrees\issue-62\eternal-galaxy\Server\bin\Release\net10.0\EternalGalaxy.Server.dll
+  EternalGalaxy.Server.Tests -> C:\Users\stran\.codex\worktrees\issue-62\eternal-galaxy\Server.Tests\bin\Release\net10.0\EternalGalaxy.Server.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.17
+Exit code: 0
+dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj -c Release --no-build --filter FullyQualifiedName~NewEdenApiIntegrationTests|FullyQualifiedName~ResourceLedgerMigrationGateTests --logger trx;LogFileName=issue62-stage06.trx
+Test run for C:\Users\stran\.codex\worktrees\issue-62\eternal-galaxy\Server.Tests\bin\Release\net10.0\EternalGalaxy.Server.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: C:\Users\stran\.codex\worktrees\issue-62\eternal-galaxy\Server.Tests\TestResults\issue62-stage06.trx
+
+Passed!  - Failed:     0, Passed:    35, Skipped:     0, Total:    35, Duration: 17 s - EternalGalaxy.Server.Tests.dll (net10.0)
+Exit code: 0
+dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj -c Release --no-build
+Test run for C:\Users\stran\.codex\worktrees\issue-62\eternal-galaxy\Server.Tests\bin\Release\net10.0\EternalGalaxy.Server.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   228, Skipped:     0, Total:   228, Duration: 17 s - EternalGalaxy.Server.Tests.dll (net10.0)
+Exit code: 0

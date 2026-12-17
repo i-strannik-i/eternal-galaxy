@@ -27,8 +27,8 @@ internal sealed partial class AccountStore
 
         Guid? organization = blueprint.OwnerKind == "ORGANIZATION" ? blueprint.OwnerId : null;
         var order = new BuildOrder(Guid.NewGuid(), request.RequestId, account, character, organization,
-            blueprint.BlueprintInstanceId, bom.BlueprintId, bom.Version, bom.VariantId, bom.ClassId, bom.SiteId,
-            site.InputLocationId, site.DeliveryLocationId, bom.Inputs, site.WorkTicks, site.TickSeconds,
+            blueprint.BlueprintInstanceId, blueprint.BlueprintId, blueprint.Version, bom.VariantId, bom.ClassId, bom.SiteId,
+            site.InputLocationId, site.ShipOutputLocation, bom.Inputs, site.WorkTicks, site.TickSeconds,
             now, now, "REQUESTED", [new("REQUESTED", now)]);
         order = order.Move("VALIDATING", now);
         var shortfalls = FindShortfalls(data.ResourceLedger, order);
@@ -153,7 +153,7 @@ internal sealed partial class AccountStore
         {
             var data = Read();
             var state = data.ShipProduction;
-            bool changed = false;
+            bool changed = AdvanceGoodsListings(data, now);
             foreach (var listing in state.Listings.Values.Where(x => x.State == "ACTIVE" && x.ExpiresAt <= now).ToArray())
                 changed |= CloseListing(state, listing, "EXPIRED", now).Error is null;
 
@@ -234,7 +234,7 @@ internal sealed partial class AccountStore
     {
         if (!productionSites.TryGetValue(order.SiteId, out var site))
             return "production-site-unconfigured";
-        if (site.InputLocationId != order.InputLocationId || site.DeliveryLocationId != order.DeliveryLocationId)
+        if (site.InputLocationId != order.InputLocationId || site.ShipOutputLocation != order.DeliveryLocationId)
             return "production-site-location-changed";
         return SiteIssue(site, now);
     }

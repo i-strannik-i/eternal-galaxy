@@ -1,0 +1,6 @@
+observer A remote model ship=916dcf44-238c-4ccd-becc-7e3e688287d6 order=206cf979-33a9-4b93-a524-bef6b550b64f pos=(0.0000, 0.0000, 0.0000)
+observer B same model ship=916dcf44-238c-4ccd-becc-7e3e688287d6 order=206cf979-33a9-4b93-a524-bef6b550b64f pos=(0.0605, -1.1087, -3.4122) fwd=(0.017, -0.309, -0.951)
+PHOTO observer-remote-kern.jpg 1440x810, diagnostic camera
+observer re-opened map same ship=916dcf44-238c-4ccd-becc-7e3e688287d6
+observer contact left transit ship=916dcf44-238c-4ccd-becc-7e3e688287d6
+PASS target Windows runtime

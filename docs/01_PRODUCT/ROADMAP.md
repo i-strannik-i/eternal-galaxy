@@ -1,5 +1,25 @@
 # План разработки Eternal Galaxy
 
+## Alpha RC — актуальный статус на 17.12.2026
+
+Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Приоритеты уточнены в [задаче №62](https://github.com/i-strannik-i/eternal-galaxy/issues/62). Владелец подтвердил работу Android 16 декабря 2026 года без привязки к APK SHA. Публичный GO пока не выдан.
+
+| Направление | Текущий статус | Следующий gate |
+| --- | --- | --- |
+| Helios / Meridian | VERIFIED в Windows QA | Автономная стыковка и ручная отстыковка произведённого борта. Мобильный прогон открыт |
+| New Eden, промышленность / Kern | VERIFIED для рынка и серверного заказа из Windows QA | Игроковый путь заказа через интерфейс верфи нуждается в самостоятельной проверке |
+| Собственный рейс / cargo | VERIFIED в Windows QA | Обе доставки Новая Эдем ↔ «Меридиан» на выпущенном в том же прогоне ShipId |
+| New Eden: растительность / карта | DEFERRED BY USER | Вернуться после отдельного решения пользователя |
+| Android RC | OWNER-CONFIRMED ACCEPTANCE для прежней сборки | Новый подписанный ARM64 APK доступен для проверки. Установка оборвалась в BlueStacks, мобильный прогон открыт |
+| Multiplayer / operations | VERIFIED в стартовом районе и для серверного рейса на карте Гелиоса | Подтверждение на двух Windows-клиентах. Нагрузочный и операционный gate открыты |
+| Рынок в Эскине | Доступен в рабочей ветке | [Категории, сделки и сверка](../02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md#рынок-в-эскине) |
+| Alpha RC | NO-GO | Приёмка игрокового пути верфи на физическом Android по SHA кандидата, операционный gate и повторный независимый Stage 07 |
+
+[Отчёт по трём пунктам, квитанции и кадры](../reports/ALPHA_RC_123_2026-12-17.md).
+
+Не считать синтетическое производство, BlueStacks или пользовательское подтверждение без привязки к артефакту доказательством прохождения всех остальных этапов. Не запускать GitHub Actions; не менять main/integration, не выполнять merge и production migration без отдельного разрешения.
+
+
 [Городские и орбитальные рейсы «Керна» 0.2.8](../reports/NEW_EDEN_KERN_ROUTES_0_2_8.md).
 
 [Интерьер ангара «Меридиана» 0.2.5 и фотоотчёт](../reports/MERIDIAN_HANGAR_0_2_5.md).
@@ -243,7 +263,7 @@ Added an authenticated, read-only `GET /characters/{id}/meridian/overview` endpo
 
 ## Issue #50 — серверное производство кораблей и рынок чертежей · COMPLETED
 
-**SOURCE IMPLEMENTED / BUILD VERIFIED / TESTS VERIFIED.** Каталог содержит 12 BOM «Меридиана» версии `0.2` и `BP_INDUSTRIAL_KERN` версии `1` для Новой Эдем. Сервер сохраняет экземпляр, escrow, заказы, ответы RequestId и все изменения Ledger, Credits и реестра кораблей в AccountStore.
+**SOURCE IMPLEMENTED / BUILD VERIFIED / TESTS VERIFIED.** Текущий каталог содержит 10 BOM «Меридиана» версии `0.2` и `BP_INDUSTRIAL_KERN` версии `1` для Новой Эдем. Сервер сохраняет экземпляр, escrow, заказы, ответы RequestId и все изменения Ledger, Credits и реестра кораблей в AccountStore.
 
 В Release прошли 187/187 тестов, из них 130 в целевой выборке по производству, Ledger и Meridian. Сквозная сборка проверена на «Керне» и `TRANSPORTER_GENERAL` с перезапусками. **RUNTIME VERIFIED** в Production TestServer на синтетическом состоянии для авторизации, API, фонового перехода в очередь, возобновления сборки «Керна» после пересоздания хоста и startup migration guard.
 

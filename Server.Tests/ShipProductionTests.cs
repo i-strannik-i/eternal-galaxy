@@ -146,6 +146,34 @@ public sealed class ShipProductionTests : IDisposable
         AssertInputs(Freighter, pilot, 0, reserved: false, consumed: true);
     }
 
+    [Theory]
+    [InlineData("BP_TRANSPORTER_ORE")]
+    [InlineData("BP_TRANSPORTER_GAS")]
+    public void PersistedSpecialisedTransporterBlueprintBuildsTheUniversalHull(string legacyBlueprintId)
+    {
+        var data = Read();
+        var legacy = new BlueprintInstance(Guid.NewGuid(), legacyBlueprintId, "0.2",
+            "CHARACTER", pilot, new("CONTRACT", "legacy-import", legacyBlueprintId), Now, 1, "AVAILABLE");
+        data.ShipProduction.Blueprints.Add(legacy.BlueprintInstanceId, legacy);
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        Supply(Freighter, pilot);
+
+        var result = Open().RequestShipBuild(pilotAccount, pilot,
+            new(Guid.NewGuid(), legacy.BlueprintInstanceId, Freighter.SiteId), Now);
+
+        Assert.Null(result.Error);
+        Assert.Equal(legacyBlueprintId, result.Order!.BlueprintId);
+        Assert.Equal("TRANSPORTER_GENERAL", result.Order.VariantId);
+        Assert.Equal(Freighter.Inputs, result.Order.Inputs);
+        AssertPhase(result.Order, "QUEUED", 1);
+        AssertPhase(result.Order, "IN_PROGRESS", 2);
+        AssertPhase(result.Order, "IN_PROGRESS", 7);
+        AssertPhase(result.Order, "READY", 12);
+        AssertPhase(result.Order, "REGISTERED", 13);
+        var ship = Assert.Single(Open().ListMeridianShips(pilotAccount, pilot));
+        Assert.Equal("TRANSPORTER_GENERAL", ship.VariantId);
+    }
+
     [Fact]
     public void LedgerDefinitionMismatchDoesNotReserveEarlierPositions()
     {
@@ -429,8 +457,20 @@ public sealed class ShipProductionTests : IDisposable
     [Fact]
     public void CatalogAllVariantsUseVersionedFinishedUnitsAndExpandNestedRecipes()
     {
-        Assert.Equal(13, ShipProductionCatalog.All.Count);
-        Assert.Equal(12, ShipProductionCatalog.All.Count(x => x.SiteId == ShipProductionCatalog.Meridian));
+        Assert.Equal(11, ShipProductionCatalog.All.Count);
+        Assert.Equal(10, ShipProductionCatalog.All.Count(x => x.SiteId == ShipProductionCatalog.Meridian));
+        var transporterBlueprints = ShipProductionCatalog.All.Where(x => x.ClassId == "TRANSPORTER").ToArray();
+        Assert.Single(transporterBlueprints);
+        Assert.Equal("TRANSPORTER_GENERAL", transporterBlueprints[0].VariantId);
+        Assert.All(new[] { "MODULE_CARGO_GOODS_M", "MODULE_CARGO_ORE_M", "MODULE_CARGO_GAS_M" }, itemId =>
+        {
+            var module = ShipModuleCatalog.Find(itemId)!;
+            Assert.True(ShipModuleCatalog.IsClassCompatible(module, "TRANSPORTER"));
+        });
+        Assert.Equal("TRANSPORTER_GENERAL", ShipProductionCatalog.Find("BP_TRANSPORTER_ORE", "0.2")!.VariantId);
+        Assert.Equal("TRANSPORTER_GENERAL", ShipProductionCatalog.Find("BP_TRANSPORTER_GAS", "0.2")!.VariantId);
+        Assert.False(ProductionBlueprintCatalog.IsKnown("BP_TRANSPORTER_ORE", "0.2"));
+        Assert.False(ProductionBlueprintCatalog.IsKnown("BP_TRANSPORTER_GAS", "0.2"));
         Assert.Equal(76, Kern.Inputs.Sum(x => x.Quantity));
         Assert.Equal((100, 4000), (Kern.GeneralCargoM3, Kern.IndustrialCargoM3));
         Assert.All(ShipProductionCatalog.All, blueprint =>
@@ -497,7 +537,7 @@ public sealed class ShipProductionTests : IDisposable
             await Task.Delay(20, workerDeadline.Token);
         Assert.Equal("QUEUED", seeded.GetShipBuild(account, character, pending.BuildOrderId)!.State);
         using var catalog = await client.GetFromJsonAsync<JsonDocument>($"{endpoint}/catalog");
-        Assert.Equal(13, catalog!.RootElement.GetProperty("blueprints").GetArrayLength());
+        Assert.Equal(11, catalog!.RootElement.GetProperty("blueprints").GetArrayLength());
         using var offers = await client.GetFromJsonAsync<JsonDocument>($"{endpoint}/offers");
         Assert.Equal(0, offers!.RootElement.GetArrayLength());
         using var preview = await client.GetFromJsonAsync<JsonDocument>(

@@ -1,0 +1,2 @@
+observer A remote model ship=916dcf44-238c-4ccd-becc-7e3e688287d6 order=e44e456f-7eac-46ab-96dd-2fd1c7ff0ec7 pos=(-9.7156, 0.9353, -32.9030)
+FAIL Remote Kern did not move in the observer system map.

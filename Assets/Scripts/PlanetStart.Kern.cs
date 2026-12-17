@@ -19,7 +19,7 @@ namespace EternalGalaxy
         private Vector2 kernScroll;
 
         private bool IsLocalKern => ArrivalServer.OfflineMode || string.IsNullOrEmpty(worldCharacterId);
-        private KernJourney ActiveKernJourney => kernTracking ? kernState?.trip : null;
+        private KernJourney ActiveKernJourney => cargoJourney ?? (kernTracking ? kernState?.trip : null);
         private static long KernNow => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
         private void OpenKernDispatcher(string suggested = null)
@@ -28,6 +28,8 @@ namespace EternalGalaxy
                 return;
             LoadKernCities();
             kernPanel = true;
+            cargoPanel = false;
+            surfaceFreightPanel = false;
             kernError = null;
             if (suggested != KernNetwork.Valley || kernState?.locationId != KernNetwork.Valley)
                 kernDestination = suggested;
@@ -72,7 +74,7 @@ namespace EternalGalaxy
         private void DispatchKern(bool cargo)
         {
             if (pendingKernDispatch == null || pendingKernDispatch.destination != kernDestination ||
-                pendingKernDispatch.cargo != cargo)
+                pendingKernDispatch.cargo != cargo || !string.IsNullOrEmpty(pendingKernDispatch.itemId))
                 pendingKernDispatch = new ArrivalServer.KernDispatch
                 {
                     requestId = Guid.NewGuid().ToString("D"), cargo = cargo, destination = kernDestination
@@ -83,7 +85,7 @@ namespace EternalGalaxy
         private void FollowKernJourney()
         {
             kernPanel = false;
-            if (!kernTracking && (kernState?.trip?.status == "IN_TRANSIT" || CanResumeMeridianFreight))
+            if (!kernTracking && (kernState?.trip?.Active == true || CanResumeMeridianFreight))
             {
                 kernTracking = true;
                 StartCoroutine(TrackKernJourney());
@@ -99,7 +101,7 @@ namespace EternalGalaxy
                     yield return FlyMeridianFreight(trip);
                     yield break;
                 }
-                if (trip.status != "IN_TRANSIT")
+                if (!trip.Active)
                     break;
                 bool orbital = KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo);
                 if (orbital)
@@ -116,7 +118,10 @@ namespace EternalGalaxy
                     CloseKernOverflight();
                     if (activePlanetSurvey == null)
                         yield return OpenOrbitalTerrain();
-                    activePlanetSurvey?.CloseSettlement();
+                    if (trip.freight != null && trip.status != "IN_TRANSIT")
+                        activePlanetSurvey?.ShowKernTerminal(trip);
+                    else
+                        activePlanetSurvey?.CloseSettlement();
                 }
 
                 yield return new WaitForSecondsRealtime(.8f);
@@ -132,6 +137,14 @@ namespace EternalGalaxy
                 yield break;
 
             string destination = kernState.locationId;
+            if (kernState.trip.freight != null)
+            {
+                if (activePlanetSurvey == null)
+                    yield return OpenOrbitalTerrain();
+                activePlanetSurvey?.ShowKernTerminal(kernState.trip);
+                AddSystemLine($"Товар принят в {KernPlace(destination)}.");
+                yield break;
+            }
             AddSystemLine("«Керн» прибыл. " + (kernState.trip.cargo ? "Контейнер принят терминалом." : "Рейс завершён."));
             if (KernNetwork.IsOrbital(destination))
             {
@@ -183,16 +196,31 @@ namespace EternalGalaxy
 
         private void DrawKernPanel()
         {
+            if (surfaceFreightPanel)
+            {
+                DrawSurfaceFreightPanel();
+                return;
+            }
+            if (cargoPanel && !IsLocalKern)
+            {
+                DrawProducedCargo();
+                return;
+            }
+
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, 335, 31), IsLocalKern ? "Керн · офлайн-стенд" : "Керн · терминал рейсов", dialogueTitle);
+            GUI.Label(new Rect(356, 44, IsLocalKern ? 335 : 221, 31),
+                IsLocalKern ? "Керн · офлайн-стенд" : "Учебный «Керн»", dialogueTitle);
             if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
             {
                 kernPanel = false;
                 return;
             }
 
+            if (!IsLocalKern && DrawHudButton(new Rect(582, 44, 114, 31), "Свой груз"))
+                OpenProducedCargo();
+
             if (kernBusy)
-                GUI.Label(new Rect(356, 76, 378, 25), "Обновление…", hudCaption);
+                GUI.Label(new Rect(356, 75, 378, 26), "Обновление…", hudCaption);
             if (kernError != null)
                 GUI.Label(new Rect(356, 394, 378, 42), KernErrorText(kernError), hudSmall);
 
@@ -212,10 +240,11 @@ namespace EternalGalaxy
                 return;
             }
 
-            GUI.Label(new Rect(356, 75, 378, 26), "Положение · " + KernPlace(kernState.locationId), hudCaption);
+            if (!kernBusy)
+                GUI.Label(new Rect(356, 75, 378, 26), "Положение · " + KernPlace(kernState.locationId), hudCaption);
             GUI.Label(new Rect(356, 102, 378, 24),
                 $"Контейнер · {KernPlace(kernState.cargoLocation)}  |  Доставок: {kernState.deliveries}", hudSmall);
-            if (kernState.trip?.status == "IN_TRANSIT")
+            if (kernState.trip?.Active == true)
             {
                 GUI.Label(new Rect(356, 133, 378, 29), $"{KernPlace(kernState.trip.legFrom)} → {KernPlace(kernState.trip.legTo)}", hudCaption);
                 if (DrawHudButton(new Rect(356, 172, 378, 34), "Камера рейса", true))
@@ -263,8 +292,14 @@ namespace EternalGalaxy
                 if (DrawHudButton(new Rect(566, 409, 168, 31), "Тест потери"))
                     offlineKern.SimulateLoss();
             }
-            else if (!IsLocalKern && !kernBusy && DrawHudButton(new Rect(356, 414, 378, 29), "Обновить состояние"))
-                StartCoroutine(KernRequest(null));
+            else if (!IsLocalKern && !kernBusy)
+            {
+                if (DrawHudButton(new Rect(356, 414, 183, 29), "Обновить"))
+                    StartCoroutine(KernRequest(null));
+                if (!KernNetwork.IsOrbital(kernState.locationId)
+                    && DrawHudButton(new Rect(547, 414, 187, 29), "Товар по планете"))
+                    surfaceFreightPanel = true;
+            }
         }
 
         private static int KernRouteSeconds(string[] route)
@@ -288,6 +323,10 @@ namespace EternalGalaxy
         {
             "kern-busy" => "Корабль занят. Откройте активный рейс или освободите причал.",
             "kern-cargo-unavailable" => "Контейнер находится в другом терминале.",
+            "surface-freight-route" => "Для товара выберите другой терминал на Новой Эдем.",
+            "cargo-hold-capacity" => "Товар не помещается в трюм «Керна».",
+            "insufficient-resource" => "На складе отправления недостаточно товара.",
+            "typed-cargo-item-unconfigured" => "Перевозка этого товара ещё не настроена.",
             "kern-route-unavailable" => "Выберите доступный терминал назначения.",
             "kern-not-operational" => "Корабль пока не готов к рейсу.",
             _ => "Операция пока не подтверждена. Обновите состояние и повторите."

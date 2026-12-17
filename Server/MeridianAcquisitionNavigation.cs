@@ -97,6 +97,7 @@ internal sealed class MeridianNavigationLegRecord
     public string FromLocationId { get; set; } = "";
     public string ToLocationId { get; set; } = "";
     public int TravelTicks { get; set; }
+    public string ArrivalLocationKind { get; set; } = "SPACE";
 }
 
 internal sealed record MeridianNavigationRequest(Guid RequestId, string DestinationLocationId);
@@ -185,12 +186,15 @@ internal static class MeridianAcquisitionNavigation
                 continue;
             }
 
+            if (now <= order.UpdatedAt)
+                continue;
+
             order.RemainingTicks = Math.Max(0, order.RemainingTicks - 1);
             if (order.RemainingTicks == 0)
             {
                 MeridianNavigationLegRecord leg = order.Legs[order.CurrentLegIndex];
                 ship.LocationId = leg.ToLocationId;
-                ship.LocationKind = "SPACE";
+                ship.LocationKind = leg.ArrivalLocationKind;
                 ship.UpdatedAt = now;
                 order.CurrentLegIndex++;
                 if (order.CurrentLegIndex >= order.Legs.Count)

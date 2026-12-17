@@ -94,13 +94,15 @@ internal static class ShipProductionEndpoints
     private static IResult QueryResult(object? result) =>
         result is null ? Results.NotFound() : Results.Ok(result);
 
-    private static IResult Result(ShipProductionResult result) => result.Error switch
+    internal static IResult Result(ShipProductionResult result) => result.Error switch
     {
         null => Results.Ok(result),
         "invalid-request-id" or "invalid-blueprint-listing" or "wrong-production-site" or "invalid-industry-quantity"
+            or "invalid-goods-listing"
             => Results.BadRequest(result),
         "character-not-found" or "blueprint-not-found" or "build-order-not-found" or "module-order-not-found" or "blueprint-offer-not-found"
-            or "blueprint-listing-not-found" or "deposit-not-found" or "industry-recipe-not-found" => Results.NotFound(result),
+            or "blueprint-listing-not-found" or "deposit-not-found" or "industry-recipe-not-found"
+            or "goods-listing-not-found" => Results.NotFound(result),
         "organization-forbidden" => Results.Json(result, statusCode: StatusCodes.Status403Forbidden),
         _ => Results.Conflict(result)
     };

@@ -1,0 +1,48 @@
+Unity 6000.0.77f1 / Windows x64; .NET 10.0.405
+before-unity.log SHA-256 fcaae2ecdc803a853fff7b1999c89ceb2fd40a5e9f30d2f72369dfe6dcebf58d
+after-unity.log SHA-256 3f0876466d426eddd9ff79ace43a89a619830c13814c9759fc9c334444852d5a
+undock-unity.log SHA-256 4a5806781ae14a52f00f6ae519d6c63549af73450ab75fe0b563591df7f07d9a
+
+before
+[EGO autonomy probe] wire dockingOrder null=False; normalized ActiveOrder null=True
+[Helios acceptance] PLAY MODE FAIL. System.InvalidOperationException: The autonomous EGO did not dock the fixture ship.
+docking POST: 0; undocking POST: 0
+
+after
+[EGO autonomy probe] RESERVED · same order c8a1e6a2-55a7-49e1-a2a7-678985da538e
+[EGO autonomy probe] APPROACHING · same order c8a1e6a2-55a7-49e1-a2a7-678985da538e
+[EGO autonomy probe] DOCKED · same order c8a1e6a2-55a7-49e1-a2a7-678985da538e
+[EGO autonomy probe] wire dockingOrder null=False; normalized ActiveOrder null=False
+[EGO autonomy probe] PASS. The registry stayed closed and the probe did not call a docking-write API. The client itself created and followed the order.
+[Helios acceptance] PLAY MODE PASS.
+docking POST: 1; undocking POST: 0
+
+undock
+[EGO autonomy probe] RESERVED · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] APPROACHING · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] DOCKED · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] wire dockingOrder null=False; normalized ActiveOrder null=False
+[EGO autonomy probe] Manual departure completed without automatic redocking.
+[EGO autonomy probe] PASS. The registry stayed closed. The client itself created and followed the docking order.
+[Helios acceptance] PLAY MODE PASS.
+docking POST: 1; undocking POST: 1
+
+undock: Unity exit=0
+[EGO autonomy probe] RESERVED · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] APPROACHING · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] DOCKED · same order e791b9a1-4a2d-4858-91e5-66f2616e1d86
+[EGO autonomy probe] wire dockingOrder null=False; normalized ActiveOrder null=False
+[EGO autonomy probe] Manual departure completed without automatic redocking.
+[EGO autonomy probe] PASS. The registry stayed closed. The client itself created and followed the docking order.
+[Helios acceptance] PLAY MODE PASS.
+overview GET: 9
+docking POST: 1
+exit=0
+
+offline exit=0
+Reloading assemblies for play mode.
+[Meridian EGO] Null and empty orders normalized, docked order retained.
+[Helios acceptance] PLAY MODE PASS.
+
+Passed!  - Failed:     0, Passed:   235, Skipped:     0, Total:   235, Duration: 19 s - EternalGalaxy.Server.Tests.dll (net10.0)
+exit=0

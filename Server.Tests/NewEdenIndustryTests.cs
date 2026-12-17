@@ -13,8 +13,10 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-kern-industry-{Guid.NewGuid():N}.json");
     private readonly Guid account = Guid.NewGuid();
 
-    [Fact]
-    public void FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FiniteDepositsProduceOneKernThroughExistingLedgerAndShipRegistry(bool configuredProfile)
     {
         (string Ore, int Quantity)[] ores =
         [
@@ -22,22 +24,28 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             ("TUNGSTEN", 30), ("TITANIUM", 300), ("ALUMINUM", 180), ("VANADIUM", 20),
             ("MAGNESIUM", 10), ("SILICON", 80), ("COPPER", 110), ("RARE_EARTH", 80), ("PLATINUM", 10)
         ];
-        // Geologic coordinates and operational limits below are isolated test fixtures.
-        var industry = Industry(ores);
-        var store = Open(industry);
+        var profile = configuredProfile ? NewEdenKernProfile.Load() : null;
+        var industry = profile?.Industry ?? Industry(ores);
+        var store = Open(industry, profile?.Site);
+        int tickSeconds = profile?.Site.TickSeconds ?? 1;
+        int workTicks = profile?.Site.WorkTicks ?? 1;
+        Assert.Equal(ores.Length, industry.Deposits.Length);
         Guid character = CreatePilotWithPermit(store);
         Assert.Empty(Read().ResourceLedger.Balances);
 
         foreach (var (ore, quantity) in ores)
         {
-            var extraction = new NewEdenExtractRequest(Guid.NewGuid(), $"TEST_{ore}", quantity);
+            var deposit = Assert.Single(industry.Deposits, item => item.OreItemId == $"ORE_{ore}");
+            int remaining = configuredProfile ? quantity : 0;
+            Assert.Equal(quantity + remaining, deposit.InitialReservePu);
+            var extraction = new NewEdenExtractRequest(Guid.NewGuid(), deposit.DepositId, quantity);
             var mined = store.ExtractNewEdenOre(account, character, extraction, Now);
             Assert.Null(mined.Error);
-            Assert.Equal(0, mined.Industry!.Deposit!.RemainingPu);
+            Assert.Equal(remaining, mined.Industry!.Deposit!.RemainingPu);
             Assert.Equal(quantity, Balance(Read(), character, $"ORE_{ore}"));
             Assert.Equal("deposit-exhausted", store.ExtractNewEdenOre(account, character,
-                extraction with { RequestId = Guid.NewGuid(), QuantityPu = 1 }, Now).Error);
-            store = Open(industry);
+                extraction with { RequestId = Guid.NewGuid(), QuantityPu = remaining + 1 }, Now).Error);
+            store = Open(industry, profile?.Site);
             Assert.Null(store.ExtractNewEdenOre(account, character, extraction, Now).Error);
             Assert.Equal(quantity, Balance(Read(), character, $"ORE_{ore}"));
 
@@ -61,16 +69,29 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             for (int i = 0; i < input.Quantity; i++)
                 ProduceComponent(input.ItemId);
 
-        store = Open(industry);
+        store = Open(industry, profile?.Site);
         var blueprint = Grant(kern.BlueprintId, kern.Version);
         var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "NEW_EDEN");
-        var build = store.RequestShipBuild(account, character, request, time).Order!;
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Queued.
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Started.
-        store = Open(industry);
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Ready.
-        store.AdvanceShipProduction(time = time.AddSeconds(1)); // Registered.
-        store.AdvanceShipProduction(time = time.AddSeconds(1));
+        if (configuredProfile)
+        {
+            Assert.Equal("production-shift-unavailable", store.PreviewShipBuild(account, character,
+                blueprint.BlueprintInstanceId, request.SiteId!, Now.AddHours(10)).Error);
+            var first = Assert.IsType<BuildOrder>(store.RequestShipBuild(account, character, request, time).Order);
+            Guid cancellation = Guid.NewGuid();
+            store = Open(industry, profile?.Site);
+            Assert.Equal("CANCELLED", store.CancelShipBuild(account, character, first.BuildOrderId, cancellation, time).Order!.State);
+            Assert.Equal("CANCELLED", store.CancelShipBuild(account, character, first.BuildOrderId, cancellation, time).Order!.State);
+            Assert.All(kern.Inputs, input => Assert.Equal(input.Quantity, Balance(Read(), character, input.ItemId)));
+            request = request with { RequestId = Guid.NewGuid() };
+        }
+        var build = Assert.IsType<BuildOrder>(store.RequestShipBuild(account, character, request, time).Order);
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Queued.
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Started.
+        store = Open(industry, profile?.Site);
+        for (int i = 0; i < workTicks; i++)
+            store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds));
+        store.AdvanceShipProduction(time = time.AddSeconds(tickSeconds)); // Registered.
+        store.AdvanceShipProduction(time);
         Assert.Equal(build.BuildOrderId, store.RequestShipBuild(account, character, request, time).Order!.BuildOrderId);
         Assert.Equal("blueprint-unavailable", store.RequestShipBuild(account, character,
             request with { RequestId = Guid.NewGuid() }, time).Error);
@@ -79,20 +100,32 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal("INDUSTRIAL_KERN", ship.VariantId);
         Assert.Equal(build.BuildOrderId, ship.ProductionOrderId);
         Assert.Equal("SURFACE", ship.LocationKind);
+        Assert.Equal(profile?.Site.ShipOutputLocation ?? Warehouse, ship.LocationId);
         var final = Read();
+        Assert.Equal(ship.Id, Assert.Single(final.ShipProduction.Orders.Values, x => x.State == "REGISTERED").ShipId);
+        Assert.Equal(0, final.ResourceLedgerMigrationVersion);
         Assert.Equal("CONSUMED", final.ShipProduction.Blueprints[blueprint.BlueprintInstanceId].State);
         Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
-        Assert.All(final.NewEdenIndustry.Deposits.Values, deposit => Assert.Equal(0, deposit.RemainingPu));
+        Assert.All(final.NewEdenIndustry.Deposits.Values, deposit =>
+            Assert.Equal(configuredProfile ? deposit.InitialReservePu / 2 : 0, deposit.RemainingPu));
+        if (configuredProfile)
+        {
+            var next = industry.Deposits[0];
+            Assert.Equal("quota-exhausted", store.ExtractNewEdenOre(account, character,
+                new(Guid.NewGuid(), next.DepositId, 1), time).Error);
+        }
         Assert.All(final.ResourceLedger.Balances.Values, balance => Assert.Equal(0, balance.Reserved));
         Assert.All(kern.Inputs, input => Assert.Equal(0, Balance(final, character, input.ItemId)));
         Assert.Equal(680, Balance(final, character, "MAT_MINERAL_TAILINGS"));
         Assert.Equal(253, final.ResourceLedger.Balances.Values.Where(x => x.Category == ResourceCategory.Alloy)
             .Sum(x => x.Quantity));
         Assert.Equal(86, final.ModuleProduction.Orders.Count);
-        evidence.WriteLine("RC60_PRODUCTION " + JsonSerializer.Serialize(new
+        evidence.WriteLine((configuredProfile ? "RC62_PRODUCTION " : "RC60_PRODUCTION ") + JsonSerializer.Serialize(new
         {
-            fixture = true,
-            ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationKind,
+            fixture = !configuredProfile,
+            isolatedSave = true,
+            blueprintSource = "TRUSTED_CONTRACT_TEST_SETUP",
+            ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationId, ship.LocationKind,
             blueprint.BlueprintInstanceId,
             deposits = final.NewEdenIndustry.Deposits.Values,
             componentOrders = final.ModuleProduction.Orders.Count,
@@ -101,6 +134,12 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             transactions = final.ResourceLedger.Transactions.Values.Select(entry =>
                 new { entry.RequestId, entry.Operation, entry.Result })
         }, Json));
+
+        if (profile is not null)
+        {
+            VerifyShipBoundCargo(profile, character, ship, time);
+            return;
+        }
 
         // Distinct volumes below are explicit fixture values, not the game's cargo catalog.
         var cargoOptions = new MeridianTypedCargoOptions
@@ -189,8 +228,9 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             var result = store.RequestModuleProduction(account, character,
                 new(Guid.NewGuid(), component.BlueprintInstanceId, "NEW_EDEN"), time);
             Assert.Null(result.Error);
-            store.AdvanceModuleProduction(time = time.AddSeconds(1));
-            store.AdvanceModuleProduction(time = time.AddSeconds(1));
+            store.AdvanceModuleProduction(time = time.AddSeconds(tickSeconds));
+            for (int i = 0; i < workTicks; i++)
+                store.AdvanceModuleProduction(time = time.AddSeconds(tickSeconds));
             Assert.Equal("COMPLETED", store.GetModuleProductionOrder(account, character, result.ModuleOrder!.OrderId)!.State);
         }
     }
@@ -247,6 +287,179 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal(0, Read().NewEdenIndustry.Deposits["TEST_IRON"].RemainingPu);
     }
 
+    private void VerifyShipBoundCargo(NewEdenKernProfile profile, Guid character, MeridianShipSnapshot ship,
+        DateTimeOffset time)
+    {
+        const string item = "MAT_MINERAL_TAILINGS";
+        string hold = Assert.IsType<string>(ship.CargoHoldId);
+        Assert.Equal(100, ship.CargoHoldVolumeM3);
+        profile.Cargo.StationWarehouseVolumeM3 = 0.5m;
+        AccountStore store = Reopen();
+        var request = new MeridianCargoRequest(Guid.NewGuid(), 2, item, ship.Id, hold);
+        var stock = store.GetMeridianStationOverview(account, character).Overview!.CargoStock;
+        Assert.Contains(stock, entry => entry is { ItemId: item, LocationId: Warehouse, Available: 680 });
+
+        var strangerAccount = Guid.NewGuid();
+        var (stranger, _) = store.Create(strangerAccount, new("Visiting Pilot", false, 0, 0, 0));
+        Assert.Equal("ship-not-owned", store.ReserveMeridianCargo(strangerAccount, stranger!.Id, request, true, time).Error);
+        Assert.Empty(store.GetMeridianStationOverview(strangerAccount, stranger.Id).Overview!.CargoStock);
+        Assert.Equal("invalid-meridian-cargo-request", store.ReserveMeridianCargo(account, character,
+            request with { HoldId = "ANOTHER_HOLD" }, true, time).Error);
+        Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character,
+            request with { Quantity = 201 }, true, time).Error);
+
+        var secondStore = Reopen();
+        var competing = new (MeridianCargoShipmentSnapshot? Shipment, string? Error)[2];
+        var firstFullRequest = request with { RequestId = Guid.NewGuid(), Quantity = 200 };
+        var secondFullRequest = firstFullRequest with { RequestId = Guid.NewGuid() };
+        Parallel.Invoke(
+            () => competing[0] = store.ReserveMeridianCargo(account, character, firstFullRequest, true, time),
+            () => competing[1] = secondStore.ReserveMeridianCargo(account, character, secondFullRequest, true, time));
+        var full = Assert.Single(competing, result => result.Error is null).Shipment!;
+        Assert.Single(competing, result => result.Error == "cargo-hold-capacity");
+        Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character, request, true, time).Error);
+        Tick(1);
+        Assert.Equal(480, Balance(Read(), character, item));
+        Assert.Equal("CANCELLED", store.CancelKernCargo(account, character, full.Id, time).Shipment!.Status);
+        Assert.Equal("CANCELLED", store.CancelKernCargo(account, character, full.Id, time).Shipment!.Status);
+        Assert.Equal(680, Balance(Read(), character, item));
+
+        var batch = store.ReserveMeridianCargo(account, character, request, true, time).Shipment!;
+        Assert.Equal(ship.Id, batch.ShipId);
+        Assert.Equal(character, batch.OwnerCharacterId);
+        Assert.Equal(hold, batch.HoldId);
+        Assert.Equal(batch.Id, store.ReserveMeridianCargo(account, character, request, true, time).Shipment!.Id);
+        Assert.Equal("idempotency-conflict", store.ReserveMeridianCargo(account, character,
+            request with { ShipId = null, HoldId = null }, true, time).Error);
+
+        var flight = new MeridianNavigationRequest(Guid.NewGuid(), EternalGalaxy.KernNetwork.Meridian);
+        Assert.Equal("ship-cargo-not-ready-for-navigation",
+            store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
+        Tick(5);
+        Assert.Equal(2, HoldQuantity());
+        Assert.True(Snapshot().LoadedOnShip);
+        Assert.Equal("ship-cargo-already-loaded", store.CancelKernCargo(account, character, batch.Id, time).Error);
+        Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
+        Tick(1);
+        store.AdvanceWorld(time); // Duplicate tick while the ship is still in transit.
+        Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        var helios = HeliosSystemEphemeris.LoadDefault().At(0);
+        var firstPose = Assert.Single(store.ReadHeliosTraffic(account, helios, time));
+        var laterPose = Assert.Single(store.ReadHeliosTraffic(strangerAccount, helios, time.AddSeconds(5)));
+        Assert.True(firstPose.OwnedByViewer);
+        Assert.False(laterPose.OwnedByViewer);
+        Assert.Equal(ship.Id, laterPose.ShipId);
+        Assert.Equal(firstPose.OrderId, laterPose.OrderId);
+        Assert.NotEqual(firstPose.PositionAu, laterPose.PositionAu);
+        Assert.Equal(1, laterPose.Forward.LengthSquared, 10);
+        store = Reopen();
+        Assert.Equal(2, HoldQuantity());
+        Tick(3);
+        Assert.Equal(EternalGalaxy.KernNetwork.Meridian, store.GetMeridianShip(account, character, ship.Id)!.LocationId);
+        Assert.Empty(store.ReadHeliosTraffic(strangerAccount, helios, time));
+        Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
+
+        var docking = store.RequestMeridianDocking(account, character, ship.Id, Guid.NewGuid(), time);
+        Assert.Null(docking.Error);
+        Tick(5);
+        var waiting = Snapshot();
+        Assert.Equal("ARRIVED_AWAITING_STATION_CAPACITY", waiting.Status);
+        Assert.Equal(2, HoldQuantity());
+        Assert.Equal("ship-cargo-awaiting-unload", store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+
+        profile.Cargo.StationWarehouseVolumeM3 = 1m;
+        store = Reopen();
+        Tick(4);
+        store.AdvanceWorld(time);
+        Assert.Equal("DELIVERED", Snapshot().Status);
+        Assert.False(Snapshot().LoadedOnShip);
+        Assert.Equal(0, HoldQuantity());
+        var final = Read();
+        Assert.Equal(678, Balance(final, character, item));
+        Assert.Equal(2, Balance(final, character, item, MeridianLogistics.StationCargoTerminal));
+        Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
+            balance => Assert.Equal(0, balance.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
+        var state = store.GetMeridianLogistics(account, character).State!;
+        Assert.Equal(2, state.CargoWorkOrders.Count(x => x.ShipmentId == batch.Id && x.Status == "COMPLETED"));
+        evidence.WriteLine("RC62_CARGO " + JsonSerializer.Serialize(new
+        {
+            ship.Id, ship.ProductionOrderId, hold, waiting, delivered = Snapshot(), docking.Order,
+            route = MeridianLogistics.CargoRoute(batch.Direction), workOrders = state.CargoWorkOrders,
+            sourcePu = Balance(final, character, item), holdPu = HoldQuantity(),
+            stationPu = Balance(final, character, item, MeridianLogistics.StationCargoTerminal),
+            ledger = final.ResourceLedger.Transactions.Values.Where(x =>
+                x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
+        }, Json));
+
+        var returnRequest = request with { RequestId = Guid.NewGuid() };
+        var inbound = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("ship-cargo-awaiting-load", store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+        Tick(2);
+        Assert.Equal(2, ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT", inbound.Id.ToString("N"), hold));
+        Assert.Null(store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
+        Tick(2);
+        var returnNavigation = new MeridianNavigationRequest(Guid.NewGuid(), MeridianLogistics.PlanetMainSpaceport);
+        Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, returnNavigation, time).Error);
+        Tick(2);
+        Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        store = Reopen();
+        Tick(3);
+        Assert.Equal("SURFACE", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        profile.Cargo.PlanetWarehouseVolumeM3 = 100m;
+        store = Reopen();
+        Tick(5);
+        var waitingForWorkshop = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("ARRIVED_AWAITING_PLANET_CAPACITY", waitingForWorkshop.Status);
+        Assert.Equal(678, Balance(Read(), character, item));
+        Assert.Equal(2, ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT",
+            inbound.Id.ToString("N"), Warehouse));
+        profile.Cargo.PlanetWarehouseVolumeM3 = 10000m;
+        store = Reopen();
+        Tick(1);
+        var returned = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
+        Assert.Equal("DELIVERED", returned.Status);
+        Assert.Equal(inbound.Id, returned.Id);
+        Assert.Equal(ship.Id, returned.ShipId);
+        Assert.Equal(hold, returned.HoldId);
+        Assert.Equal(680, Balance(Read(), character, item));
+        Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
+        final = Read();
+        Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
+            balance => Assert.Equal(0, balance.Quantity));
+        Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
+        state = store.GetMeridianLogistics(account, character).State!;
+        Assert.Equal(2, state.CargoWorkOrders.Count(x => x.ShipmentId == returned.Id && x.Status == "COMPLETED"));
+        evidence.WriteLine("RC62_CARGO_RETURN " + JsonSerializer.Serialize(new
+        {
+            ship.Id, ship.ProductionOrderId, hold, waitingForWorkshop, returned,
+            route = MeridianLogistics.CargoRoute(returned.Direction),
+            workOrders = state.CargoWorkOrders.Where(x => x.ShipmentId == returned.Id),
+            sourcePu = Balance(final, character, item),
+            holdPu = ResourceLedger.Available(final.ResourceLedger, item, "SHIPMENT", returned.Id.ToString("N"), hold),
+            stationPu = Balance(final, character, item, MeridianLogistics.StationCargoTerminal),
+            ledger = final.ResourceLedger.Transactions.Values.Where(x =>
+                x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
+        }, Json));
+
+        AccountStore Reopen()
+        {
+            var next = Open(profile.Industry, profile.Site);
+            next.InitializeMeridian(new(), time);
+            next.InitializeMeridianTypedCargo(profile.Cargo);
+            return next;
+        }
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+                store.AdvanceWorld(time = time.AddSeconds(15));
+        }
+        decimal HoldQuantity() => ResourceLedger.Available(Read().ResourceLedger, item, "SHIPMENT",
+            batch.Id.ToString("N"), hold);
+        MeridianCargoShipmentSnapshot Snapshot() => store.GetMeridianLogistics(account, character)
+            .State!.Shipments.Single(x => x.Id == batch.Id);
+    }
+
     private Guid CreatePilotWithPermit(AccountStore store)
     {
         var (pilot, error) = store.Create(account, new("Kern Pilot", false, 0, 0, 0));
@@ -272,14 +485,14 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         }).ToArray()
     };
 
-    private AccountStore Open(NewEdenIndustryOptions industry)
+    private AccountStore Open(NewEdenIndustryOptions industry, ProductionSiteOptions? site = null)
     {
         var store = new AccountStore(path, null);
         store.InitializeShipProduction(new()
         {
             Sites =
             [
-                new()
+                site ?? new()
                 {
                     SiteId = "NEW_EDEN", InputLocationId = Warehouse, DeliveryLocationId = Warehouse,
                     EquipmentOperational = true, ConcurrentOrders = 1, TickSeconds = 1, WorkTicks = 1,

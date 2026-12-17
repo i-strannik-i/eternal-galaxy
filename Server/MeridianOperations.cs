@@ -104,6 +104,9 @@ internal sealed class MeridianCargoShipment
     public string Direction { get; set; } = "PLANET_TO_STATION";
     public string Resource { get; set; } = "ORE";
     public MeridianCargoItem? TypedItem { get; set; }
+    public Guid? ShipId { get; set; }
+    public string? HoldId { get; set; }
+    public bool LoadedOnShip { get; set; }
     public bool LedgerManaged { get; set; }
     public int Quantity { get; set; }
     public string Status { get; set; } = "QUEUED";
@@ -131,11 +134,13 @@ internal sealed class MeridianCargoWorkOrder
 internal sealed record MeridianCargoWorkOrderSnapshot(Guid Id, Guid ShipmentId,
     string Operation, string Status, string DispatcherNpcId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
-internal sealed record MeridianCargoRequest(Guid RequestId, int Quantity, string? ItemId = null);
+internal sealed record MeridianCargoRequest(Guid RequestId, int Quantity, string? ItemId = null,
+    Guid? ShipId = null, string? HoldId = null);
 internal sealed record MeridianCargoShipmentSnapshot(Guid Id, Guid RequestId, string Direction,
     string Resource, int Quantity, string Status, string CurrentNode, int RouteLeg,
     string DispatcherNpcId, string PlanetaryCarrierNpcId, string OrbitalCarrierNpcId,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, MeridianCargoItem? TypedItem = null);
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, MeridianCargoItem? TypedItem = null,
+    Guid? ShipId = null, string? HoldId = null, Guid? OwnerCharacterId = null, bool LoadedOnShip = false);
 internal sealed record MeridianLogisticsSnapshot(int StationOreWarehouse,
     int? StationOreWarehouseCapacity, IReadOnlyList<MeridianCargoShipmentSnapshot> Shipments,
     IReadOnlyList<MeridianCargoWorkOrderSnapshot> CargoWorkOrders);
@@ -144,6 +149,7 @@ internal static class MeridianLogistics
 {
     internal const string PlanetWorkshopWarehouse = "NEW_EDEN_WORKSHOP_WAREHOUSE";
     internal const string PlanetMainSpaceport = "NEW_EDEN_MAIN_SPACEPORT";
+    internal const int SpaceportLeg = 2;
     internal const string PlanetOrbitalCargoTerminal = "NEW_EDEN_ORBITAL_CARGO_TERMINAL";
     internal const string StationCargoTerminal = "MERIDIAN_CARGO_TERMINAL";
 
@@ -171,6 +177,9 @@ internal static class MeridianLogistics
         return status switch
         {
             "RESERVED" => leg == 0,
+            "AWAITING_SHIP_LOADING" => direction == "PLANET_TO_STATION" && leg == SpaceportLeg,
+            "AWAITING_SHIP_UNLOADING" => direction == "STATION_TO_PLANET" && leg == SpaceportLeg,
+            "CANCELLED" => direction == "PLANET_TO_STATION" ? leg <= SpaceportLeg : leg == 0,
             "AWAITING_STATION_LOADING" => direction == "STATION_TO_PLANET" && leg == 0,
             "IN_TRANSIT" => leg > 0 && leg < terminalLeg,
             "ARRIVED" or "DELIVERED" => leg == terminalLeg,
@@ -202,6 +211,7 @@ internal static class MeridianLogistics
         if (existing is not null)
             return existing.CharacterId == characterId && existing.Quantity == request.Quantity
                 && existing.Direction == direction && existing.TypedItem?.ItemId == request.ItemId
+                && existing.ShipId == request.ShipId && existing.HoldId == request.HoldId
                 ? (Snapshot(existing), null) : (null, "idempotency-conflict");
 
         if (request.ItemId != typedItem?.ItemId)
@@ -222,7 +232,7 @@ internal static class MeridianLogistics
         var shipment = new MeridianCargoShipment
         {
             Id = Guid.NewGuid(), RequestId = request.RequestId, CharacterId = characterId,
-            Direction = direction, Quantity = request.Quantity,
+            Direction = direction, Quantity = request.Quantity, ShipId = request.ShipId, HoldId = request.HoldId,
             Resource = typedItem?.ItemId ?? "ORE", TypedItem = typedItem,
             Status = direction == "STATION_TO_PLANET" ? "AWAITING_STATION_LOADING" : "RESERVED",
             RouteLeg = 0, CreatedAt = now, UpdatedAt = now
@@ -242,7 +252,10 @@ internal static class MeridianLogistics
     internal static bool Advance(MeridianLogisticsState station, EdenLogisticsState planet,
         DateTimeOffset now, Func<MeridianCargoShipment, bool>? canReceiveTyped = null,
         Action<MeridianCargoShipment, int>? moveTyped = null,
-        Action<MeridianCargoShipment>? receiveTyped = null)
+        Action<MeridianCargoShipment>? receiveTyped = null,
+        Func<MeridianCargoShipment, bool>? shipReadyForLeg = null,
+        Func<MeridianCargoShipment, bool>? loadShip = null,
+        Action<MeridianCargoShipment>? unloadShipAtSpaceport = null)
     {
         if (station.LastCargoAdvanceAt is DateTimeOffset previous && now <= previous)
             return false;
@@ -258,6 +271,19 @@ internal static class MeridianLogistics
             string[] route = shipment.Direction == "PLANET_TO_STATION" ? OutboundRoute : InboundRoute;
             if (shipment.RouteLeg < route.Length - 1)
             {
+                bool outbound = shipment.Direction == "PLANET_TO_STATION";
+                if (shipment.ShipId.HasValue && shipment.RouteLeg == SpaceportLeg
+                    && outbound != shipment.LoadedOnShip)
+                {
+                    var work = CreateCargoWorkOrder(station, shipment, outbound ? "LOAD" : "UNLOAD", now);
+                    shipment.CargoWorkOrderId = work.Id;
+                    shipment.Status = outbound ? "AWAITING_SHIP_LOADING" : "AWAITING_SHIP_UNLOADING";
+                    shipment.UpdatedAt = now;
+                    changed = true;
+                    continue;
+                }
+                if (shipment.LoadedOnShip && !shipReadyForLeg!(shipment))
+                    continue;
                 if (shipment.TypedItem is not null)
                     moveTyped!(shipment, shipment.RouteLeg);
                 shipment.RouteLeg++;
@@ -340,9 +366,12 @@ internal static class MeridianLogistics
 
             if (work.Operation == "LOAD")
             {
+                if (shipment.ShipId.HasValue && !loadShip!(shipment))
+                    continue;
+                shipment.LoadedOnShip = shipment.ShipId.HasValue;
                 work.Status = "COMPLETED";
                 shipment.CargoWorkOrderId = null;
-                shipment.Status = "RESERVED";
+                shipment.Status = shipment.RouteLeg > 0 ? "IN_TRANSIT" : "RESERVED";
                 shipment.UpdatedAt = now;
                 work.UpdatedAt = now;
                 changed = true;
@@ -351,6 +380,21 @@ internal static class MeridianLogistics
 
             if (work.Operation == "UNLOAD")
             {
+                if (shipment.Status == "AWAITING_SHIP_UNLOADING")
+                {
+                    if (!shipReadyForLeg!(shipment))
+                        continue;
+                    unloadShipAtSpaceport!(shipment);
+                    shipment.LoadedOnShip = false;
+                    shipment.Status = "IN_TRANSIT";
+                    shipment.CargoWorkOrderId = null;
+                    shipment.UpdatedAt = now;
+                    work.Status = "COMPLETED";
+                    work.UpdatedAt = now;
+                    changed = true;
+                    continue;
+                }
+
                 if (!CanReceive(shipment, station.StationOreWarehouseCapacity, station.StationOreWarehouse))
                 {
                     work.Status = "BLOCKED_CAPACITY";
@@ -367,6 +411,7 @@ internal static class MeridianLogistics
                 else
                     receiveTyped!(shipment);
                 work.Status = "COMPLETED";
+                shipment.LoadedOnShip = false;
                 shipment.Status = "DELIVERED";
                 shipment.CargoWorkOrderId = null;
                 shipment.UpdatedAt = now;
@@ -428,14 +473,15 @@ internal static class MeridianLogistics
                     x.Operation, x.Status, x.DispatcherNpcId, x.CreatedAt, x.UpdatedAt)).ToArray());
     }
 
-    private static MeridianCargoShipmentSnapshot Snapshot(MeridianCargoShipment shipment)
+    internal static MeridianCargoShipmentSnapshot Snapshot(MeridianCargoShipment shipment)
     {
         string[] route = shipment.Direction == "PLANET_TO_STATION" ? OutboundRoute : InboundRoute;
         string node = route[Math.Clamp(shipment.RouteLeg, 0, route.Length - 1)];
         return new MeridianCargoShipmentSnapshot(shipment.Id, shipment.RequestId, shipment.Direction,
             shipment.Resource, shipment.Quantity, shipment.Status, node, shipment.RouteLeg,
             shipment.DispatcherNpcId, shipment.PlanetaryCarrierNpcId, shipment.OrbitalCarrierNpcId,
-            shipment.CreatedAt, shipment.UpdatedAt, shipment.TypedItem);
+            shipment.CreatedAt, shipment.UpdatedAt, shipment.TypedItem, shipment.ShipId, shipment.HoldId,
+            shipment.ShipId.HasValue ? shipment.CharacterId : null, shipment.LoadedOnShip);
     }
 }
 
@@ -443,7 +489,9 @@ internal static class MeridianLogistics
 // Atomic read model for EGO's station panel. All collections are scoped to one character.
 internal sealed record MeridianEgoStationOverview(
     IReadOnlyList<MeridianEgoShipStationStatus> Ships,
-    MeridianLogisticsSnapshot Logistics);
+    MeridianLogisticsSnapshot Logistics, IReadOnlyList<MeridianCargoStock> CargoStock);
+
+internal sealed record MeridianCargoStock(string ItemId, string LocationId, string Unit, int Available);
 
 internal sealed record MeridianEgoShipStationStatus(
     MeridianShipSnapshot Ship,

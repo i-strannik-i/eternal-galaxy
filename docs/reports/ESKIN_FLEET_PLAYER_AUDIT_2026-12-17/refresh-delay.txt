@@ -1,0 +1,33 @@
+PHOTO 06-assets 1440x810
+EGO REOPEN ship=14e11d4a-837f-4f4d-ab10-fd367ceb9425 class=Транспортник place=MERIDIAN_APPROACH phase=NONE
+EGO REOPEN ship=ae4978b1-dc47-4305-8676-dd6dd699c837 class=Промышленный place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=763d47af-d61f-442c-b061-676db1d2e2f2 class=Корабль большого тоннажа place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=b41b9f4a-11ed-44a5-9414-b9d26d5a90e8 class=Фрегат place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=001d2add-1e88-4070-aa94-6011bccc09d2 class=Шахтёр place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=0f653b8a-2fed-4a85-9eca-24c6f1690909 class=Промышленный place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=75f056c6-f2a1-4d26-9c4b-2e8905ee6f76 class=Промышленный place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=c63c283d-9232-4e51-906b-bbdd5e86392d class=Исследовательский place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=121e8ea3-5f65-466b-9dd4-3784674b5beb class=Инженерный place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=09a5e3d5-13d8-484a-a361-d22a6a205e0b class=Корабль большого тоннажа place=MERIDIAN phase=DOCKED
+EGO REOPEN ship=94d1e059-cfca-4534-8fc3-6cb36071295d class=Керн place=NEW_EDEN_MAIN_SPACEPORT phase=NONE
+EGO REOPEN ship=d1f8b1b9-9f56-4a33-beaa-9766726d8f3a class=Керн place=NE-SET-005 phase=NONE
+PHOTO 07-fleet-registry-1 1440x810
+PHOTO 07-fleet-registry-2 1440x810
+PHOTO 07-fleet-registry-3 1440x810
+PHOTO 07a-ego-auto-docked 1440x810
+EGO MANUAL DEPARTURE requested ship=ae4978b1-dc47-4305-8676-dd6dd699c837 ui=EGO · реестр подтвердил · отстыковка
+PHOTO 07b-ego-departure-request 1440x810
+EGO MANUAL DEPARTURE completed ship=ae4978b1-dc47-4305-8676-dd6dd699c837
+PHOTO 07c-ego-departed 1440x810
+PHOTO 13-communication-channels 1440x810
+PHOTO 14-helios-catalog 1440x810
+PHOTO 15-helios-selected 1440x810
+PHOTO 16-settings-reopened 1440x810
+PHOTO 08-contract-list 1440x810
+PHOTO 09a-contract-refresh 1440x810
+PHOTO 09-contract-dispatch 1440x810
+CONTRACT dispatched service ship=d1f8b1b9-9f56-4a33-beaa-9766726d8f3a target=NE-SET-001 state=IN_TRANSIT
+PHOTO 10-contract-in-transit 1440x810
+CONTRACT arrived service ship=d1f8b1b9-9f56-4a33-beaa-9766726d8f3a target=NE-SET-001 status=ARRIVED
+PHOTO 11-contract-arrived 1440x810
+PASS target Windows runtime

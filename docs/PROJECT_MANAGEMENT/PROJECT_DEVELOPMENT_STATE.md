@@ -1,6 +1,29 @@
+## Ship model ↔ blueprint registration · 16 December 2026
+
+- Working branch: `codex/ship-model-blueprint-registration-2026-12-16`; base `codex/ship-model-library` at `e1cfad30b8c933bfcee3a4a66d2a85ee3f5e58cc`.
+- «Керн» is mapped to the existing `BP_INDUSTRIAL_KERN` v1 / `INDUSTRIAL`; no duplicate blueprint was created.
+- «Рубеж R-07» has three visual configurations (ЛУЧ / ИМПУЛЬС / ВЕКТОР) registered in the art model manifest. It is not production-enabled because canonical class, dimensions and complete BOM are not approved/registered.
+- Model/blueprint matrix: [SHIP_MODEL_BLUEPRINT_BINDINGS_0_1.md](../02_GAMEPLAY/SHIP_MODEL_BLUEPRINT_BINDINGS_0_1.md). Model library: [Art/Ships](../../Art/Ships/README.md).
+- No server production code, recipes, offers, prices, save data or migrations changed. No build/tests or GitHub Actions run. No PR/merge/main/integration changes.
+- Next gate: approve R-07 class/dimensions and complete BOM, then add server production definitions and tests. The universal escape capsule remains a separate gameplay asset for all pilotable ships.
+
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
-## Alpha RC · задача №60 · 16 декабря 2026
+## Эскин и рынок · аудит 16 декабря 2026
+
+Рабочая ветка `codex/eskin-market`. Вкладки оборудования, материалов и чертежей используют серверные каталоги. Обмен оборудования и материалов сохраняет склад и резерв партии, прежние чертежи «Транспортера» передаются как существующие экземпляры, а для нового производства действует универсальный корпус. [Аудит рынка и границы приёмки](../reports/ESKIN_MARKET_AUDIT_2026-12-16.md).
+
+## Alpha RC · задачи №60 и №62 · 17 декабря 2026
+
+Stage 02 по №62 — VERIFIED в Windows QA для покупки чертежа у NPC через клиент рынка Эскина и производственных API. Сервер выпустил и зарегистрировал «Керн» из подготовленных компонентов. Проверка игрокового интерфейса заказа на верфи остаётся открытой.
+
+Stage 03 по №62 — VERIFIED в Windows QA для обоих направлений, автономной стыковки EGO, ручной отстыковки и возврата груза на том же произведённом ShipId.
+
+Stage 06 по №62 — VERIFIED для стартового района и отдельного серверного рейса на карте Гелиоса на двух Windows-клиентах. Для рейса проверены движение модели по серверным координатам, повторное открытие карты и исчезновение контакта после прибытия. Нагрузочный и операционный gate открыты. [Квитанции и кадры кандидата](../reports/ALPHA_RC_123_2026-12-17.md).
+
+Stage 04 — DEFERRED BY USER. Stage 05 — OWNER-CONFIRMED ACCEPTANCE (2026-12-16), без привязки к APK SHA. Ниже сохранён исторический срез задачи №60.
+
+### Исходный срез задачи №60
 
 Базовый аудит PASS на исходном SHA `d5d5360`. Отчёт BlueStacks уже в составе ветки, его поздние клиентские исправления находятся в Draft PR #59. Код типизированной промышленности и Ledger присутствует, эксплуатационная конфигурация месторождений и верфи остаётся открытой. [Сверка этапа 00](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_00_BASELINE_AND_RECONCILIATION.md).
 
@@ -12,11 +35,11 @@ Stage 01 — PARTIAL. Гелиос и виртуальные причалы пр
 
 Stage 04 — PARTIAL. Изменения №58 перенесены в кандидат. Есть реальные кадры и профиль Windows; приёмка леса в движении и физический Android открыты. [Визуальная приёмка](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_04_NEW_EDEN_VISUAL_AND_MAP_ACCEPTANCE.md).
 
-Stage 05 — BLOCKED для телефона. APK ARM64 0.2.20 (23) собран и проверен в BlueStacks, включая повторную авторизацию и загрузку персонажа. [Сборка и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md).
+Stage 05 — PARTIAL. Пользователь 16.12.2026 подтвердил, что Android на физическом устройстве работает; прежняя блокировка отсутствием телефона снята. Точное соответствие подтверждения APK SHA/device/scenario/evidence ещё не оформлено; Release `alpha-0.2.20-30` требует отдельной проверки. [Сборка и видео](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_05_UNITY_ANDROID_RC_BUILD.md).
 
 Stage 06 — PARTIAL. Есть два независимых HTTP-профиля, проверка владения, лимит входа и восстановление из копии. Синхронизация игровой сцены двух клиентов остаётся блокировкой запуска. [Эксплуатация и доказательства](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_MULTIPLAYER_SECURITY_OPERATIONS.md).
 
-Stage 07 — NO-GO для публичной альфы. Все восемь отчётов опубликованы, локальный тестовый мир прошёл повторный прогон. Блокировки: реальные месторождения и верфь, грузовой рейс произведённого корабля, физический Android ARM64, синхронизация двух игровых клиентов. [Финальная матрица](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_07_ALPHA_RC_FINAL_GO_NO_GO.md).
+Stage 07 — NO-GO для публичной альфы. Все восемь отчётов опубликованы, локальный тестовый мир прошёл повторный прогон. Блокировки: реальные месторождения и верфь, грузовой рейс произведённого корабля, визуальная/performance-приёмка Новой Эдем, синхронизация двух игровых клиентов. Физическая работоспособность Android подтверждена пользователем; формальная привязка к текущему Release ещё требуется. [Финальная матрица](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_07_ALPHA_RC_FINAL_GO_NO_GO.md).
 
 [Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
 

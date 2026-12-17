@@ -23,6 +23,8 @@ public sealed class ProductionSiteOptions
     public string SiteId { get; set; } = "";
     public string InputLocationId { get; set; } = "";
     public string DeliveryLocationId { get; set; } = "";
+    public string? ShipDeliveryLocationId { get; set; }
+    internal string ShipOutputLocation => ShipDeliveryLocationId ?? DeliveryLocationId;
     public bool EquipmentOperational { get; set; }
     public ProductionShiftOptions[] StaffedShiftsUtc { get; set; } = [];
     public int ConcurrentOrders { get; set; }
@@ -96,13 +98,14 @@ internal sealed record ShipyardView(string SiteId, string? InputLocationId, bool
 internal sealed record ShipProductionResult(string? Error = null, BlueprintInstance? Blueprint = null,
     BlueprintListing? Listing = null, BlueprintTrade? Trade = null, BuildOrder? Order = null,
     ProductionShortfall[]? Shortfalls = null, ModuleProductionOrder? ModuleOrder = null,
-    NewEdenIndustryReceipt? Industry = null);
+    NewEdenIndustryReceipt? Industry = null, GoodsMarketListing? GoodsListing = null);
 internal sealed record ShipProductionReceipt(string Fingerprint, ShipProductionResult Result, DateTimeOffset CreatedAt);
 
 internal sealed class ShipProductionState
 {
     public Dictionary<Guid, BlueprintInstance> Blueprints { get; set; } = [];
     public Dictionary<Guid, BlueprintListing> Listings { get; set; } = [];
+    public Dictionary<Guid, GoodsMarketListing> GoodsListings { get; set; } = [];
     public Dictionary<string, BlueprintOffer> Offers { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<Guid, BuildOrder> Orders { get; set; } = [];
     public Dictionary<Guid, ShipProductionReceipt> Receipts { get; set; } = [];

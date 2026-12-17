@@ -143,11 +143,16 @@ namespace EternalGalaxy
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
                 StartCoroutine(WatchWorkshopSchedule());
             BeginWorldChat();
+            if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
+                StartCoroutine(ReplicateArrivalWorld());
         }
 
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            TickMeridianAutonomy();
+            TickProducedCargo();
+            DrawReplicatedWorld(Time.unscaledDeltaTime);
             if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
                 ClosePlanetMap();
             if (planetMapOpen)
@@ -480,6 +485,7 @@ namespace EternalGalaxy
         {
             if (kernPanel)
             {
+                EnsureSettlementHudStyles();
                 Matrix4x4 oldMatrix = GUI.matrix;
                 int depth = GUI.depth;
                 Rect safe = InterfaceArea(out float panelScale);
@@ -721,6 +727,7 @@ namespace EternalGalaxy
 
         private void OnDestroy()
         {
+            ClearReplicatedWorld();
             kernRideTerrain?.Dispose();
             kernSafetyField?.Dispose();
             if (woodlandMaterial != null)

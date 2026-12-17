@@ -1,0 +1,4 @@
+PHOTO buyer-01-offer 1440x810
+TRADE buyer lot=7526a0ee-1656-45dc-bc33-85c23a6692ba stock=2 location=NEW_EDEN_WORKSHOP_WAREHOUSE credits=20->17
+PHOTO buyer-02-holding 1440x810
+PASS target Windows runtime

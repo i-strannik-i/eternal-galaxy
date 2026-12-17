@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EternalGalaxy
 {
-    internal static class ArrivalServer
+    internal static partial class ArrivalServer
     {
         private static string endpoint;
         private static string serverIdentity;
@@ -390,6 +390,31 @@ namespace EternalGalaxy
             complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text) : null);
         }
 
+        [Serializable] internal sealed class HeliosTrafficShip
+        {
+            public string shipId, orderId, variantId;
+            public bool ownedByViewer;
+            public HeliosVector positionAu, forward;
+        }
+
+        [Serializable] internal sealed class HeliosTrafficFrame
+        {
+            public double julianYearsFromEpoch;
+            public HeliosTrafficShip[] ships;
+        }
+
+        internal static IEnumerator ReadHeliosTraffic(Action<HeliosTrafficFrame> complete)
+        {
+            using var request = Request("GET", "/system/helios/traffic", null);
+            request.Timeout = 5;
+            yield return request.Send();
+            HeliosTrafficFrame frame = null;
+            if (request.Success && !string.IsNullOrWhiteSpace(request.Text))
+                try { frame = JsonUtility.FromJson<HeliosTrafficFrame>(request.Text); }
+                catch (ArgumentException) { }
+            complete(frame);
+        }
+
         private static HeliosReply offlineHelios;
 
         internal static HeliosReply OfflineHelios()
@@ -414,6 +439,8 @@ namespace EternalGalaxy
             public string requestId;
             public string destination;
             public bool cargo;
+            public string itemId;
+            public int quantity;
         }
 
         internal static IEnumerator ExchangeKern(string characterId, string operation, KernDispatch dispatch,
@@ -438,6 +465,7 @@ namespace EternalGalaxy
             public string locationKind;
             public string operationalStatus;
             public string stationPresence;
+            public string cargoHoldId, productionOrderId;
         }
 
         [Serializable] internal sealed class MeridianOrder
@@ -452,6 +480,7 @@ namespace EternalGalaxy
         {
             public MeridianShip ship;
             public MeridianOrder dockingOrder;
+            public CargoNavigation navigationOrder;
 
             // JsonUtility can materialize a null nested object as an instance with empty fields.
             internal MeridianOrder ActiveOrder => string.IsNullOrEmpty(dockingOrder?.id) ? null : dockingOrder;
@@ -460,6 +489,8 @@ namespace EternalGalaxy
         [Serializable] private sealed class MeridianOverview
         {
             public MeridianShipStatus[] ships;
+            public CargoLogistics logistics;
+            public CargoStock[] cargoStock;
         }
 
         [Serializable] private sealed class MeridianOverviewReply
@@ -483,22 +514,62 @@ namespace EternalGalaxy
             using var request = Request("GET", $"/characters/{characterId}/meridian/overview", null);
             request.Timeout = 10;
             yield return request.Send();
-            complete(request.Success ? JsonUtility.FromJson<MeridianOverviewReply>(request.Text)?.overview?.ships : null);
+
+            MeridianShipStatus[] ships = null;
+            if (request.Success && !string.IsNullOrWhiteSpace(request.Text))
+            {
+                try
+                {
+                    ships = JsonUtility.FromJson<MeridianOverviewReply>(request.Text)?.overview?.ships;
+                }
+                catch (ArgumentException)
+                {
+                    // Treat malformed payloads like an unavailable snapshot; the observer
+                    // must not mistake a parse failure for an empty fleet.
+                }
+            }
+            complete(ships);
         }
 
         internal static IEnumerator SendMeridianOrder(string characterId, string shipId, string requestId,
             bool departure, Action<MeridianOrder, string, bool> complete)
         {
             string operation = departure ? "undocking" : "docking";
+            if (!departure && string.IsNullOrWhiteSpace(requestId))
+            {
+                complete(null, "invalid-request-id", false);
+                yield break;
+            }
+
             string payload = departure ? "{}" : JsonUtility.ToJson(new MeridianOrderRequest { requestId = requestId });
             using var request = Request("POST", $"/characters/{characterId}/ships/{shipId}/{operation}", payload);
             request.Timeout = 10;
             yield return request.Send();
-            var reply = !string.IsNullOrEmpty(request.Text) &&
-                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal)
-                ? JsonUtility.FromJson<MeridianOrderReply>(request.Text) : null;
-            complete(reply?.order, request.Success ? null : reply?.error ?? Explain(request),
-                request.ConnectionFailed || request.ResponseCode >= 500);
+
+            MeridianOrderReply reply = null;
+            if (!string.IsNullOrWhiteSpace(request.Text) &&
+                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal))
+            {
+                try
+                {
+                    reply = JsonUtility.FromJson<MeridianOrderReply>(request.Text);
+                }
+                catch (ArgumentException)
+                {
+                    // A successful HTTP status with an unreadable body is ambiguous:
+                    // retain the same RequestId and reconcile through the next overview.
+                }
+            }
+
+            MeridianOrder order = reply?.order;
+            if (string.IsNullOrEmpty(order?.id))
+                order = null;
+            bool uncertain = request.ConnectionFailed || request.ResponseCode >= 500 ||
+                (request.Success && order == null);
+            string error = request.Success
+                ? order == null ? "invalid-server-response" : null
+                : reply?.error ?? Explain(request);
+            complete(order, error, uncertain);
         }
 
         [Serializable] internal sealed class ChatMessage
@@ -528,6 +599,55 @@ namespace EternalGalaxy
             public string channel;
             public string text;
             public string clientId;
+        }
+
+        [Serializable]
+        internal sealed class WorldInput
+        {
+            public string stream;
+            public long sequence;
+            public float x, z, yaw;
+            public bool visible;
+        }
+
+        [Serializable]
+        internal sealed class WorldAvatar
+        {
+            public string id, name;
+            public bool female;
+            public int complexion, uniform;
+            public float x, z, yaw;
+        }
+
+        [Serializable]
+        internal sealed class WorldShip
+        {
+            public string id, ownerId, locationId, locationKind, operationalStatus, stationPresence, pilotName;
+            public float x, z;
+        }
+
+        [Serializable]
+        internal sealed class WorldFrame
+        {
+            public string epoch, area;
+            public long tick, sequence;
+            public WorldAvatar self;
+            public WorldAvatar[] players;
+            public WorldShip[] ships;
+        }
+
+        internal static IEnumerator ExchangeWorld(string character, WorldInput input, Action<WorldFrame> complete)
+        {
+            using var request = Request("POST", $"/characters/{character}/world/arrival", JsonUtility.ToJson(input));
+            request.Timeout = 3;
+            yield return request.Send();
+            if (request.ResponseCode == 401)
+                token = null;
+            WorldFrame frame = null;
+            if (request.Success)
+                try { frame = JsonUtility.FromJson<WorldFrame>(request.Text); }
+                catch (ArgumentException) { }
+            complete(frame);
         }
 
         internal static IEnumerator ReadChat(string character, string stream, long after, Action<ChatFeed> complete)
