@@ -136,5 +136,5 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Integration baseline: `72ad7b71da2bf45a42a9c1ecfc850f38ff53881d`.
 - Server Release suite: 228/228 reported on server SHA `c3cd8576675dba553135745b9ccbc84c067e812a`.
 - BlueStacks 0.2.20: partial acceptance; login, landing, map, orbital view, cargo delivery to Meridian orbit and client restart persistence passed.
-- Confirmed client failure: EGO omits «Запросить слот» for a Kern in `MERIDIAN_APPROACH` with no active docking order. API docking/undocking control path succeeded separately.
-- Gate 1 remains OPEN. No Issue #51 until EGO fix and complete fresh-host acceptance. See [Gate 1 reconciliation report](../reports/HELIOS_MERIDIAN_GATE1_RECONCILIATION_2026-12-17.md).
+- Owner clarification EG-030: EGO must autonomously initiate and complete docking; a manual «Запросить слот» button is not required. Its absence is expected, not a defect. The server API docking/undocking control path succeeded separately.
+- Gate 1 remains OPEN until autonomous EGO docking is runtime-verified and complete fresh-host acceptance passes. No Issue #51 before Gate 1 PASS. See [Gate 1 reconciliation report](../reports/HELIOS_MERIDIAN_GATE1_RECONCILIATION_2026-12-17.md).
