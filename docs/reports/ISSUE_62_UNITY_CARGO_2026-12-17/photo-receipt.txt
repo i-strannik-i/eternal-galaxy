@@ -1,0 +1,12 @@
+Unity Editor 6000.0.77f1 · server tick 4 s · exit 0
+produced ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe order=82a8fd83-5274-4505-876c-9e947edd508b hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe initial=680
+PHOTO 01-produced-kern-terminal 1440x810 samples=170
+outbound LOAD batch=128481c6-7620-4f0c-96dc-03717bfef8ac hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe quantity=2
+PHOTO 02-outbound-flight 1440x810 samples=308
+outbound UNLOAD batch=128481c6-7620-4f0c-96dc-03717bfef8ac ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe station=2 · EGO DOCKED
+PHOTO 03-meridian-unloaded 1440x810 samples=304
+inbound LOAD batch=4f5b838b-7ae3-4286-bca8-5b4140b7e1c3 hold=KERN_HOLD_3d41af6106e1423ebc4dba6aa7dfcebe
+PHOTO 04-return-flight 1440x810 samples=307
+inbound UNLOAD batch=4f5b838b-7ae3-4286-bca8-5b4140b7e1c3 ship=3d41af61-06e1-423e-bc4d-ba6aa7dfcebe workshop=680
+PHOTO 05-return-receipt 1440x810 samples=306
+PASS photo run · Unity Editor
