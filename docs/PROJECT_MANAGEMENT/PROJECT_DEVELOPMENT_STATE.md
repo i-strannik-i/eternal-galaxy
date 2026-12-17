@@ -158,3 +158,10 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Открытые параметры: зарплаты, стоимость найма, профессии/формулы навыков, мораль/смены/последствия гибели экипажа, лимит флота, рыночные параметры, кредит, риск и частота офлайн-симуляции.
 - Следующий шаг: отдельный аудит исходников и reuse/gap matrix для существующих реестров кораблей/NPC, контрактов, Ledger, торговли, добычи, логистики, scheduler и EGO API. Затем серверные контракты и поэтапная реализация. Unity/Android — последний этап.
 - Никаких изменений main/integration, PR/merge, GitHub Actions или Unity/Android тестов не выполнялось.
+
+
+## EGO menu hierarchy approval — 2026-12-17
+
+- EG-032 APPROVED: the full ten-tab Eskin tree is now canonical. See `docs/02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md` section 5.
+- Fleet Management spec aligned to this hierarchy; fleet functions remain inside existing tabs, and EGO uses the existing Eskin Market.
+- This is a documentation/decision update only. No UI implementation, runtime tests, Unity/Android tests, GitHub Actions, PR, merge, main or integration changes.
