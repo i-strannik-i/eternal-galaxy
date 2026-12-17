@@ -307,3 +307,22 @@ Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Комп
 - The planned Stage 01 report file is absent on that branch. Issue #65 comments show the stage was opened, not completed.
 - Stage 01 player production UI remains OPEN; no implementation was started in this Gate 0 audit. No source code, merge, PR, Actions or runtime test changed/performed.
 - Full Gate 0 remains PARTIAL pending the remaining subsystem inventory and environment-dependent Release/runtime/security checks.
+
+
+## Полный аудит соответствия ROADMAP · 17.12.2026
+
+- Alpha RC: **NOT READY / NO-GO**.
+- Gate 0: PARTIAL — baseline branch map уточнён; unified code candidate не собран/не проверен локально.
+- Gate 1 Helios/Meridian: OPEN — Issue #52, fresh-server Release acceptance не подтверждён.
+- Gate 2 industry: SERVER VERIFIED на isolated RC profile (Stage A), но player blueprint acquisition и EGO production UI отсутствуют/не доказаны.
+- Gate 3 cargo: SERVER VERIFIED для ShipId/hold/batches, обоих направлений и Ledger recovery; UNITY NOT TESTED.
+- Gate 4 replication: PASS только для двух Windows клиентов в стартовом районе; full physical ship entity replication/scale остаются open.
+- Gate 5 ecology/visual: PARTIAL; vegetation/map Stage 04 DEFERRED BY USER; 1000 NPC — утверждённый cap, не доказанная planet-wide simulation.
+- Gate 6 ops/security/hot update: PARTIAL/OPEN; backup/restore safety проверена на изолированных копиях, production migration DISABLED, live hot update не реализован.
+- Gate 7 Alpha RC: NOT STARTED.
+
+Ключевые ветки: Stage C `f70913fcad16a657ed310ecd37ebb348038f9f75`; Stage 01 descendant `work/stage-01-player-kern-production-ui-2026-12-16` (20 commits ahead / 0 behind по проверенному compare). Stage 01 содержит universal TRANSPORTER catalog + legacy aliases, но не EGO autonomy и не player-facing production UI. Не переносить PR #57 повторно поверх этой ветки. Автономная стыковка остаётся отдельным overlay, отсутствующим в Stage 01 branch.
+
+Stage reports: A `a6abb341b8c1042ec13e0f1e93cf4ba88f42cb0f`; B `ca1a657c4213d203cc6701b1bd49caddc370bf94`; C server `2f39370` / client `da1705e40cbc3439ff9d3268fdce9891b83895ae`. Это опубликованные исторические результаты, не повторные тесты данного аудита.
+
+Полный отчёт: [FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md](../reports/FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md).
