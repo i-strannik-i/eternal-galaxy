@@ -10,6 +10,15 @@
 
 Для скачивания войдите в GitHub под аккаунтом с доступом к приватному репозиторию. Ссылки ведут на текущий выпуск Latest. При публикации следующей сборки оставляйте имена файлов `EternalGalaxy-Android.apk` и `EternalGalaxy-Server-Win64.zip` и отмечайте комплект как Latest.
 
+## Для теста сервера через HTTPS-туннель
+
+**Tunnel Test 0.2.21** — отдельная тестовая сборка Android ARM64 для проверки подключения к домашнему серверу Alpha через публичный HTTPS-адрес. В игре выберите **«Указать HTTPS-сервер»** и введите адрес своего тестового туннеля. Для входа нужен работающий сервер Alpha.
+
+- [APK для теста сервера](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.21-tunnel-test/EternalGalaxy-TunnelTest-0.2.21.apk)
+- [Тестовый сервер для Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.21-tunnel-test/EternalGalaxy-Alpha-Server-win-x64.zip)
+- [Предварительный выпуск и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.21-tunnel-test)
+- [Подготовка домашнего стенда и HTTPS-туннеля](https://github.com/i-strannik-i/eternal-galaxy/blob/7613f0795a1cc68623816e4f97fbe7b2d03cc941/docs/04_TECHNICAL/HOME_ALPHA_HTTPS_TUNNEL.md)
+
 ## Быстрый запуск
 
 1. Распакуйте серверный ZIP в отдельную папку на ПК с Windows x64.
