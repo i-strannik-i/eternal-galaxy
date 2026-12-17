@@ -1,0 +1,46 @@
+diff --git a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+index bf0d66d..815ef4a 100644
+--- a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
++++ b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+@@ -1058 +1058,8 @@ internal static class HeliosSurveyPlayModeValidation
+-            while (Get<object>(game, "kernRideTerrain") == null && Time.realtimeSinceStartup < waitUntil)
++            NewEdenOrbitalVisualSlice orbital = null;
++            Transform marker = null;
++            while (Time.realtimeSinceStartup < waitUntil)
++            {
++                orbital = Get<NewEdenOrbitalVisualSlice>(game, "activePlanetSurvey");
++                marker = orbital == null ? null : Get<Transform>(orbital, "courier");
++                if (marker != null && marker.gameObject.activeInHierarchy)
++                    break;
+@@ -1060,9 +1067,9 @@ internal static class HeliosSurveyPlayModeValidation
+-            var terrain = Get<object>(game, "kernRideTerrain");
+-            var ride = Get<Transform>(game, "kernRideShip");
+-            var camera = Get<Camera>(game, "view");
+-            Require(terrain != null && ride != null && camera.enabled &&
+-                (int)terrain.GetType().GetProperty("PatchRevision", Instance).GetValue(terrain) > 0 && camera.transform.position.y > ride.position.y &&
+-                Vector3.Dot(camera.transform.position - ride.position, ride.forward) < 0f,
+-                "The route must open a terrain camera behind and above Kern.");
+-            PropertyInfo up = terrain.GetType().GetProperty("Up", Instance);
+-            Vector3 routeStart = (Vector3)up.GetValue(terrain);
++            }
++            bool terrain = Get<object>(game, "kernRideTerrain") != null;
++            bool rideShip = Get<Transform>(game, "kernRideShip") != null;
++            bool flightCamera = Get<Camera>(game, "view").enabled;
++            bool visibleMarker = marker != null && marker.gameObject.activeInHierarchy;
++            Debug.Log($"[Kern route diagnostic] terrain={terrain}; rideShip={rideShip}; flightCamera={flightCamera}; orbital={orbital != null}; courierVisible={visibleMarker}");
++            Require(orbital != null && visibleMarker && !terrain && !rideShip,
++                "The production route did not activate its orbital courier view.");
++            Vector3 markerStart = marker.localPosition;
+@@ -1071,3 +1078,4 @@ internal static class HeliosSurveyPlayModeValidation
+-            Require(Vector3.Distance(routeStart, (Vector3)up.GetValue(terrain)) > 1e-6f,
+-                "The camera route did not advance over geographic terrain.");
+-            Capture(camera, output, "01-planetary-courier");
++            float movement = Vector3.Distance(markerStart, marker.localPosition);
++            Debug.Log($"[Kern route diagnostic] orbital marker movement={movement:F6}");
++            Require(movement > .00001f, "The orbital courier marker did not move.");
++            Capture(FindSurveyCamera(orbital), output, "01-orbital-planetary-courier");
+@@ -1090,0 +1099 @@ internal static class HeliosSurveyPlayModeValidation
++            Debug.Log($"[Kern route diagnostic] settlement={cityMap.ActiveSettlementId}; buildings={cityMap.RegionalBuildingCount}");
+@@ -1154 +1163 @@ internal static class HeliosSurveyPlayModeValidation
+-            Debug.Log("[Kern sandbox] Free claim and replacement, moving relief corridor, Asterion street, orbital delivery and manual offline flight passed.");
++            Debug.Log("[Kern sandbox] Free claim and replacement, moving orbital courier marker, Asterion street, orbital delivery and manual offline flight passed.");

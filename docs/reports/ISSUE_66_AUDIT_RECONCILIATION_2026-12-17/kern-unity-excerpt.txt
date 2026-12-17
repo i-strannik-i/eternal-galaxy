@@ -1,0 +1,15 @@
+Unity 6000.0.77f1 / Windows x64, исходники клиента и сервера 2d635a0c7dee3c8146165b4554b30b1ab8d23136
+Временная правка только в Editor валидаторе, см. kern-validation-probe.diff
+Raw log SHA-256 2F812C099FFB64AEAA39396288D98035BFD5B16E28EA19D2BA2580293D6137F5
+kern-probe 0
+[Helios acceptance] Training Cadet and detailed station reached in running PlanetStart.
+[Helios acceptance] Planetary DEM, clouds and atmosphere live, 9 mesh renderers.
+[Helios acceptance] Photosphere, stellar corona, sky panorama and AU-weighted primary changes verified.
+[Helios acceptance] Isolated lunar inspection and climate raster verified.
+[Helios acceptance] Live authenticated snapshot drew 18 bodies, virtual station and four belts. Motion verified.
+[Helios acceptance] Training return and camera restoration confirmed.
+[Kern route diagnostic] terrain=False; rideShip=False; flightCamera=False; orbital=True; courierVisible=True
+[Kern route diagnostic] orbital marker movement=0.331391
+[Kern route diagnostic] settlement=NE-CITY-002; buildings=306
+[Kern sandbox] Free claim and replacement, moving orbital courier marker, Asterion street, orbital delivery and manual offline flight passed.
+[Helios acceptance] PLAY MODE PASS.

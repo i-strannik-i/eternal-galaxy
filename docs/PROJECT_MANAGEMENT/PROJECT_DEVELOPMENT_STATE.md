@@ -1,3 +1,13 @@
+# PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
+
+## Сверенное состояние · 17.12.2026
+
+- **База воспроизведения** — `2d635a0c7dee3c8146165b4554b30b1ab8d23136`. В `ae965f2` и `cf6cb21` совпадают игровые деревья, включая код рынка. 17 изменённых путей относятся к сравнению с `72429a3` ветки №62. Слияние для переноса рынка между тремя срезами не требуется.
+- **Маршрут «Керна»** — диагностический Unity Play Mode PASS для текущего орбитального вида. Старый assert проверял снятую с пути камеру над рельефом. Логи и кадры подтверждают движение маркера, прибытие в Астерион и офлайн-доставку на «Меридиан» на стартовом «Керне». До обновления штатного валидатора требуется сверить ожидаемый вид камеры с действующим игровым требованием.
+- **Производство в Эскине** — OWNER-CONFIRMED в APK. Сверка пяти локальных сборок выделила тестовый APK рынка и сопоставила исторические сборки с метаданными. Идентификатор принятого APK и трасса до исходников остаются открыты. Новая реализация верфи из этой сверки не следует.
+- **Alpha RC NO-GO** — свежая приёмка Helios/Meridian, клиентский грузовой рейс произведённого ShipId, самостоятельная репликация кораблей и эксплуатация остаются отдельными проверками. Stage 05 Android принят, Stage 04 отложен.
+- [Протокол и кадры](../reports/ISSUE_66_AUDIT_RECONCILIATION_2026-12-17.md) · [Актуальный порядок проверок](../01_PRODUCT/ROADMAP.md#alpha-rc--сверка-двух-аудитов--17122026)
+
 ## Ship model ↔ blueprint registration · 16 December 2026
 
 - Working branch: `codex/ship-model-blueprint-registration-2026-12-16`; base `codex/ship-model-library` at `e1cfad30b8c933bfcee3a4a66d2a85ee3f5e58cc`.
@@ -7,7 +17,6 @@
 - No server production code, recipes, offers, prices, save data or migrations changed. No build/tests or GitHub Actions run. No PR/merge/main/integration changes.
 - Next gate: approve R-07 class/dimensions and complete BOM, then add server production definitions and tests. The universal escape capsule remains a separate gameplay asset for all pilotable ships.
 
-# PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 ## Эскин и рынок · аудит 16 декабря 2026
 
