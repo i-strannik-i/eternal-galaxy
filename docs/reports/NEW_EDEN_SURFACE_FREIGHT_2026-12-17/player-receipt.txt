@@ -1,0 +1,63 @@
+PHOTO 01-starting-warehouse 1440x810
+GEOMETRY port=NE-CITY-001 phase=LOADING hull_to_deck=0.000000 trip=8a9d7752-5686-44fa-a647-aaad6329ef30
+FREIGHT asterion stage=LOADING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=8a9d7752-5686-44fa-a647-aaad6329ef30 item=MAT_MINERAL_TAILINGS qty=4 leg=NE-CITY-001->NE-CITY-002 loaded= landed= unloaded=
+PHOTO asterion-01-LOADING 1440x810
+FREIGHT asterion stage=IN_TRANSIT ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=8a9d7752-5686-44fa-a647-aaad6329ef30 item=MAT_MINERAL_TAILINGS qty=4 leg=NE-CITY-001->NE-CITY-002 loaded=2026-12-17T15:31:04.9592696+00:00 landed= unloaded=
+PHOTO asterion-02-IN_TRANSIT 1440x810
+GEOMETRY port=NE-CITY-002 phase=LANDING hull_to_deck=0.078909 trip=8a9d7752-5686-44fa-a647-aaad6329ef30
+FREIGHT asterion stage=LANDING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=8a9d7752-5686-44fa-a647-aaad6329ef30 item=MAT_MINERAL_TAILINGS qty=4 leg=NE-CITY-001->NE-CITY-002 loaded=2026-12-17T15:31:04.9592696+00:00 landed= unloaded=
+PHOTO asterion-03-LANDING 1440x810
+GEOMETRY port=NE-CITY-002 phase=DESCENT hull_to_deck=0.038532 trip=8a9d7752-5686-44fa-a647-aaad6329ef30
+PHOTO asterion-03b-DESCENT 1440x810
+GEOMETRY port=NE-CITY-002 phase=UNLOADING hull_to_deck=0.000000 trip=8a9d7752-5686-44fa-a647-aaad6329ef30
+FREIGHT asterion stage=UNLOADING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=8a9d7752-5686-44fa-a647-aaad6329ef30 item=MAT_MINERAL_TAILINGS qty=4 leg=NE-CITY-001->NE-CITY-002 loaded=2026-12-17T15:31:04.9592696+00:00 landed=2026-12-17T15:31:29.9592696+00:00 unloaded=
+PHOTO asterion-04-UNLOADING 1440x810
+GEOMETRY port=NE-CITY-002 phase=ARRIVED hull_to_deck=0.000000 trip=8a9d7752-5686-44fa-a647-aaad6329ef30
+FREIGHT asterion stage=ARRIVED ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=8a9d7752-5686-44fa-a647-aaad6329ef30 item=MAT_MINERAL_TAILINGS qty=4 leg=NE-CITY-001->NE-CITY-002 loaded=2026-12-17T15:31:04.9592696+00:00 landed=2026-12-17T15:31:29.9592696+00:00 unloaded=2026-12-17T15:31:35.9592696+00:00
+PHOTO asterion-05-ARRIVED 1440x810
+PHOTO 07-asterion-onward-stock 1440x810
+GEOMETRY port=NE-CITY-002 phase=LOADING hull_to_deck=0.000000 trip=ea785c98-8581-4374-ad6e-e6482c824be4
+FREIGHT settlement stage=LOADING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=ea785c98-8581-4374-ad6e-e6482c824be4 item=MAT_MINERAL_TAILINGS qty=2 leg=NE-CITY-002->NE-SET-003 loaded= landed= unloaded=
+PHOTO settlement-01-LOADING 1440x810
+FREIGHT settlement stage=IN_TRANSIT ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=ea785c98-8581-4374-ad6e-e6482c824be4 item=MAT_MINERAL_TAILINGS qty=2 leg=NE-CITY-002->NE-SET-003 loaded=2026-12-17T15:31:42.6881447+00:00 landed= unloaded=
+PHOTO settlement-02-IN_TRANSIT 1440x810
+GEOMETRY port=NE-SET-003 phase=LANDING hull_to_deck=0.081299 trip=ea785c98-8581-4374-ad6e-e6482c824be4
+FREIGHT settlement stage=LANDING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=ea785c98-8581-4374-ad6e-e6482c824be4 item=MAT_MINERAL_TAILINGS qty=2 leg=NE-CITY-002->NE-SET-003 loaded=2026-12-17T15:31:42.6881447+00:00 landed= unloaded=
+PHOTO settlement-03-LANDING 1440x810
+GEOMETRY port=NE-SET-003 phase=DESCENT hull_to_deck=0.042903 trip=ea785c98-8581-4374-ad6e-e6482c824be4
+PHOTO settlement-03b-DESCENT 1440x810
+GEOMETRY port=NE-SET-003 phase=UNLOADING hull_to_deck=0.000000 trip=ea785c98-8581-4374-ad6e-e6482c824be4
+FREIGHT settlement stage=UNLOADING ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=ea785c98-8581-4374-ad6e-e6482c824be4 item=MAT_MINERAL_TAILINGS qty=2 leg=NE-CITY-002->NE-SET-003 loaded=2026-12-17T15:31:42.6881447+00:00 landed=2026-12-17T15:32:00.6881447+00:00 unloaded=
+PHOTO settlement-04-UNLOADING 1440x810
+GEOMETRY port=NE-SET-003 phase=ARRIVED hull_to_deck=0.000000 trip=ea785c98-8581-4374-ad6e-e6482c824be4
+FREIGHT settlement stage=ARRIVED ship=0b31c769-4721-4b3b-b515-6ef92ad1ff1f trip=ea785c98-8581-4374-ad6e-e6482c824be4 item=MAT_MINERAL_TAILINGS qty=2 leg=NE-CITY-002->NE-SET-003 loaded=2026-12-17T15:31:42.6881447+00:00 landed=2026-12-17T15:32:00.6881447+00:00 unloaded=2026-12-17T15:32:06.6881447+00:00
+PHOTO settlement-05-ARRIVED 1440x810
+PASS live ship and all cargo phases at both destinations.
+GEOMETRY port=NE-CITY-001 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-001 1440x810
+GEOMETRY port=NE-CITY-002 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-002 1440x810
+GEOMETRY port=NE-CITY-003 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-003 1440x810
+GEOMETRY port=NE-CITY-004 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-004 1440x810
+GEOMETRY port=NE-CITY-005 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-005 1440x810
+GEOMETRY port=NE-CITY-006 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-006 1440x810
+GEOMETRY port=NE-CITY-007 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-007 1440x810
+GEOMETRY port=NE-CITY-008 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-CITY-008 1440x810
+GEOMETRY port=NE-SET-001 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-SET-001 1440x810
+GEOMETRY port=NE-SET-002 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-SET-002 1440x810
+GEOMETRY port=NE-SET-003 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-SET-003 1440x810
+GEOMETRY port=NE-SET-004 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-SET-004 1440x810
+GEOMETRY port=NE-SET-005 phase=LAYOUT hull_to_deck=0.000000 trip=synthetic-layout
+PHOTO layout-NE-SET-005 1440x810
+PASS layout geometry 13/13; previews did not call cargo APIs.
+PASS target Windows runtime

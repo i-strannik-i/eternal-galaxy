@@ -1,0 +1,32 @@
+Source 1de33ca166486306bdb1c4b1e4bf02eb44685bb5
+Unity 6000.0.77f1
+QA Windows build exit=0; QA player exit=0
+QA Assembly-CSharp.dll SHA-256 F493C012E4D8B6ECEB1CFDEBF3293A00B67CEEA7EC1C18F09A853DFFAB53462E
+Release server tests 241 passed, 0 failed
+QA photos: 27 + 1 pre-fix comparison
+Stock Windows x64 build exit=0
+Stock Assembly-CSharp.dll SHA-256 9C1C5214616E858270943334790C885318702D4F66C5793EF9CD037D8A3A5138
+Stock Windows Player responding=True
+Initialize engine version: 6000.0.77f1 (88f89d0d8b31)
+<RI> Input initialized.
+APK SHA-256 EC49F862A59A50E6F509D6D832203113B696489070518EFAEAE951BDF83FB246
+package: name='com.eternalgalaxy.neweden.flighttest' versionCode='23' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+apksigner exit=0
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+connected to 127.0.0.1:5575
+error: closed
+BlueStacks package probe exit=1
+Performing Streamed Install
+adb: failed to run abb_exec. Error: closed
+adb.exe: connect error for write: closed
+BlueStacks install exit=1
