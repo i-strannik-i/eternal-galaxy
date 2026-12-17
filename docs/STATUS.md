@@ -874,3 +874,8 @@ Issue #50 закрыта как завершённая по своему сер�
 - В этом историческом прогоне migration оставалась DISABLED, GitHub Actions и Unity не запускались.
 - Спецификация: `docs/02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md`; отчёт: `docs/reports/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1_REPORT.md`.
 - Следующий серверный этап — настройка площадки и снабжения на тестовом окружении. [Release-проверка 0.2](reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md).
+
+
+## Gate 1 — актуальное состояние на 17.12.2026
+
+Серверный Release набор 228/228 зафиксирован в BlueStacks acceptance report для server SHA `c3cd8576675dba553135745b9ccbc84c067e812a`. BlueStacks 0.2.20 подтвердил часть сетевого игрового цикла, включая доставку контейнера на орбиту Meridian и повторный вход. Приёмка не завершена: EGO не показывает действие запроса слота для корабля в `MERIDIAN_APPROACH` без активной заявки. Отдельный API control test подтверждает docking/undocking на сервере, но не заменяет EGO runtime. Gate 1 остаётся OPEN. [Отчёт Gate 1](reports/HELIOS_MERIDIAN_GATE1_RECONCILIATION_2026-12-17.md).
