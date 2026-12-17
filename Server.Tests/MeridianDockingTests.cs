@@ -378,7 +378,7 @@ public sealed class MeridianDockingTests
 
             var overview = store.GetMeridianStationOverview(account, character.Id);
             Assert.Null(overview.Error);
-            Assert.Equal(2, overview.Overview!.Ships.Length);
+            Assert.Equal(2, overview.Overview!.Ships.Count);
 
             var approaching = Assert.Single(overview.Overview.Ships, x => x.Ship.Id == approachingShipId);
             Assert.Equal("MERIDIAN_APPROACH", approaching.Ship.LocationId);
