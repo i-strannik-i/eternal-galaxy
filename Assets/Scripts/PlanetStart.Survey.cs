@@ -168,6 +168,11 @@ namespace EternalGalaxy
             _ => status
         };
 
+        private static string MeridianBerthLabel(string berth) =>
+            berth != null && berth.StartsWith("VIRTUAL-", StringComparison.Ordinal)
+                ? "Вирт. причал " + berth.Substring(8, Math.Min(8, berth.Length - 8))
+                : berth;
+
         private void DrawMeridianEgo()
         {
             DrawHudCard(new Rect(173, 100, 654, 400), Aqua);
@@ -188,17 +193,23 @@ namespace EternalGalaxy
                     meridianShips == null ? "Реестр недоступен." : "У персонажа нет кораблей в реестре.", dialogueText);
             else
             {
+                const int rowHeight = 76;
                 meridianScroll = GUI.BeginScrollView(new Rect(190, 152, 620, 280), meridianScroll,
-                    new Rect(0, 0, 600, Mathf.Max(280, 62 * meridianShips.Length)));
+                    new Rect(0, 0, 600, Mathf.Max(280, rowHeight * meridianShips.Length)));
                 for (int i = 0; i < meridianShips.Length; i++)
                 {
                     var item = meridianShips[i];
                     var ship = item.ship;
                     var order = item.ActiveOrder;
-                    int y = i * 62;
+                    int y = i * rowHeight;
                     GUI.Label(new Rect(0, y, 427, 27), ship.displayName, dialogueTitle);
                     GUI.Label(new Rect(0, y + 27, 429, 26),
-                        $"{ship.locationId} · {DockingStatus(order?.status)} {order?.berthId}", hudCaption);
+                        $"{ship.locationId} · {DockingStatus(order?.status)}", hudCaption);
+                    string id = ship.id ?? "";
+                    if (id.Length > 8)
+                        id = id[..8];
+                    string berth = MeridianBerthLabel(order?.berthId);
+                    GUI.Label(new Rect(0, y + 50, 429, 22), string.IsNullOrEmpty(berth) ? id : $"{id} · {berth}", hudSmall);
                     if (order?.status == "QUEUED" && order.queuePosition > 0)
                         GUI.Label(new Rect(446, y + 30, 147, 23), $"Очередь · {order.queuePosition}", hudSmall);
                     GUI.enabled = wasEnabled && !meridianBusy;

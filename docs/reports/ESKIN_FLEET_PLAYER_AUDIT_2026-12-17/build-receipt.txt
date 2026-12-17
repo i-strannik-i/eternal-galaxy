@@ -1,0 +1,15 @@
+Unity 6000.0.77f1
+Windows x64 QA Player (fixed)
+Code f19b75a8799cc11498fbeb3b19cc5c8cc023eda3
+Assembly-CSharp.dll SHA-256 3B109CF17F61AE65B76B985897C1B2FF138E344F9AF123F2C827E5EB4FD604C4
+Initial Windows Players exit pilot=0 buyer=0
+Pre-fix replay Player exit=0
+Fixed replay Player exit=0
+Fixed delayed replay Player exit=0
+Final Release server tests: 235 passed, 0 failed
+Verified JPEG frames: 72 at 1440x810
+Stock Windows x64 build exit=0
+Stock Assembly-CSharp.dll SHA-256 B822441DCCD1B09183A642A9D1FE3D3873C787BE1A48C2506D9C7AA455DEEF5D
+Stock Windows Player responding=True
+Initialize engine version: 6000.0.77f1 (88f89d0d8b31)
+<RI> Input initialized.
