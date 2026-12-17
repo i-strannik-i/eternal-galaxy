@@ -1,0 +1,72 @@
+diff --git a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+index a0e7843..44fd2b5 100644
+--- a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
++++ b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+@@ -638,0 +639,7 @@ internal static class HeliosSurveyPlayModeValidation
++            if (Environment.GetEnvironmentVariable("EG_EGO_DOCK_PROBE") == "1")
++            {
++                IEnumerator probe = CheckEgoAutonomy(game, server, endpoint);
++                while (probe.MoveNext())
++                    yield return probe.Current;
++                yield break;
++            }
+@@ -1047,0 +1055,59 @@ internal static class HeliosSurveyPlayModeValidation
++
++    [Serializable]
++    private sealed class EgoProbeShip { public string shipId; }
++
++    [Serializable]
++    private sealed class EgoProbePurchase { public EgoProbeShip purchase; }
++
++    [Serializable]
++    private sealed class EgoProbeOrder { public string id; public string status; public string berthId; }
++
++    [Serializable]
++    private sealed class EgoProbeDocking { public EgoProbeOrder order; }
++
++    private static IEnumerator CheckEgoAutonomy(PlanetStart game, Type server, string endpoint)
++    {
++        string character = Get<string>(game, "worldCharacterId");
++        string token = (string)server.GetField("token", Static).GetValue(null);
++        string prefix = endpoint + "/characters/" + character;
++        Require(!Get<bool>(game, "meridianEgoOpen"), "Expected the EGO registry to be closed.");
++
++        string body = "{\"requestId\":\"" + Guid.NewGuid() + "\",\"offerId\":\"EGO-PROBE\"}";
++        using var buy = UnityWebRequest.Post(prefix + "/shipyard/purchases", body, "application/json");
++        buy.SetRequestHeader("Authorization", "Bearer " + token);
++        yield return buy.SendWebRequest();
++        Require(buy.result == UnityWebRequest.Result.Success, "Could not place the fixture ship at MERIDIAN_APPROACH: " + buy.responseCode);
++        string ship = JsonUtility.FromJson<EgoProbePurchase>(buy.downloadHandler.text)?.purchase?.shipId;
++        Require(Guid.TryParse(ship, out _), "The fixture offer did not issue a ShipId.");
++
++        string orderId = null, lastStatus = null;
++        float deadline = Time.realtimeSinceStartup + 48f;
++        while (Time.realtimeSinceStartup < deadline)
++        {
++            Require(!Get<bool>(game, "meridianEgoOpen"), "The EGO registry unexpectedly opened.");
++            using var request = UnityWebRequest.Get(prefix + "/ships/" + ship + "/docking");
++            request.SetRequestHeader("Authorization", "Bearer " + token);
++            yield return request.SendWebRequest();
++            if (request.responseCode == 404 && request.downloadHandler.text.Contains("no-active-docking-order"))
++            {
++                yield return new WaitForSecondsRealtime(1f);
++                continue;
++            }
++            Require(request.result == UnityWebRequest.Result.Success, "Could not inspect the current docking state: " + request.responseCode);
++            var order = JsonUtility.FromJson<EgoProbeDocking>(request.downloadHandler.text)?.order;
++            if (order != null && !string.IsNullOrEmpty(order.id))
++            {
++                orderId ??= order.id;
++                Require(order.id == orderId && !string.IsNullOrEmpty(order.berthId), "Autonomy changed the order identity or lost its berth.");
++                if (order.status != lastStatus)
++                    Debug.Log("[EGO autonomy probe] " + order.status + " · same order " + orderId);
++                lastStatus = order.status;
++                if (lastStatus == "DOCKED")
++                    break;
++            }
++            yield return new WaitForSecondsRealtime(1f);
++        }
++        Require(lastStatus == "DOCKED", "The autonomous EGO did not dock the fixture ship.");
++        Debug.Log("[EGO autonomy probe] PASS. The registry stayed closed and the probe did not call a docking-write API. The client itself created and followed the order.");
++    }
++

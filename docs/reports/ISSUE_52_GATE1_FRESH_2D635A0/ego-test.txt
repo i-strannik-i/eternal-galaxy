@@ -1,0 +1,7 @@
+  Determining projects to restore...
+  Restored C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server\EternalGalaxy.Server.csproj (in 79 ms).
+  Restored C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server.Tests\EternalGalaxy.Server.Tests.csproj (in 294 ms).
+  EternalGalaxy.Server -> C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server\bin\Release\net10.0\EternalGalaxy.Server.dll
+C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server.Tests\MeridianDockingTests.cs(350,1): error CS1519: Invalid token '}' in a member declaration [C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server.Tests\EternalGalaxy.Server.Tests.csproj]
+C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server.Tests\MeridianDockingTests.cs(400,6): error CS1513: } expected [C:\Users\stran\.codex\worktrees\issue-52-ego-overlay-check\eternal-galaxy\Server.Tests\EternalGalaxy.Server.Tests.csproj]
+exit=1

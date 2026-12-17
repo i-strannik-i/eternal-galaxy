@@ -1,0 +1,10 @@
+  Determining projects to restore...
+  Restored C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server\EternalGalaxy.Server.csproj (in 80 ms).
+  EternalGalaxy.Server -> C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server\bin\Release\net10.0\EternalGalaxy.Server.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.84
+exit=0

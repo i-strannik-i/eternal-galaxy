@@ -1,0 +1,4 @@
+snapshot exit=0
+matrix exit=0
+smoke exit=0
+capacity exit=0

@@ -1,0 +1,11 @@
+  Determining projects to restore...
+  Restored C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server.Tests\EternalGalaxy.Server.Tests.csproj (in 861 ms).
+  1 of 2 projects are up-to-date for restore.
+  EternalGalaxy.Server -> C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server\bin\Release\net10.0\EternalGalaxy.Server.dll
+  EternalGalaxy.Server.Tests -> C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server.Tests\bin\Release\net10.0\EternalGalaxy.Server.Tests.dll
+Test run for C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server.Tests\bin\Release\net10.0\EternalGalaxy.Server.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: C:\Users\stran\.codex\worktrees\issue-52-gate1-fresh\eternal-galaxy\Server.Tests\TestResults\issue52.trx
+
+Passed!  - Failed:     0, Passed:   234, Skipped:     0, Total:   234, Duration: 19 s - EternalGalaxy.Server.Tests.dll (net10.0)
+exit=0

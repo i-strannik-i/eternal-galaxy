@@ -1,0 +1,6 @@
+Peer EGO source SHA 78b40115cf81009b865bc8dab7011276927c3f9e; Unity 6000.0.77f1; temporary Editor-only diagnostic.
+ego-unity-retry exit=1
+[Helios acceptance] PLAY MODE FAIL. System.InvalidOperationException: The autonomous EGO did not dock the fixture ship.
+Executing endpoint .*POST.*docking count=0
+Executing endpoint .*meridian/overview count=7
+Executing endpoint .*GET.*ships/.*/docking count=48

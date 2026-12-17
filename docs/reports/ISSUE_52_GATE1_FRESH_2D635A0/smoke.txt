@@ -1,0 +1,5 @@
+Isolated run: runtime-54a916cce8bd409eaa190f66e4f45499
+PASS HTTPS, alpha registration, character isolation, Helios 10 bodies + massless station, presence 1 to 2
+PASS early economy to alloy, idempotent starter Kern and cargo dispatch, default shipyard empty
+PASS after restart: session, character, alloy and current trip restored; cargo delivered exactly once
+PASS synthetic fighter: owner and empty request checks, idempotent reservation, cancellation, restart, docking, EGO overview and departure
