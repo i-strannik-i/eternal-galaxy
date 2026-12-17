@@ -18,15 +18,15 @@
 4. На тестовом сервере отдельный контрольный Kern успешно прошёл docking request → DOCKED → undocking → MERIDIAN_APPROACH через HTTPS API. Это подтверждает серверный API-путь в описанном тесте, но не полный сценарий EGO.
 5. Эфемерида и Meridian-код присутствуют в серверном источнике. Канонический отчёт Helios/Meridian описывает v4.1, UTC epoch/ticker, authenticated read-only `GET /system/helios`, 4 функциональные зоны, 18 классов, динамические виртуальные слоты, освобождение и persistence. Эти описания сами по себе не заменяют свежий запуск полного acceptance на одном SHA.
 
-## Найденный блокер — EGO docking action
+## Проверка автономного цикла стыковки EGO
 
-BlueStacks report от 16.12.2026 фиксирует воспроизводимый дефект: после доставки Kern в `MERIDIAN_APPROACH`, при отсутствии активной заявки EGO показывает корабль и состояние «нет активной заявки», но не показывает кнопку «Запросить слот».
+BlueStacks report от 16.12.2026 фиксирует наблюдение: после доставки Kern в `MERIDIAN_APPROACH`, при отсутствии активной заявки отдельная кнопка запроса слота не отображается. По уточнению владельца это НЕ дефект: EGO должен самостоятельно выполнять весь процесс стыковки, без ручной кнопки и без необходимости вмешательства игрока. Отсутствие кнопки — ожидаемое поведение.
 
 Статически проверена клиентская модель на Unity source SHA `e26baeaddaad402088b37c0c2ac1476cb5f3356d`:
 - `ArrivalServer.MeridianShipStatus` содержит ссылочное поле `MeridianOrder dockingOrder`.
 - `ReadMeridianShips` десериализует ответ `/characters/{id}/meridian/overview` через Unity `JsonUtility`.
-- В тестовом отчёте указано, что UI показывает кнопку при `order == null`; гипотеза отчёта — поведение `JsonUtility` при вложенном JSON `null`.
-- Само поведение Unity `JsonUtility` на этом ответе в доступной среде не воспроизведено. Поэтому причина пока HYPOTHESIS, не доказанный root cause.
+- Предыдущая трактовка отчёта, будто UI обязан показывать кнопку при `order == null`, ошибочна и отменена решением владельца EG-030.
+- Поведение Unity `JsonUtility` на этом ответе не воспроизведено; расследовать его как причину отсутствующей кнопки больше не требуется.
 
 Первичный BlueStacks evidence: `docs/reports/BLUESTACKS_WORLD_ACCEPTANCE_2026-12-16.md` на commit `6fdaa645fc7821e85dfa9d86743ed05f5d73b010`; там же сохранены 13 снимков, включая `10-docking-action-missing.jpg`.
 
@@ -41,9 +41,9 @@ BlueStacks report от 16.12.2026 фиксирует воспроизводим�
 | All 18 classes → 4 zones | SOURCE/DOCUMENTED; runtime matrix not attached | Нет свежего протокола с 18 фактическими запросами |
 | Dynamic virtual berths, cancel/undock, restart | PARTIAL | Source/tests and prior reports; current fresh-host full scenario not re-executed here |
 | 1,000 active ships / 1,001st wait | NOT RECONFIRMED IN FRESH HOST | Не выдавать unit/source coverage за runtime acceptance |
-| EGO docking request action | FAIL | Воспроизводимый BlueStacks defect |
+| EGO autonomous docking workflow | NOT YET ACCEPTANCE-VERIFIED | Ручная кнопка не требуется; нужно подтвердить, что EGO сам создаёт/отслеживает заявку и доводит корабль до DOCKED |
 | Warehouse typed capacity / cargo workflow | PARTIAL / NOT ACCEPTED | Отдельный E2E delivery существует, но игровая конфигурация item volumes и полный station acceptance не доказаны |
-| Android station docking through EGO | FAIL | Нет кнопки запроса слота; API control path succeeds separately |
+| Android autonomous station docking through EGO | NOT YET VERIFIED | Отсутствие кнопки соответствует EG-030; автоматическое выполнение полного цикла ещё требуется доказать |
 
 ## Что реально сделано в этой среде
 
@@ -59,13 +59,13 @@ BlueStacks report от 16.12.2026 фиксирует воспроизводим�
 
 ## Следующий точный исполнительный шаг
 
-1. На Unity 6000.0.77f1 открыть тестовый ответ `/meridian/overview` для Kern в `MERIDIAN_APPROACH` с `dockingOrder: null`; зафиксировать raw JSON и фактический объект после JsonUtility.
-2. Исправить только клиентский null-state parsing/условие показа действия так, чтобы кнопка «Запросить слот» показывалась при `MERIDIAN_APPROACH` и отсутствии активной заявки; не менять серверный docking lifecycle.
-3. Добавить тест/диагностический сценарий на JSON `dockingOrder: null`, активную заявку, `DOCKED`, чужой корабль и невалидное состояние. Не допускать повторного запроса при активной заявке.
-4. Собрать APK и повторить BlueStacks: request → queued/assigned → DOCKED → undock → MERIDIAN_APPROACH; приложить screenshots и server logs.
+1. На свежем сервере и Android-клиенте проверить автономный сценарий: EGO обнаруживает корабль в `MERIDIAN_APPROACH`, сам создаёт/инициирует заявку, отслеживает очередь и назначение слота, управляет подходом и завершает стыковку.
+2. Проверить, что игроку не требуется нажимать кнопку или вручную отправлять docking request; интерфейс EGO показывает статус и ход операции, а не требует ручного запуска.
+3. Проверить автоматическую отстыковку/выход по команде игрока и дальнейшее автономное сопровождение EGO; исключить повторные заявки, дубли и зависание состояний.
+4. Собрать APK и повторить BlueStacks с server logs, API trace и видеозаписью/скриншотами последовательности состояний.
 5. Отдельно выполнить на том же server SHA полный fresh-host acceptance: UTC snapshot, 18 классов/4 зоны, динамические слоты, cancel/undock, 1,000/1,001, persistence/restart, cargo capacity wait/retry/idempotency.
 6. Только после этого Gate 1 может стать PASS. Issue #51 не начинать до закрытия Gate 1.
 
 ## Вывод
 
-Gate 1 не закрыт. Серверная реализация имеет значительное покрытие и отдельный Release PASS 228/228, а сетевой Android тест подтвердил часть игрового цикла и доставку груза. Но EGO docking action — подтверждённый пользовательский FAIL, а полная свежая серверная приёмка всех критериев на одном SHA не доказана. Следующая работа должна устранить именно клиентский дефект и повторить приёмку; переписывать Helios/Meridian или переходить к Issue #51 преждевременно.
+Gate 1 не закрыт. Серверная реализация имеет значительное покрытие и отдельный Release PASS 228/228, а сетевой Android тест подтвердил часть игрового цикла и доставку груза. Отсутствие ручной кнопки запроса слота не является дефектом: по EG-030 EGO обязан выполнять стыковку автономно. Реальный незакрытый критерий — доказать полный автономный цикл EGO на Android и завершить свежую серверную приёмку всех критериев на одном SHA. Переписывать Helios/Meridian или переходить к Issue #51 преждевременно.
