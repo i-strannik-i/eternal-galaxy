@@ -1,3 +1,14 @@
+## Stage 01 — player blueprint and Kern production workflow · PARTIAL · 17.12.2026
+
+- Working branch: `work/stage-01-player-blueprint-kern-flow-2026-12-17`; base `ae965f28300d41a07e1a12250c4a24d764dd28be`.
+- Stage C SHA `f70913fcad16a657ed310ecd37ebb348038f9f75` is an ancestor (20 ahead / 0 behind).
+- Existing server production API, canonical `BP_INDUSTRIAL_KERN` v1, Ledger reservation/consumption, queue/recovery/ShipId registration logic and server tests are present.
+- The selected Unity client has no ship-production API wrapper or player-facing EGO shipyard flow (blueprint inventory → preview → order → queue/status/cancel → registered ShipId).
+- `new_eden_kern_alpha_rc.json` has no `ShipProduction` offer configuration; `ShipProductionOptions.Offers` defaults empty. The test suite explicitly verifies empty offers remain disabled.
+- Owner decision required: first `BP_INDUSTRIAL_KERN` blueprint source (free starter blueprint vs owner-approved NPC offer values vs non-guaranteed player listing). No price/stock or policy was invented.
+- No source code changed in this audit pass. .NET Release build, Server.Tests, Unity and runtime NOT RUN. GitHub Actions prohibited. Stage 01 remains PARTIAL.
+- [Detailed Stage 01 report](../reports/STAGE_01_PLAYER_BLUEPRINT_AND_KERN_PRODUCTION.md).
+
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
 ## Stage 01 — player blueprint and Kern production UI · IN PROGRESS · 16.12.2026
