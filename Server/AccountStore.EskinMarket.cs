@@ -91,49 +91,55 @@ internal sealed partial class AccountStore
         });
 
     internal ShipProductionResult BuyMarketGoods(Guid account, Guid character, Guid listingId, Guid requestId,
-        DateTimeOffset now) => RunShipCommand(account, character, requestId, "BUY_MARKET_GOODS", listingId, now, data =>
-        {
-            if (!data.ShipProduction.GoodsListings.TryGetValue(listingId, out var listing)
-                || listing.State != "ACTIVE" || listing.ExpiresAt <= now
-                || !EskinMarketCatalog.Goods.TryGetValue(listing.ItemId, out var item))
-                return new("goods-listing-unavailable");
-            if (listing.SellerAccountId == account)
-                return new("goods-self-purchase");
+        DateTimeOffset now) => RunShipCommand(account, character, requestId, "BUY_MARKET_GOODS", listingId, now,
+            data => ApplyMarketGoodsPurchase(data, account, character, listingId, now));
 
-            var buyer = ProductionCitizen(data, character, now);
-            var seller = ProductionCitizen(data, listing.SellerCharacterId, now);
-            if (buyer.Credits < listing.PriceCredits)
-                return new("insufficient-credits");
-            if (seller.Credits > long.MaxValue - listing.PriceCredits)
-                return new("credits-overflow");
+    private static ShipProductionResult ApplyMarketGoodsPurchase(StoreData data, Guid account, Guid character,
+        Guid listingId, DateTimeOffset now)
+    {
+        if (!data.ShipProduction.GoodsListings.TryGetValue(listingId, out var listing)
+            || listing.State != "ACTIVE" || listing.ExpiresAt <= now
+            || !EskinMarketCatalog.Goods.TryGetValue(listing.ItemId, out var item))
+            return new("goods-listing-unavailable");
+        if (listing.SellerAccountId == account)
+            return new("goods-self-purchase");
 
-            string sellerId = listing.SellerCharacterId.ToString("N");
-            var ledger = data.ResourceLedger;
-            if (!ledger.Balances.TryGetValue(ResourceLedgerState.Key(listing.ItemId, "CHARACTER", sellerId,
-                    listing.LocationId), out var stock) || !MarketBalanceMatches(stock, item))
-                return new("goods-escrow-unavailable");
+        if ((data.EdenCitizens.GetValueOrDefault(character) ?? new EdenCitizen()).Credits < listing.PriceCredits)
+            return new("insufficient-credits");
+        if ((data.EdenCitizens.GetValueOrDefault(listing.SellerCharacterId) ?? new EdenCitizen()).Credits
+            > long.MaxValue - listing.PriceCredits)
+            return new("credits-overflow");
 
-            string buyerId = character.ToString("N");
-            if (ledger.Balances.TryGetValue(ResourceLedgerState.Key(listing.ItemId, "CHARACTER", buyerId,
-                    listing.LocationId), out var receiving) && !MarketBalanceMatches(receiving, item))
-                return new("resource-definition-conflict");
+        string sellerId = listing.SellerCharacterId.ToString("N");
+        var ledger = ResourceLedger.Clone(data.ResourceLedger);
+        if (!ledger.Balances.TryGetValue(ResourceLedgerState.Key(listing.ItemId, "CHARACTER", sellerId,
+                listing.LocationId), out var stock) || !MarketBalanceMatches(stock, item))
+            return new("goods-escrow-unavailable");
 
-            var error = ResourceLedger.Consume(ledger, ModuleLedgerRequest(listing.Id, "MARKET_CONSUME", listing.ItemId),
-                listing.ItemId, "CHARACTER", sellerId, listing.LocationId, listing.Quantity, now, consumeReserved: true)
-                ?? ResourceLedger.Credit(ledger, ModuleLedgerRequest(listing.Id, "MARKET_CREDIT", listing.ItemId),
-                    listing.ItemId, item.Category, "CHARACTER", buyerId, listing.LocationId, listing.Quantity, item.Unit, now,
-                    "MARKET_GOODS_PURCHASE");
-            if (error is not null)
-                return new(error);
+        string buyerId = character.ToString("N");
+        if (ledger.Balances.TryGetValue(ResourceLedgerState.Key(listing.ItemId, "CHARACTER", buyerId,
+                listing.LocationId), out var receiving) && !MarketBalanceMatches(receiving, item))
+            return new("resource-definition-conflict");
 
-            buyer.Credits -= listing.PriceCredits;
-            buyer.Revision++;
-            seller.Credits += listing.PriceCredits;
-            seller.Revision++;
-            listing = listing with { State = "SOLD", BuyerCharacterId = character };
-            data.ShipProduction.GoodsListings[listing.Id] = listing;
-            return new(GoodsListing: listing);
-        });
+        var error = ResourceLedger.Consume(ledger, ModuleLedgerRequest(listing.Id, "MARKET_CONSUME", listing.ItemId),
+            listing.ItemId, "CHARACTER", sellerId, listing.LocationId, listing.Quantity, now, consumeReserved: true)
+            ?? ResourceLedger.Credit(ledger, ModuleLedgerRequest(listing.Id, "MARKET_CREDIT", listing.ItemId),
+                listing.ItemId, item.Category, "CHARACTER", buyerId, listing.LocationId, listing.Quantity, item.Unit, now,
+                "MARKET_GOODS_PURCHASE");
+        if (error is not null)
+            return new(error);
+
+        data.ResourceLedger = ledger;
+        var buyer = ProductionCitizen(data, character, now);
+        var seller = ProductionCitizen(data, listing.SellerCharacterId, now);
+        buyer.Credits -= listing.PriceCredits;
+        buyer.Revision++;
+        seller.Credits += listing.PriceCredits;
+        seller.Revision++;
+        listing = listing with { State = "SOLD", BuyerCharacterId = character };
+        data.ShipProduction.GoodsListings[listing.Id] = listing;
+        return new(GoodsListing: listing);
+    }
 
     internal ShipProductionResult CancelMarketGoods(Guid account, Guid character, Guid listingId, Guid requestId,
         DateTimeOffset now) => RunShipCommand(account, character, requestId, "CANCEL_MARKET_GOODS", listingId, now, data =>

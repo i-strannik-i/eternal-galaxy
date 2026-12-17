@@ -1,0 +1,257 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+namespace EternalGalaxy
+{
+    public sealed partial class PlanetStart
+    {
+        private bool eskinAgentsOpen, agentMining, agentRefreshing, agentSending, agentReadFailed;
+        private string agentCharacter, agentMessage, agentShipId, agentListingId, agentDepositId;
+        private string agentQuantity = "1";
+        private Vector2 agentHistoryScroll;
+        private ArrivalServer.EskinAgentSnapshot agentSnapshot;
+        private ArrivalServer.EskinAgentCommand pendingAgent;
+
+        private void OpenEskinAgents()
+        {
+            eskinAgentsOpen = true;
+            agentHistoryScroll = Vector2.zero;
+            if (!ArrivalServer.SignedIn || EskinOffline)
+                return;
+            if (agentCharacter != worldCharacterId)
+            {
+                agentCharacter = worldCharacterId;
+                agentSnapshot = null;
+                agentReadFailed = false;
+                agentMessage = null;
+                string saved = PlayerPrefs.GetString(ArrivalServer.AgentPendingPreference(agentCharacter), "");
+                pendingAgent = null;
+                if (!string.IsNullOrEmpty(saved))
+                    try { pendingAgent = JsonUtility.FromJson<ArrivalServer.EskinAgentCommand>(saved); }
+                    catch (ArgumentException) { }
+            }
+            if (!agentRefreshing)
+                StartCoroutine(RefreshAgentOrders());
+        }
+
+        private IEnumerator RefreshAgentOrders()
+        {
+            agentRefreshing = true;
+            string character = agentCharacter;
+            while (eskinAgentsOpen && eskinOpen && ArrivalServer.SignedIn && character == worldCharacterId)
+            {
+                ArrivalServer.EskinAgentSnapshot snapshot = null;
+                yield return ArrivalServer.ReadEskinAgents(character, value => snapshot = value);
+                if (character != worldCharacterId)
+                    break;
+                agentReadFailed = snapshot == null;
+                agentSnapshot = snapshot;
+                if (pendingAgent != null && snapshot?.orders?.Any(x => x.command?.requestId == pendingAgent.requestId) == true)
+                    ClearPendingAgent(character);
+                yield return new WaitForSecondsRealtime(2);
+            }
+            agentRefreshing = false;
+            if (eskinAgentsOpen && eskinOpen && ArrivalServer.SignedIn && agentCharacter != character)
+                StartCoroutine(RefreshAgentOrders());
+        }
+
+        private void QueueAgent(ArrivalServer.EskinAgentCommand command)
+        {
+            if (pendingAgent != null || agentSending)
+                return;
+            command.requestId = Guid.NewGuid().ToString("D");
+            try
+            {
+                PlayerPrefs.SetString(ArrivalServer.AgentPendingPreference(agentCharacter), JsonUtility.ToJson(command));
+                PlayerPrefs.Save();
+            }
+            catch (PlayerPrefsException)
+            {
+                agentMessage = "Не удалось сохранить номер поручения.";
+                return;
+            }
+            pendingAgent = command;
+            StartCoroutine(SubmitAgent());
+        }
+
+        private void ClearPendingAgent(string character)
+        {
+            try
+            {
+                PlayerPrefs.DeleteKey(ArrivalServer.AgentPendingPreference(character));
+                PlayerPrefs.Save();
+            }
+            catch (PlayerPrefsException)
+            {
+                if (agentCharacter == character)
+                    agentMessage = "Запись поручения не удалось обновить. Повтор безопасен.";
+            }
+            if (agentCharacter == character)
+                pendingAgent = null;
+        }
+
+        private IEnumerator SubmitAgent()
+        {
+            if (agentSending || pendingAgent == null || agentCharacter != worldCharacterId)
+                yield break;
+            agentSending = true;
+            string character = agentCharacter;
+            var command = pendingAgent;
+            yield return ArrivalServer.SendEskinAgent(character, command, (order, error, uncertain) =>
+            {
+                if (!uncertain)
+                    ClearPendingAgent(character);
+                if (agentCharacter == character)
+                {
+                    agentMessage = uncertain ? "Ответ не подтверждён. Повторите то же поручение."
+                        : order != null ? "Поручение принято сервером." : AgentError(error);
+                    if (!uncertain && order != null && agentSnapshot != null)
+                    {
+                        var known = agentSnapshot.orders ?? Array.Empty<ArrivalServer.EskinAgentOrder>();
+                        if (!known.Any(x => x.command?.requestId == command.requestId))
+                            agentSnapshot.orders = new[] { order }.Concat(known).Take(20).ToArray();
+                    }
+                }
+            });
+            agentSending = false;
+        }
+
+        private void DrawEskinAgents()
+        {
+            if (DrawEskinButton(new Rect(770, 135, 182, 33), "К контрактам"))
+            {
+                eskinAgentsOpen = false;
+                return;
+            }
+            if (EskinOffline || agentSnapshot == null)
+            {
+                GUI.Label(new Rect(47, 207, 899, 29), EskinOffline
+                    ? "Поручения доступны при подключении к серверу."
+                    : agentReadFailed ? "Раздел недоступен. Повторяем запрос…" : "Ожидаем данные поручений…", eskinText);
+                return;
+            }
+            if (DrawEskinButton(new Rect(47, 173, 205, 34), "Торговый агент", !agentMining))
+                agentMining = false;
+            if (DrawEskinButton(new Rect(260, 173, 205, 34), "Наземная добыча", agentMining))
+                agentMining = true;
+
+            if (agentMining)
+                DrawAgentMining();
+            else
+                DrawAgentTrade();
+
+            if (pendingAgent != null && !agentSending
+                && DrawEskinButton(new Rect(47, 360, 232, 33), "Сверить поручение"))
+                StartCoroutine(SubmitAgent());
+            else if (agentMessage != null)
+                GUI.Label(new Rect(47, 360, 418, 32), agentMessage, eskinDim);
+            DrawAgentHistory();
+        }
+
+        private void DrawAgentTrade()
+        {
+            var ships = agentSnapshot.ships ?? Array.Empty<ArrivalServer.EskinAgentShip>();
+            var offers = agentSnapshot.offers ?? Array.Empty<ArrivalServer.EskinAgentOffer>();
+            GUI.Label(new Rect(47, 209, 418, 24), $"Склад «Меридиана» · баланс {agentSnapshot.credits} кр.", eskinDim);
+            if (ships.Length == 0 || offers.Length == 0)
+            {
+                GUI.Label(new Rect(47, 245, 418, 53), ships.Length == 0
+                    ? "Нужен пристыкованный торговый корабль." : "На складе станции нет доступных лотов.", eskinText);
+                return;
+            }
+            int shipIndex = Math.Max(0, Array.FindIndex(ships, x => x.shipId == agentShipId));
+            var ship = ships[shipIndex];
+            if (DrawEskinButton(new Rect(47, 237, 418, 31), $"{ship.displayName} · {ShortAgentId(ship.shipId)}  ›"))
+                ship = ships[(shipIndex + 1) % ships.Length];
+            agentShipId = ship.shipId;
+
+            int offerIndex = Math.Max(0, Array.FindIndex(offers, x => x.listingId == agentListingId));
+            var offer = offers[offerIndex];
+            if (DrawEskinButton(new Rect(47, 272, 418, 32), $"{offer.itemName} × {offer.quantity} · {offer.priceCredits} кр.  ›"))
+                offer = offers[(offerIndex + 1) % offers.Length];
+            agentListingId = offer.listingId;
+            if (pendingAgent == null && !agentSending && agentSnapshot.credits >= offer.priceCredits
+                && DrawEskinButton(new Rect(47, 315, 418, 35), $"Поручить покупку · до {offer.priceCredits} кр."))
+                QueueAgent(new ArrivalServer.EskinAgentCommand
+                {
+                    action = "TRADE_BUY", shipId = ship.shipId, listingId = offer.listingId, maxCredits = offer.priceCredits
+                });
+        }
+
+        private void DrawAgentMining()
+        {
+            var deposits = agentSnapshot.deposits ?? Array.Empty<ArrivalServer.EskinAgentDeposit>();
+            GUI.Label(new Rect(47, 209, 418, 24), "Новая Эдем · добыча на склад мастерской", eskinDim);
+            if (!agentSnapshot.miningPermit || deposits.Length == 0)
+            {
+                GUI.Label(new Rect(47, 245, 418, 55), agentSnapshot.miningPermit
+                    ? "Нет доступных месторождений с запасом." : "Требуется разрешение на добычу.", eskinText);
+                return;
+            }
+            int index = Math.Max(0, Array.FindIndex(deposits, x => x.depositId == agentDepositId));
+            var deposit = deposits[index];
+            if (DrawEskinButton(new Rect(47, 237, 418, 31), $"{deposit.depositId} · {deposit.remainingPu} PU  ›"))
+                deposit = deposits[(index + 1) % deposits.Length];
+            agentDepositId = deposit.depositId;
+            GUI.Label(new Rect(47, 275, 313, 24), $"{deposit.oreName} · объём, PU", eskinDim);
+            agentQuantity = GUI.TextField(new Rect(365, 273, 100, 28), agentQuantity, 9, eskinField);
+            bool valid = int.TryParse(agentQuantity, out int quantity) && quantity > 0 && quantity <= deposit.remainingPu;
+            if (pendingAgent == null && !agentSending && valid
+                && DrawEskinButton(new Rect(47, 315, 418, 35), $"Поручить добычу · {quantity} PU"))
+                QueueAgent(new ArrivalServer.EskinAgentCommand
+                {
+                    action = "MINE_SURFACE", depositId = deposit.depositId, quantityPu = quantity
+                });
+        }
+
+        private void DrawAgentHistory()
+        {
+            GUI.Label(new Rect(492, 174, 450, 31), "Исполнение поручений", eskinText);
+            var orders = agentSnapshot.orders ?? Array.Empty<ArrivalServer.EskinAgentOrder>();
+            if (orders.Length == 0)
+            {
+                GUI.Label(new Rect(492, 221, 450, 30), "Поручений пока нет.", eskinDim);
+                return;
+            }
+            const int height = 76;
+            agentHistoryScroll = GUI.BeginScrollView(new Rect(487, 211, 465, 182), agentHistoryScroll,
+                new Rect(0, 0, 436, Math.Max(182, orders.Length * height)));
+            for (int i = 0; i < orders.Length; i++)
+            {
+                var order = orders[i];
+                int y = i * height;
+                bool trade = order.command?.action == "TRADE_BUY";
+                string name = trade ? $"Торговый агент · {ShortAgentId(order.command.shipId)}" : "Наземная добыча";
+                string state = order.state switch { "QUEUED" => "в очереди", "COMPLETED" => "выполнено", _ => "отклонено" };
+                GUI.Label(new Rect(4, y, 428, 25), $"{name} · {state}", eskinText);
+                string detail = order.state == "COMPLETED" && order.receipt != null
+                    ? $"{order.receipt.itemName} × {order.receipt.quantity}" + (trade ? $" · {order.receipt.spentCredits} кр." : " PU")
+                    : order.state == "FAILED" ? AgentError(order.error) : "Ожидает серверного тика";
+                GUI.Label(new Rect(4, y + 26, 428, 26), detail, eskinDim);
+                if (order.state == "COMPLETED" && order.receipt != null)
+                    GUI.Label(new Rect(4, y + 50, 428, 22), MarketLocation(order.receipt.locationId)
+                        ?? order.receipt.locationId, eskinDim);
+            }
+            GUI.EndScrollView();
+        }
+
+        private static string ShortAgentId(string id) => id?.Length > 8 ? id[..8] : id ?? "";
+
+        private static string AgentError(string error) => error switch
+        {
+            "agent-busy" => "У агента уже есть поручение.",
+            "agent-trade-ship-unavailable" => "Торговый корабль недоступен.",
+            "agent-station-lot-unavailable" or "goods-listing-unavailable" => "Лот недоступен.",
+            "agent-price-limit" => "Цена выше подтверждённого лимита.",
+            "insufficient-credits" => "Недостаточно кредитов.",
+            "permit-required" => "Требуется разрешение на добычу.",
+            "deposit-inaccessible" => "Месторождение закрыто.",
+            "deposit-exhausted" => "Недостаточно запаса месторождения.",
+            "quota-exhausted" => "Дневная квота исчерпана.",
+            "production-site-unconfigured" => "Склад мастерской не настроен.",
+            _ => "Сервер отклонил поручение."
+        };
+    }
+}
