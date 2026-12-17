@@ -2,6 +2,17 @@
 
 Космическая 3D sandbox MMORPG. Игрок начинает в колонии Новая Эдем с личным помощником Эскином, выполняет задания и получает первый корабль.
 
+## Тест игры и сервера · Alpha RC 0.2.22
+
+**Локальный адрес тестового сервера** — `https://192.168.2.87:48271`. Подключите телефон к той же сети, что и серверный ПК, и откройте APK. Клиент автоматически проверит настроенный сервер. Для запуска сервера на ПК распакуйте ZIP и откройте `Start-EternalGalaxy-AlphaRC.cmd`.
+
+- [Полный игровой клиент Alpha RC 0.2.22 для Android ARM64 · APK](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-alpha-rc-test/EternalGalaxy-AlphaRC-0.2.22.apk)
+- [Сервер Alpha RC 0.2.22 для Windows x64 · ZIP](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-alpha-rc-test/EternalGalaxy-AlphaRC-Server-Win64.zip)
+- [Выпуск, Windows-клиент и контрольные суммы](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.22-alpha-rc-test)
+- [Инструкция и результаты проверки игры](https://github.com/i-strannik-i/eternal-galaxy/blob/cdf83b8e0754960bf63ce63b353a7726208c3d78/docs/reports/ALPHA_RC_INTEGRATED_2026-12-17.md)
+
+В этой сборке доступны онлайн- и офлайн-вход, Новая Эдем, Эскин, рынок, верфь, полёты и грузовые рейсы. Для скачивания нужен доступ к приватному репозиторию на GitHub.
+
 ## Скачать последнюю альфу
 
 Для игры по локальной сети скачайте APK и ZIP из одного выпуска. Распакуйте сервер на Windows x64, запустите «Start-EternalGalaxy-Server.cmd» и подключите телефон к той же сети. Клиент автоматически проверит доверенный сервер. При первом входе выберите ник. Для одиночной игры доступна кнопка **«Играть офлайн»**.
@@ -17,7 +28,7 @@
 
 **Tunnel Test 0.2.21** — отдельное приложение для Android ARM64. Оно подключается к тестовому Windows-серверу по публичному HTTPS-адресу. На главном экране откройте **«Указать HTTPS-сервер»**, введите адрес работающего туннеля и нажмите **«Подключиться»**.
 
-- [APK для теста сервера](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.21-tunnel-test/EternalGalaxy-TunnelTest-0.2.21.apk)
+- [APK для проверки подключения через HTTPS-туннель](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.21-tunnel-test/EternalGalaxy-TunnelTest-0.2.21.apk)
 - [Тестовый сервер для Windows x64 · ZIP](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.21-tunnel-test/EternalGalaxy-Alpha-Server-win-x64.zip)
 - [Предварительный выпуск и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.21-tunnel-test)
 - [Запуск домашнего сервера и проверка туннеля](docs/SERVER_INSTALL_RU.md#сервер-через-https-туннель)
