@@ -298,3 +298,10 @@ Issue #51 остаётся открытой, но её исполнение на
 - Удалено ручное действие «Запросить слот». EGO отображает серверный статус, очередь и причал. Игрок может инициировать отстыковку; до выхода корабля из зоны подхода повторная автоматическая стыковка подавлена.
 - Серверный docking lifecycle не менялся. Реализация находится в ветке `feature/ego-meridian-autonomous-docking-0-1`. Gate 1 остаётся OPEN до Unity build и Android/BlueStacks E2E: прибытие без действий игрока → одна заявка → QUEUED/RESERVED/APPROACHING/DOCKED → восстановление после перезапуска → отсутствие дублей.
 - [Отчёт реализации и ограничения тестирования](../reports/EGO_MERIDIAN_AUTONOMOUS_DOCKING_0_1_REPORT.md).
+
+
+### Pre-runtime hardening · 17.12.2026
+
+- Hardened `ArrivalServer` Meridian response parsing: malformed successful overview is treated as unavailable, not an empty fleet; unreadable successful docking response is ambiguous and retains the same persisted RequestId for reconciliation.
+- Added `Server.Tests/MeridianDockingTests.cs` regression for the EGO overview contract: multi-ship owner-scoped snapshot, correct active order attached to its ship, idle ship without order, and isolation from another character.
+- This is pre-runtime source/test preparation only. The new .NET test is committed but NOT RUN here; Unity compilation and Android/BlueStacks E2E remain the final project acceptance stage. Gate 1 remains OPEN.
