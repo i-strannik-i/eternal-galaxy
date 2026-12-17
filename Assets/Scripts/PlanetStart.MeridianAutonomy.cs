@@ -59,8 +59,11 @@ namespace EternalGalaxy
                 {
                     // Once the server confirms an active order, the persisted request ID
                     // is no longer needed. The server snapshot is the source of truth.
-                    PlayerPrefs.DeleteKey(requestKey);
-                    PlayerPrefs.Save();
+                    if (PlayerPrefs.HasKey(requestKey))
+                    {
+                        PlayerPrefs.DeleteKey(requestKey);
+                        PlayerPrefs.Save();
+                    }
                     meridianAutonomyRetryAt.Remove(ship.id);
                     meridianMessage = $"EGO · {ship.displayName}: {DockingStatus(order.status)}" +
                         (string.IsNullOrEmpty(order.berthId) ? "" : $" · {order.berthId}") +
@@ -73,9 +76,14 @@ namespace EternalGalaxy
                 if (!atMeridianApproach)
                 {
                     // Leaving the approach zone re-arms automatic docking for the next arrival.
-                    PlayerPrefs.DeleteKey(suppressionKey);
-                    PlayerPrefs.DeleteKey(requestKey);
-                    PlayerPrefs.Save();
+                    bool hadSuppression = PlayerPrefs.HasKey(suppressionKey);
+                    bool hadRequest = PlayerPrefs.HasKey(requestKey);
+                    if (hadSuppression || hadRequest)
+                    {
+                        PlayerPrefs.DeleteKey(suppressionKey);
+                        PlayerPrefs.DeleteKey(requestKey);
+                        PlayerPrefs.Save();
+                    }
                     meridianAutonomyRetryAt.Remove(ship.id);
                     continue;
                 }
