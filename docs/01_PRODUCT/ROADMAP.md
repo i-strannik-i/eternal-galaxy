@@ -321,3 +321,11 @@ Issue #51 остаётся открытой, но её исполнение на
 - Зафиксированы существующие механики: пользовательские листинги товаров и материалов с резервом на складе, атомарный расчёт Credits и передача на том же складе, отмена/истечение с освобождением резерва, семидневный срок лота; уникальные расходуемые чертежи и NPC-предложения чертежей; RequestId и восстановление неопределённой сделки.
 - Отдельно отмечено, что реализация рынка Эскина не доказывает готовность всего экономического рынка: универсальные NPC-предложения/покупатели обычных товаров, supply-demand и региональное ценообразование, история/аналитика цен, сборы и сквозной market↔logistics bridge требуют source audit. Использовать существующие контуры, не выдумывать отсутствующие функции.
 - Обновлены [спецификация флота](../02_GAMEPLAY/EGO_FLEET_MANAGEMENT_1_0.md) и [отчёт](../reports/EGO_FLEET_MANAGEMENT_1_0_REPORT.md).
+
+
+## EGO menu hierarchy 1.0 — approved 2026-12-17
+
+- **APPROVED (EG-032):** full Eskin/EGO hierarchy with ten top-level tabs: Overview, Finance, Market, Property, Missions, Contracts, Navigation, Development, Communication, Settings.
+- Canonical full tree, shared header, bottom command line, contextual navigation and entity addresses: `docs/02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md` section 5.
+- Existing Market is retained (Equipment / Materials / Blueprints; Buy / Sell / My Orders). EGO fleet automation must reuse it; no parallel market or separate Fleet top-level tab.
+- Approval is for information architecture only. Implementation of each screen/function remains tracked separately and must not be reported as complete without source/runtime evidence.
