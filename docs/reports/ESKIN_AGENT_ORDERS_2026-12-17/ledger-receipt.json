@@ -1,0 +1,24 @@
+{
+  "trade": {
+    "itemId": "MAT_MINERAL_TAILINGS",
+    "quantity": 2,
+    "locationId": "MERIDIAN_CARGO_TERMINAL",
+    "spentCredits": 3,
+    "itemName": "Хвосты переработки"
+  },
+  "mine": {
+    "itemId": "ORE_IRON",
+    "quantity": 2,
+    "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+    "spentCredits": 0,
+    "itemName": "Руда · Железо"
+  },
+  "remainingDepositPu": 18,
+  "buyerCredits": 9,
+  "sellerCredits": 23,
+  "lotState": "SOLD",
+  "states": {
+    "TRADE_BUY": "COMPLETED",
+    "MINE_SURFACE": "COMPLETED"
+  }
+}
