@@ -41,6 +41,14 @@ Added `Assets/Scripts/PlanetStart.MeridianAutonomy.cs`.
 - `docs/01_PRODUCT/ROADMAP.md` — Gate 1 substage updated.
 - `docs/PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md` and `docs/STATUS.md` — current state recorded.
 
+## Source blob SHAs
+
+- `PlanetStart.MeridianAutonomy.cs`: `c6958166ac097e625a73d11696d2ce8b21c9a811`
+- `PlanetStart.cs`: `eb6e83734e05f100094b51476a11c0f9d8ab3ea3`
+- `PlanetStart.Survey.cs`: `8182a5c1e54141752074ee1dfc8ada2d2cf0f595`
+- `ArrivalServer.cs` (unchanged base): `5974a43036d8887e07fc0be78880b19e5da003aa`
+- `Server/MeridianDocking.cs` (unchanged base): `f741b1af7812e5139eda4b53fdd4185fb12e65e5`
+
 ## Static verification performed
 
 - Confirmed canonical approach identifier is `KernNetwork.Meridian = "MERIDIAN_APPROACH"`.
