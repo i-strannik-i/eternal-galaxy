@@ -144,6 +144,8 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            TickMeridianAutonomy();
+            TickProducedCargo();
             DrawReplicatedWorld(Time.unscaledDeltaTime);
             if (planetMapOpen && (!CanOpenNewEdenMap || Input.GetKeyDown(KeyCode.Escape)))
                 ClosePlanetMap();

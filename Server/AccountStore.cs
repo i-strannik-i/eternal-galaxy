@@ -1129,7 +1129,8 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 .ToArray();
 
             return (new MeridianEgoStationOverview(
-                ships, MeridianLogistics.Snapshot(data.MeridianCargo, characterId)), null);
+                ships, MeridianLogistics.Snapshot(data.MeridianCargo, characterId),
+                ReadMeridianCargoStock(data.ResourceLedger, characterId)), null);
         }
     }
 

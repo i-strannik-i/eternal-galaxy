@@ -1,19 +1,21 @@
 # План разработки Eternal Galaxy
 
-## Alpha RC — актуальный статус на 16.12.2026
+## Alpha RC — актуальный статус на 17.12.2026
 
 Работы ведутся по Issue [#60 — Alpha RC readiness](https://github.com/i-strannik-i/eternal-galaxy/issues/60) и этапной карте. Приоритеты уточнены в [задаче №62](https://github.com/i-strannik-i/eternal-galaxy/issues/62). Владелец подтвердил работу Android 16 декабря 2026 года без привязки к APK SHA. Публичный GO пока не выдан.
 
 | Направление | Текущий статус | Следующий gate |
 | --- | --- | --- |
-| Helios / Meridian | PARTIAL | Закрыть оставшиеся дефекты EGO UI и повторно подтвердить совместимый набор |
-| New Eden: промышленность / Kern | SERVER VERIFIED | [Профиль RC и один выпущенный борт](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_02_ISSUE_62_KERN_PROFILE.md). Открыта проверка получения чертежей игроком |
-| Собственный рейс / cargo | SERVER VERIFIED / UNITY NOT TESTED | [Оба рейса Новая Эдем ↔ «Меридиан»](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_03_ISSUE_62_KERN_RETURN.md). Открыта клиентская приёмка |
+| Helios / Meridian | VERIFIED в Windows QA | Автономная стыковка и ручная отстыковка произведённого борта. Мобильный прогон открыт |
+| New Eden, промышленность / Kern | VERIFIED для рынка и серверного заказа из Windows QA | Игроковый путь заказа через интерфейс верфи нуждается в самостоятельной проверке |
+| Собственный рейс / cargo | VERIFIED в Windows QA | Обе доставки Новая Эдем ↔ «Меридиан» на выпущенном в том же прогоне ShipId |
 | New Eden: растительность / карта | DEFERRED BY USER | Вернуться после отдельного решения пользователя |
-| Android RC | OWNER-CONFIRMED ACCEPTANCE | 2026-12-16, без привязки к APK SHA |
-| Multiplayer / operations | VERIFIED в стартовом районе | [Два Windows-клиента, рейс и reconnect](../reports/ALPHA_LAUNCH_READINESS_2026-12-16/STAGE_06_ISSUE_62_WORLD_REPLICATION.md). Открыты полётная репликация и нагрузка |
+| Android RC | OWNER-CONFIRMED ACCEPTANCE для прежней сборки | Новый подписанный ARM64 APK доступен для проверки. Установка оборвалась в BlueStacks, мобильный прогон открыт |
+| Multiplayer / operations | VERIFIED в стартовом районе и для серверного рейса на карте Гелиоса | Подтверждение на двух Windows-клиентах. Нагрузочный и операционный gate открыты |
 | Рынок в Эскине | Доступен в рабочей ветке | [Категории, сделки и сверка](../02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md#рынок-в-эскине) |
-| Alpha RC | NO-GO | Повторный независимый Stage 07 после закрытия блокеров |
+| Alpha RC | NO-GO | Приёмка игрокового пути верфи на физическом Android по SHA кандидата, операционный gate и повторный независимый Stage 07 |
+
+[Отчёт по трём пунктам, квитанции и кадры](../reports/ALPHA_RC_123_2026-12-17.md).
 
 Не считать синтетическое производство, BlueStacks или пользовательское подтверждение без привязки к артефакту доказательством прохождения всех остальных этапов. Не запускать GitHub Actions; не менять main/integration, не выполнять merge и production migration без отдельного разрешения.
 

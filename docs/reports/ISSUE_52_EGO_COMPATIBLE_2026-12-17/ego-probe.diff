@@ -1,0 +1,113 @@
+diff --git a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+index bf0d66d..cc19953 100644
+--- a/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
++++ b/Assets/Editor/World/HeliosSurveyPlayModeValidation.cs
+@@ -921,0 +922,7 @@ internal static class HeliosSurveyPlayModeValidation
++            if (Environment.GetEnvironmentVariable("EG_EGO_DOCK_PROBE") == "1")
++            {
++                IEnumerator probe = CheckEgoAutonomy(game, server, endpoint);
++                while (probe.MoveNext())
++                    yield return probe.Current;
++                yield break;
++            }
+@@ -1350,0 +1358,100 @@ internal static class HeliosSurveyPlayModeValidation
++
++    [Serializable]
++    private sealed class EgoProbeShip { public string shipId; }
++
++    [Serializable]
++    private sealed class EgoProbePurchase { public EgoProbeShip purchase; }
++
++    [Serializable]
++    private sealed class EgoProbeOrder { public string id; public string status; public string berthId; }
++
++    [Serializable]
++    private sealed class EgoProbeDocking { public EgoProbeOrder order; }
++
++    private static IEnumerator CheckEgoAutonomy(PlanetStart game, Type server, string endpoint)
++    {
++        string character = Get<string>(game, "worldCharacterId");
++        string token = (string)server.GetField("token", Static).GetValue(null);
++        string prefix = endpoint + "/characters/" + character;
++        Require(!Get<bool>(game, "meridianEgoOpen"), "Expected the EGO registry to be closed.");
++
++        string body = "{\"requestId\":\"" + Guid.NewGuid() + "\",\"offerId\":\"EGO-PROBE\"}";
++        using var buy = UnityWebRequest.Post(prefix + "/shipyard/purchases", body, "application/json");
++        buy.SetRequestHeader("Authorization", "Bearer " + token);
++        yield return buy.SendWebRequest();
++        Require(buy.result == UnityWebRequest.Result.Success, "Could not place the fixture ship at MERIDIAN_APPROACH: " + buy.responseCode);
++        string ship = JsonUtility.FromJson<EgoProbePurchase>(buy.downloadHandler.text)?.purchase?.shipId;
++        Require(Guid.TryParse(ship, out _), "The fixture offer did not issue a ShipId.");
++
++        string orderId = null, lastStatus = null;
++        float deadline = Time.realtimeSinceStartup + 48f;
++        while (Time.realtimeSinceStartup < deadline)
++        {
++            Require(!Get<bool>(game, "meridianEgoOpen"), "The EGO registry unexpectedly opened.");
++            using var request = UnityWebRequest.Get(prefix + "/ships/" + ship + "/docking");
++            request.SetRequestHeader("Authorization", "Bearer " + token);
++            yield return request.SendWebRequest();
++            if (request.responseCode == 404 && request.downloadHandler.text.Contains("no-active-docking-order"))
++            {
++                yield return new WaitForSecondsRealtime(1f);
++                continue;
++            }
++            Require(request.result == UnityWebRequest.Result.Success, "Could not inspect the current docking state: " + request.responseCode);
++            var order = JsonUtility.FromJson<EgoProbeDocking>(request.downloadHandler.text)?.order;
++            if (order != null && !string.IsNullOrEmpty(order.id))
++            {
++                orderId ??= order.id;
++                Require(order.id == orderId && !string.IsNullOrEmpty(order.berthId), "Autonomy changed the order identity or lost its berth.");
++                if (order.status != lastStatus)
++                    Debug.Log("[EGO autonomy probe] " + order.status + " · same order " + orderId);
++                lastStatus = order.status;
++                if (lastStatus == "DOCKED")
++                    break;
++            }
++            yield return new WaitForSecondsRealtime(1f);
++        }
++        var wireShips = (Array)typeof(PlanetStart).GetField("meridianShips", Instance).GetValue(game);
++        if (wireShips?.Length > 0)
++        {
++            object row = wireShips.GetValue(0);
++            object order = row.GetType().GetField("dockingOrder").GetValue(row);
++            object valid = row.GetType().GetProperty("ActiveOrder", Instance).GetValue(row);
++            Debug.Log("[EGO autonomy probe] wire dockingOrder null=" + (order == null)
++                + "; normalized ActiveOrder null=" + (valid == null));
++        }
++        Require(lastStatus == "DOCKED", "The autonomous EGO did not dock the fixture ship.");
++        if (Environment.GetEnvironmentVariable("EG_EGO_VERIFY_UNDOCK") == "1")
++        {
++            yield return (IEnumerator)Call(game, "SendMeridianOrder", ship, true);
++            float departureDeadline = Time.realtimeSinceStartup + 24f;
++            float clearSince = -1f;
++            while (Time.realtimeSinceStartup < departureDeadline)
++            {
++                using var observe = UnityWebRequest.Get(prefix + "/ships/" + ship + "/docking");
++                observe.SetRequestHeader("Authorization", "Bearer " + token);
++                yield return observe.SendWebRequest();
++                if (observe.responseCode == 404 && observe.downloadHandler.text.Contains("no-active-docking-order"))
++                {
++                    if (clearSince < 0f)
++                        clearSince = Time.realtimeSinceStartup;
++                    if (Time.realtimeSinceStartup - clearSince >= 9f)
++                        break;
++                }
++                else
++                {
++                    Require(clearSince < 0f, "The client opened a new docking order after the player undocked.");
++                    Require(observe.result == UnityWebRequest.Result.Success, "Could not read departure status.");
++                    var departure = JsonUtility.FromJson<EgoProbeDocking>(observe.downloadHandler.text)?.order;
++                    Require(departure?.id == orderId && departure.status == "DEPARTING",
++                        "The server did not start departure for the same order.");
++                }
++                yield return new WaitForSecondsRealtime(1f);
++            }
++            Require(clearSince >= 0f && Time.realtimeSinceStartup - clearSince >= 9f,
++                "Departure was not released for one complete observer interval.");
++            Debug.Log("[EGO autonomy probe] Manual departure completed without automatic redocking.");
++        }
++
++        Debug.Log("[EGO autonomy probe] PASS. The registry stayed closed. The client itself created and followed the docking order.");
++    }
++

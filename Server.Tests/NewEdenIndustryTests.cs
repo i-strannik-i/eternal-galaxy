@@ -296,10 +296,13 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         profile.Cargo.StationWarehouseVolumeM3 = 0.5m;
         AccountStore store = Reopen();
         var request = new MeridianCargoRequest(Guid.NewGuid(), 2, item, ship.Id, hold);
+        var stock = store.GetMeridianStationOverview(account, character).Overview!.CargoStock;
+        Assert.Contains(stock, entry => entry is { ItemId: item, LocationId: Warehouse, Available: 680 });
 
         var strangerAccount = Guid.NewGuid();
         var (stranger, _) = store.Create(strangerAccount, new("Visiting Pilot", false, 0, 0, 0));
         Assert.Equal("ship-not-owned", store.ReserveMeridianCargo(strangerAccount, stranger!.Id, request, true, time).Error);
+        Assert.Empty(store.GetMeridianStationOverview(strangerAccount, stranger.Id).Overview!.CargoStock);
         Assert.Equal("invalid-meridian-cargo-request", store.ReserveMeridianCargo(account, character,
             request with { HoldId = "ANOTHER_HOLD" }, true, time).Error);
         Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character,
@@ -334,15 +337,26 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
         Tick(5);
         Assert.Equal(2, HoldQuantity());
+        Assert.True(Snapshot().LoadedOnShip);
         Assert.Equal("ship-cargo-already-loaded", store.CancelKernCargo(account, character, batch.Id, time).Error);
         Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
         Tick(1);
         store.AdvanceWorld(time); // Duplicate tick while the ship is still in transit.
         Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        var helios = HeliosSystemEphemeris.LoadDefault().At(0);
+        var firstPose = Assert.Single(store.ReadHeliosTraffic(account, helios, time));
+        var laterPose = Assert.Single(store.ReadHeliosTraffic(strangerAccount, helios, time.AddSeconds(5)));
+        Assert.True(firstPose.OwnedByViewer);
+        Assert.False(laterPose.OwnedByViewer);
+        Assert.Equal(ship.Id, laterPose.ShipId);
+        Assert.Equal(firstPose.OrderId, laterPose.OrderId);
+        Assert.NotEqual(firstPose.PositionAu, laterPose.PositionAu);
+        Assert.Equal(1, laterPose.Forward.LengthSquared, 10);
         store = Reopen();
         Assert.Equal(2, HoldQuantity());
         Tick(3);
         Assert.Equal(EternalGalaxy.KernNetwork.Meridian, store.GetMeridianShip(account, character, ship.Id)!.LocationId);
+        Assert.Empty(store.ReadHeliosTraffic(strangerAccount, helios, time));
         Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
 
         var docking = store.RequestMeridianDocking(account, character, ship.Id, Guid.NewGuid(), time);
@@ -358,6 +372,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Tick(4);
         store.AdvanceWorld(time);
         Assert.Equal("DELIVERED", Snapshot().Status);
+        Assert.False(Snapshot().LoadedOnShip);
         Assert.Equal(0, HoldQuantity());
         var final = Read();
         Assert.Equal(678, Balance(final, character, item));

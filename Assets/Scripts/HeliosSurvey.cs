@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace EternalGalaxy
 {
-    internal sealed class HeliosSurvey : MonoBehaviour
+    internal sealed partial class HeliosSurvey : MonoBehaviour
     {
         internal const int RenderLayer = 31;
         private const double SecondsPerYear = 365.25636 * 86400;
@@ -102,6 +102,8 @@ namespace EternalGalaxy
             rockMaterial.SetColor("_Secondary", new Color(.51f,.46f,.40f));
             rockMaterial.SetFloat("_Style", 3f);
             StartCoroutine(Refresh());
+            if (!offline)
+                StartCoroutine(RefreshTraffic());
         }
 
         internal void AttachFlightOrders(Func<string, SpaceTargetActions> available, Action<string, SpaceTargetActions> send)
@@ -469,6 +471,7 @@ namespace EternalGalaxy
             }
 
             UpdateFreightMarker(freight, origin, elapsed, scale);
+            DrawTraffic(origin, scale, freight);
             UpdateSky(origin, elapsed, scale);
             Vector3 trojanAxis = FromOrigin(frames["Planet_6"], frames["ABC"], elapsed, 1f);
             float trojanRotation = Mathf.Atan2(trojanAxis.z, trojanAxis.x) * Mathf.Rad2Deg;
@@ -525,7 +528,7 @@ namespace EternalGalaxy
             {
                 KernJourney trip = routeJourney?.Invoke();
                 return trip?.status == "IN_TRANSIT" &&
-                    (KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo)) ? trip : null;
+                    (trip.orbitalCargo || KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo)) ? trip : null;
             }
         }
 

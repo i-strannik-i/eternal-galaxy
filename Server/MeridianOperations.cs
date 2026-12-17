@@ -140,7 +140,7 @@ internal sealed record MeridianCargoShipmentSnapshot(Guid Id, Guid RequestId, st
     string Resource, int Quantity, string Status, string CurrentNode, int RouteLeg,
     string DispatcherNpcId, string PlanetaryCarrierNpcId, string OrbitalCarrierNpcId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, MeridianCargoItem? TypedItem = null,
-    Guid? ShipId = null, string? HoldId = null, Guid? OwnerCharacterId = null);
+    Guid? ShipId = null, string? HoldId = null, Guid? OwnerCharacterId = null, bool LoadedOnShip = false);
 internal sealed record MeridianLogisticsSnapshot(int StationOreWarehouse,
     int? StationOreWarehouseCapacity, IReadOnlyList<MeridianCargoShipmentSnapshot> Shipments,
     IReadOnlyList<MeridianCargoWorkOrderSnapshot> CargoWorkOrders);
@@ -481,7 +481,7 @@ internal static class MeridianLogistics
             shipment.Resource, shipment.Quantity, shipment.Status, node, shipment.RouteLeg,
             shipment.DispatcherNpcId, shipment.PlanetaryCarrierNpcId, shipment.OrbitalCarrierNpcId,
             shipment.CreatedAt, shipment.UpdatedAt, shipment.TypedItem, shipment.ShipId, shipment.HoldId,
-            shipment.ShipId.HasValue ? shipment.CharacterId : null);
+            shipment.ShipId.HasValue ? shipment.CharacterId : null, shipment.LoadedOnShip);
     }
 }
 
@@ -489,7 +489,9 @@ internal static class MeridianLogistics
 // Atomic read model for EGO's station panel. All collections are scoped to one character.
 internal sealed record MeridianEgoStationOverview(
     IReadOnlyList<MeridianEgoShipStationStatus> Ships,
-    MeridianLogisticsSnapshot Logistics);
+    MeridianLogisticsSnapshot Logistics, IReadOnlyList<MeridianCargoStock> CargoStock);
+
+internal sealed record MeridianCargoStock(string ItemId, string LocationId, string Unit, int Available);
 
 internal sealed record MeridianEgoShipStationStatus(
     MeridianShipSnapshot Ship,

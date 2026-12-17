@@ -122,6 +122,20 @@ app.MapGet("/system/helios", (HttpContext context, AccountStore store, HeliosSys
         : Results.Ok(new { system = system.Current });
 });
 
+app.MapGet("/system/helios/traffic",
+    (HttpContext context, AccountStore store, HeliosSystemState helios, TimeProvider time) =>
+{
+    DateTimeOffset now = time.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } viewer)
+        return Results.Unauthorized();
+    var system = helios.Current;
+    return Results.Ok(new
+    {
+        observedAt = now, system.JulianYearsFromEpoch,
+        ships = store.ReadHeliosTraffic(viewer, system, now)
+    });
+});
+
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new
 {
     status = "ok", authStage, authMode, yandexConfigured = authStage == "beta" && !nicknameMode && login.Configured
@@ -564,7 +578,7 @@ internal sealed class NewEdenWorldTicker(AccountStore store, HeliosSystemState h
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(AccountStore.StationWorldTickSeconds));
         while (!stoppingToken.IsCancellationRequested)
         {
             try
