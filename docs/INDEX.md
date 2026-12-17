@@ -223,3 +223,8 @@ GeoJSON дополнен шестью осями рек как `river_centerline
 - [Унифицированная система оснащения 0.1](02_GAMEPLAY/UNIFIED_SHIP_FITTING_0_1.md) — 18 canonical hull classes, пять групп слотов и базовая матрица.
 - [Размеры модулей, бюджеты и ангары 0.1](02_GAMEPLAY/SHIP_FITTING_LIMITS_AND_HANGARS_0_1.md) — размеры S/M/L, PWR/CPU/THR, HCU и DC/FC.
 - [Модули, компонентные чертежи и fitting 0.1](02_GAMEPLAY/SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md) — 26 модулей/аппаратов, 45 blueprint definitions, производство, общий рынок, установка/снятие и хранение в ангарах.
+
+## Управление проектом и актуальный аудит
+
+- [Команда ИИ-агентов из 21 роли 1.0](PROJECT_MANAGEMENT/AGENT_TEAM_1_0.md) — утверждённая структура, зоны ответственности и правила запуска.
+- [Полный аудит и дорожная карта 17.12.2026](reports/FULL_PROJECT_AUDIT_AND_ROADMAP_2026-12-17.md) — текущее состояние GitHub, подсистем, gates и Alpha RC.
