@@ -1,3 +1,9 @@
+## Объединённый Alpha RC 0.2.22 · 17 декабря 2026 года
+
+- Сборки из исходников «7328204» доступны в [предрелизе](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.22-alpha-rc-test). Ветка сведена в [черновике №73](https://github.com/i-strannik-i/eternal-galaxy/pull/73).
+- Штатный Windows Player подтвердил вход, покупку, заказ и выдачу «Керна» после восстановления активного заказа. Доставка двух PU закончилась на «Меридиане» с погрузкой и разгрузкой на том же ShipId.
+- 241 серверный тест прошёл. Подпись APK проверена. Полный процесс и открытые проверки перечислены в [отчёте с фото](../reports/ALPHA_RC_INTEGRATED_2026-12-17.md).
+
 ## Ship model ↔ blueprint registration · 16 December 2026
 
 - Working branch: `codex/ship-model-blueprint-registration-2026-12-16`; base `codex/ship-model-library` at `e1cfad30b8c933bfcee3a4a66d2a85ee3f5e58cc`.
