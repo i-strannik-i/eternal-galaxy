@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 namespace EternalGalaxy
 {
-    public sealed class ArrivalTitle : MonoBehaviour
+    public sealed partial class ArrivalTitle : MonoBehaviour
     {
         private const string ArrivalScene = "PlanetStart";
         private static readonly Color Ink = new Color32(12, 23, 34, 255);
@@ -149,6 +149,10 @@ namespace EternalGalaxy
 #endif
             if (nicknameEntry)
                 DrawNicknameEntry();
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+            else if (httpsEntry)
+                DrawHttpsEntry();
+#endif
             else
                 DrawTitleEntry();
             DrawOfflineEntry();
@@ -157,6 +161,13 @@ namespace EternalGalaxy
 
         private void PollEntryControls()
         {
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+            if (httpsEntry)
+            {
+                PollHttpsKeyboard();
+                return;
+            }
+#endif
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (offeredUpdate > 0)
                 return;
@@ -196,6 +207,16 @@ namespace EternalGalaxy
             bool configured = ArrivalServer.Configured;
             bool hovered = StartButton.Contains(Event.current.mousePosition);
             Fill(StartButton, hovered ? Color.Lerp(Accent, Color.white, 0.2f) : Accent);
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+            if (!configured)
+            {
+                if (GUI.Button(StartButton, "Указать HTTPS-сервер", action))
+                    OpenHttpsEntry();
+                return;
+            }
+            if (!opening && !signingIn && GUI.Button(new Rect(56, 415, 305, 37), "Адрес сервера", caption))
+                OpenHttpsEntry();
+#endif
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!configured)
             {
@@ -611,6 +632,13 @@ namespace EternalGalaxy
         {
             if (opening || signingIn)
                 return;
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+            if (!ArrivalServer.Configured)
+            {
+                OpenHttpsEntry();
+                return;
+            }
+#endif
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (!ArrivalServer.Configured)
             {
@@ -663,7 +691,11 @@ namespace EternalGalaxy
 #endif
             }
             else if (mode == "yandex")
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+                ShowMessage("Для этой сборки нужен сервер Eternal Galaxy Alpha.");
+#else
                 yield return ArrivalServer.SignIn(OpenArrival, ShowMessage);
+#endif
             signingIn = false;
         }
         private void OpenArrival()

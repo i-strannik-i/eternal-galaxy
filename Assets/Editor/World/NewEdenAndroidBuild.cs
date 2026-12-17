@@ -88,8 +88,12 @@ namespace EternalGalaxy.Editor
             "Builds/Android/EternalGalaxy-FlightTest-" + IntegrationCandidateVersion + ".apk",
             FlightTestProductName, "com.eternalgalaxy.neweden.flighttest", IntegrationCandidateVersion, 23, lanAlpha: true);
 
+        public static void BuildHttpsTunnelCandidate() => BuildPlayer(
+            "Builds/Android/EternalGalaxy-TunnelTest-0.2.21.apk",
+            "ETERNAL GALAXY - Tunnel Test", "com.eternalgalaxy.neweden.tunneltest", "0.2.21", 24, httpsAlpha: true);
+
         private static void BuildPlayer(string output, string productName, string applicationId,
-            string version, int? flightBuildNumber, bool lanAlpha = false)
+            string version, int? flightBuildNumber, bool lanAlpha = false, bool httpsAlpha = false)
         {
             foreach (string scene in OfflineScenes)
             {
@@ -121,7 +125,8 @@ namespace EternalGalaxy.Editor
                 scenes = OfflineScenes,
                 locationPathName = output,
                 target = BuildTarget.Android,
-                extraScriptingDefines = lanAlpha ? new[] { "ETERNAL_GALAXY_LAN_ALPHA" } : System.Array.Empty<string>(),
+                extraScriptingDefines = lanAlpha ? new[] { "ETERNAL_GALAXY_LAN_ALPHA" }
+                    : httpsAlpha ? new[] { "ETERNAL_GALAXY_HTTPS_ALPHA" } : System.Array.Empty<string>(),
                 options = flightBuildNumber.HasValue ? BuildOptions.StrictMode : BuildOptions.None
             });
 
