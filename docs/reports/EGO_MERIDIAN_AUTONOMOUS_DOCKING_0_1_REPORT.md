@@ -47,7 +47,7 @@ Added `Assets/Scripts/PlanetStart.MeridianAutonomy.cs`.
 - `PlanetStart.cs`: `eb6e83734e05f100094b51476a11c0f9d8ab3ea3`
 - `PlanetStart.Survey.cs`: `92b3f197364cd0f33c373b2458f8023ac6972881`
 - `ArrivalServer.cs` (response parsing hardened in this branch): `0249764ca687f3943f0623250fa793e4466dd586`
-- `Server.Tests/MeridianDockingTests.cs` (EGO overview ownership/active-order regression test): `e039fcf676515c483b88ddf45440779b6734d8c5`
+- `Server.Tests/MeridianDockingTests.cs` (EGO overview ownership/active-order regression test): `b06fbdc353598ce4fc96c7fdca276dbb0423e865`
 - `Server/MeridianDocking.cs` (unchanged base): `f741b1af7812e5139eda4b53fdd4185fb12e65e5`
 
 ## Static verification performed
