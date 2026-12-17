@@ -289,3 +289,12 @@ Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Комп
 - PR #58/#60/#62 direct PR metadata lookup continues to return 404; do not infer their PR status from Issue #62 or references in other PR bodies.
 - Detailed source/diff findings: docs/reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md, commit f816fbd414743ce18aa51e3813ba3fdeda067e6c.
 - No code, main/integration, production saves, merges, Actions or runtime tests changed/performed in this audit pass.
+
+
+## Large PR scope review · 2026-12-17
+
+- PR #53: OPEN/Draft, GitHub mergeable=false, 704 files and 1,077 commits; broad project/visual foundation delta, not a narrow settlement feature. Excluded from current baseline.
+- PR #55: OPEN/Draft, mergeable=true, head 72ad7b71. Its patch deletes five GitHub workflow files. This is documented as intentional local-validation configuration; do not restore or execute Actions. Issue #62 Stage C remains the better evidenced later code candidate.
+- PR #59: OPEN/Draft, 90 files, divergent from Stage C; includes New Eden foliage/map content explicitly deferred by owner and already-reviewed Eschin screen/layout files. Exclude wholesale; no repeat Eschin UI/UX audit. Any later Helios-only extraction must be selective.
+- Full scope and dispositions: docs/reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md, commit 1b60e107efda8eb0afaccc7fada656274a5b5e39.
+- Gate 0 remains PARTIAL. No integration branch, source-code change, merge, Actions run or runtime test was performed.
