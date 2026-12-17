@@ -403,3 +403,8 @@ Stage 03 · Загрузка растительности с учётом кур
 Stage 04 · Карта реализована, координаты и управление состоянием проверены в Unity. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_04_INTERACTIVE_PLANET_MAP.md).
 Stage 05 · Локальные сравнения профиля и ARM64-сборка. Критерии Android-устройства открыты. [Отчёт](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_05_INTEGRATION_PERFORMANCE.md).
 Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Компактная проекция, панель слева внизу и плавные переходы леса. Unity Play Mode и ARM64-сборка прошли. [Матрица, измерения и предложения](../reports/NEW_EDEN_VEGETATION_MAP_2026-12-16/STAGE_06_VISUAL_ACCEPTANCE.md).
+
+
+## Gate 0 branch reconciliation update · 2026-12-17
+
+The existing branch `work/stage-01-player-kern-production-ui-2026-12-16` is a 20-commit descendant of Issue #62 Stage C, not a divergent sibling. It contains the EGO shell/market and server production work, but the inspected client files do not implement player-facing production preview/order/queue/ShipId flow. The planned Stage 01 report is absent. Stage 01 remains OPEN; Gate 0 remains PARTIAL. See [Gate 0 reconciliation report](../reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md).
