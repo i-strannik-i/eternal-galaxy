@@ -19,13 +19,14 @@ namespace EternalGalaxy
         private Vector2 kernScroll;
 
         private bool IsLocalKern => ArrivalServer.OfflineMode || string.IsNullOrEmpty(worldCharacterId);
-        private KernJourney ActiveKernJourney => kernTracking ? kernState?.trip : null;
+        private KernJourney ActiveKernJourney => cargoJourney ?? (kernTracking ? kernState?.trip : null);
         private static long KernNow => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
         private void OpenKernDispatcher(string suggested = null)
         {
             LoadKernCities();
             kernPanel = true;
+            cargoPanel = false;
             kernError = null;
             if (suggested != KernNetwork.Valley || kernState?.locationId != KernNetwork.Valley)
                 kernDestination = suggested;
@@ -175,13 +176,22 @@ namespace EternalGalaxy
 
         private void DrawKernPanel()
         {
+            if (cargoPanel && !IsLocalKern)
+            {
+                DrawProducedCargo();
+                return;
+            }
+
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, 335, 31), IsLocalKern ? "Керн · офлайн-стенд" : "Керн · терминал рейсов", dialogueTitle);
+            GUI.Label(new Rect(356, 44, 335, 31), IsLocalKern ? "Керн · офлайн-стенд" : "Учебный «Керн»", dialogueTitle);
             if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
             {
                 kernPanel = false;
                 return;
             }
+
+            if (!IsLocalKern && DrawHudButton(new Rect(518, 44, 178, 31), "Груз своего «Керна»"))
+                OpenProducedCargo();
 
             if (kernBusy)
                 GUI.Label(new Rect(356, 76, 378, 25), "Обновление…", hudCaption);

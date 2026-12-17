@@ -102,7 +102,7 @@ namespace EternalGalaxy
                 kernTracking = false;
                 OpenMeridianHangarPreview();
             }, station, !ArrivalServer.SignedIn);
-            activeSystemSurvey.AttachCourier(() => ActiveKernJourney, KernPlace);
+            activeSystemSurvey.AttachCourier(() => ActiveKernJourney, CargoLocation);
             activeSystemSurvey.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin);
             activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
         }

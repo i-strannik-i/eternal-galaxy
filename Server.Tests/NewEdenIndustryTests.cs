@@ -296,10 +296,13 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         profile.Cargo.StationWarehouseVolumeM3 = 0.5m;
         AccountStore store = Reopen();
         var request = new MeridianCargoRequest(Guid.NewGuid(), 2, item, ship.Id, hold);
+        var stock = store.GetMeridianStationOverview(account, character).Overview!.CargoStock;
+        Assert.Contains(stock, entry => entry is { ItemId: item, LocationId: Warehouse, Available: 680 });
 
         var strangerAccount = Guid.NewGuid();
         var (stranger, _) = store.Create(strangerAccount, new("Visiting Pilot", false, 0, 0, 0));
         Assert.Equal("ship-not-owned", store.ReserveMeridianCargo(strangerAccount, stranger!.Id, request, true, time).Error);
+        Assert.Empty(store.GetMeridianStationOverview(strangerAccount, stranger.Id).Overview!.CargoStock);
         Assert.Equal("invalid-meridian-cargo-request", store.ReserveMeridianCargo(account, character,
             request with { HoldId = "ANOTHER_HOLD" }, true, time).Error);
         Assert.Equal("cargo-hold-capacity", store.ReserveMeridianCargo(account, character,
@@ -334,6 +337,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
         Tick(5);
         Assert.Equal(2, HoldQuantity());
+        Assert.True(Snapshot().LoadedOnShip);
         Assert.Equal("ship-cargo-already-loaded", store.CancelKernCargo(account, character, batch.Id, time).Error);
         Assert.Null(store.RequestMeridianNavigation(account, character, ship.Id, flight, time).Error);
         Tick(1);
@@ -358,6 +362,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Tick(4);
         store.AdvanceWorld(time);
         Assert.Equal("DELIVERED", Snapshot().Status);
+        Assert.False(Snapshot().LoadedOnShip);
         Assert.Equal(0, HoldQuantity());
         var final = Read();
         Assert.Equal(678, Balance(final, character, item));

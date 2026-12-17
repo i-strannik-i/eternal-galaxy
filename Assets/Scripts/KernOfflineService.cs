@@ -21,6 +21,7 @@ namespace EternalGalaxy
         public string status, origin, destination, legFrom, legTo;
         public long legStartUnix, legEndUnix;
         public bool cargo;
+        [NonSerialized] public bool orbitalCargo;
 
         internal float Progress(double unixNow) =>
             Mathf.Clamp01((float)(unixNow - legStartUnix) / Math.Max(1L, legEndUnix - legStartUnix));

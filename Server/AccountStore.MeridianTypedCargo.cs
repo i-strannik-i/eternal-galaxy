@@ -50,6 +50,22 @@ internal sealed partial class AccountStore
         }
     }
 
+    private MeridianCargoStock[] ReadMeridianCargoStock(ResourceLedgerState ledger, Guid character)
+    {
+        string ownerId = ResourceLedgerState.Normalize(character.ToString("N"));
+        return ledger.Balances.Values
+            .Where(balance => balance.OwnerType == "CHARACTER" && balance.OwnerId == ownerId
+                && balance.LocationId is MeridianLogistics.PlanetWorkshopWarehouse or MeridianLogistics.StationCargoTerminal
+                && typedCargoItems.TryGetValue(balance.ItemId, out var item) && item.Unit == balance.Unit
+                && item.Category is ResourceCategory.Material or ResourceCategory.Metal or ResourceCategory.Alloy
+                    or ResourceCategory.Component or ResourceCategory.Module
+                && balance.Quantity - balance.Reserved >= 1)
+            .OrderBy(balance => balance.ItemId, StringComparer.Ordinal)
+            .Select(balance => new MeridianCargoStock(balance.ItemId, balance.LocationId, balance.Unit,
+                (int)Math.Min(int.MaxValue, balance.Quantity - balance.Reserved)))
+            .ToArray();
+    }
+
     private (MeridianCargoShipmentSnapshot? Shipment, string? Error) ReserveTypedMeridianCargo(
         StoreData data, Guid account, Guid character, MeridianCargoRequest request, bool outbound, DateTimeOffset now)
     {

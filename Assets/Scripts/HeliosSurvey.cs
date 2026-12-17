@@ -525,7 +525,7 @@ namespace EternalGalaxy
             {
                 KernJourney trip = routeJourney?.Invoke();
                 return trip?.status == "IN_TRANSIT" &&
-                    (KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo)) ? trip : null;
+                    (trip.orbitalCargo || KernNetwork.IsOrbital(trip.legFrom) || KernNetwork.IsOrbital(trip.legTo)) ? trip : null;
             }
         }
 
