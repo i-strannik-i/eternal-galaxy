@@ -1,20 +1,44 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
-[Визуальное обновление 0.2.2 и фотоотчёт](../reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+## Выпуски и кандидаты · 17 декабря 2026 года
 
-## Рабочая ветка Flight Alpha 0.2.1
+| Комплект | Где получить | Статус |
+| --- | --- | --- |
+| LAN-альфа 0.2.20 | [Выпуск alpha-0.2.20-30](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/alpha-0.2.20-30) | Текущий Latest. Автоподключение к доверенному серверу, вход и офлайн-режим задокументированы в [отчёте с кадрами](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/GAME_CLIENT_AUTO_CONNECT_2026-12-16/REPORT.md). |
+| Tunnel Test 0.2.21 | [Предварительный выпуск](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.21-tunnel-test) | Отдельный APK и серверный ZIP. Подпись проверена, 242 теста .NET прошли. Вход по публичному HTTPS с физического Android предстоит проверить. [Инструкция](../SERVER_INSTALL_RU.md#сервер-через-https-туннель) · [Исходники и протокол](https://github.com/i-strannik-i/eternal-galaxy/pull/72) |
 
-`codex/new-eden-visual-system-tour-0-2`. В Unity подключены орбитальный рельеф, эфемерида Гелиоса и реестр «Меридиана» в EGO. Приёмка 0.2 остаётся BLOCKED до региональных маршрутов по четырём материкам, сквозной траектории серверного «Кадета» и сделок на станции. [Текущая матрица](../reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).
+Для следующего LAN-выпуска сохраняйте имена «EternalGalaxy-Android.apk» и «EternalGalaxy-Server-Win64.zip» и отмечайте комплект как Latest. Эти имена используются в ссылках README.
 
-## Текущая рабочая ветка Flight Alpha 0.1
+### Проверки в открытых черновиках
+
+Результаты ниже относятся к кандидатам Unity Windows Player. Каждый черновик содержит ссылки на отчёт и артефакты проверки.
+
+| Проверка | Результат |
+| --- | --- |
+| Стыковка и рейс «Керна» | Покупка чертежа, выпуск, стыковка и грузовой рейс в обе стороны прошли на одном корабле. Два Windows Player подтвердили движение другого корабля на карте. [PR №68](https://github.com/i-strannik-i/eternal-galaxy/pull/68) |
+| Интерфейс Эскина и флот | Проверены десять разделов, 11 покупок и регистраций кораблей, операции рынка и причала. Зафиксированы кадры до и после исправления наложения текста. [PR №69](https://github.com/i-strannik-i/eternal-galaxy/pull/69) |
+| Поручения агентам | Завершены тестовые поручения на покупку у «Меридиана» для пристыкованного корабля и наземную добычу на Новой Эдем. [PR №70](https://github.com/i-strannik-i/eternal-galaxy/pull/70) |
+| Посадка и груз в поселениях | Один корабль прошёл рейс через Астерион и Южную фермерскую общину. Проверены погрузка, перелёт, посадка и разгрузка. [PR №71](https://github.com/i-strannik-i/eternal-galaxy/pull/71) |
+
+Оставшиеся проверки и критерии готовности ведутся в [дорожной карте Alpha RC](../01_PRODUCT/ROADMAP.md#приёмка-alpha-rc).
+
+## Исторические снимки Flight Alpha
+
+[Визуальное обновление 0.2.2 и фотоотчёт](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/HELIOS_NEW_EDEN_VISUAL_REFRESH_0_2_2.md).
+
+### Рабочая ветка Flight Alpha 0.2.1
+
+`codex/new-eden-visual-system-tour-0-2`. В Unity подключены орбитальный рельеф, эфемерида Гелиоса и реестр «Меридиана» в EGO. Приёмка 0.2 остаётся BLOCKED до региональных маршрутов по четырём материкам, сквозной траектории серверного «Кадета» и сделок на станции. [Текущая матрица](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/NEW_EDEN_HELIOS_VISUAL_ACCEPTANCE_0_2.md).
+
+### Рабочая ветка Flight Alpha 0.1
 
 - 15 декабря 2026 года. Ветка `codex/new-eden-meridian-flight-alpha-0-1`.
 - Исходный SHA `8078f9ad6a05c19e45081551052a2fb120748f38`. Integration-предок `11f31edb706f27e01f460fdd9008d75b41007b4d`.
 - Проверенный SHA Release `1171bcec36ddb0851bbbaecc18d394edabc4a2ed`. .NET 10.0.404: Release build обоих проектов без ошибок и предупреждений, 222/222 тестов, 0 пропущены.
 - Гелиос и причалы прошли локальный хост и перезапуски. Сквозная добыча, переработка, «Керн» и логистика в обе стороны проверены на синтетических сохранениях. Типизированный груз использует тот же маршрут и NPC LOAD/UNLOAD.
-- Editor и Windows Player собраны. Play Mode подтвердил «Кадет», учебный выход на орбиту и возврат. Камера и экранный джойстик обновлены. Статус APK и эмулятора приведён в [отчёте Android](../reports/ANDROID_FLIGHT_TEST_APK_0_1_REPORT.md).
+- Editor и Windows Player собраны. Play Mode подтвердил «Кадет», учебный выход на орбиту и возврат. Камера и экранный джойстик обновлены. Статус APK и эмулятора приведён в [отчёте Android](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/ANDROID_FLIGHT_TEST_APK_0_1_REPORT.md).
 - Открыто: реальная геология 14 руд «Керна», конфигурация верфи и поимённые объёмы грузов, навигация от поверхности на орбиту и клиентское подтверждение серверной стыковки.
-- Следующий этап: согласовать игровую конфигурацию и связать серверную навигацию с управлением «Кадетом» в Unity. [Матрица приёмки](../reports/PROJECT_COMPLETION_AND_NEXT_STEPS_0_1.md) · [ROADMAP](../01_PRODUCT/ROADMAP.md).
+- Следующий этап: согласовать игровую конфигурацию и связать серверную навигацию с управлением «Кадетом» в Unity. [Матрица приёмки](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/PROJECT_COMPLETION_AND_NEXT_STEPS_0_1.md) · [ROADMAP](../01_PRODUCT/ROADMAP.md).
 
 ## Исторический снимок ветки Helios / Meridian
 
@@ -26,13 +50,13 @@
 - В этой ветке изменены серверный код/тесты Meridian, добавлена серверная эфемерида Helios и JSON v4.1. Unity-сцены не менялись.
 - N-body расчёт 3 000 лет выполнен отдельно численно; .NET Release build и Server.Tests ещё не запускались. GitHub Actions не запускались.
 
-## Активная задача и критический путь
+### Критический путь раннего среза Helios / Meridian
 
 Issue #50 — серверный lifecycle расходуемых чертежей и заказов корабельного производства — завершена и закрыта после Release-проверки. Issue #51 остаётся открытой: типизированная геология, добыча, переработка и изготовление компонентов Новой Эдем ещё не реализованы.
 
 По EG-023–EG-027 канонические параметры Helios/Triad v4.1 и орбита Meridian уже зафиксированы; независимая N-body проверка выполнена на 3 000 лет. В текущей ветке добавлены серверная эфемерида и динамические виртуальные причалы. Активный gate теперь — Release build/Server.Tests и fresh-server acceptance Meridian/Helios через UTC ticker и авторизованный GET /system/helios; затем подключение чтения snapshot в клиентский EGO. После этого выполняется Issue #51 и производится первый «Керн» на планете. Никакие грузы не планируются к доставке с Meridian на New Eden до появления этого корабля.
 
-[Полный аудит и согласование](../reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md) · [Issue #50 report](../reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md) · [Issue #51 audit](../reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md).
+[Полный аудит и согласование](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/FULL_PROJECT_AUDIT_AND_RECONCILIATION_2026-12-14.md) · [Issue #50 report](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md) · [Issue #51 audit](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/ISSUE_51_KERN_PLANETARY_BOOTSTRAP_AUDIT_REPORT.md).
 
 ## Состояние этапов
 
@@ -55,7 +79,7 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 | Typed cargo PU/GU/EA ↔ m³ | NOT SPECIFIED | Не менять существующие route legs/LOAD/UNLOAD; требуется явный контракт объёмов. |
 | Unity / Android | DEFERRED | Финальная интеграция после серверной приёмки соответствующих систем. |
 
-## Следующий шаг
+### Следующий шаг в раннем срезе
 
 1. Выполнить Release build и целевые/полные Server.Tests на текущей ветке; исправить все ошибки компиляции и тестов.
 2. Провести fresh-server acceptance Meridian: все 18 классов, виртуальные слоты, отмена/отстыковка, restart/persistence и глобальный лимит 1 000.
@@ -121,11 +145,11 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Добавлен регрессионный тест конфликта категории, устранения конфликта, повторной выдачи, сохранности входов и отсутствия дубликата. Всего в целевом тестовом файле теперь 10 тестов.
 - Исходный отчёт 0.1 зафиксировал статическую проверку. Результаты сборки и тестов 0.2 приведены ниже.
 - Production migration остаётся DISABLED. Unity, PR, merge, `main` и `integration` не затронуты.
-- Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
+- Отчёт: [MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
 
 ## Производство модулей и fitting 0.2 · VERIFIED локально
 
 - Ветка `codex/module-production-output-recovery-validation-0-2`. Проверенный серверный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`.
 - Восстановлены сборка, выпуск после паузы и повторный CREDIT из `OUTPUT_PENDING` и прежнего `FAILED` с подтверждённой завершённой работой. Исправлены проверки площадки, допуска и соответствия чертежа заказу.
 - Windows / .NET SDK 10.0.404: 38/38 целевых, 206/206 полный Debug, Release build без предупреждений и ошибок, 206/206 полный Release после сборки. Production migration выключена. Серверные тесты использовали синтетические сохранения.
-- Для игрового запуска предстоит проверить согласованную конфигурацию площадки и снабжения на тестовом окружении. [Release-проверка](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [исправления](../reports/MODULE_PRODUCTION_FIXES_0_2_REPORT.md).
+- Для игрового запуска предстоит проверить согласованную конфигурацию площадки и снабжения на тестовом окружении. [Release-проверка](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [исправления](https://github.com/i-strannik-i/eternal-galaxy/blob/6ad70ea85167667d799058c28d2f492560481071/docs/reports/MODULE_PRODUCTION_FIXES_0_2_REPORT.md).
