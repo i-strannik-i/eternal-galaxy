@@ -408,3 +408,11 @@ Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Комп
 ## Gate 0 branch reconciliation update · 2026-12-17
 
 The existing branch `work/stage-01-player-kern-production-ui-2026-12-16` is a 20-commit descendant of Issue #62 Stage C, not a divergent sibling. It contains the EGO shell/market and server production work, but the inspected client files do not implement player-facing production preview/order/queue/ShipId flow. The planned Stage 01 report is absent. Stage 01 remains OPEN; Gate 0 remains PARTIAL. See [Gate 0 reconciliation report](../reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md).
+
+## Полный аудит соответствия ROADMAP · 17.12.2026
+
+**Итог: Alpha RC NO-GO; Gate 0 PARTIAL.** Критический путь подтверждён, но не закрыт целиком. Stage A (производство Kern) — SERVER VERIFIED на изолированном RC-профиле, однако чертёж получен доверенным стендовым вызовом, а player-facing EGO production flow не доказан. Stage B (cargo с ShipId/hold и оба направления) — SERVER VERIFIED / UNITY NOT TESTED. Stage C — PASS только для двух Windows-клиентов в стартовом районе и дискретного статуса корабля; полная физическая репликация кораблей и масштаб не подтверждены. Gate 1 / Issue #52 fresh-server acceptance остаётся OPEN.
+
+Важная коррекция: универсальный каталог TRANSPORTER и legacy aliases уже находятся в `work/stage-01-player-kern-production-ui-2026-12-16` и `codex/eskin-market`. Не переносить PR #57 повторно поверх этой ветки; Stage C SHA сам по себе ещё содержит три hull definitions. Stage 01 branch не содержит EGO autonomous docking service и не содержит player-facing production preview/order/queue/ShipId UI.
+
+Полная матрица доказательств, ограничений и приоритетов: [FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md](../reports/FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md). Не повторять Android Stage 05, UI/UX Эскина, не возобновлять vegetation/map Stage 04 без нового разрешения.
