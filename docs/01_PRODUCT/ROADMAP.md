@@ -1,3 +1,9 @@
+## Stage 01 — актуальная сверка player blueprint / Kern workflow · 17.12.2026
+
+**Статус PARTIAL.** Рабочая ветка: `work/stage-01-player-blueprint-kern-flow-2026-12-17`, база `ae965f28300d41a07e1a12250c4a24d764dd28be`. Stage C Issue #62 является предком выбранной базы (20 ahead / 0 behind). Существующие серверные endpoints/production lifecycle/tests присутствуют, но Unity/EGO client production API и экран верфи отсутствуют. В RC profile `new_eden_kern_alpha_rc.json` нет ShipProduction Offers; стандартный источник `BP_INDUSTRIAL_KERN` не настроен. Нужна отдельная owner decision по способу получения первого расходуемого чертежа; цена/stock не выдумываются. Build/tests/runtime не запускались. [Отчёт Stage 01](../reports/STAGE_01_PLAYER_BLUEPRINT_AND_KERN_PRODUCTION.md).
+
+Не повторять UI/UX аудит Эскина 1.0; использовать существующие 10 вкладок и рынок. Не трогать Android Stage 05 и Stage 04 vegetation/map. Stage 01 не закрыт.
+
 # План разработки Eternal Galaxy
 
 ## Stage 01 — player production workflow · IN PROGRESS · 16.12.2026
