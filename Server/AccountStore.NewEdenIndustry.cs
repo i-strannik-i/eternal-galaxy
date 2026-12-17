@@ -64,41 +64,45 @@ internal sealed partial class AccountStore
 
     internal ShipProductionResult ExtractNewEdenOre(Guid account, Guid character,
         NewEdenExtractRequest request, DateTimeOffset now) =>
-        RunShipCommand(account, character, request.RequestId, "NEW_EDEN_EXTRACT", request, now, data =>
-        {
-            if (string.IsNullOrEmpty(request.DepositId) || request.QuantityPu <= 0)
-                return new("invalid-industry-quantity");
-            if (!industryDeposits.TryGetValue(request.DepositId, out var configured)
-                || !data.NewEdenIndustry.Deposits.TryGetValue(request.DepositId, out var deposit))
-                return new("deposit-not-found");
-            if (!configured.Accessible)
-                return new("deposit-inaccessible");
-            if (!data.EdenCitizens.TryGetValue(character, out var citizen) || !citizen.Permit)
-                return new("permit-required");
-            if (deposit.RemainingPu < request.QuantityPu)
-                return new("deposit-exhausted");
-            if (!productionSites.TryGetValue(ShipProductionCatalog.NewEden, out var site)
-                || string.IsNullOrEmpty(site.InputLocationId))
-                return new("production-site-unconfigured");
+        RunShipCommand(account, character, request.RequestId, "NEW_EDEN_EXTRACT", request, now,
+            data => ApplyNewEdenExtraction(data, character, request, now));
 
-            int day = DateOnly.FromDateTime(now.UtcDateTime).DayNumber;
-            var quota = data.NewEdenIndustry.ExtractionQuotas.GetValueOrDefault(character);
-            if (quota is not null && day < quota.UtcDay)
-                return new("industry-clock-regressed");
-            int extracted = quota?.UtcDay == day ? quota.ExtractedPu : 0;
-            if (request.QuantityPu > dailyExtractionLimitPu - extracted)
-                return new("quota-exhausted");
+    private ShipProductionResult ApplyNewEdenExtraction(StoreData data, Guid character,
+        NewEdenExtractRequest request, DateTimeOffset now)
+    {
+        if (string.IsNullOrEmpty(request.DepositId) || request.QuantityPu <= 0)
+            return new("invalid-industry-quantity");
+        if (!industryDeposits.TryGetValue(request.DepositId, out var configured)
+            || !data.NewEdenIndustry.Deposits.TryGetValue(request.DepositId, out var deposit))
+            return new("deposit-not-found");
+        if (!configured.Accessible)
+            return new("deposit-inaccessible");
+        if (!data.EdenCitizens.TryGetValue(character, out var citizen) || !citizen.Permit)
+            return new("permit-required");
+        if (deposit.RemainingPu < request.QuantityPu)
+            return new("deposit-exhausted");
+        if (!productionSites.TryGetValue(ShipProductionCatalog.NewEden, out var site)
+            || string.IsNullOrEmpty(site.InputLocationId))
+            return new("production-site-unconfigured");
 
-            ProductionInput[] outputs = [new(deposit.OreItemId, ResourceCategory.Ore, "PU", request.QuantityPu)];
-            if (ApplyNewEdenIndustry(data, character, request.RequestId, site.InputLocationId,
-                [], outputs, now) is { } error)
-                return new(error);
+        int day = DateOnly.FromDateTime(now.UtcDateTime).DayNumber;
+        var quota = data.NewEdenIndustry.ExtractionQuotas.GetValueOrDefault(character);
+        if (quota is not null && day < quota.UtcDay)
+            return new("industry-clock-regressed");
+        int extracted = quota?.UtcDay == day ? quota.ExtractedPu : 0;
+        if (request.QuantityPu > dailyExtractionLimitPu - extracted)
+            return new("quota-exhausted");
 
-            deposit = deposit with { RemainingPu = deposit.RemainingPu - request.QuantityPu };
-            data.NewEdenIndustry.Deposits[deposit.DepositId] = deposit;
-            data.NewEdenIndustry.ExtractionQuotas[character] = new(day, extracted + request.QuantityPu);
-            return new(Industry: new(site.InputLocationId, outputs, deposit));
-        });
+        ProductionInput[] outputs = [new(deposit.OreItemId, ResourceCategory.Ore, "PU", request.QuantityPu)];
+        if (ApplyNewEdenIndustry(data, character, request.RequestId, site.InputLocationId,
+            [], outputs, now) is { } error)
+            return new(error);
+
+        deposit = deposit with { RemainingPu = deposit.RemainingPu - request.QuantityPu };
+        data.NewEdenIndustry.Deposits[deposit.DepositId] = deposit;
+        data.NewEdenIndustry.ExtractionQuotas[character] = new(day, extracted + request.QuantityPu);
+        return new(Industry: new(site.InputLocationId, outputs, deposit));
+    }
 
     internal ShipProductionResult ProcessNewEdenMaterials(Guid account, Guid character,
         NewEdenProcessRequest request, DateTimeOffset now) =>

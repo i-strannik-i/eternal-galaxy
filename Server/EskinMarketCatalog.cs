@@ -40,6 +40,8 @@ internal static class EskinMarketCatalog
 
     internal static string BlueprintKey(string id, string version) => $"{id}@{version}";
 
+    internal static string ItemName(string key) => Items.FirstOrDefault(item => item.Key == key)?.Name ?? key;
+
     internal static EskinMarketItem? LegacyHullItem(string blueprintId, string version)
     {
         if (ShipProductionCatalog.IsCurrent(blueprintId, version)

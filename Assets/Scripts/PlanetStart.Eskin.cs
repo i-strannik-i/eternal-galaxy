@@ -57,6 +57,7 @@ namespace EternalGalaxy
         {
             SetChatOpen(false);
             eskinOpen = true;
+            eskinAgentsOpen = false;
             eskinSection = section;
             eskinSearch = "";
             eskinFeedback = null;
@@ -73,6 +74,7 @@ namespace EternalGalaxy
         private void CloseEskin()
         {
             eskinOpen = false;
+            eskinAgentsOpen = false;
             if (eskinKeyboard != null)
                 eskinKeyboard.active = false;
             eskinKeyboard = null;
@@ -295,7 +297,10 @@ namespace EternalGalaxy
                     DrawEskinTasks();
                     break;
                 case EskinSection.Contracts:
-                    DrawEskinContracts();
+                    if (eskinAgentsOpen)
+                        DrawEskinAgents();
+                    else
+                        DrawEskinContracts();
                     break;
                 case EskinSection.Navigation:
                     DrawEskinNavigation();
@@ -511,6 +516,8 @@ namespace EternalGalaxy
                 GUI.EndScrollView();
             }
             DrawEskinLink(350, "Терминал рейсов «Керна»", () => OpenKernDispatcher());
+            if (DrawEskinButton(new Rect(348, 350, 230, 38), "Поручения агентам"))
+                OpenEskinAgents();
         }
 
         private void DrawEskinSocial()
@@ -590,6 +597,11 @@ namespace EternalGalaxy
 
             if (MatchesEskin(query, "почта", "уведомления", "каналы"))
                 SelectEskinSection(EskinSection.Social);
+            else if (MatchesEskin(query, "агенты", "поручения", "добыча"))
+            {
+                SelectEskinSection(EskinSection.Contracts);
+                OpenEskinAgents();
+            }
             else if (MatchesEskin(query, "принятые задания", "доступные задания"))
                 SelectEskinSection(EskinSection.Tasks);
             else if (MatchesEskin(query, "доступные контракты", "перевозки"))
@@ -622,6 +634,7 @@ namespace EternalGalaxy
         private void SelectEskinSection(EskinSection section)
         {
             eskinSection = section;
+            eskinAgentsOpen = false;
             eskinNotice = null;
             eskinFeedback = null;
             eskinMailScroll = Vector2.zero;

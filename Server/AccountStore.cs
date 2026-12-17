@@ -351,6 +351,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             }
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
+            changed |= AdvanceEskinAgents(data, now);
             if (changed)
                 Write(data);
         }
@@ -1370,6 +1371,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public ShipProductionState ShipProduction { get; set; } = new();
         public ModuleProductionState ModuleProduction { get; set; } = new();
         public NewEdenIndustryState NewEdenIndustry { get; set; } = new();
+        public Dictionary<Guid, EskinAgentOrder> EskinAgentOrders { get; set; } = [];
         public ShipFittingState ShipFitting { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }

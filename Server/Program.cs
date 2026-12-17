@@ -539,6 +539,7 @@ worldReplication.Map(app, Bearer);
 
 app.MapShipProduction(Bearer);
 app.MapEskinMarket(Bearer);
+app.MapEskinAgents(Bearer);
 app.MapShipFitting(Bearer);
 app.Run();
 
