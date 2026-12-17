@@ -21,6 +21,16 @@ namespace EternalGalaxy.Editor
         internal const string GameClientProductName = "ETERNAL GALAXY";
         internal const string GameClientVersion = "0.2.20";
 
+        internal const string AlphaRcProductName = "ETERNAL GALAXY - Alpha RC";
+        internal const string AlphaRcVersion = "0.2.22";
+
+        public static void BuildAlphaRc()
+        {
+            RequireGameServerConfiguration();
+            BuildPlayer("Builds/Android/EternalGalaxy-AlphaRC.apk", AlphaRcProductName,
+                "com.eternalgalaxy.neweden.alpharc", AlphaRcVersion, 31, lanAlpha: true, clientRelease: true);
+        }
+
         public static void BuildGameClient()
         {
             RequireGameServerConfiguration();

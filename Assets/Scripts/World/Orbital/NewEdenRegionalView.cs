@@ -23,6 +23,7 @@ namespace EternalGalaxy.World.Orbital
         private float streetStep;
         private readonly NewEdenRegionalStructures settlement;
         private readonly NewEdenStreetLife residents;
+        private NewEdenRegionalFreight freight;
 
         internal Camera Camera { get; }
         internal int BuildingCount { get; }
@@ -105,6 +106,12 @@ namespace EternalGalaxy.World.Orbital
         }
 
         internal void UpdateStreet() => residents.Update();
+
+        internal void ShowFreight(KernJourney journey)
+        {
+            freight ??= new NewEdenRegionalFreight(root.transform, RegionalLayer, terrain, settlement, Camera);
+            freight.Update(journey);
+        }
 
         internal void Rotate(float change)
         {
@@ -244,6 +251,7 @@ namespace EternalGalaxy.World.Orbital
 
         public void Dispose()
         {
+            freight?.Dispose();
             Camera.enabled = false;
             residents.Dispose();
             Object.Destroy(root);

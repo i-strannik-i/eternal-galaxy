@@ -55,7 +55,18 @@ namespace EternalGalaxy.Editor.World
             }
         }
 
-        public static void BuildWindowsGameClient()
+        public static void BuildAlphaRcClients()
+        {
+            BuildWindowsGameClient(NewEdenAndroidBuild.AlphaRcProductName, NewEdenAndroidBuild.AlphaRcVersion,
+                "Builds/Windows/AlphaRC/EternalGalaxy-AlphaRC.exe");
+            NewEdenAndroidBuild.BuildAlphaRc();
+        }
+
+        public static void BuildWindowsGameClient() =>
+            BuildWindowsGameClient(NewEdenAndroidBuild.GameClientProductName, NewEdenAndroidBuild.GameClientVersion,
+                "Builds/Windows/EternalGalaxy/EternalGalaxy.exe");
+
+        private static void BuildWindowsGameClient(string productName, string buildVersion, string output)
         {
             NewEdenAndroidBuild.RequireGameServerConfiguration();
             string company = PlayerSettings.companyName;
@@ -64,10 +75,10 @@ namespace EternalGalaxy.Editor.World
             try
             {
                 PlayerSettings.companyName = "ETERNAL GALAXY";
-                PlayerSettings.productName = NewEdenAndroidBuild.GameClientProductName;
-                PlayerSettings.bundleVersion = NewEdenAndroidBuild.GameClientVersion;
+                PlayerSettings.productName = productName;
+                PlayerSettings.bundleVersion = buildVersion;
                 NewEdenTerrainGridImporter.ImportFromRepository();
-                BuildWindowsPlayer("Builds/Windows/EternalGalaxy/EternalGalaxy.exe",
+                BuildWindowsPlayer(output,
                     new[] { Arrival, Planet, OrbitalSlice });
             }
             finally

@@ -18,6 +18,8 @@ namespace EternalGalaxy.World.Orbital
 
         internal int BuildingCount { get; private set; }
         internal float MainStreet { get; private set; }
+        internal Vector2 FreightPad { get; private set; }
+        internal Vector2 FreightHeading => forward;
         internal GroveExclusion VegetationExclusion { get; private set; }
         internal Vector2 Project(Vector2 point) => Place(point);
 
@@ -43,6 +45,8 @@ namespace EternalGalaxy.World.Orbital
             float cell = small ? 0.102f : 0.222f;
             MainStreet = cell * .5f;
             float edge = (blocks + 0.54f) * cell;
+            Vector2 terminal = new(-edge + cell * .5f, cell);
+            FreightPad = Place(terminal - Vector2.up * cell * .09f);
             Color asphalt = Tone(0.20f, 0.218f, 0.222f);
             Color verge = Tone(0.39f, 0.375f, 0.34f);
             Color pad = Tone(0.44f, 0.43f, 0.39f);
@@ -110,7 +114,7 @@ namespace EternalGalaxy.World.Orbital
 
             Strip(new Vector2(-edge, 0.5f * cell), new Vector2(-edge - (small ? 0.64f : 1.6f), 0.5f * cell),
                 0.014f, asphalt, 0.004f);
-            AddTerminal(new Vector2(-edge + cell * .5f, cell), cell, industrial);
+            AddTerminal(terminal, cell, industrial);
             if (includeSurroundingGroves)
                 AddTrees(edge, easternEdge, farming);
 
@@ -156,15 +160,16 @@ namespace EternalGalaxy.World.Orbital
             Color edge = Tone(.80f,.58f,.24f);
             Vector2 world = Place(point);
             float height = terrain.Height(world.x,world.y);
+            float storageSetback = cell < .15f ? .040f : 0f;
             GroundQuad(point, cell * .86f, cell * .80f, deck, .0045f);
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector2 start = point + new Vector2(side * cell * .36f, -cell * .29f);
                 Strip(start, start + Vector2.up * cell * .58f, .0024f, edge, .0052f);
-                Box(point + new Vector2(side * cell * .29f, cell * .24f), height, cell * .13f, .018f, cell * .16f,
+                Box(point + new Vector2(side * cell * .29f, cell * .24f + storageSetback), height, cell * .13f, .018f, cell * .16f,
                     industrial ? Tone(.56f,.31f,.20f) : Tone(.28f,.47f,.48f), Tone(.57f,.66f,.66f));
             }
-            Box(point + Vector2.up * cell * .28f, height, cell * .38f, .025f, cell * .12f,
+            Box(point + Vector2.up * (cell * .28f + storageSetback), height, cell * .38f, .025f, cell * .12f,
                 Tone(.43f,.50f,.53f), Tone(.64f,.69f,.70f));
             Strip(point - Vector2.up * cell * .19f, point + Vector2.up * cell * .15f, .0031f, edge, .0052f);
         }
@@ -279,6 +284,8 @@ namespace EternalGalaxy.World.Orbital
                 {
                     Vector2 point = new Vector2(x, sidewalk + side * .0024f);
                     Vector2 world = Place(point);
+                    if (OnFreightPad(world))
+                        continue;
                     float y = terrain.Height(world.x, world.y) + .0055f;
                     Box(point, y, .00115f,.0145f,.00115f,steel,steel);
                     Box(point - Vector2.up * .0025f * side, y + .0135f,
@@ -286,8 +293,10 @@ namespace EternalGalaxy.World.Orbital
                     if (side == 1)
                     {
                         Vector2 planter = point + new Vector2(.014f,.004f);
-                        Box(planter, y, .0084f,.0028f,.0062f,paving,paving);
                         Vector2 plant = Place(planter);
+                        if (OnFreightPad(plant))
+                            continue;
+                        Box(planter, y, .0084f,.0028f,.0062f,paving,paving);
                         Crown(plant, y + .0028f, .009f,.0042f,Tone(.24f,.40f,.25f));
                     }
                 }
@@ -310,6 +319,8 @@ namespace EternalGalaxy.World.Orbital
                 if (farming && Mathf.Abs(point.y) < 1.15f && Mathf.Abs(point.x) < edge + 1.32f)
                     continue;
                 Vector2 world = Place(point);
+                if (OnFreightPad(world))
+                    continue;
                 if (terrain.HasChannel && terrain.RiverDistance(world.x, world.y) < terrain.WaterHalfWidth + 0.027f)
                     continue;
                 float y = terrain.Height(world.x, world.y);
@@ -327,6 +338,8 @@ namespace EternalGalaxy.World.Orbital
                 Crown(world, y, height, radius, leaf);
             }
         }
+
+        private bool OnFreightPad(Vector2 world) => (world - FreightPad).sqrMagnitude < .070f * .070f;
 
         private void Crown(Vector2 world, float y, float height, float radius, Color colour)
         {

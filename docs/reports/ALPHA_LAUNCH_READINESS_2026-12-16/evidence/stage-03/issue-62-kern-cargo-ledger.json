@@ -1,0 +1,133 @@
+{
+  "id": "506d7294-717b-4c61-aee6-383a409ac189",
+  "productionOrderId": "5e7ee76d-86bb-4a04-b0a2-c27eea3529e5",
+  "hold": "KERN_HOLD_506d7294717b4c61aee6383a409ac189",
+  "waiting": {
+    "id": "e8fe4519-914d-4e0a-8290-a73a5911b43e",
+    "requestId": "f3e0b533-a771-4645-b325-eeedcb39b0e7",
+    "direction": "PLANET_TO_STATION",
+    "resource": "MAT_MINERAL_TAILINGS",
+    "quantity": 2,
+    "status": "ARRIVED_AWAITING_STATION_CAPACITY",
+    "currentNode": "MERIDIAN_CARGO_TERMINAL",
+    "routeLeg": 4,
+    "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+    "planetaryCarrierNpcId": "NPC-NE-007",
+    "orbitalCarrierNpcId": "NPC-HELIOS-ORBITAL-FREIGHT-01",
+    "createdAt": "2026-12-14T11:49:30+00:00",
+    "updatedAt": "2026-12-14T11:52:15+00:00",
+    "typedItem": {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "unit": "PU",
+      "volumeM3PerUnit": 0.5
+    },
+    "shipId": "506d7294-717b-4c61-aee6-383a409ac189",
+    "holdId": "KERN_HOLD_506d7294717b4c61aee6383a409ac189",
+    "ownerCharacterId": "46acdd10-8113-4ab5-9def-1adbea91c676"
+  },
+  "delivered": {
+    "id": "e8fe4519-914d-4e0a-8290-a73a5911b43e",
+    "requestId": "f3e0b533-a771-4645-b325-eeedcb39b0e7",
+    "direction": "PLANET_TO_STATION",
+    "resource": "MAT_MINERAL_TAILINGS",
+    "quantity": 2,
+    "status": "DELIVERED",
+    "currentNode": "MERIDIAN_CARGO_TERMINAL",
+    "routeLeg": 4,
+    "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+    "planetaryCarrierNpcId": "NPC-NE-007",
+    "orbitalCarrierNpcId": "NPC-HELIOS-ORBITAL-FREIGHT-01",
+    "createdAt": "2026-12-14T11:49:30+00:00",
+    "updatedAt": "2026-12-14T11:53:45+00:00",
+    "typedItem": {
+      "itemId": "MAT_MINERAL_TAILINGS",
+      "category": 3,
+      "unit": "PU",
+      "volumeM3PerUnit": 0.5
+    },
+    "shipId": "506d7294-717b-4c61-aee6-383a409ac189",
+    "holdId": "KERN_HOLD_506d7294717b4c61aee6383a409ac189",
+    "ownerCharacterId": "46acdd10-8113-4ab5-9def-1adbea91c676"
+  },
+  "order": {
+    "id": "750b7841-9b4b-4daa-b4d9-a8c7ddf0642c",
+    "requestId": "50cc0954-f91b-4848-ac66-f1023c82c41c",
+    "characterId": "46acdd10-8113-4ab5-9def-1adbea91c676",
+    "shipId": "506d7294-717b-4c61-aee6-383a409ac189",
+    "shipClass": "INDUSTRIAL",
+    "status": "RESERVED",
+    "berthId": "VIRTUAL-750b78419b4b4daab4d9a8c7ddf0642c",
+    "queuePosition": 0,
+    "createdAt": "2026-12-14T11:51:45+00:00",
+    "reservedAt": "2026-12-14T11:51:45+00:00",
+    "approachStartedAt": null,
+    "dockedAt": null,
+    "departureStartedAt": null,
+    "departedAt": null,
+    "dispatcherNpcId": null,
+    "dockOperatorNpcId": null,
+    "ownerKind": "PLAYER",
+    "ownerNpcId": null
+  },
+  "route": [
+    "NEW_EDEN_WORKSHOP_WAREHOUSE",
+    "NEW_EDEN_REGIONAL_AIR_LOGISTICS_CENTER",
+    "NEW_EDEN_MAIN_SPACEPORT",
+    "NEW_EDEN_ORBITAL_CARGO_TERMINAL",
+    "MERIDIAN_CARGO_TERMINAL"
+  ],
+  "workOrders": [
+    {
+      "id": "f4a71253-3cc9-4236-b3c7-d4e4cae4bcd6",
+      "shipmentId": "e8fe4519-914d-4e0a-8290-a73a5911b43e",
+      "operation": "LOAD",
+      "status": "COMPLETED",
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "createdAt": "2026-12-14T11:50:15+00:00",
+      "updatedAt": "2026-12-14T11:50:45+00:00"
+    },
+    {
+      "id": "76dcd2c5-e65c-4811-9b58-3bfb078d6d9f",
+      "shipmentId": "e8fe4519-914d-4e0a-8290-a73a5911b43e",
+      "operation": "UNLOAD",
+      "status": "COMPLETED",
+      "dispatcherNpcId": "NPC-MERIDIAN-CARGO-01",
+      "createdAt": "2026-12-14T11:53:15+00:00",
+      "updatedAt": "2026-12-14T11:53:45+00:00"
+    }
+  ],
+  "sourcePu": 678,
+  "holdPu": 0,
+  "stationPu": 2,
+  "ledger": [
+    {
+      "requestId": "39d01fb5-218f-416e-bc63-dcd03d79d89b",
+      "payloadHash": "FBFD5B476BFF2572F3BEA69519356C5EB1126BC80BB39CEF4CF341BF2EEC45E5",
+      "operation": "MERIDIAN_TYPED_RESERVE",
+      "createdAt": "2026-12-14T11:49:15+00:00",
+      "result": "APPLIED"
+    },
+    {
+      "requestId": "1b48c360-db2a-6437-1f23-1c0b9b7937ec",
+      "payloadHash": "52CE247360C1557CA3D4634C14645AC2E7922388630E09C86BE3F9AF0B9A5D5D",
+      "operation": "MERIDIAN_TYPED_CANCEL",
+      "createdAt": "2026-12-14T11:49:30+00:00",
+      "result": "APPLIED"
+    },
+    {
+      "requestId": "b816744f-7738-9ef4-c522-efba0f807377",
+      "payloadHash": "4CBAB66700A3E5BB1D67E27A4DAA20AEF941A216666487BCFFFAC23F642E3D67",
+      "operation": "MERIDIAN_TYPED_RESERVE",
+      "createdAt": "2026-12-14T11:49:30+00:00",
+      "result": "APPLIED"
+    },
+    {
+      "requestId": "26d004f3-1e23-13d8-c58a-342f0eb701d0",
+      "payloadHash": "E8FF1967B15D1F2DDF323EF28A283A71A93F75F0441D39AC37B2D58E73F47D50",
+      "operation": "MERIDIAN_TYPED_DELIVER",
+      "createdAt": "2026-12-14T11:53:45+00:00",
+      "result": "APPLIED"
+    }
+  ]
+}

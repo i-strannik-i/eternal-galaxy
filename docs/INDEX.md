@@ -11,6 +11,8 @@
 5. [Дорожная карта](01_PRODUCT/ROADMAP.md) — очередность работ.
 6. Документ конкретной подсистемы из разделов ниже.
 
+[Каталог 3D-моделей кораблей](../Art/Ships/) — исходники Blender, экспорты и рендеры.
+
 ## Структура
 
 ```text
@@ -42,16 +44,18 @@
 
 ## 02 — Gameplay
 
+- [Космический бой и поле обломков 0.1](02_GAMEPLAY/SPACE_COMBAT_SCENE_REFERENCE_0_1.md) — описание двух кадров, скриншоты и критерии будущей сцены.
 - [Mining & Industry Resource Catalog 1.0](02_GAMEPLAY/MINING_AND_INDUSTRY_RESOURCE_CATALOG_1_0.md) — восстановленная концептуальная основа EG-007 и типизированный проектный каталог руд, металлов, сплавов, газов и промышленных материалов; кандидаты ItemId ещё требуют фиксации.
+- [Настройка планетарной добычи 0.1](02_GAMEPLAY/PLANETARY_MINING_UI_REFERENCE_0_1.md) — четыре скриншота и сценарий от выбора планеты до вывоза сырья.
 - [«Керн» — промышленный корабль 1.0](02_GAMEPLAY/INDUSTRIAL_KERN_1_0.md) — комплектация, грузовые отсеки, 3D-модель и блокеры запуска верфи.
-- [Ship Blueprint BOM 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md) — пять марок сплавов, 16 компонентных рецептов и BOM 12 корабельных вариантов; проектный балансировочный baseline.
+- [Ship Blueprint BOM 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md) — пять марок сплавов, 16 компонентных рецептов и BOM 10 актуальных чертежей «Меридиана» и планетарного «Керна».
 - [Ship Blueprint BOM Audit 0.2](02_GAMEPLAY/MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_AUDIT_0_2.md) — внутренние проверки и блокеры единого ресурсного ledger, миграции и переработки.
 - [Mining & Industry Processing and Legacy Migration 1.0](02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_LEGACY_MIGRATION_1_0.md) — рецепты получения 15 видов рудных продуктов, пяти сплавов и семи газов; миграция старых Ore/Alloy 1:1 без потери запасов.
 - [Mining & Industry Processing and Migration Audit 1.0](02_GAMEPLAY/MINING_INDUSTRY_PROCESSING_AND_MIGRATION_AUDIT_1_0.md) — документная сверка рецептов, единиц, ресурсов и legacy migration.
-- [Ship Production and Blueprint Market 0.1](02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) — серверный жизненный цикл 12 чертежей «Меридиана» и «Керна», рынок, резервирование ресурсов, производство и регистрация корабля. [Отчёт Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
+- [Ship Production and Blueprint Market 0.1](02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) — серверный жизненный цикл 10 текущих чертежей «Меридиана» и «Керна», рынок, резервирование ресурсов, производство и регистрация корабля. [Отчёт Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 - [Аудит ресурсов корабельных чертежей 0.1](02_GAMEPLAY/SHIP_BLUEPRINT_RESOURCE_AUDIT_0_1.md) — проверка существующего New Eden Ore/Alloy ledger и подготовка к точным BOM.
 
-- [Иерархия меню Эскина 0.1](02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md) — структура разделов, переходы, состояния и интерактивный прототип.
+- [Иерархия меню Эскина 0.1](02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md) — структура разделов, переходы и [действующий экран рынка](02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md#рынок-в-эскине).
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.
 - [Corporate Registry 0.1](04_TECHNICAL/CORPORATE_REGISTRY_IMPLEMENTATION_0_1.md) — серверная регистрация организаций, Organization ID, учредитель-владелец и доступ по членству; не включает кошелёк и корпоративное управление.
 - [Старт на планете](02_GAMEPLAY/PLANET_START.md) — стартовый маршрут, управление, NPC, задания и Эскин.

@@ -1,0 +1,3 @@
+99476a8e5315d625bc91604a2825adff50e96799709d6634dd0870ad67ddadf6  EternalGalaxy-AlphaRC-0.2.22.apk
+5b8d09e9016211fcb7d0591f4d0f6d768ace09889a906d03f72259ff2914014a  EternalGalaxy-AlphaRC-Client-Win64.zip
+e10cfab63378a6cd4580dd0b52f79cc394e41256fa96226cb550febe4f689a27  EternalGalaxy-AlphaRC-Server-Win64.zip

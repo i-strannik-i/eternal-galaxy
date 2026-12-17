@@ -424,4 +424,4 @@ internal sealed record MeridianShipSnapshot(
     DateTimeOffset RegisteredAt,
     DateTimeOffset UpdatedAt,
     string? VariantId = null,
-    Guid? ProductionOrderId = null);
+    Guid? ProductionOrderId = null, string? CargoHoldId = null, int? CargoHoldVolumeM3 = null);

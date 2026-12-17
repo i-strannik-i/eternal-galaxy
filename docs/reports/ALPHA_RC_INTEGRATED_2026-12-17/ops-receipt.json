@@ -1,0 +1,37 @@
+{
+  "environment": "isolated files, real Kestrel HTTPS, test identities",
+  "checks": [
+    {
+      "upgrade": "Previous save copy opened by candidate; character preserved",
+      "backup_sha256": "be32bf1430b0ef51dc9711a22d3a202bfba7ae7be448658cc022cea73021d36d"
+    },
+    {
+      "fresh_market": "Purchased first Kern blueprint, replay did not debit twice",
+      "credits_spent": 1,
+      "preview_shortfalls": 16
+    },
+    {
+      "real_http_clients": "Two sessions saw walking motion at New Eden arrival district"
+    },
+    {
+      "load_smoke": {
+        "success": 240,
+        "parallelism": 8,
+        "p50_ms": 6.5,
+        "p95_ms": 14.3,
+        "maximum_ms": 18.7
+      }
+    },
+    {
+      "simulated_interrupt": "Candidate process is terminated with its save intact and reopened from a copy"
+    },
+    {
+      "restore": "SHA-verified candidate backup; original character, blueprint, new sync session verified",
+      "backup_sha256": "24fadf1169da67fd753d6027bef7b4a310e7df9896eecf0fdb40741629aff443"
+    },
+    {
+      "rollback": "Previous release used a copy of the pre-upgrade backup and restored the original character"
+    }
+  ],
+  "elapsed_seconds": 5.6
+}

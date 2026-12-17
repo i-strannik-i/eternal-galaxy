@@ -1,0 +1,26 @@
+Source 5243b2c81914c07af258c3a4abc6bdafc56ab889
+windows 0
+android 0
+Windows Assembly-CSharp.dll SHA-256 46C60BF7F649B64C1817F7A5A31EF6ADB04028D7969D0CF33A2E4388578A3BCB
+Android APK SHA-256 C5618C5572A4354931C2A76387AB92B184F9C163A6FB1033F7A8052211439D61
+package: name='com.eternalgalaxy.neweden.flighttest' versionCode='23' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+apksigner exit=0
+Standalone Windows x64 process responding=True
+Initialize engine version: 6000.0.77f1 (88f89d0d8b31)
+kGfxThreadingModeSplitJobs is not supported on Direct3D 11. Reverting to kGfxThreadingModeClientWorkerJobs instead.
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+<RI> Input initialized.
+Performing Streamed Install
+adb: failed to run abb_exec. Error: closed
+adb.exe: connect error for write: closed
+streaming install exit=1

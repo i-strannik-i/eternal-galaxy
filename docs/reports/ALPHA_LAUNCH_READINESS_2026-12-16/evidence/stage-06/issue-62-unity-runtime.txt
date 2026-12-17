@@ -1,0 +1,29 @@
+Windows player A
+2026-12-16T13:11:34.1663333Z Entered 6dfde24e-d99d-473f-adc8-490cd0e3f626 at frame 1658
+2026-12-16T13:11:34.2052611Z Observed remote colonist
+2026-12-16T13:11:35.8580757Z Moved local=(3.56, 0.16, -13.00) remote=(-2.51, -0.04, -13.00)
+2026-12-16T13:11:35.9378647Z movement 1280x720 frame 4911
+2026-12-16T13:11:35.9763296Z Kern claimed
+2026-12-16T13:11:36.0036005Z Kern dispatched
+2026-12-16T13:11:36.0903852Z dispatch 1280x720 frame 5037
+2026-12-16T13:11:36.3373229Z Observed B snapshot
+2026-12-16T13:11:44.4842390Z Observed stale remote removed
+2026-12-16T13:11:44.5307051Z disconnected 1280x720 frame 26205
+2026-12-16T13:11:50.2226808Z Observed B reconnect
+2026-12-16T13:11:50.2825963Z reconnected 1280x720 frame 38482
+
+Windows player B
+2026-12-16T13:11:34.1563980Z Entered a8fb1c08-ddc7-4410-9d38-400ff43c6ac7 at frame 971
+2026-12-16T13:11:34.4653675Z Observed remote colonist
+2026-12-16T13:11:36.1181680Z Moved local=(-3.54, 0.16, -13.00) remote=(3.08, -0.04, -13.00)
+2026-12-16T13:11:36.2315974Z movement 1280x720 frame 4755
+2026-12-16T13:11:36.2727405Z Observed replicated Kern transit
+2026-12-16T13:11:36.3363157Z dispatch 1280x720 frame 4824
+
+Windows player B-return
+2026-12-16T13:11:48.4811760Z Entered a8fb1c08-ddc7-4410-9d38-400ff43c6ac7 at frame 317
+2026-12-16T13:11:48.4998532Z Observed remote colonist
+2026-12-16T13:11:50.1533075Z Moved local=(-3.54, 0.16, -13.00) remote=(3.56, -0.04, -13.00)
+2026-12-16T13:11:50.2217076Z reconnected 1280x720 frame 3534
+
+Reconnect ID check: exit 0. Both first-start processes initialized concurrently.

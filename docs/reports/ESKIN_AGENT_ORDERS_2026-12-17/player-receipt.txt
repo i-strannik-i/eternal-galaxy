@@ -1,0 +1,8 @@
+INITIAL ship=1080a5a6-5620-40d6-aa33-895777697dac lot=fe7059e0-1029-45e2-843e-4a482026dcd3 credits=12 deposit=AGENT_TEST_IRON reserve=20
+PHOTO 01-trade-agent 1440x810
+PHOTO 02-mining-agent 1440x810
+PHOTO 03-queue 1440x810
+TRADE id=d7e72e67-6ace-4c35-8b6e-dc57700d5dd8 ship=1080a5a6-5620-40d6-aa33-895777697dac lot=fe7059e0-1029-45e2-843e-4a482026dcd3 item=MAT_MINERAL_TAILINGS quantity=2 spent=3 warehouse=MERIDIAN_CARGO_TERMINAL
+MINE id=098fd238-a8de-4984-834d-0e7cd13a8b36 deposit=AGENT_TEST_IRON item=ORE_IRON quantity=2 reserve=20->18 warehouse=NEW_EDEN_WORKSHOP_WAREHOUSE
+PHOTO 04-completed 1440x810
+PASS target Windows runtime

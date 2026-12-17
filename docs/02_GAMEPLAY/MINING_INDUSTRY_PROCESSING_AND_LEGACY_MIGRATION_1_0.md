@@ -88,7 +88,7 @@
 
 ## 5. Связь с компонентами и корабельными BOM
 
-Компонентные рецепты и все 12 BlueprintId остаются в [BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md). Теперь upstream-цепочка для них замкнута:
+Компонентные рецепты и актуальные BlueprintId остаются в [BOM 0.2](MINING_INDUSTRY_SHIP_BLUEPRINT_BOM_0_2.md). Теперь upstream-цепочка для них замкнута:
 
 `месторождение → ORE_* → METAL_*/MAT_* → ALLOY_* → COMP_* → корабельный комплект → корабль`.
 

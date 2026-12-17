@@ -332,9 +332,13 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 : null;
             long cargoLedgerRevision = data.ResourceLedger.Revision;
             changed |= MeridianLogistics.Advance(data.MeridianCargo, data.EdenLogistics, now,
-                shipment => CanReceiveTypedCargo(data.ResourceLedger, shipment),
+                shipment => (shipment.ShipId is null || shipment.Direction == "STATION_TO_PLANET"
+                    || IsShipReadyForCargoLeg(data, shipment)) && CanReceiveTypedCargo(data.ResourceLedger, shipment),
                 (shipment, fromLeg) => MoveTypedCargo(data.ResourceLedger, shipment, fromLeg, now),
-                shipment => ReceiveTypedCargo(data.ResourceLedger, shipment, now));
+                shipment => ReceiveTypedCargo(data.ResourceLedger, shipment, now),
+                shipment => IsShipReadyForCargoLeg(data, shipment),
+                shipment => LoadKernCargo(data, shipment, now),
+                shipment => UnloadKernAtSpaceport(data.ResourceLedger, shipment, now));
             if (data.ResourceLedger.Revision != cargoLedgerRevision
                 && ResourceLedger.ValidateInvariants(data.ResourceLedger) is { } cargoError)
                 throw new InvalidDataException($"Typed Meridian cargo ledger is invalid: {cargoError}.");
@@ -347,6 +351,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             }
             foreach (EdenCitizen citizen in data.EdenCitizens.Values)
                 changed |= NewEdenEconomy.AdvanceCitizen(citizen, now);
+            changed |= AdvanceEskinAgents(data, now);
             if (changed)
                 Write(data);
         }
@@ -500,7 +505,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                     if (LoseKernTrip(data, ship, now) is { } cargoError)
                         return (null, cargoError);
                 }
-                else if (kern.Trips.LastOrDefault()?.Status == "IN_TRANSIT")
+                else if (kern.Trips.LastOrDefault()?.InUse == true)
                     return (null, "ship-in-navigation");
             }
             ship.LocationId = locationId.Trim();
@@ -711,13 +716,20 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             // the derived TRANSIT location kind, which is set when that order starts.
             if (data.MeridianNavigation.Orders.Values.Any(x => x.ShipId == shipId && x.Status == "IN_TRANSIT"))
                 return (null, "ship-already-in-navigation");
-            if (ship.LocationKind != "SPACE")
+            var cargo = ActiveShipCargo(data, shipId).ToArray();
+            bool outbound = cargo.FirstOrDefault()?.Direction == "PLANET_TO_STATION";
+            bool atRouteOrigin = outbound ? IsKernAtCargoSpaceport(ship)
+                : ship is { LocationKind: "SPACE", LocationId: KernNetwork.Meridian };
+            string cargoDestination = outbound ? KernNetwork.Meridian : MeridianLogistics.PlanetMainSpaceport;
+            if (cargo.Length > 0 && (!atRouteOrigin || destination != cargoDestination || cargo.Any(x => !x.LoadedOnShip)))
+                return (null, "ship-cargo-not-ready-for-navigation");
+            if (ship.LocationKind != "SPACE" && cargo.Length == 0)
                 return (null, "ship-not-in-space");
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "ship-not-operational");
 
-            var legs = MeridianAcquisitionNavigation.FindRoute(
-                data.MeridianNavigation.Routes, ship.LocationId, destination);
+            var legs = cargo.Length > 0 ? KernCargoNavigationLegs(outbound)
+                : MeridianAcquisitionNavigation.FindRoute(data.MeridianNavigation.Routes, ship.LocationId, destination);
             if (legs is null)
                 return (null, "no-navigation-route");
 
@@ -765,7 +777,9 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             kern ? "Керн" : profile.DisplayName, kern ? new MeridianShipDimensions(360, 180, 90) : profile.HullEnvelope,
             ship.LocationId, ship.LocationKind,
             ship.OperationalStatus, ship.StationPresence, ship.ActiveDockingOrderId,
-            ship.RegisteredAt, ship.UpdatedAt, ship.VariantId, ship.ProductionOrderId);
+            ship.RegisteredAt, ship.UpdatedAt, ship.VariantId, ship.ProductionOrderId,
+            kern && ship.ProductionOrderId.HasValue ? Hold(ship.Id) : null,
+            kern && ship.ProductionOrderId.HasValue ? KernNetwork.GeneralHoldM3 : null);
     }
 
     private static void SyncMeridianShipDockingState(
@@ -964,6 +978,8 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (data.KernServices.GetValueOrDefault(characterId)?.ShipId == ship.Id &&
                 ship.ActiveDockingOrderId == null && ship.LocationId != KernNetwork.Meridian)
                 return (null, "kern-outside-meridian-approach");
+            if (ActiveShipCargo(data, shipId).Any() && ship.LocationId != KernNetwork.Meridian)
+                return (null, "kern-outside-meridian-approach");
             // The docking core handles same-request retries idempotently and rejects a
             // different request while this ship already has an active station flow.
             var result = MeridianDocking.Request(data.MeridianStation, requestId,
@@ -1050,6 +1066,10 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 return (MeridianDocking.GetActiveOrder(data.MeridianStation, shipId), null);
             if (active.Status != "DOCKED")
                 return (null, "ship-not-docked");
+            if (ActiveShipCargo(data, shipId).Any(cargo => cargo.Direction == "PLANET_TO_STATION"))
+                return (null, "ship-cargo-awaiting-unload");
+            if (ActiveShipCargo(data, shipId).Any(cargo => !cargo.LoadedOnShip))
+                return (null, "ship-cargo-awaiting-load");
 
             MeridianStationServiceWorkOrder? service = data.MeridianServices.WorkOrders
                 .FirstOrDefault(x => x.DockingOrderId == orderId);
@@ -1110,7 +1130,8 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 .ToArray();
 
             return (new MeridianEgoStationOverview(
-                ships, MeridianLogistics.Snapshot(data.MeridianCargo, characterId)), null);
+                ships, MeridianLogistics.Snapshot(data.MeridianCargo, characterId),
+                ReadMeridianCargoStock(data.ResourceLedger, characterId)), null);
         }
     }
 
@@ -1123,7 +1144,9 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (!data.Characters.Any(x => x.Account == account && x.Character.Id == characterId))
                 return (null, "character-not-found");
             if (request.ItemId is not null)
-                return ReserveTypedMeridianCargo(data, characterId, request, outbound, now);
+                return ReserveTypedMeridianCargo(data, account, characterId, request, outbound, now);
+            if (request.ShipId.HasValue || request.HoldId is not null)
+                return (null, "invalid-meridian-cargo-request");
             bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
             if (ledgerMode)
             {
@@ -1348,6 +1371,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public ShipProductionState ShipProduction { get; set; } = new();
         public ModuleProductionState ModuleProduction { get; set; } = new();
         public NewEdenIndustryState NewEdenIndustry { get; set; } = new();
+        public Dictionary<Guid, EskinAgentOrder> EskinAgentOrders { get; set; } = [];
         public ShipFittingState ShipFitting { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }

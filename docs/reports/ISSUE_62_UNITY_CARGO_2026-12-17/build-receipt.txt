@@ -1,0 +1,14 @@
+combined-windows 0
+combined-android 0
+Windows Assembly-CSharp.dll SHA-256 D21C3CBF60ED8A7689EC4402DB037470A4A76B52447B60F7E371737E52D0377B
+Android APK SHA-256 6552AB03413AB703B2D86D2A133161CBC977577068DCC2E286B15D1A3784A8DF
+package: name='com.eternalgalaxy.neweden.flighttest' versionCode='23' versionName='0.2.20' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1

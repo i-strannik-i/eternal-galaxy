@@ -1,0 +1,75 @@
+{
+  "StarterBlueprint": {
+    "OfferId": "NE_KERN_ALPHA_RC",
+    "BlueprintId": "BP_INDUSTRIAL_KERN",
+    "Version": "1",
+    "PriceCredits": 1,
+    "InitialStock": 10,
+    "MaximumStock": 10,
+    "RestockAmount": 10,
+    "RestockSeconds": 60
+  },
+  "Industry": {
+    "DailyExtractionLimitPu": 1660,
+    "Deposits": [
+      { "DepositId": "NE_KERN_IRON", "OreItemId": "ORE_IRON", "RegionId": "NE-SET-002", "Latitude": 35.5, "Longitude": 24.5, "InitialReservePu": 1280, "Accessible": true },
+      { "DepositId": "NE_KERN_CARBON", "OreItemId": "ORE_CARBON", "RegionId": "NE-SET-002", "Latitude": 34.5, "Longitude": 24.5, "InitialReservePu": 40, "Accessible": true },
+      { "DepositId": "NE_KERN_CHROMIUM", "OreItemId": "ORE_CHROMIUM", "RegionId": "NE-SET-002", "Latitude": 34.5, "Longitude": 25.5, "InitialReservePu": 80, "Accessible": true },
+      { "DepositId": "NE_KERN_VANADIUM", "OreItemId": "ORE_VANADIUM", "RegionId": "NE-SET-002", "Latitude": 36.5, "Longitude": 24.5, "InitialReservePu": 40, "Accessible": true },
+      { "DepositId": "NE_KERN_SILICON", "OreItemId": "ORE_SILICON", "RegionId": "NE-SET-002", "Latitude": 35.5, "Longitude": 23.5, "InitialReservePu": 160, "Accessible": true },
+      { "DepositId": "NE_KERN_ALUMINUM", "OreItemId": "ORE_ALUMINUM", "RegionId": "NE-CITY-002", "Latitude": 20.5, "Longitude": 26.5, "InitialReservePu": 360, "Accessible": true },
+      { "DepositId": "NE_KERN_TITANIUM", "OreItemId": "ORE_TITANIUM", "RegionId": "NE-CITY-002", "Latitude": 21.5, "Longitude": 26.5, "InitialReservePu": 600, "Accessible": true },
+      { "DepositId": "NE_KERN_MAGNESIUM", "OreItemId": "ORE_MAGNESIUM", "RegionId": "NE-CITY-002", "Latitude": 22.5, "Longitude": 26.5, "InitialReservePu": 20, "Accessible": true },
+      { "DepositId": "NE_KERN_NICKEL", "OreItemId": "ORE_NICKEL", "RegionId": "NE-CITY-005", "Latitude": 26.5, "Longitude": 57.5, "InitialReservePu": 240, "Accessible": true },
+      { "DepositId": "NE_KERN_COBALT", "OreItemId": "ORE_COBALT", "RegionId": "NE-CITY-005", "Latitude": 27.5, "Longitude": 57.5, "InitialReservePu": 40, "Accessible": true },
+      { "DepositId": "NE_KERN_COPPER", "OreItemId": "ORE_COPPER", "RegionId": "NE-CITY-005", "Latitude": 25.5, "Longitude": 57.5, "InitialReservePu": 220, "Accessible": true },
+      { "DepositId": "NE_KERN_RARE_EARTH", "OreItemId": "ORE_RARE_EARTH", "RegionId": "NE-CITY-006", "Latitude": 6.5, "Longitude": 89.5, "InitialReservePu": 160, "Accessible": true },
+      { "DepositId": "NE_KERN_TUNGSTEN", "OreItemId": "ORE_TUNGSTEN", "RegionId": "NE-CITY-006", "Latitude": 7.5, "Longitude": 88.5, "InitialReservePu": 60, "Accessible": true },
+      { "DepositId": "NE_KERN_PLATINUM", "OreItemId": "ORE_PLATINUM", "RegionId": "NE-CITY-006", "Latitude": 8.5, "Longitude": 91.5, "InitialReservePu": 20, "Accessible": true }
+    ]
+  },
+  "Site": {
+    "SiteId": "NEW_EDEN",
+    "InputLocationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+    "DeliveryLocationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+    "ShipDeliveryLocationId": "NEW_EDEN_MAIN_SPACEPORT",
+    "EquipmentOperational": true,
+    "StaffedShiftsUtc": [
+      {
+        "StartMinute": 480,
+        "EndMinute": 1200
+      }
+    ],
+    "ConcurrentOrders": 1,
+    "TickSeconds": 15,
+    "WorkTicks": 4,
+    "EnableMaterialProcessing": true,
+    "EnableComponentProduction": true
+  },
+  "Cargo": {
+    "StationWarehouseVolumeM3": 10000,
+    "PlanetWarehouseVolumeM3": 10000,
+    "Items": [
+      { "ItemId": "MAT_MINERAL_TAILINGS", "Unit": "PU", "VolumeM3PerUnit": 0.5 },
+      { "ItemId": "MAT_CARBON", "Unit": "PU", "VolumeM3PerUnit": 0.25 },
+      { "ItemId": "MAT_SILICON", "Unit": "PU", "VolumeM3PerUnit": 0.18 },
+      { "ItemId": "METAL_IRON", "Unit": "PU", "VolumeM3PerUnit": 0.13 },
+      { "ItemId": "METAL_NICKEL", "Unit": "PU", "VolumeM3PerUnit": 0.12 },
+      { "ItemId": "METAL_CHROMIUM", "Unit": "PU", "VolumeM3PerUnit": 0.15 },
+      { "ItemId": "METAL_COBALT", "Unit": "PU", "VolumeM3PerUnit": 0.12 },
+      { "ItemId": "METAL_TUNGSTEN", "Unit": "PU", "VolumeM3PerUnit": 0.06 },
+      { "ItemId": "METAL_TITANIUM", "Unit": "PU", "VolumeM3PerUnit": 0.22 },
+      { "ItemId": "METAL_ALUMINUM", "Unit": "PU", "VolumeM3PerUnit": 0.37 },
+      { "ItemId": "METAL_VANADIUM", "Unit": "PU", "VolumeM3PerUnit": 0.17 },
+      { "ItemId": "METAL_MAGNESIUM", "Unit": "PU", "VolumeM3PerUnit": 0.58 },
+      { "ItemId": "METAL_COPPER", "Unit": "PU", "VolumeM3PerUnit": 0.12 },
+      { "ItemId": "METAL_RARE_EARTH", "Unit": "PU", "VolumeM3PerUnit": 0.2 },
+      { "ItemId": "METAL_PLATINUM", "Unit": "PU", "VolumeM3PerUnit": 0.05 },
+      { "ItemId": "ALLOY_STRUCTURAL_STEEL", "Unit": "PU", "VolumeM3PerUnit": 0.14 },
+      { "ItemId": "ALLOY_HIGH_STRENGTH_STEEL", "Unit": "PU", "VolumeM3PerUnit": 0.13 },
+      { "ItemId": "ALLOY_NICKEL_SUPER", "Unit": "PU", "VolumeM3PerUnit": 0.12 },
+      { "ItemId": "ALLOY_TITANIUM_AERO", "Unit": "PU", "VolumeM3PerUnit": 0.23 },
+      { "ItemId": "ALLOY_ALUMINUM_LIGHT", "Unit": "PU", "VolumeM3PerUnit": 0.39 }
+    ]
+  }
+}

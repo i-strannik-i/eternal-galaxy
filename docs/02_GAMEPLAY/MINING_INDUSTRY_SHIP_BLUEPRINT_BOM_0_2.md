@@ -1,7 +1,7 @@
 # Mining & Industry 1.0 — базовые рецепты и BOM кораблей 0.2
 
 **Дата:** 14 декабря 2026  
-**Статус:** 12 BOM версии `0.2` и «Керн» версии `1` подключены к версионированному серверному каталогу. Запуск верфи зависит от явной конфигурации площадки и наличия готовых компонентов.
+**Статус:** 10 текущих BOM версии `0.2` и «Керн» версии `1` подключены к версионированному серверному каталогу. Запуск верфи зависит от явной конфигурации площадки и наличия готовых компонентов.
 
 **База:** `design/mining-industry-resource-catalog-1-0`  
 **Назначение:** зафиксировать раздельные типы материалов, стартовые марки сплавов, единицы и воспроизводимые спецификации 12 корабельных вариантов.
@@ -125,24 +125,22 @@
 
 Эти количества являются игровым масштабом рецепта, не физическим соответствием габаритам кораблей. `EXPLORER` и `SCIENCE` — альтернативы для геологоразведчика; ниже выбран `EXPLORER`, чтобы не удваивать варианты.
 
-## 7. BOM 12 корабельных вариантов
+## 7. BOM 10 текущих корабельных blueprint «Меридиана»
 
-Каждая строка — дополнительное оборудование поверх общего комплекта базового класса. Количество — EA. Общий комплект корпуса берётся из таблицы выше.
+Каждая строка — дополнительное оборудование поверх общего комплекта базового класса. Количество — EA. Общий комплект корпуса берётся из таблицы выше. Для `TRANSPORTER` существует одна базовая спецификация; cargo specialization goods/ore/gas задаётся отдельными сменными module blueprints из [каталога модулей](SHIP_MODULES_FITTING_AND_PRODUCTION_0_1.md).
 
 | # | Вариант / BlueprintId | Класс | Дополнительные компоненты |
 |---:|---|---|---|
 | 1 | Универсальный грузовой / `BP_TRANSPORTER_GENERAL` | `TRANSPORTER` | `COMP_CARGO_BAY` × 4; `COMP_CARGO_HANDLING` × 2 |
-| 2 | Рудовоз / `BP_TRANSPORTER_ORE` | `TRANSPORTER` | `COMP_ORE_HOLD` × 5; `COMP_CARGO_HANDLING` × 2 |
-| 3 | Газовоз / `BP_TRANSPORTER_GAS` | `TRANSPORTER` | `COMP_PRESSURE_TANK` × 4; `COMP_GAS_PROCESSOR` × 1; `COMP_CARGO_HANDLING` × 1 |
-| 4 | Тяжёлый промышленный транспорт / `BP_INDUSTRIAL_HEAVY_CARGO` | `INDUSTRIAL` | `COMP_CARGO_BAY` × 8; `COMP_CARGO_HANDLING` × 4; `COMP_ARMOR_PANEL` × 4 |
-| 5 | Крупнотоннажный перевозчик / `BP_KBT_BULK_CARRIER` | `KBT` | `COMP_CARGO_BAY` × 20; `COMP_CARGO_HANDLING` × 10; `COMP_ARMOR_PANEL` × 8 |
-| 6 | Разведочно-буровой фрегат / `BP_FRIGATE_PROSPECTOR` | `FRIGATE` | `COMP_SENSOR_ARRAY` × 2; `COMP_DRILL_RIG` × 1; `COMP_MINING_HEAD` × 1; `COMP_LAB_MODULE` × 1 |
-| 7 | Добывающий шахтёр / `BP_MINER_STANDARD` | `MINER` | `COMP_DRILL_RIG` × 2; `COMP_MINING_HEAD` × 2; `COMP_ORE_HOLD` × 2; `COMP_CARGO_HANDLING` × 1 |
-| 8 | Тяжёлая буровая баржа / `BP_INDUSTRIAL_MINING_BARGE` | `INDUSTRIAL` | `COMP_DRILL_RIG` × 6; `COMP_MINING_HEAD` × 6; `COMP_ORE_HOLD` × 8; `COMP_CARGO_HANDLING` × 4 |
-| 9 | Газодобывающий комплекс / `BP_INDUSTRIAL_GAS_EXTRACTOR` | `INDUSTRIAL` | `COMP_PRESSURE_TANK` × 6; `COMP_GAS_PROCESSOR` × 4; `COMP_SENSOR_ARRAY` × 2; `COMP_CARGO_HANDLING` × 2 |
-| 10 | Геологоразведчик / `BP_EXPLORER_GEOLOGIST` | `EXPLORER` | `COMP_SENSOR_ARRAY` × 4; `COMP_LAB_MODULE` × 2; `COMP_COMMS_ARRAY` × 1 |
-| 11 | Инженерно-сервисный / `BP_ENGINEERING_SERVICE` | `ENGINEERING` | `COMP_SERVICE_TOOLING` × 4; `COMP_LAB_MODULE` × 1; `COMP_CARGO_BAY` × 2; `COMP_CARGO_HANDLING` × 1 |
-| 12 | Командно-снабженческий / `BP_KBT_FLEET_SUPPORT` | `KBT` | `COMP_COMMS_ARRAY` × 4; `COMP_CARGO_BAY` × 8; `COMP_CARGO_HANDLING` × 4; `COMP_SENSOR_ARRAY` × 2 |
+| 2 | Тяжёлый промышленный транспорт / `BP_INDUSTRIAL_HEAVY_CARGO` | `INDUSTRIAL` | `COMP_CARGO_BAY` × 8; `COMP_CARGO_HANDLING` × 4; `COMP_ARMOR_PANEL` × 4 |
+| 3 | Крупнотоннажный перевозчик / `BP_KBT_BULK_CARRIER` | `KBT` | `COMP_CARGO_BAY` × 20; `COMP_CARGO_HANDLING` × 10; `COMP_ARMOR_PANEL` × 8 |
+| 4 | Разведочно-буровой фрегат / `BP_FRIGATE_PROSPECTOR` | `FRIGATE` | `COMP_SENSOR_ARRAY` × 2; `COMP_DRILL_RIG` × 1; `COMP_MINING_HEAD` × 1; `COMP_LAB_MODULE` × 1 |
+| 5 | Добывающий шахтёр / `BP_MINER_STANDARD` | `MINER` | `COMP_DRILL_RIG` × 2; `COMP_MINING_HEAD` × 2; `COMP_ORE_HOLD` × 2; `COMP_CARGO_HANDLING` × 1 |
+| 6 | Тяжёлая буровая баржа / `BP_INDUSTRIAL_MINING_BARGE` | `INDUSTRIAL` | `COMP_DRILL_RIG` × 6; `COMP_MINING_HEAD` × 6; `COMP_ORE_HOLD` × 8; `COMP_CARGO_HANDLING` × 4 |
+| 7 | Газодобывающий комплекс / `BP_INDUSTRIAL_GAS_EXTRACTOR` | `INDUSTRIAL` | `COMP_PRESSURE_TANK` × 6; `COMP_GAS_PROCESSOR` × 4; `COMP_SENSOR_ARRAY` × 2; `COMP_CARGO_HANDLING` × 2 |
+| 8 | Геологоразведчик / `BP_EXPLORER_GEOLOGIST` | `EXPLORER` | `COMP_SENSOR_ARRAY` × 4; `COMP_LAB_MODULE` × 2; `COMP_COMMS_ARRAY` × 1 |
+| 9 | Инженерно-сервисный / `BP_ENGINEERING_SERVICE` | `ENGINEERING` | `COMP_SERVICE_TOOLING` × 4; `COMP_LAB_MODULE` × 1; `COMP_CARGO_BAY` × 2; `COMP_CARGO_HANDLING` × 1 |
+| 10 | Командно-снабженческий / `BP_KBT_FLEET_SUPPORT` | `KBT` | `COMP_COMMS_ARRAY` × 4; `COMP_CARGO_BAY` × 8; `COMP_CARGO_HANDLING` × 4; `COMP_SENSOR_ARRAY` × 2 |
 
 ### Кандидат 1.0 — Керн
 
@@ -172,7 +170,7 @@
 ### Газы в газовом BOM
 
 
-Для газовоза и газодобывающего комплекса сам грузовой газ не входит в стоимость корпуса: он добывается/покупается и загружается как отдельная товарная партия. Это предотвращает бесплатную генерацию груза при сборке корабля. Газовый резервуар и процессор входят в BOM как компоненты.
+Для грузового модуля газа и газодобывающего комплекса сам грузовой газ не входит в стоимость корпуса или модуля: он добывается/покупается и загружается как отдельная товарная партия. Это предотвращает бесплатную генерацию груза при сборке корабля. Герметичный резервуар и процессор входят в BOM модуля как компоненты.
 
 ## 8. Производственные ограничения
 

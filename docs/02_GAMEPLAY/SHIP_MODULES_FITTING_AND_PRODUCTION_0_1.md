@@ -9,7 +9,7 @@
 - Сохраняются все 18 canonical ship class IDs и пять групп слотов: `WEAPON`, `MEDIUM`, `SMALL`, `ENGINEERING_RIG`, `COMBAT_RIG`.
 - Новые корпуса и новые ship class IDs не вводятся.
 - `TRANSPORTER` — один универсальный корпус для обычных товаров, руды и газа. Различия задаются сменными грузовыми модулями/секциями, а не отдельными классами кораблей.
-- Существующие `BP_TRANSPORTER_ORE` и `BP_TRANSPORTER_GAS` остаются совместимыми blueprint-предустановками того же `TRANSPORTER`, не отдельными canonical hull classes. Новые конфигурации можно собирать и менять через fitting.
+- Текущий каталог содержит только один базовый hull blueprint `BP_TRANSPORTER_GENERAL` для `TRANSPORTER`. Старые `BP_TRANSPORTER_ORE` и `BP_TRANSPORTER_GAS` поддерживаются только как compatibility aliases для уже сохранённых экземпляров: они используют универсальный BOM, не выдаются заново и не выставляются как новые NPC offers. Новые грузовые конфигурации собираются и меняются через fitting с `MODULE_CARGO_GOODS_M`, `MODULE_CARGO_ORE_M` или `MODULE_CARGO_GAS_M`.
 - Дроны и истребители не занимают пять fitting-групп: они хранятся в отдельных ангарах.
 - Производство, склад, чертежи, установка и снятие используют существующий AccountStore и Resource Ledger. Второй склад или второй рынок не создаётся.
 - Unity остаётся последним этапом.

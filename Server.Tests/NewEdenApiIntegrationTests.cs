@@ -9,10 +9,12 @@ using EternalGalaxy.Server;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
+using Xunit.Abstractions;
+using System.Text.Json;
 
 namespace EternalGalaxy.Server.Tests;
 
-public sealed class NewEdenApiIntegrationTests
+public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
 {
     [Fact]
     public async Task KernRoutesAuthenticateAndExposeTheServerCargoReceipt()
@@ -59,6 +61,134 @@ public sealed class NewEdenApiIntegrationTests
         {
             if (File.Exists(path))
                 File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ArrivalWorldReplicatesMovementAndShipActionsWithIsolationAndReconnect()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eg-world-http-{Guid.NewGuid():N}.json");
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var clock = new TestClock(now);
+            using var factory = StartTicker(path, clock);
+            using var a = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            using var b = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            using var anonymous = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            Guid alice = await Register(a, "Alice Pilot");
+            Guid bob = await Register(b, "Bob Pilot");
+            Guid streamA = Guid.NewGuid(), streamB = Guid.NewGuid();
+            var initial = new WorldReplication.Input(streamA, 1, 29, 34, 180, true);
+            await Status(anonymous, alice, initial, HttpStatusCode.Unauthorized);
+            await Status(b, alice, initial, HttpStatusCode.NotFound);
+            await Status(b, bob, new
+            {
+                stream = streamB, sequence = 1, x = 0, z = -13, yaw = 180, visible = true, entityId = alice
+            }, HttpStatusCode.BadRequest);
+
+            var joinedA = await Exchange(a, alice, initial);
+            Assert.Equal((0f, -13f), (joinedA.Self.X, joinedA.Self.Z));
+            var joinedB = await Exchange(b, bob, new(streamB, 1, 0, -13, 180, true));
+            Assert.Equal(alice, Assert.Single(joinedB.Players).Id);
+            clock.SetUtcNow(now.AddMilliseconds(500));
+            var walkingA = await Exchange(a, alice, new(streamA, 2, 20, -13, 90, true));
+            Assert.InRange(walkingA.Self.X, 2.69f, 2.71f);
+            Assert.Equal(90, walkingA.Self.Yaw);
+            Assert.Equal(bob, Assert.Single(walkingA.Players).Id);
+            var duplicate = await Exchange(a, alice, new(streamA, 2, -20, -13, 270, true));
+            Assert.Equal(walkingA.Self, duplicate.Self);
+            var older = await Exchange(a, alice, new(streamA, 1, -20, -13, 270, true));
+            Assert.Equal(walkingA.Self, older.Self);
+
+            using var claim = await a.PostAsJsonAsync($"/characters/{alice}/kern/claim", new { });
+            claim.EnsureSuccessStatusCode();
+            var issued = await claim.Content.ReadFromJsonAsync<KernApiResponse>();
+            using var dispatch = await a.PostAsJsonAsync($"/characters/{alice}/kern/dispatch",
+                new KernDispatchRequest(Guid.NewGuid(), "MERIDIAN_APPROACH", false));
+            dispatch.EnsureSuccessStatusCode();
+            using var foreignDispatch = await b.PostAsJsonAsync($"/characters/{alice}/kern/dispatch",
+                new KernDispatchRequest(Guid.NewGuid(), "MERIDIAN_APPROACH", false));
+            Assert.Equal(HttpStatusCode.BadRequest, foreignDispatch.StatusCode);
+            clock.SetUtcNow(now.AddSeconds(1));
+            var together = await Task.WhenAll(
+                Exchange(a, alice, new(streamA, 3, 5, -13, 90, false)),
+                Exchange(b, bob, new(streamB, 2, 0, -13, 180, true)));
+            Assert.Equal(3, together[0].Sequence);
+            Assert.Equal(2, together[1].Sequence);
+            var seesShip = await Exchange(b, bob, new(streamB, 3, 0, -13, 180, true));
+            var ship = Assert.Single(seesShip.Ships);
+            Assert.Equal(issued!.State.ShipId, ship.Id);
+            Assert.Equal(alice, ship.OwnerId);
+            Assert.Equal("TRANSIT", ship.LocationKind);
+            Assert.Empty(seesShip.Players);
+
+            var competing = Guid.NewGuid();
+            await Status(a, alice, new WorldReplication.Input(competing, 1, 0, -13, 0, true), HttpStatusCode.Conflict);
+
+            WorldReplication.Frame outside = seesShip;
+            for (int step = 1; step <= 11; step++)
+            {
+                clock.SetUtcNow(now.AddSeconds(1 + step * 0.5));
+                await Exchange(a, alice, new(streamA, 3 + step, 2.7f, -13, 90, true));
+                outside = await Exchange(b, bob, new(streamB, 3 + step, -29, -13, 270, true));
+            }
+            Assert.Empty(outside.Ships);
+            Assert.Empty(outside.Players);
+
+            // Polling stops for Bob. Alice remains active and observes the replacement stream after reconnect.
+            clock.SetUtcNow(now.AddSeconds(10));
+            await Exchange(a, alice, new(streamA, 15, 2.7f, -13, 90, true));
+            clock.SetUtcNow(now.AddSeconds(14.5));
+            var beforeReconnect = await Exchange(a, alice, new(streamA, 16, 2.7f, -13, 90, true));
+            Assert.Empty(beforeReconnect.Players);
+            Guid reconnect = Guid.NewGuid();
+            var rejoined = await Exchange(b, bob, new(reconnect, 1, -29, 34, 0, true));
+            Assert.Equal(bob, rejoined.Self.Id);
+            Assert.Equal((0f, -13f), (rejoined.Self.X, rejoined.Self.Z));
+            Assert.Equal(alice, Assert.Single(rejoined.Players).Id);
+            Assert.Equal(ship.Id, Assert.Single(rejoined.Ships).Id);
+
+            using var logout = await a.PostAsync("/auth/logout", null);
+            Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+            await Status(a, alice, initial, HttpStatusCode.Unauthorized);
+            var afterLogout = await Exchange(b, bob, new(reconnect, 2, 0, -13, 0, true));
+            Assert.Empty(afterLogout.Players);
+            Assert.Empty(afterLogout.Ships);
+            evidence.WriteLine("RC62_WORLD " + JsonSerializer.Serialize(new
+            {
+                joined = joinedB, walking = walkingA, visibleShip = seesShip, outside, rejoined, afterLogout
+            }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+
+        static async Task<Guid> Register(HttpClient client, string name)
+        {
+            using var login = await client.PostAsJsonAsync("/auth/alpha/register",
+                new AlphaRegistration(name, Tokens.Create()));
+            Assert.True(login.IsSuccessStatusCode, await login.Content.ReadAsStringAsync());
+            var session = await login.Content.ReadFromJsonAsync<AlphaSession>();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.Token);
+            using var response = await client.PostAsJsonAsync("/characters", new CharacterDraft(name, false, 0, 0, 0));
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<Character>())!.Id;
+        }
+
+        static async Task Status(HttpClient client, Guid character, object input, HttpStatusCode expected)
+        {
+            using var result = await client.PostAsJsonAsync($"/characters/{character}/world/arrival", input);
+            Assert.Equal(expected, result.StatusCode);
+        }
+
+        static async Task<WorldReplication.Frame> Exchange(HttpClient client, Guid character, WorldReplication.Input input)
+        {
+            using var result = await client.PostAsJsonAsync($"/characters/{character}/world/arrival", input);
+            result.EnsureSuccessStatusCode();
+            return (await result.Content.ReadFromJsonAsync<WorldReplication.Frame>())!;
         }
     }
 

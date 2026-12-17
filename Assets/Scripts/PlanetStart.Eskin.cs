@@ -7,10 +7,10 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum EskinSection { Overview, Finance, Assets, Tasks, Contracts, Navigation, Development, Social, Settings }
+        private enum EskinSection { Overview, Finance, Market, Assets, Tasks, Contracts, Navigation, Development, Social, Settings }
 
         private static readonly string[] EskinTabs =
-            { "Обзор", "Финансы", "Имущество", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
+            { "Обзор", "Финансы", "Рынок", "Имущество", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
         private static readonly Color EskinBlue = new Color32(99, 215, 255, 255);
         private static readonly Color EskinEdge = new Color32(41, 101, 149, 255);
         private static readonly Color EskinPanelBlue = new Color32(9, 29, 50, 250);
@@ -20,7 +20,7 @@ namespace EternalGalaxy
 
         private EskinSection eskinSection;
         private Texture2D eskinPortrait, eskinBlinkPortrait;
-        private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField;
+        private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField, eskinTabStyle;
         private string eskinSearch = "";
         private TouchScreenKeyboard eskinKeyboard;
         private string eskinFeedback;
@@ -58,6 +58,8 @@ namespace EternalGalaxy
         {
             SetChatOpen(false);
             eskinOpen = true;
+            eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             eskinSection = section;
             eskinSearch = "";
             eskinFeedback = null;
@@ -67,14 +69,19 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (eskinSection == EskinSection.Contracts)
                 StartEskinContractsRefresh();
+            if (eskinSection == EskinSection.Market)
+                RefreshEskinMarket();
         }
 
         private void CloseEskin()
         {
             eskinOpen = false;
+            eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             if (eskinKeyboard != null)
                 eskinKeyboard.active = false;
             eskinKeyboard = null;
+            CloseMarketKeyboard();
             GUI.FocusControl(null);
         }
 
@@ -147,6 +154,7 @@ namespace EternalGalaxy
 
         private void TickEskinSearch()
         {
+            TickMarketKeyboard();
             if (eskinKeyboard == null)
                 return;
             eskinSearch = eskinKeyboard.text;
@@ -164,6 +172,7 @@ namespace EternalGalaxy
             eskinText ??= HudStyle(16, FontStyle.Bold, new Color32(222, 243, 255, 255));
             eskinDim ??= HudStyle(14, FontStyle.Normal, new Color32(166, 202, 228, 255));
             eskinCentered ??= new GUIStyle(eskinText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
+            eskinTabStyle ??= new GUIStyle(eskinCentered) { fontSize = 14 };
             eskinField ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, padding = new RectOffset(10, 10, 7, 5) };
         }
 
@@ -199,12 +208,16 @@ namespace EternalGalaxy
             float tabWidth = (940f - gap * (EskinTabs.Length - 1)) / EskinTabs.Length;
             for (int i = 0; i < EskinTabs.Length; ++i)
             {
-                if (DrawEskinButton(new Rect(30 + i * (tabWidth + gap), 73, tabWidth, 38), EskinTabs[i], (int)eskinSection == i))
+                if (DrawEskinButton(new Rect(30 + i * (tabWidth + gap), 73, tabWidth, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
                     SelectEskinSection((EskinSection)i);
             }
 
-            if (eskinSection == EskinSection.Overview)
+            if (eskinSection == EskinSection.Assets && eskinShipyardOpen)
+                DrawEskinShipyard();
+            else if (eskinSection == EskinSection.Overview)
                 DrawEskinOverview();
+            else if (eskinSection == EskinSection.Market)
+                DrawEskinMarket();
             else
                 DrawEskinSection();
 
@@ -283,13 +296,20 @@ namespace EternalGalaxy
                 case EskinSection.Assets:
                     DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
                     if (!EskinOffline && ArrivalServer.SignedIn)
+                    {
                         DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
+                        if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
+                            OpenEskinShipyard();
+                    }
                     break;
                 case EskinSection.Tasks:
                     DrawEskinTasks();
                     break;
                 case EskinSection.Contracts:
-                    DrawEskinContracts();
+                    if (eskinAgentsOpen)
+                        DrawEskinAgents();
+                    else
+                        DrawEskinContracts();
                     break;
                 case EskinSection.Navigation:
                     DrawEskinNavigation();
@@ -511,6 +531,8 @@ namespace EternalGalaxy
                 GUI.EndScrollView();
             }
             DrawEskinLink(350, "Терминал рейсов «Керна»", () => OpenKernDispatcher());
+            if (DrawEskinButton(new Rect(348, 350, 230, 38), "Поручения агентам"))
+                OpenEskinAgents();
         }
 
         private void DrawEskinSocial()
@@ -590,12 +612,28 @@ namespace EternalGalaxy
 
             if (MatchesEskin(query, "почта", "уведомления", "каналы"))
                 SelectEskinSection(EskinSection.Social);
+            else if (MatchesEskin(query, "агенты", "поручения", "добыча"))
+            {
+                SelectEskinSection(EskinSection.Contracts);
+                OpenEskinAgents();
+            }
             else if (MatchesEskin(query, "принятые задания", "доступные задания"))
                 SelectEskinSection(EskinSection.Tasks);
             else if (MatchesEskin(query, "доступные контракты", "перевозки"))
                 SelectEskinSection(EskinSection.Contracts);
             else if (MatchesEskin(query, "корабли", "керн", "рейсы"))
                 SelectEskinSection(EskinSection.Assets);
+            else if (MatchesEskin(query, "чертежи", "оборудование", "материалы"))
+            {
+                SetMarketKind(query.Equals("чертежи", StringComparison.OrdinalIgnoreCase) ? "blueprints"
+                    : query.Equals("материалы", StringComparison.OrdinalIgnoreCase) ? "materials" : "equipment");
+                SelectEskinSection(EskinSection.Market);
+            }
+            else if (MatchesEskin(query, "ордера", "мои ордера"))
+            {
+                SetMarketMode(MarketMode.Orders);
+                SelectEskinSection(EskinSection.Market);
+            }
             else if (MatchesEskin(query, "баланс", "кредиты"))
                 SelectEskinSection(EskinSection.Finance);
             else if (MatchesEskin(query, "карта", "маршрут"))
@@ -611,6 +649,8 @@ namespace EternalGalaxy
         private void SelectEskinSection(EskinSection section)
         {
             eskinSection = section;
+            eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             eskinNotice = null;
             eskinFeedback = null;
             eskinMailScroll = Vector2.zero;
@@ -618,6 +658,10 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (section == EskinSection.Contracts)
                 StartEskinContractsRefresh();
+            if (section == EskinSection.Market)
+                RefreshEskinMarket();
+            else
+                CloseMarketKeyboard();
         }
 
         private void OpenEskinMap()
@@ -671,11 +715,11 @@ namespace EternalGalaxy
             open();
         }
 
-        private bool DrawEskinButton(Rect area, string text, bool active = false)
+        private bool DrawEskinButton(Rect area, string text, bool active = false, GUIStyle style = null)
         {
             bool hover = area.Contains(Event.current.mousePosition);
             DrawEskinFrame(area, active || hover ? EskinSelected : EskinTileBlue, active || hover ? EskinBlue : EskinEdge);
-            return GUI.Button(area, text, eskinCentered);
+            return GUI.Button(area, text, style ?? eskinCentered);
         }
 
         private static void DrawEskinFrame(Rect area, Color background, Color edge)

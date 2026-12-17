@@ -1,0 +1,10 @@
+Source 5b1dc0b74e0d5c0b0a82b1ddaa61de60716e07cd
+Unity 6000.0.77f1
+QA build exit=0; QA player exit=0
+QA Assembly-CSharp.dll SHA-256 4DDE4ABD589AC0CD77814BF5B4419BA06A3B36946235E267C9AD51FDBDA7E16E
+Release server tests 237 passed, 0 failed
+Stock Windows x64 build exit=0
+Stock Assembly-CSharp.dll SHA-256 0E2E824774C106E5C3B715F7402CD0064D1F642F6A94FDB31E1C2B7C8B9177B9
+Stock Windows Player responding=True
+Initialize engine version: 6000.0.77f1 (88f89d0d8b31)
+<RI> Input initialized.

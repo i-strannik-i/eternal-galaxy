@@ -148,7 +148,10 @@ namespace EternalGalaxy.World.Orbital
                 return;
             if (regionalView != null)
             {
-                regionalView.UpdateStreet();
+                if (regionalFreight == null)
+                    regionalView.UpdateStreet();
+                else
+                    regionalView.ShowFreight(regionalFreight);
                 if (Input.GetKeyDown(KeyCode.Escape))
                     CloseSettlement();
                 return;

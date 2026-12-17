@@ -2,11 +2,12 @@ using EternalGalaxy;
 
 namespace EternalGalaxy.Server;
 
-internal sealed record KernDispatchRequest(Guid RequestId, string Destination, bool Cargo);
+internal sealed record KernDispatchRequest(Guid RequestId, string Destination, bool Cargo,
+    string? ItemId = null, int Quantity = 0);
 internal sealed record KernServiceSnapshot(string LocationId, Guid? ShipId, string? ShipStatus,
-    string? CargoLocation, int Deliveries, KernTripSnapshot? Trip);
+    string? CargoLocation, int Deliveries, KernTripSnapshot? Trip, KernSurfaceStock[]? SurfaceStock = null);
 internal sealed record KernTripSnapshot(Guid Id, string Status, string Origin, string Destination,
-    string LegFrom, string LegTo, long LegStartUnix, long LegEndUnix, bool Cargo);
+    string LegFrom, string LegTo, long LegStartUnix, long LegEndUnix, bool Cargo, KernSurfaceFreight? Freight = null);
 internal sealed class KernServiceRecord
 {
     public Guid ShipId { get; set; }
@@ -24,6 +25,8 @@ internal sealed class KernTripRecord
     public DateTimeOffset LegStart { get; set; }
     public DateTimeOffset LegEnd { get; set; }
     public bool Cargo { get; set; }
+    public KernSurfaceFreight? Freight { get; set; }
+    internal bool InUse => Status is "LOADING" or "IN_TRANSIT" or "LANDING" or "UNLOADING" or "BLOCKED";
 }
 
 internal sealed partial class AccountStore
@@ -42,7 +45,7 @@ internal sealed partial class AccountStore
             var service = data.KernServices.GetValueOrDefault(character);
             if (service != null && AdvanceKernService(data, character, service, now))
                 Write(data);
-            return (KernSnapshot(data, service), null);
+            return (KernSnapshot(data, character, service), null);
         }
     }
 
@@ -56,7 +59,7 @@ internal sealed partial class AccountStore
             var service = data.KernServices.GetValueOrDefault(character);
             if (service != null &&
                 data.MeridianShips.Ships.TryGetValue(service.ShipId, out var current) && current.OperationalStatus != "DESTROYED")
-                return (KernSnapshot(data, service), null);
+                return (KernSnapshot(data, character, service), null);
 
             var registered = RegisterPlayerShip(data, account, character, Guid.NewGuid(), "INDUSTRIAL",
                 KernNetwork.Valley, "SURFACE", now);
@@ -75,14 +78,16 @@ internal sealed partial class AccountStore
             }
             service.ShipId = ship.Id;
             Write(data);
-            return (KernSnapshot(data, service), null);
+            return (KernSnapshot(data, character, service), null);
         }
     }
 
     internal (KernServiceSnapshot? State, string? Error) DispatchStarterKern(Guid account, Guid character,
         KernDispatchRequest request, DateTimeOffset now)
     {
-        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.Destination))
+        bool surfaceFreight = !string.IsNullOrEmpty(request.ItemId);
+        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.Destination)
+            || (surfaceFreight ? request.Cargo || request.Quantity <= 0 : request.Quantity != 0))
             return (null, "invalid-kern-request");
         lock (gate)
         {
@@ -98,7 +103,9 @@ internal sealed partial class AccountStore
             var existing = service.Trips.Find(t => t.Id == request.RequestId);
             if (existing != null)
                 return existing.Stops[^1] == request.Destination && existing.Cargo == request.Cargo
-                    ? (KernSnapshot(data, service), null) : (null, "idempotency-conflict");
+                    && (existing.Freight?.ItemId ?? "") == (request.ItemId ?? "")
+                    && (existing.Freight?.Quantity ?? 0) == request.Quantity
+                    ? (KernSnapshot(data, character, service), null) : (null, "idempotency-conflict");
 
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "kern-not-operational");
@@ -122,11 +129,13 @@ internal sealed partial class AccountStore
                 Id = request.RequestId, ShipId = ship.Id, Stops = stops, LegStart = now,
                 LegEnd = now.AddSeconds(KernNetwork.LegSeconds(stops[0], stops[1])), Cargo = request.Cargo
             };
+            if (surfaceFreight && ReserveSurfaceFreight(data, character, ship, trip, request, now) is { } freightError)
+                return (null, freightError);
             service.Trips.Add(trip);
             ship.LocationKind = "TRANSIT";
             ship.UpdatedAt = now;
             Write(data);
-            return (KernSnapshot(data, service), null);
+            return (KernSnapshot(data, character, service), null);
         }
     }
 
@@ -141,7 +150,11 @@ internal sealed partial class AccountStore
     private static bool AdvanceKernService(StoreData data, Guid character, KernServiceRecord service, DateTimeOffset now)
     {
         var trip = service.Trips.LastOrDefault();
-        if (trip == null || trip.Status != "IN_TRANSIT" || now < trip.LegEnd)
+        if (trip == null || now < trip.LegEnd)
+            return false;
+        if (trip.Freight != null)
+            return AdvanceSurfaceFreight(data, character, service, trip, now);
+        if (trip.Status != "IN_TRANSIT")
             return false;
         var ship = data.MeridianShips.Ships[trip.ShipId];
         while (trip.Status == "IN_TRANSIT" && now >= trip.LegEnd)
@@ -172,7 +185,11 @@ internal sealed partial class AccountStore
     private static string? LoseKernTrip(StoreData data, MeridianShipRecord ship, DateTimeOffset now)
     {
         if (!data.KernServices.TryGetValue(ship.OwnerCharacterId, out var service)
-            || service.ShipId != ship.Id || service.Trips.LastOrDefault() is not { Status: "IN_TRANSIT" } trip)
+            || service.ShipId != ship.Id || service.Trips.LastOrDefault() is not { } trip)
+            return null;
+        if (trip.Freight != null)
+            return LoseSurfaceFreight(data, ship, trip, now);
+        if (trip.Status != "IN_TRANSIT")
             return null;
         if (trip.Cargo)
         {
@@ -192,13 +209,15 @@ internal sealed partial class AccountStore
 
     private static string Hold(Guid shipId) => $"KERN_HOLD_{shipId:N}";
 
-    private static KernServiceSnapshot KernSnapshot(StoreData data, KernServiceRecord? service)
+    private KernServiceSnapshot KernSnapshot(StoreData data, Guid character, KernServiceRecord? service)
     {
         if (service == null || !data.MeridianShips.Ships.TryGetValue(service.ShipId, out var ship))
             return new(KernNetwork.Valley, null, null, null, 0, null);
         var trip = service.Trips.LastOrDefault();
         return new(ship.LocationId, ship.Id, ship.OperationalStatus, service.CargoLocation, service.Deliveries,
             trip == null ? null : new(trip.Id, trip.Status, trip.Stops[0], trip.Stops[^1], trip.Stops[trip.Leg],
-                trip.Stops[trip.Leg + 1], trip.LegStart.ToUnixTimeSeconds(), trip.LegEnd.ToUnixTimeSeconds(), trip.Cargo));
+                trip.Stops[trip.Leg + 1], trip.LegStart.ToUnixTimeSeconds(), trip.LegEnd.ToUnixTimeSeconds(), trip.Cargo,
+                trip.Freight),
+            ship.LocationKind == "SURFACE" ? SurfaceStock(data, character, ship.LocationId) : []);
     }
 }

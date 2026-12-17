@@ -347,4 +347,53 @@ public sealed class MeridianDockingTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void EgoOverviewReturnsAllOwnedShipsAndOnlyTheirActiveDockingOrders()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eternal-galaxy-meridian-ego-overview-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new AccountStore(path, null);
+            Guid account = Guid.NewGuid();
+            Guid otherAccount = Guid.NewGuid();
+            var character = store.Create(account, new CharacterDraft("EgoOverviewPilot", false, 0, 0, 0)).Result!;
+            var otherCharacter = store.Create(otherAccount, new CharacterDraft("OtherOverviewPilot", false, 0, 0, 0)).Result!;
+
+            Guid approachingShipId = Guid.NewGuid();
+            Guid idleShipId = Guid.NewGuid();
+            Guid otherShipId = Guid.NewGuid();
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, approachingShipId, "FIGHTER", "MERIDIAN_APPROACH", "SPACE", Now).Error);
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                account, character.Id, idleShipId, "CORVETTE", "NEW_EDEN_ORBIT", "SPACE", Now).Error);
+            Assert.Null(store.RegisterMeridianShipFromTrustedSystem(
+                otherAccount, otherCharacter.Id, otherShipId, "FIGHTER", "MERIDIAN_APPROACH", "SPACE", Now).Error);
+
+            var request = store.RequestMeridianDocking(
+                account, character.Id, approachingShipId, Guid.NewGuid(), Now);
+            Assert.Null(request.Error);
+
+            var overview = store.GetMeridianStationOverview(account, character.Id);
+            Assert.Null(overview.Error);
+            Assert.Equal(2, overview.Overview!.Ships.Count);
+
+            var approaching = Assert.Single(overview.Overview.Ships, x => x.Ship.Id == approachingShipId);
+            Assert.Equal("MERIDIAN_APPROACH", approaching.Ship.LocationId);
+            Assert.Equal("RESERVED", approaching.DockingOrder!.Status);
+            Assert.Equal(request.Order!.Id, approaching.DockingOrder.Id);
+
+            var idle = Assert.Single(overview.Overview.Ships, x => x.Ship.Id == idleShipId);
+            Assert.Null(idle.DockingOrder);
+
+            var otherOverview = store.GetMeridianStationOverview(otherAccount, otherCharacter.Id);
+            Assert.Null(otherOverview.Error);
+            var otherOwned = Assert.Single(otherOverview.Overview!.Ships);
+            Assert.Equal(otherShipId, otherOwned.Ship.Id);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }
