@@ -1,5 +1,21 @@
 # План разработки Eternal Galaxy
 
+## Alpha RC · сверка двух аудитов · 17.12.2026
+
+**NO-GO.** База воспроизведения Unity, .NET и Windows — `2d635a0c7dee3c8146165b4554b30b1ab8d23136`. Стадии №65 на `ae965f2` и `cf6cb21` имеют одинаковые деревья игрового кода, тестов и сборочных настроек с этой базой. Категоризированный рынок Эскина присутствует на всех трёх. Управляющий снимок требований — [ROADMAP @ 459b48a](https://github.com/i-strannik-i/eternal-galaxy/blob/459b48a00693b91f2a4578c6812582a8ea81b55b/docs/01_PRODUCT/ROADMAP.md) с более поздними решениями владельца из [Issue №66](https://github.com/i-strannik-i/eternal-galaxy/issues/66).
+
+| Порядок | Статус и граница |
+| --- | --- |
+| Привязка APK и вид камеры «Керна» | Производственный путь в APK принят владельцем. Требуется идентичность APK/source. Диагностический Unity-прогон подтвердил орбитальный маршрут, Астерион и доставку на «Меридиан». Прежний assert ожидал вид над рельефом. Ожидаемый вид требует сверки с игровым требованием. |
+| Gate 1 · свежий Helios / Meridian | Серверная часть PASS на `2d635a0`: 234 теста, 18 классов/4 зоны, 1 000/1 001 и restart. Совместимый кандидат EG-030 `e21c878` прошёл автоматическую стыковку и ручную отстыковку без повторной заявки в Unity Editor. Windows QA Player на объединённом `3878992` подтвердил стыковку произведённого борта. Штатные Windows и Android ARM64 собраны, Android runtime открыт. [Прогон Windows](https://github.com/i-strannik-i/eternal-galaxy/blob/865d8b5658f10cff20c7e9b53b1f6c0537089631/docs/reports/ISSUE_62_UNITY_CARGO_2026-12-17.md). [Прогон EG-030](https://github.com/i-strannik-i/eternal-galaxy/blob/77347b75f5d0d5f38de8abe4678d87e41723f2c7/docs/reports/ISSUE_52_EGO_COMPATIBLE_2026-12-17.md). [Протокол](https://github.com/i-strannik-i/eternal-galaxy/blob/b40db46b4845f852e499f4265ef2bf244c31a436/docs/reports/ISSUE_52_GATE1_FRESH_2D635A0.md) |
+| Gates 2–3 · произведённый «Керн» и cargo | Windows QA Player на `3878992` прошёл оба направления на одном произведённом ShipId и CargoHoldId. NPC LOAD/UNLOAD, EGO и итоговые остатки сошлись. Проверен серверно управляемый рейс с визуализацией. Полный путь производства остаётся принятым владельцем в APK, APK/source требует сверки. [Трасса и Ledger](https://github.com/i-strannik-i/eternal-galaxy/blob/865d8b5658f10cff20c7e9b53b1f6c0537089631/docs/reports/ISSUE_62_UNITY_CARGO_2026-12-17.md). |
+| Gates 4 и 6 · мир и эксплуатация | Стартовый район проверен на двух Windows-клиентах в №62. Самостоятельная полётная репликация, нагрузка и эксплуатационная приёмка открыты. |
+| Gate 7 · Alpha RC | Общий GO после проверки совместимого набора. Физический Android Stage 05 принят. Растительность и карта Stage 04 отложены. |
+
+[Сверка аудитов, APK, Unity и порядок проверок](https://github.com/i-strannik-i/eternal-galaxy/blob/e74e006461b0757e5515186f8f8e81dba14261da/docs/reports/ISSUE_66_AUDIT_RECONCILIATION_2026-12-17.md). Ранние этапы ниже сохранены для истории.
+
+## История
+
 [Городские и орбитальные рейсы «Керна» 0.2.8](../reports/NEW_EDEN_KERN_ROUTES_0_2_8.md).
 
 [Интерьер ангара «Меридиана» 0.2.5 и фотоотчёт](../reports/MERIDIAN_HANGAR_0_2_5.md).
