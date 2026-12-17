@@ -41,7 +41,7 @@ namespace EternalGalaxy
         [Serializable]
         internal sealed class MarketRequest
         {
-            public string requestId, offerId, blueprintInstanceId, itemId, locationId, expiresAt;
+            public string requestId, offerId, blueprintInstanceId, itemId, locationId, expiresAt, siteId;
             public int quantity;
             public long priceCredits;
         }
@@ -81,7 +81,8 @@ namespace EternalGalaxy
 
         private static bool IsMarketActionRoute(string route)
         {
-            if (route is "ship-production/listings" or "ship-production/offers/purchase" or "market/goods/listings")
+            if (route is "ship-production/listings" or "ship-production/offers/purchase" or "market/goods/listings"
+                or "ship-production/orders")
                 return true;
             if (route == null)
                 return false;
@@ -89,6 +90,8 @@ namespace EternalGalaxy
             string[] parts = route.Split('/');
             if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] == "listings")
                 return Guid.TryParseExact(parts[2], "D", out _) && parts[3] is "purchase" or "cancel";
+            if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] == "orders")
+                return Guid.TryParseExact(parts[2], "D", out _) && parts[3] == "cancel";
             return parts.Length == 5 && parts[0] == "market" && parts[1] == "goods" && parts[2] == "listings"
                 && Guid.TryParseExact(parts[3], "D", out _) && parts[4] is "purchase" or "cancel";
         }
@@ -127,6 +130,10 @@ namespace EternalGalaxy
                 catch (ArgumentException) { }
             return error switch
             {
+                "production-inputs-missing" => "На складе верфи не хватает комплектующих.",
+                "production-site-unconfigured" => "Верфь недоступна на этом сервере.",
+                "production-shift-unavailable" => "Рабочая смена на верфи ещё не началась.",
+                "build-already-started" => "Работы уже начались, заказ нельзя отменить.",
                 "insufficient-credits" => "Недостаточно кредитов.",
                 "insufficient-resource" => "На складе больше нет указанного количества.",
                 "blueprint-unavailable" or "blueprint-escrow-unavailable" => "Экземпляр чертежа сейчас недоступен.",

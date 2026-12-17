@@ -1,4 +1,14 @@
 {
+  "StarterBlueprint": {
+    "OfferId": "NE_KERN_ALPHA_RC",
+    "BlueprintId": "BP_INDUSTRIAL_KERN",
+    "Version": "1",
+    "PriceCredits": 1,
+    "InitialStock": 10,
+    "MaximumStock": 10,
+    "RestockAmount": 10,
+    "RestockSeconds": 60
+  },
   "Industry": {
     "DailyExtractionLimitPu": 1660,
     "Deposits": [

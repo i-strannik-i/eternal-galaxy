@@ -70,7 +70,24 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
                 ProduceComponent(input.ItemId);
 
         store = Open(industry, profile?.Site);
-        var blueprint = Grant(kern.BlueprintId, kern.Version);
+        var blueprint = profile is null ? Grant(kern.BlueprintId, kern.Version) : BuyStarterBlueprint(profile);
+        BlueprintInstance BuyStarterBlueprint(NewEdenKernProfile activeProfile)
+        {
+            store.InitializeShipProduction(new()
+            {
+                Sites = [activeProfile.Site],
+                Offers = [activeProfile.StarterBlueprint]
+            }, Now);
+            var offer = Assert.Single(store.GetBlueprintOffers(account, character, Now)!);
+            Assert.Equal((kern.BlueprintId, kern.Version), (offer.BlueprintId, offer.Version));
+            long before = Read().EdenCitizens[character].Credits;
+            var purchase = new BlueprintPurchaseRequest(Guid.NewGuid(), offer.OfferId);
+            var result = store.PurchaseNpcBlueprint(account, character, purchase, Now);
+            Assert.Null(result.Error);
+            Assert.Equal(before - offer.PriceCredits, result.Trade!.RemainingCredits);
+            Assert.Equal(result, store.PurchaseNpcBlueprint(account, character, purchase, Now));
+            return Assert.IsType<BlueprintInstance>(result.Blueprint);
+        }
         var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "NEW_EDEN");
         if (configuredProfile)
         {
@@ -124,7 +141,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         {
             fixture = !configuredProfile,
             isolatedSave = true,
-            blueprintSource = "TRUSTED_CONTRACT_TEST_SETUP",
+            blueprintSource = configuredProfile ? "PROFILE_NPC_MARKET" : "TRUSTED_CONTRACT_TEST_SETUP",
             ship.Id, ship.VariantId, ship.ProductionOrderId, ship.LocationId, ship.LocationKind,
             blueprint.BlueprintInstanceId,
             deposits = final.NewEdenIndustry.Deposits.Values,

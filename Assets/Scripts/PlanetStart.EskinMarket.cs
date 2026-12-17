@@ -532,7 +532,9 @@ namespace EternalGalaxy
                 }
                 if (worldCharacterId != character)
                     return;
-                marketMessage = error ?? (action.route.EndsWith("/purchase", StringComparison.Ordinal)
+                marketMessage = error ?? (action.route == "ship-production/orders" ? "Заказ передан верфи."
+                    : action.route.StartsWith("ship-production/orders/", StringComparison.Ordinal) ? "Заказ отменён."
+                    : action.route.EndsWith("/purchase", StringComparison.Ordinal)
                     ? "Покупка выполнена." : action.route.EndsWith("/cancel", StringComparison.Ordinal)
                         ? "Лот снят с продажи." : "Лот выставлен.");
                 if (confirm)
@@ -540,7 +542,11 @@ namespace EternalGalaxy
             });
             marketSending = false;
             if (confirm)
+            {
                 RefreshEskinMarket();
+                if (eskinShipyardOpen)
+                    RefreshShipyard();
+            }
         }
     }
 }

@@ -50,6 +50,9 @@ if (builder.Configuration["NewEdenIndustryProfile"] is { } industryProfile)
     var kern = NewEdenKernProfile.Load();
     industryOptions = kern.Industry;
     typedCargoOptions ??= kern.Cargo;
+    if (!shipProductionOptions.Offers.Any(offer => offer.BlueprintId == kern.StarterBlueprint.BlueprintId
+        && offer.Version == kern.StarterBlueprint.Version))
+        shipProductionOptions.Offers = [.. shipProductionOptions.Offers, kern.StarterBlueprint];
     shipProductionOptions.Sites = shipProductionOptions.Sites
         .Where(site => site.SiteId != ShipProductionCatalog.NewEden).Append(kern.Site).ToArray();
 }

@@ -59,6 +59,7 @@ namespace EternalGalaxy
             SetChatOpen(false);
             eskinOpen = true;
             eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             eskinSection = section;
             eskinSearch = "";
             eskinFeedback = null;
@@ -76,6 +77,7 @@ namespace EternalGalaxy
         {
             eskinOpen = false;
             eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             if (eskinKeyboard != null)
                 eskinKeyboard.active = false;
             eskinKeyboard = null;
@@ -210,7 +212,9 @@ namespace EternalGalaxy
                     SelectEskinSection((EskinSection)i);
             }
 
-            if (eskinSection == EskinSection.Overview)
+            if (eskinSection == EskinSection.Assets && eskinShipyardOpen)
+                DrawEskinShipyard();
+            else if (eskinSection == EskinSection.Overview)
                 DrawEskinOverview();
             else if (eskinSection == EskinSection.Market)
                 DrawEskinMarket();
@@ -292,7 +296,10 @@ namespace EternalGalaxy
                 case EskinSection.Assets:
                     DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
                     if (!EskinOffline && ArrivalServer.SignedIn)
+                    {
                         DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
+                        DrawEskinLink(299, "Чертежи и заказы верфи", OpenEskinShipyard);
+                    }
                     break;
                 case EskinSection.Tasks:
                     DrawEskinTasks();
@@ -642,6 +649,7 @@ namespace EternalGalaxy
         {
             eskinSection = section;
             eskinAgentsOpen = false;
+            eskinShipyardOpen = false;
             eskinNotice = null;
             eskinFeedback = null;
             eskinMailScroll = Vector2.zero;
