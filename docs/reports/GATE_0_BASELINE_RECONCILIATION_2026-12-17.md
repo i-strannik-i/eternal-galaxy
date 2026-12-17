@@ -158,3 +158,39 @@ This review is a source/diff and ancestry review only. It did not create an inte
 3. create a separate integration candidate only after explicit owner approval, porting overlays surgically;
 4. run Release build and complete server tests in a local .NET 10 environment; no Actions;
 5. run Unity/Android runtime acceptance last, after server gates.
+
+
+## Large visual and integration PR review — 17.12.2026
+
+### PR #53 — New Eden visual tour
+
+Fresh metadata: OPEN / Draft, mergeable=false; main (base SHA f8669af1) → codex/new-eden-visual-system-tour-0-2 (head SHA 2031aed2); 1,077 commits, 704 changed files, +158,739 / -839. This is far broader than the PR's short description of settlement markers and local flyovers. Its patch includes project-wide foundation files, Unity editor validators/build scripts, large art assets, workflow definitions, topology/terrain material, planet map/vegetation work and documentation. It cannot be treated as a narrow settlement feature or safely merged as a unit. The branch also contains candidate geography/visual work that is not approved as a new canonical planet baseline.
+
+**Decision:** exclude PR #53 from the current integration baseline. It is not mergeable according to GitHub metadata and its scope is too broad. Do not revive deferred planet geography/vegetation/map work through this PR.
+
+### PR #55 — Flight Test 0.2.20 integration candidate
+
+Fresh metadata: OPEN / Draft, mergeable=true; audit/full-project-2026-12-15 → integration/flight-module-candidate-2026-12-15; head SHA 72ad7b71; 96 commits, 24 files, +964 / -244.
+
+The diff explicitly deletes five workflow files: new-eden-economy.yml, new-eden-offline-android.yml, new-eden-topology.yml, unity-license-activation.yml and unity-validation-windows.yml. This matches the documented local-validation approach and does not mean Actions should be run. It is a deliberate CI configuration removal and must remain visible in any future integration decision. The remaining patch includes AGENTS.md, build/validation entry points, module fitting specifications and integration reports. The branch is the common ancestor for the later Stage C and EGO branches, and Stage C descends from it.
+
+**Decision:** PR #55 is the historical integration parent of the strongest later evidence, not a fresh merge target by itself. Preserve its workflow deletions as an explicit project governance decision; do not restore Actions or run them. The later Issue #62 Stage C SHA remains the better evidenced code candidate.
+
+### PR #59 — interactive Helios / New Eden vegetation and map overlay
+
+Fresh metadata: OPEN / Draft, mergeable=true; codex/new-eden-vegetation-map-taskmap-2026-12-16 → codex/interactive-helios-orbit; head SHA c11c60a2; 19 commits, 90 files, +3,918 / -369. Its changed files include a wide set of Unity client files (ArrivalServer, HeliosSurvey, PlanetStart partials, orbital flight and map), vegetation shaders/LOD, planet map assets, Helios survey, EGO hierarchy/planet documents and visual acceptance evidence.
+
+This PR is not a narrow Helios overlay. It includes the New Eden foliage and interactive map implementation, which the owner explicitly deferred in Issue #65; it also contains already-reviewed Eschin screen/layout files, which do not authorize a repeated UI/UX review. The branch is divergent from Issue #62 Stage C (47 behind / 31 ahead in the recorded comparison), and several Unity client files overlap with Stage C's later work.
+
+**Decision:** do not merge PR #59 wholesale. Keep deferred foliage/map content out of the active baseline. Any future Helios-only change must be extracted by exact file/commit review, preserving Stage C's later client changes; do not re-audit or redesign Eschin UI/UX.
+
+### Updated PR readiness matrix
+
+| PR | Current finding | Integration disposition |
+|---|---|---|
+| #53 | OPEN/Draft, mergeable=false, 704 files / 1,077 commits | Exclude; broad legacy visual/foundation branch |
+| #55 | OPEN/Draft, mergeable=true; deletes five workflows | Historical parent of Stage C; do not merge separately |
+| #57 | OPEN/Draft, unverified universal TRANSPORTER overlay | Surgical port/retest required |
+| #59 | OPEN/Draft, 90 files, divergent; contains deferred foliage/map | Exclude wholesale; selective Helios-only extraction only if later justified |
+
+Gate 0 remains PARTIAL. The remaining blocker is no longer merely “patches not inspected”: the large PRs now have concrete scope and disposition. Gate closure still requires resolving any remaining branch/issue references, completing the targeted code-level review where a safe extraction is proposed, and eventually validating one unified candidate with local build/tests and final Unity runtime acceptance. No integration branch or source-code change was created in this pass.
