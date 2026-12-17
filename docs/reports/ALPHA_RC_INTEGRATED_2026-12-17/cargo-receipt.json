@@ -1,0 +1,29 @@
+{
+  "source": "7328204dd3cfd60056bd450a63508ad90e457a81",
+  "shipment": {
+    "id": "74fa1f3c-e8de-4167-b452-054106ca53d5",
+    "status": "DELIVERED",
+    "shipId": "7df5cbd4-6cd7-428c-8bf4-de373ae1dc03",
+    "holdId": "KERN_HOLD_7df5cbd46cd7428c8bf4de373ae1dc03",
+    "resource": "ALLOY_ALUMINUM_LIGHT",
+    "quantity": 2,
+    "loadedOnShip": false
+  },
+  "docking": "DOCKED",
+  "productionOrderId": "dd018df2-681a-4e24-93d8-24dc3e1d4c04",
+  "handling": [
+    {
+      "operation": "LOAD",
+      "status": "COMPLETED"
+    },
+    {
+      "operation": "UNLOAD",
+      "status": "COMPLETED"
+    }
+  ],
+  "ledgerPu": {
+    "NEW_EDEN_WORKSHOP_WAREHOUSE": 83,
+    "MERIDIAN_CARGO_TERMINAL": 2,
+    "KERN_HOLD_7df5cbd46cd7428c8bf4de373ae1dc03": 0
+  }
+}

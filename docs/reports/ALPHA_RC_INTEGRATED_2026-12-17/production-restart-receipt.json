@@ -1,0 +1,14 @@
+{
+  "blueprintInstanceId": "530d2236-6c23-498d-9673-4b8d79341545",
+  "storedState": "IN_PROGRESS",
+  "saveSha256": "75BC2BC14C2474C5F0F2113D53676D55D69C101294A221AFA5442ABD5614C7E2",
+  "buildOrderId": "dd018df2-681a-4e24-93d8-24dc3e1d4c04",
+  "result": {
+    "holdId": "KERN_HOLD_7df5cbd46cd7428c8bf4de373ae1dc03",
+    "shipId": "7df5cbd4-6cd7-428c-8bf4-de373ae1dc03",
+    "state": "REGISTERED",
+    "location": "NEW_EDEN_MAIN_SPACEPORT",
+    "completedTicks": 4,
+    "variantId": "INDUSTRIAL_KERN"
+  }
+}
