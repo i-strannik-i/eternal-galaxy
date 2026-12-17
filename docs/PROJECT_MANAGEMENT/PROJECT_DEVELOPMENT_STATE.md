@@ -1,5 +1,26 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+## Сверка доказательств — 17.12.2026
+
+**Документальная рабочая ветка:** `docs/gate0-baseline-reconciliation-2026-12-17`.  
+**Результат:** Gate 0 PARTIAL — результаты Issue #62 отражены, полная сверка активных веток/PR и совместимого integration SHA ещё не завершена.
+
+| Область | Актуализированный статус | Доказательство / ограничение |
+|---|---|---|
+| Команда разработки | APPROVED / OPERATING MODEL | 21 роль описана в AGENT_TEAM_1_0.md; автономные фоновые агенты не заявляются |
+| New Eden industry / first Kern | SERVER VERIFIED на изолированном RC-профиле | Stage 02 Issue #62; 227/227 тестов; чертёж получен доверенным harness, player-facing acquisition не доказан |
+| Ship-bound cargo | SERVER VERIFIED | Stage 03: конкретные ShipId/hold/batch; исходящий и обратный маршруты; 228/228 в round-trip отчёте; UNITY NOT TESTED |
+| Multiplayer replication | PARTIAL / RUNTIME VERIFIED ограниченного сценария | Два Windows-клиента, стартовый район, reconnect; не доказаны физические координаты кораблей вне района, столкновения и нагрузка |
+| Helios/Triad + Meridian | OPEN | Issue #52 остаётся gate для fresh-server acceptance, пока нет более нового PASS |
+| Android Stage 05 | OWNER ACCEPTED 16.12.2026 | Не повторять; APK SHA владельцем не указан |
+| Vegetation/map Stage 04 | DEFERRED BY USER | Не возобновлять без нового разрешения |
+| Eschin UI/UX 1.0 | OWNER-APPROVED / DO NOT RE-AUDIT | Десять вкладок утверждены; повторный аудит/перепроектирование не входит в план |
+| Operations/security/hot update | PARTIAL / OPEN | Нужны эксплуатационные и security evidence |
+| Alpha RC | NOT READY / NOT ACCEPTED | Unity runtime cargo journey и полный scope репликации остаются открыты |
+
+Исторические результаты Issue #62 не перезапускались в этой документационной сверке. Не выполнялись dotnet build/test, Unity runtime, Android retest или GitHub Actions. Подробные границы доказательств — в [отчёте Gate 0](../reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md).
+
+
 ## Снимок состояния — 17.12.2026
 
 **Документальная база:** `codex/interactive-helios-orbit` @ `c11c60a24e282020ab08d6f036ab1c3d586523cb`.  
