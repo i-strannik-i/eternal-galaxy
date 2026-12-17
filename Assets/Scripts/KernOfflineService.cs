@@ -12,6 +12,22 @@ namespace EternalGalaxy
         public string cargoLocation;
         public int deliveries;
         public KernJourney trip;
+        public KernSurfaceStock[] surfaceStock;
+    }
+
+    [Serializable]
+    internal sealed class KernSurfaceStock
+    {
+        public string itemId, name, unit;
+        public int available;
+    }
+
+    [Serializable]
+    internal sealed class KernSurfaceFreight
+    {
+        public string itemId, name, unit, sourceWarehouse, destinationWarehouse, holdId, error;
+        public string loadedAt, landedAt, unloadedAt;
+        public int quantity;
     }
 
     [Serializable]
@@ -21,7 +37,10 @@ namespace EternalGalaxy
         public string status, origin, destination, legFrom, legTo;
         public long legStartUnix, legEndUnix;
         public bool cargo;
+        public KernSurfaceFreight freight;
         [NonSerialized] public bool orbitalCargo;
+
+        internal bool Active => status is "LOADING" or "IN_TRANSIT" or "LANDING" or "UNLOADING";
 
         internal float Progress(double unixNow) =>
             Mathf.Clamp01((float)(unixNow - legStartUnix) / Math.Max(1L, legEndUnix - legStartUnix));

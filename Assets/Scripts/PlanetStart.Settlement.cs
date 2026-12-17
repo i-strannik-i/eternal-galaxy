@@ -302,7 +302,7 @@ namespace EternalGalaxy
             return result;
         }
 
-        private void DrawSettlementHud(Rect area, float scale)
+        private void EnsureSettlementHudStyles()
         {
             dialogueTitle ??= HudStyle(20, FontStyle.Bold, Color.white);
             dialogueText ??= HudStyle(17, FontStyle.Normal, new Color32(222, 234, 237, 255));
@@ -311,7 +311,11 @@ namespace EternalGalaxy
             hudSiteName ??= new GUIStyle(hudCaption) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
             hudButtonText ??= MakeHudButtonText(Color.white);
             hudPrimaryText ??= MakeHudButtonText(new Color32(12, 31, 36, 255));
+        }
 
+        private void DrawSettlementHud(Rect area, float scale)
+        {
+            EnsureSettlementHudStyles();
             if (eskinOpen)
             {
                 DrawEskinDashboard();

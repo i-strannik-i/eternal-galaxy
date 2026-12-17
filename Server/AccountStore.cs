@@ -505,7 +505,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                     if (LoseKernTrip(data, ship, now) is { } cargoError)
                         return (null, cargoError);
                 }
-                else if (kern.Trips.LastOrDefault()?.Status == "IN_TRANSIT")
+                else if (kern.Trips.LastOrDefault()?.InUse == true)
                     return (null, "ship-in-navigation");
             }
             ship.LocationId = locationId.Trim();

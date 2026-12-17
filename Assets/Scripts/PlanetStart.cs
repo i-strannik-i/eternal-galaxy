@@ -479,6 +479,7 @@ namespace EternalGalaxy
         {
             if (kernPanel)
             {
+                EnsureSettlementHudStyles();
                 Matrix4x4 oldMatrix = GUI.matrix;
                 int depth = GUI.depth;
                 Rect safe = InterfaceArea(out float panelScale);

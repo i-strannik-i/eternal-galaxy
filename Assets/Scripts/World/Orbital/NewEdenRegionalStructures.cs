@@ -18,6 +18,8 @@ namespace EternalGalaxy.World.Orbital
 
         internal int BuildingCount { get; private set; }
         internal float MainStreet { get; private set; }
+        internal Vector2 FreightPad { get; private set; }
+        internal Vector2 FreightHeading => forward;
         internal GroveExclusion VegetationExclusion { get; private set; }
         internal Vector2 Project(Vector2 point) => Place(point);
 
@@ -152,6 +154,7 @@ namespace EternalGalaxy.World.Orbital
 
         private void AddTerminal(Vector2 point, float cell, bool industrial)
         {
+            FreightPad = Place(point - Vector2.up * cell * .09f);
             Color deck = Tone(.26f,.31f,.33f);
             Color edge = Tone(.80f,.58f,.24f);
             Vector2 world = Place(point);
