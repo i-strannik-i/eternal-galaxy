@@ -959,3 +959,10 @@ Issue #50 закрыта как завершённая по своему сер�
 На ветке `codex/interactive-helios-orbit` возвращён обзор с орбиты для рейсов между наземными пунктами Новой Эдем. Добавлен выбор объектов и запуск доступных действий. Планетарная орбита центрируется по координате тела в местном секторе. Стыковка выполняется по действующему коридору «Меридиана», высадка на Новую Эдем ведёт в космопорт.
 
 Unity Play Mode, офлайн · VERIFIED. Сценарий проверяет рейс с орбитальным глобусом, выбор модели «Меридиана», полный оборот корабля вокруг центра Новой Эдем и высадку в космопорт.
+
+
+## Полный аудит относительно ROADMAP · 17.12.2026
+
+**Alpha RC — NO-GO.** Gate 0 PARTIAL; Gate 1 OPEN; Gate 2 SERVER VERIFIED на isolated profile, но player blueprint acquisition/EGO production UI не закрыты; Gate 3 SERVER VERIFIED / UNITY NOT TESTED; Gate 4 PASS только для двух Windows-клиентов в стартовом районе, full ship entity replication не закрыта; Gate 5 PARTIAL с vegetation/map DEFERRED BY USER; Gate 6 PARTIAL/OPEN; Gate 7 NOT STARTED.
+
+Уточнение baseline: `work/stage-01-player-kern-production-ui-2026-12-16` — descendant Stage C на 20 commits; содержит universal TRANSPORTER catalog/legacy aliases, но не содержит EGO autonomous docking service и не реализует клиентский production preview/order/queue/ShipId. PR #57 не переносить повторно поверх этой ветки. Подробно: [FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md](reports/FULL_PROJECT_ROADMAP_GAP_AUDIT_2026-12-17.md).
