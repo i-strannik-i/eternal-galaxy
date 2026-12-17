@@ -1,5 +1,31 @@
 # PROJECT DEVELOPMENT STATE — ETERNAL GALAXY
 
+## Снимок состояния — 17.12.2026
+
+**Документальная база:** `codex/interactive-helios-orbit` @ `c11c60a24e282020ab08d6f036ab1c3d586523cb`.  
+**Актуальная документационная ветка аудита:** `docs/agent-team-full-audit-roadmap-1-0` (ответвлена от указанной базы).  
+**Полный аудит:** [FULL_PROJECT_AUDIT_AND_ROADMAP_2026-12-17.md](../reports/FULL_PROJECT_AUDIT_AND_ROADMAP_2026-12-17.md).
+
+| Область | Статус | Что подтверждено / что остаётся |
+|---|---|---|
+| Команда разработки | APPROVED / OPERATING MODEL | Владелец утвердил 21 роль. Автономные фоновые процессы не заявляются |
+| Helios/Triad + Meridian | PARTIAL / NOT VERIFIED at fresh-server gate | Код, конфигурация и тесты существуют; Issue #52 OPEN, нужен свежий Release/fresh-server acceptance |
+| New Eden industry / first Kern | PARTIAL | Существуют Ledger, BOM, ship production и synthetic Kern tests; реальная геология и production site config не закрыты |
+| Ship-bound cargo | NOT VERIFIED | Существующий typed cargo workflow; партия ещё должна быть связана с ShipId и cargo hold |
+| Multiplayer world replication | NOT VERIFIED | Auth/session/presence/chat существуют; репликация игроков/кораблей между двумя клиентами не закрыта |
+| New Eden geography/ecology | PARTIAL | География, биомы, города и species catalog документированы; полная planet-wide runtime acceptance не завершена |
+| Vegetation/map Stage 04 | DEFERRED BY USER | Не возобновлять без нового разрешения |
+| Android Stage 05 | OWNER ACCEPTED 16.12.2026 | Пользователь подтвердил работоспособность; не повторять и не выдумывать APK SHA |
+| Hot update / operations / security | PARTIAL / OPEN | Нужны эксплуатационные проверки, мониторинг, rollback и security acceptance |
+| Alpha RC | NOT READY / NOT ACCEPTED | Сквозной путь реальная добыча → Kern → ShipId cargo → доставка → два клиента ещё не доказан |
+
+**Проверки в этом обновлении:** GitHub metadata/contents/trees/PR/Issues и статическое чтение документов.  
+**Не выполнялись:** dotnet restore/build/test, Unity Editor/Play Mode, Android сборка/установка, fresh-server runtime и Actions. Не было локального checkout/SDK/runtime в этой среде. Исторические тесты сохраняют привязку к своим SHA.
+
+**Запреты:** GitHub Actions не запускать; main/integration не менять; PR не сливать; production migration и реальные сохранения не трогать.
+
+
+
 > **Повторный аудит 15.12.2026:** текущая база — `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 и документационный PR #56 остаются Draft. Ветка Gate A `codex/helios-meridian-fresh-server-acceptance-0-2-20` пока идентична базе (0 commits ahead): fresh-server acceptance НЕ выполнен. Следующий шаг — только Issue #52 / Gate A; после него typed warehouse/routes → первый реально произведённый Kern → его грузовой рейс → полная визуальная приёмка Новой Эдем. Подробный план и аудит: [CURRENT GATES RECONCILIATION](../reports/CURRENT_GATES_RECONCILIATION_0_2_20_2026-12-15.md).
 
 > **Актуальное состояние на 15.12.2026:** интеграционный кандидат Flight Test 0.2.20 находится в `integration/flight-module-candidate-2026-12-15` @ `6f481e816b7b85e06ef461e63255fcf9eda041d6`. PR #55 остаётся Draft. По отчёту кандидата: 226 серверных тестов, 24 теста топологии, локальные Unity Play Mode сценарии и Windows build прошли; APK 0.2.20 собран, но установка в BlueStacks не подтверждена. Actions отклонены до запуска из-за billing/spending-limit.  
