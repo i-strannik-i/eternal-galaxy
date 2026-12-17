@@ -36,12 +36,16 @@ namespace EternalGalaxy
                     return false;
                 if (endpoint == null)
                 {
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+                    endpoint = TryParseHttpsServer(HttpsServerAddress, out string address) ? address : "";
+#else
                     string configured = Resources.Load<TextAsset>("Arrival/ServerEndpoint")?.text.Trim();
                     endpoint = Uri.TryCreate(configured, UriKind.Absolute, out Uri uri) &&
                         IsAllowedEndpoint(uri) && uri.UserInfo.Length == 0 &&
                         uri.Query.Length == 0 && uri.Fragment.Length == 0 ? uri.AbsoluteUri.TrimEnd('/') : "";
+#endif
                     serverIdentity = endpoint;
-#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
+#if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR && !ETERNAL_GALAXY_HTTPS_ALPHA
                     if (endpoint.Length > 0 && IsLocalAndroidHost(uri))
                         localCertificateHash = Resources.Load<TextAsset>("Arrival/LocalServerCertificateSha256")?.text.Trim();
                     if (TryParseLanCode(LanCode, out string lanEndpoint, out string lanHash))
@@ -161,6 +165,9 @@ namespace EternalGalaxy
         private sealed class Health
         {
             public string authMode;
+#if ETERNAL_GALAXY_HTTPS_ALPHA
+            public string status, authStage;
+#endif
         }
 
         [Serializable]

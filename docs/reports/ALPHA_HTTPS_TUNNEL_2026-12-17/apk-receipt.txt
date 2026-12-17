@@ -1,0 +1,20 @@
+APK SHA-256 A2AA258179952792071F457D633EDEA63CD31550EF063B84F58AE0A9EE375477
+package: name='com.eternalgalaxy.neweden.tunneltest' versionCode='24' versionName='0.2.21' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'arm64-v8a'
+uses-permission: name='android.permission.INTERNET'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+apksigner exit=0
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+connected to 127.0.0.1:5575
+Performing Streamed Install
+adb: failed to run abb_exec. Error: closed
+adb.exe: connect error for write: closed
+BlueStacks install exit=1
