@@ -1,0 +1,9 @@
+Eskin market NPC purchase offer=RC-PRODUCTION blueprint=36db9f39-abd3-4311-9057-5d4f4f15c462 debit=1
+production preview NEW_EDEN accepted
+production order=e0173a78-a120-4981-9618-345b324100f6 history=REQUESTED,VALIDATING,MATERIALS_RESERVED,QUEUED,IN_PROGRESS,READY,REGISTERED ship=916dcf44-238c-4ccd-becc-7e3e688287d6
+produced ship=916dcf44-238c-4ccd-becc-7e3e688287d6 order=e0173a78-a120-4981-9618-345b324100f6 hold=KERN_HOLD_916dcf44238c4ccdbecc7e3e688287d6 initial=680
+outbound LOAD batch=5ead257d-eb40-4392-a827-f80dcd1342f0 hold=KERN_HOLD_916dcf44238c4ccdbecc7e3e688287d6 quantity=2
+outbound UNLOAD batch=5ead257d-eb40-4392-a827-f80dcd1342f0 ship=916dcf44-238c-4ccd-becc-7e3e688287d6 station=2 · EGO DOCKED
+inbound LOAD batch=712e1017-43d6-454d-bc6b-106c90f33f2b hold=KERN_HOLD_916dcf44238c4ccdbecc7e3e688287d6
+inbound UNLOAD batch=712e1017-43d6-454d-bc6b-106c90f33f2b ship=916dcf44-238c-4ccd-becc-7e3e688287d6 workshop=680
+PASS target Windows runtime

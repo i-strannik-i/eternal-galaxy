@@ -1,0 +1,73 @@
+{
+  "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+  "productionOrderId": "e0173a78-a120-4981-9618-345b324100f6",
+  "holdId": "KERN_HOLD_916DCF44238C4CCDBECC7E3E688287D6",
+  "finalLocation": "NEW_EDEN_MAIN_SPACEPORT",
+  "workshopPu": 680,
+  "stationPu": 0,
+  "holdPu": 0,
+  "inTransitPu": 0,
+  "batches": [
+    {
+      "id": "5ead257d-eb40-4392-a827-f80dcd1342f0",
+      "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+      "holdId": "KERN_HOLD_916dcf44238c4ccdbecc7e3e688287d6",
+      "status": "DELIVERED",
+      "direction": "PLANET_TO_STATION",
+      "quantity": 2,
+      "loadedOnShip": false
+    },
+    {
+      "id": "712e1017-43d6-454d-bc6b-106c90f33f2b",
+      "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+      "holdId": "KERN_HOLD_916dcf44238c4ccdbecc7e3e688287d6",
+      "status": "DELIVERED",
+      "direction": "STATION_TO_PLANET",
+      "quantity": 2,
+      "loadedOnShip": false
+    }
+  ],
+  "workOrders": [
+    {
+      "shipmentId": "5ead257d-eb40-4392-a827-f80dcd1342f0",
+      "operation": "LOAD",
+      "status": "COMPLETED"
+    },
+    {
+      "shipmentId": "5ead257d-eb40-4392-a827-f80dcd1342f0",
+      "operation": "UNLOAD",
+      "status": "COMPLETED"
+    },
+    {
+      "shipmentId": "712e1017-43d6-454d-bc6b-106c90f33f2b",
+      "operation": "LOAD",
+      "status": "COMPLETED"
+    },
+    {
+      "shipmentId": "712e1017-43d6-454d-bc6b-106c90f33f2b",
+      "operation": "UNLOAD",
+      "status": "COMPLETED"
+    }
+  ],
+  "docking": [
+    {
+      "id": "8e3ce079-8401-4dd2-8408-7c095c3d0c22",
+      "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+      "status": "DEPARTED"
+    }
+  ],
+  "navigation": [
+    {
+      "id": "e44e456f-7eac-46ab-96dd-2fd1c7ff0ec7",
+      "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+      "status": "ARRIVED",
+      "destinationLocationId": "MERIDIAN_APPROACH"
+    },
+    {
+      "id": "206cf979-33a9-4b93-a524-bef6b550b64f",
+      "shipId": "916dcf44-238c-4ccd-becc-7e3e688287d6",
+      "status": "ARRIVED",
+      "destinationLocationId": "NEW_EDEN_MAIN_SPACEPORT"
+    }
+  ]
+}
