@@ -298,3 +298,12 @@ Stage 06 · PARTIAL. Код `aedec22c98777a509f419ccb9b65b27108e12463`. Комп
 - PR #59: OPEN/Draft, 90 files, divergent from Stage C; includes New Eden foliage/map content explicitly deferred by owner and already-reviewed Eschin screen/layout files. Exclude wholesale; no repeat Eschin UI/UX audit. Any later Helios-only extraction must be selective.
 - Full scope and dispositions: docs/reports/GATE_0_BASELINE_RECONCILIATION_2026-12-17.md, commit 1b60e107efda8eb0afaccc7fada656274a5b5e39.
 - Gate 0 remains PARTIAL. No integration branch, source-code change, merge, Actions run or runtime test was performed.
+
+
+## Gate 0 follow-up — existing Stage 01 branch reconciliation · 2026-12-17
+
+- `work/stage-01-player-kern-production-ui-2026-12-16` is 20 commits ahead of Issue #62 Stage C (`f70913fc...`), with Stage C as merge base. It is the strongest existing descendant candidate found in this pass; do not classify it as a divergent sibling.
+- It includes EGO's ten-tab shell and market purchase/listing flows, but does not yet include a client path for production preview, BuildOrder creation, queue/status, cancellation or resulting ShipId. The client source scan found no production API/BuildOrder integration. Server production endpoints/tests exist.
+- The planned Stage 01 report file is absent on that branch. Issue #65 comments show the stage was opened, not completed.
+- Stage 01 player production UI remains OPEN; no implementation was started in this Gate 0 audit. No source code, merge, PR, Actions or runtime test changed/performed.
+- Full Gate 0 remains PARTIAL pending the remaining subsystem inventory and environment-dependent Release/runtime/security checks.
