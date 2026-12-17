@@ -111,3 +111,50 @@ PR metadata was read for #53–#57, #59, #61, #63 and #64; patches were retrieve
 ### Gate 0 updated result
 
 Branch/PR review is now materially advanced, but **Gate 0 remains PARTIAL**: #58/#60/#62 PR resolution is unavailable through the PR endpoint, the full #53/#55/#59 patches are large and have not received complete line-by-line semantic review, and no local build/test can be executed in this environment. No safe merge or unified integration commit is authorized or performed.
+
+
+## Compatibility review of the two required overlays — 17.12.2026
+
+### EGO autonomous Meridian docking overlay
+
+Compared Stage C (f70913fcad16a657ed310ecd37ebb348038f9f75) with feature/ego-meridian-autonomous-docking-0-1 (78b40115cf81009b865bc8dab7011276927c3f9e).
+
+- The branches remain divergent siblings from 72ad7b71da2bf45a42a9c1ecfc850f38ff53881d: Stage C is 30 commits ahead; the EGO branch is 23 commits ahead of the common ancestor.
+- The EGO branch changes files that Stage C also changed: Assets/Scripts/ArrivalServer.cs, Assets/Scripts/PlanetStart.Survey.cs, and Assets/Scripts/PlanetStart.cs. These are not safe whole-file replacements. Stage C contains later Helios survey, flight, navigation and world-client work in these same files.
+- Server.Tests/MeridianDockingTests.cs also differs between the two heads. Its regression addition must be ported/rebased against the current Stage C test file, not assumed to be present.
+- The autonomy service file is new on the EGO branch and absent on Stage C. Its lifecycle must be checked against the Stage C PlanetStart.Update/coroutine flow, character changes, Meridian busy state, server response handling and world replication.
+- The branch's own report says its new regression test was committed but not run. No compile, server test, Unity Play Mode, Android or BlueStacks acceptance was performed in this review.
+
+**Decision:** do not merge the EGO branch wholesale. Port the autonomy service and minimal API/test changes onto Stage C as a separate reviewable overlay, preserve the later Stage C client changes, then run server tests and Unity runtime acceptance. The user's EG-030 requirement remains: EGO performs the entire docking cycle automatically; no manual “request slot” action.
+
+### Universal TRANSPORTER overlay (PR #57)
+
+PR #57 is OPEN / Draft / mergeable=true, base integration/flight-module-candidate-2026-12-15, head fix/universal-transporter-blueprint-2026-12-16 (f9c21dd5d68d6ae16211ea6d779a6a124019bb36). The head is not an ancestor of Stage C; comparison reports divergent histories (21 commits on the PR side, 31 commits on the Stage C side from their merge base).
+
+The patch changes nine files. The core catalog changes are aligned with the approved single universal TRANSPORTER hull and already-existing goods/ore/gas cargo modules:
+- current catalogue removes the ORE/GAS transporter hull definitions;
+- old persisted BP_TRANSPORTER_ORE and BP_TRANSPORTER_GAS resolve only as compatibility aliases;
+- aliases are excluded from new grants/NPC offers;
+- compatibility tests cover both legacy IDs through REGISTERED;
+- documentation reconciles the current Meridian blueprint count to 10.
+
+A concrete integration overlap exists: Server/AccountStore.ShipProduction.cs was changed on both lines. Stage C's version contains later production/Ledger work, while PR #57 changes which BlueprintId/Version are persisted on the BuildOrder for legacy aliases. The PR change must be applied surgically to the Stage C implementation and checked against its reservation, consumption, completion, restart and registration evidence. Do not replace the Stage C file with the PR version.
+
+The catalog and module-catalog paths in the Stage C comparison are still at the pre-overlay definitions, so the PR's catalog changes are a focused candidate rather than evidence of an already integrated fix. The PR explicitly states that no build or tests were run and that existing in-progress legacy orders are not migrated. Active legacy build orders must be inspected before any deployment decision.
+
+**Decision:** retain PR #57 as an unverified candidate. Reconcile its catalog/alias/test changes onto Stage C without losing Stage C Ledger behavior; add a regression covering the complete Stage C production lifecycle and restart semantics; run the full Release build and Server.Tests before any acceptance. Do not migrate production saves or active orders as part of this audit.
+
+### PR endpoint resolution and audit boundary
+
+A fresh lookup of PR #58, #60 and #62 through the GitHub Pull Request endpoint still returns HTTP 404. The repository-wide PR search confirms that PR search results and issue references are not interchangeable with direct PR metadata. In particular, Issue #62's Stage A/B/C reports remain valid evidence independently of whether a PR numbered 62 exists or is accessible.
+
+This review is a source/diff and ancestry review only. It did not create an integration branch, cherry-pick, merge, edit game source, run builds/tests, or launch GitHub Actions.
+
+### Updated Gate 0 decision
+
+**Gate 0 remains PARTIAL / NOT CLOSED.** The two overlays now have concrete compatibility findings and safe integration directions, but no unified code candidate has been constructed or validated. The remaining closure conditions are:
+1. complete semantic review of PR #53/#55/#59 and resolve their dependencies against owner-approved scope;
+2. resolve #58/#60/#62 via branch/issue metadata where possible, without inferring PR state from an Issue;
+3. create a separate integration candidate only after explicit owner approval, porting overlays surgically;
+4. run Release build and complete server tests in a local .NET 10 environment; no Actions;
+5. run Unity/Android runtime acceptance last, after server gates.
