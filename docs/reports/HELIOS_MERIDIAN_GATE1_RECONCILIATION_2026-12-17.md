@@ -20,15 +20,25 @@
 
 ## Проверка автономного цикла стыковки EGO
 
-BlueStacks report от 16.12.2026 фиксирует наблюдение: после доставки Kern в `MERIDIAN_APPROACH`, при отсутствии активной заявки отдельная кнопка запроса слота не отображается. По уточнению владельца это НЕ дефект: EGO должен самостоятельно выполнять весь процесс стыковки, без ручной кнопки и без необходимости вмешательства игрока. Отсутствие кнопки — ожидаемое поведение.
+После дополнительной сверки исходников установлено: **автономное инициирование заявки EGO по EG-030 в проверенном Unity-клиенте не реализовано**. Это уточнение основано на статическом аудите `Assets/Scripts/PlanetStart.Survey.cs` (blob SHA `f611077ea0f7419e04a7881c69cce24384b85e6e`), одинакового в integration candidate, BlueStacks acceptance branch и fresh-server acceptance branch.
 
-Статически проверена клиентская модель на Unity source SHA `e26baeaddaad402088b37c0c2ac1476cb5f3356d`:
-- `ArrivalServer.MeridianShipStatus` содержит ссылочное поле `MeridianOrder dockingOrder`.
-- `ReadMeridianShips` десериализует ответ `/characters/{id}/meridian/overview` через Unity `JsonUtility`.
-- Предыдущая трактовка отчёта, будто UI обязан показывать кнопку при `order == null`, ошибочна и отменена решением владельца EG-030.
-- Поведение Unity `JsonUtility` на этом ответе не воспроизведено; расследовать его как причину отсутствующей кнопки больше не требуется.
+Что уже есть:
+- `ArrivalServer.ReadMeridianShips` читает авторизованный read-only overview.
+- `ArrivalServer.SendMeridianOrder` отправляет серверную команду docking/undocking.
+- `PlanetStart.Survey.cs` отображает реестр, состояние заявки/очередь и поддерживает команду отстыковки.
+- Серверный тик продвигает уже созданную заявку по очереди/подходу до завершения стыковки.
 
-Первичный BlueStacks evidence: `docs/reports/BLUESTACKS_WORLD_ACCEPTANCE_2026-12-16.md` на commit `6fdaa645fc7821e85dfa9d86743ed05f5d73b010`; там же сохранены 13 снимков, включая `10-docking-action-missing.jpg`.
+Что отсутствует в проверенном Unity-коде:
+- фоновое/периодическое обнаружение корабля в `MERIDIAN_APPROACH`;
+- автоматическая проверка отсутствия активной заявки;
+- автоматический вызов docking API без UI-действия;
+- автономное восстановление/сопровождение операции после перезапуска клиента.
+
+Фактический путь создания заявки в `DrawMeridianEgo()` — UI-условие `order == null && ship.locationKind == "SPACE" && ship.operationalStatus == "OPERATIONAL"`, после которого игрок нажимает «Запросить слот» и вызывается `SendMeridianOrder(..., false)`. Следовательно, серверная автоматика переходов не равна автономному EGO-оркестратору.
+
+Отчёты и тесты прежних серверных сценариев и BlueStacks сохраняют силу в пределах проверенных сценариев. Но они не доказывают автономное инициирование EGO. Снимок, где кнопка не видна, не является доказательством автономного цикла: UI мог отображать другое состояние корабля/заявки. Отсутствие кнопки по EG-030 не является самостоятельным дефектом; требование — чтобы EGO автоматически создал заявку и довёл операцию до результата.
+
+Полный анализ, границы ответственности и приёмочные сценарии: [EGO_MERIDIAN_AUTONOMY_SOURCE_AUDIT_2026-12-17.md](EGO_MERIDIAN_AUTONOMY_SOURCE_AUDIT_2026-12-17.md).
 
 ## Матрица Gate 1
 
@@ -41,9 +51,9 @@ BlueStacks report от 16.12.2026 фиксирует наблюдение: по�
 | All 18 classes → 4 zones | SOURCE/DOCUMENTED; runtime matrix not attached | Нет свежего протокола с 18 фактическими запросами |
 | Dynamic virtual berths, cancel/undock, restart | PARTIAL | Source/tests and prior reports; current fresh-host full scenario not re-executed here |
 | 1,000 active ships / 1,001st wait | NOT RECONFIRMED IN FRESH HOST | Не выдавать unit/source coverage за runtime acceptance |
-| EGO autonomous docking workflow | NOT YET ACCEPTANCE-VERIFIED | Ручная кнопка не требуется; нужно подтвердить, что EGO сам создаёт/отслеживает заявку и доводит корабль до DOCKED |
+| EGO autonomous docking workflow | NOT IMPLEMENTED IN AUDITED UNITY SOURCE | В проверенном клиенте заявка создаётся только ручным UI-действием; автономный observer/request orchestrator не найден |
 | Warehouse typed capacity / cargo workflow | PARTIAL / NOT ACCEPTED | Отдельный E2E delivery существует, но игровая конфигурация item volumes и полный station acceptance не доказаны |
-| Android autonomous station docking through EGO | NOT YET VERIFIED | Отсутствие кнопки соответствует EG-030; автоматическое выполнение полного цикла ещё требуется доказать |
+| Android autonomous station docking through EGO | NOT VERIFIED / SOURCE GAP | Прежний BlueStacks прогон не доказывает автономное создание заявки; требуется реализация и новый E2E-прогон |
 
 ## Что реально сделано в этой среде
 
@@ -68,4 +78,4 @@ BlueStacks report от 16.12.2026 фиксирует наблюдение: по�
 
 ## Вывод
 
-Gate 1 не закрыт. Серверная реализация имеет значительное покрытие и отдельный Release PASS 228/228, а сетевой Android тест подтвердил часть игрового цикла и доставку груза. Отсутствие ручной кнопки запроса слота не является дефектом: по EG-030 EGO обязан выполнять стыковку автономно. Реальный незакрытый критерий — доказать полный автономный цикл EGO на Android и завершить свежую серверную приёмку всех критериев на одном SHA. Переписывать Helios/Meridian или переходить к Issue #51 преждевременно.
+Gate 1 не закрыт. Серверная реализация имеет значительное покрытие и отдельный Release PASS 228/228, а сетевой Android тест подтвердил часть игрового цикла и доставку груза. По EG-030 ручное действие игрока не требуется. Повторный статический аудит выявил, что в проверенном Unity source единственный путь создания заявки — ручной UI action; автономный EGO orchestrator отсутствует. Серверную модель Helios/Meridian переписывать не нужно: следующий кодовый этап ограничивается клиентским автономным EGO lifecycle и его тестами, затем — свежая E2E-приёмка. Issue #51 не начинать до Gate 1 PASS.
