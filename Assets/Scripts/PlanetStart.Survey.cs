@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using EternalGalaxy.World.Orbital;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -127,7 +126,6 @@ namespace EternalGalaxy
         private ArrivalServer.MeridianShipStatus[] meridianShips;
         private string meridianMessage;
         private Vector2 meridianScroll;
-        private readonly Dictionary<string, string> pendingDockRequests = new();
 
         private void OpenMeridianEgo()
         {
@@ -146,16 +144,13 @@ namespace EternalGalaxy
         private IEnumerator SendMeridianOrder(string ship, bool departure)
         {
             meridianBusy = true;
-            if (!pendingDockRequests.TryGetValue(ship, out string requestId) && !departure)
-                pendingDockRequests.Add(ship, requestId = Guid.NewGuid().ToString("D"));
-
-            yield return ArrivalServer.SendMeridianOrder(worldCharacterId, ship, requestId, departure,
+            if (departure)
+                SetMeridianAutoDockSuppressed(ship, true);
+            yield return ArrivalServer.SendMeridianOrder(worldCharacterId, ship, null, departure,
                 (order, error, uncertain) =>
                 {
-                    if (!departure && !uncertain)
-                        pendingDockRequests.Remove(ship);
                     meridianMessage = order != null
-                        ? $"Реестр принял заявку · {DockingStatus(order.status)}"
+                        ? $"EGO · реестр подтвердил · {DockingStatus(order.status)}"
                         : $"Ответ сервера · {error}";
                 });
             yield return RefreshMeridianEgo();
@@ -209,9 +204,15 @@ namespace EternalGalaxy
                     GUI.enabled = wasEnabled && !meridianBusy;
                     if (order?.status == "DOCKED" && DrawHudButton(new Rect(446, y + 8, 151, 34), "Отстыковаться"))
                         StartCoroutine(SendMeridianOrder(ship.id, true));
-                    if (order == null && ship.locationKind == "SPACE" && ship.operationalStatus == "OPERATIONAL" &&
-                        DrawHudButton(new Rect(446, y + 8, 151, 34), "Запросить слот"))
-                        StartCoroutine(SendMeridianOrder(ship.id, false));
+                    else if (order == null && string.Equals(ship.locationId, KernNetwork.Meridian, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string egoStatus = IsMeridianAutoDockSuppressed(ship.id) ? "Ожидает выхода" :
+                            !string.Equals(ship.operationalStatus, "OPERATIONAL", StringComparison.OrdinalIgnoreCase)
+                                ? "Корабль не готов" :
+                            string.Equals(ship.locationKind, "TRANSIT", StringComparison.OrdinalIgnoreCase)
+                                ? "Завершает перелёт" : "EGO · автоподход";
+                        GUI.Label(new Rect(446, y + 8, 151, 34), egoStatus, hudSmall);
+                    }
                     GUI.enabled = wasEnabled;
                 }
                 GUI.EndScrollView();

@@ -465,22 +465,62 @@ namespace EternalGalaxy
             using var request = Request("GET", $"/characters/{characterId}/meridian/overview", null);
             request.Timeout = 10;
             yield return request.Send();
-            complete(request.Success ? JsonUtility.FromJson<MeridianOverviewReply>(request.Text)?.overview?.ships : null);
+
+            MeridianShipStatus[] ships = null;
+            if (request.Success && !string.IsNullOrWhiteSpace(request.Text))
+            {
+                try
+                {
+                    ships = JsonUtility.FromJson<MeridianOverviewReply>(request.Text)?.overview?.ships;
+                }
+                catch (ArgumentException)
+                {
+                    // Treat malformed payloads like an unavailable snapshot; the observer
+                    // must not mistake a parse failure for an empty fleet.
+                }
+            }
+            complete(ships);
         }
 
         internal static IEnumerator SendMeridianOrder(string characterId, string shipId, string requestId,
             bool departure, Action<MeridianOrder, string, bool> complete)
         {
             string operation = departure ? "undocking" : "docking";
+            if (!departure && string.IsNullOrWhiteSpace(requestId))
+            {
+                complete(null, "invalid-request-id", false);
+                yield break;
+            }
+
             string payload = departure ? "{}" : JsonUtility.ToJson(new MeridianOrderRequest { requestId = requestId });
             using var request = Request("POST", $"/characters/{characterId}/ships/{shipId}/{operation}", payload);
             request.Timeout = 10;
             yield return request.Send();
-            var reply = !string.IsNullOrEmpty(request.Text) &&
-                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal)
-                ? JsonUtility.FromJson<MeridianOrderReply>(request.Text) : null;
-            complete(reply?.order, request.Success ? null : reply?.error ?? Explain(request),
-                request.ConnectionFailed || request.ResponseCode >= 500);
+
+            MeridianOrderReply reply = null;
+            if (!string.IsNullOrWhiteSpace(request.Text) &&
+                request.Text.TrimStart().StartsWith("{", StringComparison.Ordinal))
+            {
+                try
+                {
+                    reply = JsonUtility.FromJson<MeridianOrderReply>(request.Text);
+                }
+                catch (ArgumentException)
+                {
+                    // A successful HTTP status with an unreadable body is ambiguous:
+                    // retain the same RequestId and reconcile through the next overview.
+                }
+            }
+
+            MeridianOrder order = reply?.order;
+            if (string.IsNullOrEmpty(order?.id))
+                order = null;
+            bool uncertain = request.ConnectionFailed || request.ResponseCode >= 500 ||
+                (request.Success && order == null);
+            string error = request.Success
+                ? order == null ? "invalid-server-response" : null
+                : reply?.error ?? Explain(request);
+            complete(order, error, uncertain);
         }
 
         [Serializable] internal sealed class ChatMessage
