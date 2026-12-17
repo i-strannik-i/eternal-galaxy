@@ -1,3 +1,5 @@
+> **Актуализация Issue #65 Stage 01 · 17.12.2026:** актуальный этап игрокового получения чертежа и производства «Керна» ведётся отдельно от исторической нумерации Helios/Meridian ниже. Выбранная рабочая база `ae965f28300d41a07e1a12250c4a24d764dd28be` (ветка `work/stage-01-player-blueprint-kern-flow-2026-12-17`) содержит серверное производство, но не клиентский EGO production flow. В RC профиле нет настроенного NPC offer для `BP_INDUSTRIAL_KERN`; требуется решение владельца об источнике первого расходуемого чертежа. Статус PARTIAL; build/test/runtime не запускались. См. [Stage 01 report](../reports/STAGE_01_PLAYER_BLUEPRINT_AND_KERN_PRODUCTION.md). UI/UX Эскина 1.0 не перепроверять; использовать существующие 10 вкладок и Market. Stage 04 vegetation/map остаётся DEFERRED; Android Stage 05 не повторять.
+
 # ETERNAL GALAXY — ALPHA LAUNCH READINESS MASTER TASK MAP
 
 **Дата:** 16.12.2026  
