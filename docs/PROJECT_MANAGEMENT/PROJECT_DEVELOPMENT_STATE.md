@@ -138,3 +138,14 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - BlueStacks 0.2.20: partial acceptance; login, landing, map, orbital view, cargo delivery to Meridian orbit and client restart persistence passed.
 - Owner clarification EG-030: EGO must autonomously initiate and complete docking; a manual «Запросить слот» button is not required. Its absence is expected, not a defect. The server API docking/undocking control path succeeded separately.
 - Gate 1 remains OPEN until autonomous EGO docking is runtime-verified and complete fresh-host acceptance passes. No Issue #51 before Gate 1 PASS. See [Gate 1 reconciliation report](../reports/HELIOS_MERIDIAN_GATE1_RECONCILIATION_2026-12-17.md).
+
+
+## Уточнение Gate 1 — EGO / Meridian autonomy source audit · 17.12.2026
+
+Повторная сверка Unity исходников подтвердила конкретный пробел по EG-030. В `Assets/Scripts/PlanetStart.Survey.cs` (SHA `f611077ea0f7419e04a7881c69cce24384b85e6e`) EGO читает реестр через `ReadMeridianShips`, а заявку отправляет через `SendMeridianOrder`, но вызов создания docking order находится только в ручном UI-действии. Фонового обнаружения `MERIDIAN_APPROACH`, автоматической инициации и автономного сопровождения не найдено.
+
+Серверная автоматическая обработка уже созданной заявки остаётся существующей реализацией и не подлежит переписыванию без отдельного дефекта. Read-only endpoint `GET /characters/{id}/meridian/overview` не создаёт заявки. Старые серверные тесты и BlueStacks результаты сохраняются, но не считаются доказательством автономного инициирования EGO.
+
+**Статусы:** серверный docking lifecycle — EXISTING / PREVIOUSLY TESTED; EGO overview + manual command path — SOURCE IMPLEMENTED; EGO autonomous initiation — NOT IMPLEMENTED IN AUDITED UNITY SOURCE; full autonomous runtime — NOT VERIFIED; Gate 1 — OPEN.
+
+**Следующий шаг:** отдельная клиентская задача на автономный EGO lifecycle service: обнаружение корабля в `MERIDIAN_APPROACH`, одна идемпотентная заявка, восстановление после потери ответа/перезапуска, сопровождение очереди и статусов до `DOCKED`, уведомления игроку. Не менять серверный station tick и не возвращать ручное действие как обязательный шаг. После реализации — unit/integration tests и Android E2E с server logs. Полный протокол: [EGO autonomy source audit](../reports/EGO_MERIDIAN_AUTONOMY_SOURCE_AUDIT_2026-12-17.md).
