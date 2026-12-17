@@ -44,3 +44,8 @@ No Unity/Android test, .NET build, Server.Tests, GitHub Actions, PR, merge, main
 2. Run a source audit and reuse/gap matrix for Fleet/Ship Registry, NPC/crew, contracts, Ledger, existing Eskin Market, commodity NPC supply/demand, price formation, trade execution, mining, logistics, scheduler and EGO command paths.
 3. Derive server contracts and implementation stages from that audit.
 4. Implement and test server-side stages; Unity/Android remains the final acceptance stage.
+
+
+## Owner approval · 2026-12-17
+
+The user approved the complete ten-tab Eskin menu tree (EG-032). Canonical hierarchy: `docs/02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md`, section 5. Fleet Management remains embedded in the existing hierarchy and does not add a separate Fleet top-level tab. Approval concerns the menu structure, not implementation status.
