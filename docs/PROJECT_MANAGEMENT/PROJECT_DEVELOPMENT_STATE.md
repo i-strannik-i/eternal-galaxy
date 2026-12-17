@@ -129,3 +129,12 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Восстановлены сборка, выпуск после паузы и повторный CREDIT из `OUTPUT_PENDING` и прежнего `FAILED` с подтверждённой завершённой работой. Исправлены проверки площадки, допуска и соответствия чертежа заказу.
 - Windows / .NET SDK 10.0.404: 38/38 целевых, 206/206 полный Debug, Release build без предупреждений и ошибок, 206/206 полный Release после сборки. Production migration выключена. Серверные тесты использовали синтетические сохранения.
 - Для игрового запуска предстоит проверить согласованную конфигурацию площадки и снабжения на тестовом окружении. [Release-проверка](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [исправления](../reports/MODULE_PRODUCTION_FIXES_0_2_REPORT.md).
+
+
+## Gate 1 / Helios–Meridian — 17.12.2026
+
+- Integration baseline: `72ad7b71da2bf45a42a9c1ecfc850f38ff53881d`.
+- Server Release suite: 228/228 reported on server SHA `c3cd8576675dba553135745b9ccbc84c067e812a`.
+- BlueStacks 0.2.20: partial acceptance; login, landing, map, orbital view, cargo delivery to Meridian orbit and client restart persistence passed.
+- Confirmed client failure: EGO omits «Запросить слот» for a Kern in `MERIDIAN_APPROACH` with no active docking order. API docking/undocking control path succeeded separately.
+- Gate 1 remains OPEN. No Issue #51 until EGO fix and complete fresh-host acceptance. See [Gate 1 reconciliation report](../reports/HELIOS_MERIDIAN_GATE1_RECONCILIATION_2026-12-17.md).
