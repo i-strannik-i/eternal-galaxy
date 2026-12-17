@@ -142,6 +142,7 @@ namespace EternalGalaxy
         private void Update()
         {
             SampleFrameRate(Time.unscaledDeltaTime);
+            TickMeridianAutonomy();
             if (surveySceneOpen || kernPanel)
                 return;
             UpdateColonyWeather();
