@@ -305,3 +305,10 @@ Issue #51 остаётся открытой, но её исполнение на
 - Hardened `ArrivalServer` Meridian response parsing: malformed successful overview is treated as unavailable, not an empty fleet; unreadable successful docking response is ambiguous and retains the same persisted RequestId for reconciliation.
 - Added `Server.Tests/MeridianDockingTests.cs` regression for the EGO overview contract: multi-ship owner-scoped snapshot, correct active order attached to its ship, idle ship without order, and isolation from another character.
 - This is pre-runtime source/test preparation only. The new .NET test is committed but NOT RUN here; Unity compilation and Android/BlueStacks E2E remain the final project acceptance stage. Gate 1 remains OPEN.
+
+
+## EGO Fleet Management 1.0 — проектирование автономного флота
+
+Подготовлена подробная спецификация [EGO Fleet Management 1.0](../02_GAMEPLAY/EGO_FLEET_MANAGEMENT_1_0.md) и [отчёт](../reports/EGO_FLEET_MANAGEMENT_1_0_REPORT.md). Она расширяет существующую семивкладочную иерархию Эскина, не создавая второе меню, и описывает флот из произвольного числа кораблей, найм и назначение NPC-экипажей, автоматический/тактический/полный режимы, поручения, торговлю, добычу, логистику, полномочия, серверную офлайн-симуляцию, команды и UI.
+
+**Статус: DESIGN SPECIFICATION / READY FOR REVIEW; NOT IMPLEMENTED.** До разработки требуется аудит существующих Fleet/Ship Registry, NPC/crew, contracts, Ledger, trade, mining, logistics, scheduler и EGO API. Сначала reuse/gap matrix и серверные контракты; затем реализация и тесты. Unity/Android — последний этап. Не считать наличие документа доказательством готовности функций.
