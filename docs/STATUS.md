@@ -1,3 +1,7 @@
+## Stage 01 player blueprint / Kern production · PARTIAL · 17.12.2026
+
+Серверная production API и lifecycle для `BP_INDUSTRIAL_KERN` существуют. В выбранной Unity базе отсутствует клиентская интеграция производства через EGO: просмотр собственного чертежа, preview BOM/shortfalls, создание заказа, очередь/статус, отмена и отображение ShipId. В RC profile не настроены NPC offers; источник первого расходуемого чертежа требует решения владельца. Подробности и точные SHA: [Stage 01 report](reports/STAGE_01_PLAYER_BLUEPRINT_AND_KERN_PRODUCTION.md). Build/tests/Unity runtime не запускались; Alpha RC остаётся NO-GO.
+
 # Статус проекта ETERNAL GALAXY
 
 ## Актуальный срез аудита · 16 декабря 2026
