@@ -94,7 +94,7 @@ namespace EternalGalaxy
                     continue;
                 }
 
-                if (ship.locationKind == "TRANSIT" ||
+                if (string.Equals(ship.locationKind, "TRANSIT", StringComparison.OrdinalIgnoreCase) ||
                     !string.Equals(ship.operationalStatus, "OPERATIONAL", StringComparison.OrdinalIgnoreCase))
                     continue;
 
