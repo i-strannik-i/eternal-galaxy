@@ -146,3 +146,15 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - `ArrivalServer` now treats malformed successful JSON as unavailable/ambiguous rather than an empty fleet or a definite docking failure. Invalid/empty RequestId is rejected locally; uncertain successful responses retain the same idempotency key.
 - Added `EgoOverviewReturnsAllOwnedShipsAndOnlyTheirActiveDockingOrders` to `Server.Tests/MeridianDockingTests.cs`: covers multiple ships, active vs idle order projection, and character ownership isolation.
 - The new test is committed but NOT RUN in this environment. No GitHub Actions were started. Unity/Android remains the final acceptance stage after all source and server-side checks; Gate 1 is OPEN.
+
+
+## EGO Fleet Management 1.0 — 17 декабря 2026
+
+- Ветка: docs/ego-fleet-management-spec-1-0; база: feature/ego-meridian-autonomous-docking-0-1 @ 78b40115cf81009b865bc8dab7011276927c3f9e.
+- Создана подробная спецификация docs/02_GAMEPLAY/EGO_FLEET_MANAGEMENT_1_0.md и отчёт docs/reports/EGO_FLEET_MANAGEMENT_1_0_REPORT.md.
+- Описаны: управление произвольным числом кораблей; ownership/delegation; найм, контракты и роли NPC; три режима управления; жизненный цикл поручений; торговля, добыча, транспорт; офлайн-симуляция; права/лимиты; словарь команд; расширение существующих семи вкладок EGO; серверные модули, инварианты, сбои и acceptance stages.
+- Существующие семь вкладок Эскина 0.2.9 сохранены. Fleet Management размещается внутри Обзор, Имущество, Контракты, Финансы и Настройки.
+- Статус: DESIGN SPECIFICATION / READY FOR REVIEW; НЕ РЕАЛИЗОВАНО. Не заявлять, что найм экипажа, автономная торговля/добыча или UI уже работают.
+- Открытые параметры: зарплаты, стоимость найма, профессии/формулы навыков, мораль/смены/последствия гибели экипажа, лимит флота, рыночные параметры, кредит, риск и частота офлайн-симуляции.
+- Следующий шаг: отдельный аудит исходников и reuse/gap matrix для существующих реестров кораблей/NPC, контрактов, Ledger, торговли, добычи, логистики, scheduler и EGO API. Затем серверные контракты и поэтапная реализация. Unity/Android — последний этап.
+- Никаких изменений main/integration, PR/merge, GitHub Actions или Unity/Android тестов не выполнялось.
