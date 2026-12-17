@@ -194,8 +194,14 @@ namespace EternalGalaxy
                     if (order?.status == "DOCKED" && DrawHudButton(new Rect(446, y + 8, 151, 34), "Отстыковаться"))
                         StartCoroutine(SendMeridianOrder(ship.id, true));
                     else if (order == null && string.Equals(ship.locationId, KernNetwork.Meridian, StringComparison.OrdinalIgnoreCase))
-                        GUI.Label(new Rect(446, y + 8, 151, 34),
-                            IsMeridianAutoDockSuppressed(ship.id) ? "Ожидает выхода" : "EGO · автоподход", hudSmall);
+                    {
+                        string egoStatus = IsMeridianAutoDockSuppressed(ship.id) ? "Ожидает выхода" :
+                            !string.Equals(ship.operationalStatus, "OPERATIONAL", StringComparison.OrdinalIgnoreCase)
+                                ? "Корабль не готов" :
+                            string.Equals(ship.locationKind, "TRANSIT", StringComparison.OrdinalIgnoreCase)
+                                ? "Завершает перелёт" : "EGO · автоподход";
+                        GUI.Label(new Rect(446, y + 8, 151, 34), egoStatus, hudSmall);
+                    }
                     GUI.enabled = wasEnabled;
                 }
                 GUI.EndScrollView();
