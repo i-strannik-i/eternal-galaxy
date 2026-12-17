@@ -883,3 +883,10 @@ Issue #50 закрыта как завершённая по своему сер�
 - После отстыковки автоматическая повторная стыковка подавлена до выхода из зоны подхода.
 - Серверная реализация не менялась. Unity compilation и Android/BlueStacks runtime acceptance ещё не выполнялись; Gate 1 OPEN.
 - [Отчёт реализации](reports/EGO_MERIDIAN_AUTONOMOUS_DOCKING_0_1_REPORT.md).
+
+
+### EGO autonomy pre-runtime preparation · 17.12.2026
+
+- Hardened Meridian API JSON parsing and ambiguous-response retry handling; stable RequestId is retained until server overview reconciliation.
+- Added a server regression test for multi-ship owner-scoped EGO overview and active docking-order projection. Test committed, execution pending.
+- Unity/Android/BlueStacks is intentionally reserved as the final acceptance stage. Gate 1 remains OPEN.
