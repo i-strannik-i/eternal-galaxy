@@ -343,10 +343,20 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Tick(1);
         store.AdvanceWorld(time); // Duplicate tick while the ship is still in transit.
         Assert.Equal("TRANSIT", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        var helios = HeliosSystemEphemeris.LoadDefault().At(0);
+        var firstPose = Assert.Single(store.ReadHeliosTraffic(account, helios, time));
+        var laterPose = Assert.Single(store.ReadHeliosTraffic(strangerAccount, helios, time.AddSeconds(5)));
+        Assert.True(firstPose.OwnedByViewer);
+        Assert.False(laterPose.OwnedByViewer);
+        Assert.Equal(ship.Id, laterPose.ShipId);
+        Assert.Equal(firstPose.OrderId, laterPose.OrderId);
+        Assert.NotEqual(firstPose.PositionAu, laterPose.PositionAu);
+        Assert.Equal(1, laterPose.Forward.LengthSquared, 10);
         store = Reopen();
         Assert.Equal(2, HoldQuantity());
         Tick(3);
         Assert.Equal(EternalGalaxy.KernNetwork.Meridian, store.GetMeridianShip(account, character, ship.Id)!.LocationId);
+        Assert.Empty(store.ReadHeliosTraffic(strangerAccount, helios, time));
         Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
 
         var docking = store.RequestMeridianDocking(account, character, ship.Id, Guid.NewGuid(), time);

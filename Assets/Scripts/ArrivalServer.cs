@@ -372,6 +372,31 @@ namespace EternalGalaxy
             complete(request.Success ? JsonUtility.FromJson<HeliosReply>(request.Text) : null);
         }
 
+        [Serializable] internal sealed class HeliosTrafficShip
+        {
+            public string shipId, orderId, variantId;
+            public bool ownedByViewer;
+            public HeliosVector positionAu, forward;
+        }
+
+        [Serializable] internal sealed class HeliosTrafficFrame
+        {
+            public double julianYearsFromEpoch;
+            public HeliosTrafficShip[] ships;
+        }
+
+        internal static IEnumerator ReadHeliosTraffic(Action<HeliosTrafficFrame> complete)
+        {
+            using var request = Request("GET", "/system/helios/traffic", null);
+            request.Timeout = 5;
+            yield return request.Send();
+            HeliosTrafficFrame frame = null;
+            if (request.Success && !string.IsNullOrWhiteSpace(request.Text))
+                try { frame = JsonUtility.FromJson<HeliosTrafficFrame>(request.Text); }
+                catch (ArgumentException) { }
+            complete(frame);
+        }
+
         private static HeliosReply offlineHelios;
 
         internal static HeliosReply OfflineHelios()
