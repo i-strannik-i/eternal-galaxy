@@ -421,6 +421,8 @@ namespace EternalGalaxy
             public string requestId;
             public string destination;
             public bool cargo;
+            public string itemId;
+            public int quantity;
         }
 
         internal static IEnumerator ExchangeKern(string characterId, string operation, KernDispatch dispatch,

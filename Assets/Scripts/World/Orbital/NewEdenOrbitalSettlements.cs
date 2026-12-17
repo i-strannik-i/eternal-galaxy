@@ -15,6 +15,7 @@ namespace EternalGalaxy.World.Orbital
         private CityDefinition[] settlements = Array.Empty<CityDefinition>();
         private CityDefinition activeSettlement;
         private NewEdenRegionalView regionalView;
+        private KernJourney regionalFreight;
         private Camera orbitCamera;
         private bool catalogueOpen;
         private Vector2 catalogueScroll;
@@ -76,9 +77,20 @@ namespace EternalGalaxy.World.Orbital
                 return;
             regionalView.Dispose();
             regionalView = null;
+            regionalFreight = null;
             activeSettlement = null;
             orbitCamera.enabled = true;
             orbit.enabled = true;
+        }
+
+        internal bool ShowKernTerminal(KernJourney journey)
+        {
+            string terminal = journey.status == "LOADING" ? journey.origin : journey.destination;
+            if (!OpenSettlement(terminal))
+                return false;
+            regionalFreight = journey;
+            regionalView.ShowFreight(journey);
+            return true;
         }
 
         private NewEdenTerrainCell AnchorCell(CityDefinition site)
@@ -190,6 +202,25 @@ namespace EternalGalaxy.World.Orbital
             PaintPanel(panel);
             float x = panel.x + 8, y = panel.y + 6, w = panel.width - 16;
             GUI.Label(new Rect(x, y, w, 22), activeSettlement.displayName, titleStyle);
+            if (regionalFreight != null)
+            {
+                string phase = regionalFreight.status switch
+                {
+                    "LOADING" => "Погрузка на площадке",
+                    "LANDING" => "Посадка «Керна»",
+                    "UNLOADING" => "Посадка завершена · разгрузка",
+                    _ => "Товар принят на складе"
+                };
+                var cargo = regionalFreight.freight;
+                GUI.Label(new Rect(x, y + 31, w, 25), phase, titleStyle);
+                GUI.Label(new Rect(x, y + 62, w, 36), $"{cargo.name} · {cargo.quantity} {cargo.unit}", infoStyle);
+                if (regionalFreight.status == "ARRIVED" && openFreight != null
+                    && GUI.Button(new Rect(x, y + 103, w, 31), "Терминал «Керна»", controlStyle))
+                    openFreight(activeSettlement.id);
+                if (GUI.Button(new Rect(x, y + 137, w, 31), "К планете", controlStyle))
+                    CloseSettlement();
+                return;
+            }
             string status = activeSettlement.isProvisionalAnchor ? "Проектная площадка" : "Площадка";
             GUI.Label(new Rect(x, y + 23, w, 19), $"{status} · {activeSettlement.latitude:0.0}°, {activeSettlement.longitude:0.0}°", infoStyle);
             GUI.Label(new Rect(x, y + 48, w, 18),

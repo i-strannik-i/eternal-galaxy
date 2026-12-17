@@ -1,0 +1,33 @@
+{
+  "itemId": "MAT_MINERAL_TAILINGS",
+  "locationBalancesPu": {
+    "NEW_EDEN_WORKSHOP_WAREHOUSE": 0,
+    "NE-CITY-002": 2,
+    "NE-SET-003": 2,
+    "KERN_HOLD_0B31C76947214B3BB5156EF92AD1FF1F": 0
+  },
+  "trips": [
+    {
+      "tripId": "8a9d7752-5686-44fa-a647-aaad6329ef30",
+      "shipId": "0b31c769-4721-4b3b-b515-6ef92ad1ff1f",
+      "origin": "NE-CITY-001",
+      "destination": "NE-CITY-002",
+      "status": "ARRIVED",
+      "quantity": 4,
+      "loadedAt": "2026-12-17T15:31:04.9592696+00:00",
+      "landedAt": "2026-12-17T15:31:29.9592696+00:00",
+      "unloadedAt": "2026-12-17T15:31:35.9592696+00:00"
+    },
+    {
+      "tripId": "ea785c98-8581-4374-ad6e-e6482c824be4",
+      "shipId": "0b31c769-4721-4b3b-b515-6ef92ad1ff1f",
+      "origin": "NE-CITY-002",
+      "destination": "NE-SET-003",
+      "status": "ARRIVED",
+      "quantity": 2,
+      "loadedAt": "2026-12-17T15:31:42.6881447+00:00",
+      "landedAt": "2026-12-17T15:32:00.6881447+00:00",
+      "unloadedAt": "2026-12-17T15:32:06.6881447+00:00"
+    }
+  ]
+}
