@@ -66,7 +66,7 @@ namespace EternalGalaxy
                     }
                     meridianAutonomyRetryAt.Remove(ship.id);
                     meridianMessage = $"EGO · {ship.displayName}: {DockingStatus(order.status)}" +
-                        (string.IsNullOrEmpty(order.berthId) ? "" : $" · {order.berthId}") +
+                        (string.IsNullOrEmpty(order.berthId) ? "" : $" · {MeridianBerthLabel(order.berthId)}") +
                         (order.queuePosition > 0 ? $" · очередь {order.queuePosition}" : "");
                     continue;
                 }

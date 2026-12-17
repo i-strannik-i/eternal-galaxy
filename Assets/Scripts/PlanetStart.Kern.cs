@@ -183,18 +183,19 @@ namespace EternalGalaxy
             }
 
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, 335, 31), IsLocalKern ? "Керн · офлайн-стенд" : "Учебный «Керн»", dialogueTitle);
+            GUI.Label(new Rect(356, 44, IsLocalKern ? 335 : 221, 31),
+                IsLocalKern ? "Керн · офлайн-стенд" : "Учебный «Керн»", dialogueTitle);
             if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
             {
                 kernPanel = false;
                 return;
             }
 
-            if (!IsLocalKern && DrawHudButton(new Rect(518, 44, 178, 31), "Груз своего «Керна»"))
+            if (!IsLocalKern && DrawHudButton(new Rect(582, 44, 114, 31), "Свой груз"))
                 OpenProducedCargo();
 
             if (kernBusy)
-                GUI.Label(new Rect(356, 76, 378, 25), "Обновление…", hudCaption);
+                GUI.Label(new Rect(356, 75, 378, 26), "Обновление…", hudCaption);
             if (kernError != null)
                 GUI.Label(new Rect(356, 394, 378, 42), KernErrorText(kernError), hudSmall);
 
@@ -214,7 +215,8 @@ namespace EternalGalaxy
                 return;
             }
 
-            GUI.Label(new Rect(356, 75, 378, 26), "Положение · " + KernPlace(kernState.locationId), hudCaption);
+            if (!kernBusy)
+                GUI.Label(new Rect(356, 75, 378, 26), "Положение · " + KernPlace(kernState.locationId), hudCaption);
             GUI.Label(new Rect(356, 102, 378, 24),
                 $"Контейнер · {KernPlace(kernState.cargoLocation)}  |  Доставок: {kernState.deliveries}", hudSmall);
             if (kernState.trip?.status == "IN_TRANSIT")
