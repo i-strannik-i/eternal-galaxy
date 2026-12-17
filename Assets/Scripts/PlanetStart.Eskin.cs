@@ -298,7 +298,8 @@ namespace EternalGalaxy
                     if (!EskinOffline && ArrivalServer.SignedIn)
                     {
                         DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
-                        DrawEskinLink(299, "Чертежи и заказы верфи", OpenEskinShipyard);
+                        if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
+                            OpenEskinShipyard();
                     }
                     break;
                 case EskinSection.Tasks:
