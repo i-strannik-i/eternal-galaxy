@@ -139,3 +139,10 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - Серверный код и тик Meridian не менялись.
 - Статус: SOURCE IMPLEMENTED; runtime/Unity compile/Android E2E NOT RUN. Gate 1 OPEN. Не считать автономную стыковку принятой до сценария BlueStacks с серверными логами.
 - Отчёт: [EGO_MERIDIAN_AUTONOMOUS_DOCKING_0_1_REPORT.md](../reports/EGO_MERIDIAN_AUTONOMOUS_DOCKING_0_1_REPORT.md).
+
+
+### EGO autonomy pre-runtime hardening · 17.12.2026
+
+- `ArrivalServer` now treats malformed successful JSON as unavailable/ambiguous rather than an empty fleet or a definite docking failure. Invalid/empty RequestId is rejected locally; uncertain successful responses retain the same idempotency key.
+- Added `EgoOverviewReturnsAllOwnedShipsAndOnlyTheirActiveDockingOrders` to `Server.Tests/MeridianDockingTests.cs`: covers multiple ships, active vs idle order projection, and character ownership isolation.
+- The new test is committed but NOT RUN in this environment. No GitHub Actions were started. Unity/Android remains the final acceptance stage after all source and server-side checks; Gate 1 is OPEN.
