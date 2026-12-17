@@ -194,3 +194,21 @@ This PR is not a narrow Helios overlay. It includes the New Eden foliage and int
 | #59 | OPEN/Draft, 90 files, divergent; contains deferred foliage/map | Exclude wholesale; selective Helios-only extraction only if later justified |
 
 Gate 0 remains PARTIAL. The remaining blocker is no longer merely “patches not inspected”: the large PRs now have concrete scope and disposition. Gate closure still requires resolving any remaining branch/issue references, completing the targeted code-level review where a safe extraction is proposed, and eventually validating one unified candidate with local build/tests and final Unity runtime acceptance. No integration branch or source-code change was created in this pass.
+
+
+## Existing Stage 01 work branch reconciliation — 17.12.2026
+
+A further check of Issue #65 comments and the active work branches found an important pre-existing Stage 01 line that was not represented in the previous Gate 0 summary:
+
+- `work/stage-01-player-kern-production-ui-2026-12-16` is an existing branch and is **20 commits ahead of Issue #62 Stage C** (`f70913fcad16a657ed310ecd37ebb348038f9f75`), with Stage C as its merge base and no commits behind. It must not be described as a stale sibling branch. Its diff includes the existing market/EGO client files, server market/production files, tests, current New Eden RC data, and documentation/evidence.
+- The branch includes the ten-tab Eschin shell and market flows for equipment/materials/blueprints (buy/sell/orders). However, a focused source scan of every changed client file found no player-facing ship-production preview/order/queue implementation: `PlanetStart.Eskin.cs` has only the blueprint search term; `PlanetStart.EskinMarket.cs` handles blueprint listings and NPC offer purchase; `ArrivalServer.Market.cs` contains market routes and request recovery; `ArrivalServer.cs` contains no ship-production/BuildOrder route references. The changed-file inventory contains no dedicated production UI partial or equivalent.
+- The server already exposes the required production endpoints in `Server/ShipProductionEndpoints.cs` (catalog, blueprint inventory/offers, preview, orders, cancellation and module-production routes), and server tests cover production lifecycle. This is not equivalent to a playable client path.
+- The expected Stage 01 report `docs/reports/PROJECT_WIDE_AUDIT_2026-12-16/STAGE_01_PLAYER_BLUEPRINT_AND_KERN_PRODUCTION.md` is absent on this branch (GitHub contents lookup returned 404). Issue #65 comments record Stage 01 as opened, but the currently inspected branch does not establish completion or runtime acceptance.
+
+**Updated disposition:** keep `work/stage-01-player-kern-production-ui-2026-12-16` as the strongest existing descendant of Stage C for further audit; do not call its Stage 01 player production UI complete. The actual gap remains open: wire the existing server production API into the approved EGO hierarchy without altering the ten-tab structure or existing market. Do not start implementation during Stage 00. This discovery also means the earlier statement that the Stage 01 branch was merely an unrelated old branch was incomplete and is superseded by this ancestry result.
+
+### Reconciliation of #58/#60/#62 references
+
+Direct PR metadata lookup for #58, #60 and #62 still returns 404; targeted PR search does not establish those as accessible pull requests. Issue #51 and Issue #52 are independently confirmed open Issues with their own scopes and must not be conflated with PR numbers. Issue #65 comments also record the separate Stage 01 branch and work order. Treat these numbers as Issue references where confirmed, and leave the PR identity unresolved where GitHub's PR endpoint cannot resolve it.
+
+**Gate 0 remains PARTIAL.** This pass corrected the branch map and confirmed the remaining player-facing production UI gap, but it does not replace full subsystem-by-subsystem source/test/runtime/security inventory or local Release validation. No source code was changed.
