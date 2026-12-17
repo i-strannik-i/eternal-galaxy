@@ -133,11 +133,11 @@ namespace EternalGalaxy
         private IEnumerator SendMeridianOrder(string ship, bool departure)
         {
             meridianBusy = true;
+            if (departure)
+                SetMeridianAutoDockSuppressed(ship, true);
             yield return ArrivalServer.SendMeridianOrder(worldCharacterId, ship, null, departure,
                 (order, error, uncertain) =>
                 {
-                    if (departure && order != null)
-                        SetMeridianAutoDockSuppressed(ship, true);
                     meridianMessage = order != null
                         ? $"EGO · реестр подтвердил · {DockingStatus(order.status)}"
                         : $"Ответ сервера · {error}";
