@@ -152,8 +152,8 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 
 - Ветка: docs/ego-fleet-management-spec-1-0; база: feature/ego-meridian-autonomous-docking-0-1 @ 78b40115cf81009b865bc8dab7011276927c3f9e.
 - Создана подробная спецификация docs/02_GAMEPLAY/EGO_FLEET_MANAGEMENT_1_0.md и отчёт docs/reports/EGO_FLEET_MANAGEMENT_1_0_REPORT.md.
-- Описаны: управление произвольным числом кораблей; ownership/delegation; найм, контракты и роли NPC; три режима управления; жизненный цикл поручений; торговля, добыча, транспорт; офлайн-симуляция; права/лимиты; словарь команд; расширение существующих семи вкладок EGO; серверные модули, инварианты, сбои и acceptance stages.
-- Существующие семь вкладок Эскина 0.2.9 сохранены. Fleet Management размещается внутри Обзор, Имущество, Контракты, Финансы и Настройки.
+- Описаны: управление произвольным числом кораблей; ownership/delegation; найм, контракты и роли NPC; три режима управления; жизненный цикл поручений; торговля, добыча, транспорт; офлайн-симуляция; права/лимиты; словарь команд; расширение утверждённой десятивкладочной структуры EGO; серверные модули, инварианты, сбои и acceptance stages.
+- Утверждённое дерево Эскина содержит десять вкладок (EG-032); прежнее упоминание семи вкладок — устаревшая запись. Fleet Management размещается внутри Обзор, Имущество, Контракты, Финансы и Настройки.
 - Статус: DESIGN SPECIFICATION / READY FOR REVIEW; НЕ РЕАЛИЗОВАНО. Не заявлять, что найм экипажа, автономная торговля/добыча или UI уже работают.
 - Открытые параметры: зарплаты, стоимость найма, профессии/формулы навыков, мораль/смены/последствия гибели экипажа, лимит флота, рыночные параметры, кредит, риск и частота офлайн-симуляции.
 - Следующий шаг: отдельный аудит исходников и reuse/gap matrix для существующих реестров кораблей/NPC, контрактов, Ledger, торговли, добычи, логистики, scheduler и EGO API. Затем серверные контракты и поэтапная реализация. Unity/Android — последний этап.
@@ -165,3 +165,6 @@ Issue #50 — серверный lifecycle расходуемых чертеже
 - EG-032 APPROVED: the full ten-tab Eskin tree is now canonical. See `docs/02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md` section 5.
 - Fleet Management spec aligned to this hierarchy; fleet functions remain inside existing tabs, and EGO uses the existing Eskin Market.
 - This is a documentation/decision update only. No UI implementation, runtime tests, Unity/Android tests, GitHub Actions, PR, merge, main or integration changes.
+
+
+EG-032 (2026-12-17): полное дерево Эскина из десяти вкладок утверждено владельцем. Канонический документ: docs/02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md, раздел 5. Fleet Management использует эту структуру и существующий рынок; отдельная вкладка «Флот» не добавляется. Это утверждение структуры, не реализации UI.
