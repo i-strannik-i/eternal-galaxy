@@ -290,11 +290,3 @@ Issue #51 остаётся открытой, но её исполнение на
 
 На ветке `codex/module-production-output-recovery-validation-0-2` подтверждены повторная ошибка выдачи, сохранение прогресса, освобождение слота, восстановление из старого FAILED-сохранения и единственное зачисление результата. Серверный SHA `dc8d7f21d176eb52b3a0dd9ff3941e9925e51c72`. [Проверка 0.2](../reports/MODULE_PRODUCTION_RELEASE_VALIDATION_0_2_REPORT.md) · [история исправления 0.1](../reports/MODULE_PRODUCTION_OUTPUT_RECOVERY_0_1_REPORT.md).
  
-
-## EGO autonomous Meridian docking 0.1 · SOURCE IMPLEMENTED / RUNTIME PENDING
-
-- Реализован автономный клиентский EGO lifecycle service, работающий независимо от открытого окна EGO. Он опрашивает серверный overview каждые 8 секунд и автоматически создаёт docking request для принадлежащего персонажу исправного корабля в `MERIDIAN_APPROACH`, если активной заявки нет.
-- RequestId сохраняется до подтверждения активной заявки серверным overview; повторные попытки используют тот же ключ, поэтому потеря ответа/перезапуск клиента не должны создавать дубликаты.
-- Удалено ручное действие «Запросить слот». EGO отображает серверный статус, очередь и причал. Игрок может инициировать отстыковку; до выхода корабля из зоны подхода повторная автоматическая стыковка подавлена.
-- Серверный docking lifecycle не менялся. Реализация находится в ветке `feature/ego-meridian-autonomous-docking-0-1`. Gate 1 остаётся OPEN до Unity build и Android/BlueStacks E2E: прибытие без действий игрока → одна заявка → QUEUED/RESERVED/APPROACHING/DOCKED → восстановление после перезапуска → отсутствие дублей.
-- [Отчёт реализации и ограничения тестирования](../reports/EGO_MERIDIAN_AUTONOMOUS_DOCKING_0_1_REPORT.md).
