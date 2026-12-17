@@ -1,0 +1,28 @@
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace EternalGalaxy.Editor.World
+{
+    public static class Rc123LocalBuild
+    {
+        public static void Build()
+        {
+            NewEdenTerrainGridImporter.ImportFromRepository();
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+            PlayerSettings.companyName = "Eternal Galaxy RC123 QA";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/ArrivalTitle.unity", "Assets/Scenes/PlanetStart.unity",
+                    "Assets/Scenes/NewEdenOrbitalVisualSliceV1.unity",
+                    "Assets/Scenes/NewEdenPlanetPreview_Group5RelocationCandidate.unity" },
+                target = BuildTarget.StandaloneWindows64,
+                locationPathName = "Build/RC123QA/NewEden.exe",
+                options = BuildOptions.StrictMode
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new System.InvalidOperationException(report.summary.result.ToString());
+            Debug.Log("[RC123] QA Windows build succeeded.");
+        }
+    }
+}
