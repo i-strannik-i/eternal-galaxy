@@ -77,6 +77,8 @@ internal sealed partial class AccountStore
 
         if (!typedCargoItems.TryGetValue(request.ItemId!, out var item))
             return (null, "typed-cargo-item-unconfigured");
+        if (request.FirstVoyage && (!outbound || request.ShipId is null))
+            return (null, "invalid-first-voyage-route");
         if (request.ShipId.HasValue || request.HoldId is not null)
         {
             if (request.ShipId is not { } shipId || request.HoldId != Hold(shipId))
@@ -86,6 +88,11 @@ internal sealed partial class AccountStore
                 return (null, "ship-not-owned");
             if (outbound ? !IsKernAtCargoSpaceport(ship) : !IsKernAtMeridian(ship))
                 return (null, outbound ? "ship-not-at-cargo-spaceport" : "ship-not-docked");
+            if (request.FirstVoyage && (ship.ProductionOrderId is null
+                || data.NewEdenFirstContracts.GetValueOrDefault(character)?.ReceiptId is null
+                || data.MeridianCargo.Shipments.Any(candidate => candidate.CharacterId == character
+                    && candidate.FirstVoyage && candidate.Status != "CANCELLED")))
+                return (null, "first-voyage-unavailable");
             if (item.Category is not (ResourceCategory.Material or ResourceCategory.Metal or ResourceCategory.Alloy
                 or ResourceCategory.Component or ResourceCategory.Module))
                 return (null, "cargo-hold-category");

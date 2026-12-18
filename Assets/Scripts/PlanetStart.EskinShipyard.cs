@@ -7,9 +7,11 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private bool eskinShipyardOpen, shipyardLoading, shipyardChecking;
+        private bool eskinShipyardOpen, shipyardLoading, shipyardChecking, shipyardIndustryOpen;
         private string shipyardCharacter, shipyardMessage;
         private ArrivalServer.ShipyardDesign[] shipyardDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
+        private ArrivalServer.ShipyardDesign[] workshopDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
+        private ArrivalServer.ShipyardIndustry shipyardIndustry;
         private ArrivalServer.ShipyardBlueprint[] shipyardBlueprints = Array.Empty<ArrivalServer.ShipyardBlueprint>();
         private ArrivalServer.ShipyardOrder[] shipyardOrders = Array.Empty<ArrivalServer.ShipyardOrder>();
         private ArrivalServer.ShipyardBlueprint shipyardSelected;
@@ -17,6 +19,8 @@ namespace EternalGalaxy
         private Vector2 shipyardBlueprintScroll, shipyardOrderScroll;
         private float shipyardRefreshAfter;
         private GUIStyle shipyardLine;
+        private int shipyardDepositIndex, shipyardRecipeIndex;
+        private string extractionQuantity = "20", refineryBatches = "1";
 
         private void OpenEskinShipyard()
         {
@@ -25,6 +29,9 @@ namespace EternalGalaxy
             {
                 shipyardCharacter = worldCharacterId;
                 shipyardDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
+                workshopDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
+                shipyardIndustry = null;
+                shipyardIndustryOpen = false;
                 shipyardBlueprints = Array.Empty<ArrivalServer.ShipyardBlueprint>();
                 shipyardOrders = Array.Empty<ArrivalServer.ShipyardOrder>();
                 shipyardSelected = null;
@@ -52,13 +59,29 @@ namespace EternalGalaxy
                         shipyardDesigns = data?.blueprints ?? Array.Empty<ArrivalServer.ShipyardDesign>();
                     failure = error;
                 });
+            if (workshopDesigns.Length == 0)
+                yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardCatalog>(character, "module-catalog", (data, error) =>
+                {
+                    if (shipyardCharacter == character)
+                        workshopDesigns = data?.blueprints ?? Array.Empty<ArrivalServer.ShipyardDesign>();
+                    failure ??= error;
+                });
+            if (shipyardIndustryOpen)
+                yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardIndustry>(character, "industry", (data, error) =>
+                {
+                    if (shipyardCharacter == character)
+                        shipyardIndustry = data;
+                    failure ??= error;
+                });
             yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (data, error) =>
             {
                 if (shipyardCharacter == character && data?.items != null)
                 {
-                    shipyardBlueprints = data.items.Where(item => item.state == "AVAILABLE").ToArray();
-                    if (shipyardSelected != null && !shipyardBlueprints.Any(item =>
-                        item.blueprintInstanceId == shipyardSelected.blueprintInstanceId))
+                    string selectedId = shipyardSelected?.blueprintInstanceId;
+                    shipyardBlueprints = data.items.Where(item => item.state == "AVAILABLE")
+                        .GroupBy(item => (item.blueprintId, item.version)).Select(group => group.First()).ToArray();
+                    shipyardSelected = shipyardBlueprints.FirstOrDefault(item => item.blueprintInstanceId == selectedId);
+                    if (shipyardSelected == null)
                     {
                         shipyardSelected = null;
                         shipyardPreview = null;
@@ -66,10 +89,21 @@ namespace EternalGalaxy
                 }
                 failure ??= error;
             }, list: true);
+            ArrivalServer.ShipyardOrder[] hullOrders = null;
             yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "orders", (data, error) =>
             {
-                if (shipyardCharacter == character && data?.items != null)
-                    shipyardOrders = data.items.Reverse().ToArray();
+                hullOrders = data?.items;
+                failure ??= error;
+            }, list: true);
+            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "module-orders", (data, error) =>
+            {
+                if (shipyardCharacter == character)
+                {
+                    shipyardOrders = (hullOrders ?? Array.Empty<ArrivalServer.ShipyardOrder>())
+                        .Concat(data?.items ?? Array.Empty<ArrivalServer.ShipyardOrder>()).Reverse().ToArray();
+                    campaignKernProduced |= shipyardOrders.Any(order =>
+                        order.blueprintId == "BP_INDUSTRIAL_KERN" && order.state == "REGISTERED");
+                }
                 failure ??= error;
             }, list: true);
             if (shipyardCharacter == character)
@@ -77,6 +111,10 @@ namespace EternalGalaxy
             shipyardLoading = false;
             shipyardRefreshAfter = Time.unscaledTime + 4f;
         }
+
+        private ArrivalServer.ShipyardDesign WorkshopDesign(ArrivalServer.ShipyardBlueprint blueprint) =>
+            workshopDesigns.FirstOrDefault(design => design.blueprintId == blueprint.blueprintId
+                && design.version == blueprint.version && design.productItemId?.StartsWith("COMP_", StringComparison.Ordinal) == true);
 
         private string ShipyardSite(ArrivalServer.ShipyardBlueprint blueprint) =>
             shipyardDesigns.FirstOrDefault(design => design.blueprintId == blueprint.blueprintId
@@ -104,16 +142,26 @@ namespace EternalGalaxy
             if (Event.current.type == EventType.Repaint && Time.unscaledTime >= shipyardRefreshAfter)
                 RefreshShipyard();
             DrawEskinFrame(new Rect(30, 120, 940, 279), EskinPanelBlue, EskinEdge);
-            GUI.Label(new Rect(47, 134, 550, 32), "Чертежи и заказы верфи", eskinTitle);
+            GUI.Label(new Rect(47, 134, 460, 32), shipyardIndustryOpen ? "Сырьё и переработка" : "Чертежи и заказы верфи", eskinTitle);
+            if (DrawEskinButton(new Rect(500, 134, 172, 30), shipyardIndustryOpen ? "К чертежам" : "Сырьё и переработка"))
+            {
+                shipyardIndustryOpen = !shipyardIndustryOpen;
+                RefreshShipyard();
+            }
             if (DrawEskinButton(new Rect(686, 134, 116, 30), "Обновить"))
                 RefreshShipyard();
             if (DrawEskinButton(new Rect(815, 134, 139, 30), "К имуществу"))
                 eskinShipyardOpen = false;
 
-            GUI.Label(new Rect(47, 169, 343, 23), "Доступные чертежи", eskinText);
-            GUI.Label(new Rect(485, 169, 462, 23), "Производственные заказы", eskinText);
-            DrawShipyardBlueprints();
-            DrawShipyardOrders();
+            if (shipyardIndustryOpen)
+                DrawShipyardIndustry();
+            else
+            {
+                GUI.Label(new Rect(47, 169, 343, 23), "Доступные чертежи", eskinText);
+                GUI.Label(new Rect(485, 169, 462, 23), "Производственные заказы", eskinText);
+                DrawShipyardBlueprints();
+                DrawShipyardOrders();
+            }
             if (pendingMarketAction != null)
             {
                 if (!marketSending && DrawEskinButton(new Rect(483, 359, 203, 30), "Проверить операцию"))
@@ -143,6 +191,18 @@ namespace EternalGalaxy
             GUI.EndScrollView();
             if (shipyardSelected == null)
                 return;
+            if (WorkshopDesign(shipyardSelected) is { } component)
+            {
+                GUI.Label(new Rect(47, 294, 421, 23), FormatShipyardInputs(component.inputs), shipyardLine);
+                if (pendingMarketAction == null && marketCharacter == worldCharacterId &&
+                    DrawEskinButton(new Rect(47, 324, 421, 33), "Изготовить деталь в мастерской"))
+                    QueueMarketAction("ship-production/module-orders", new ArrivalServer.MarketRequest
+                    {
+                        blueprintInstanceId = shipyardSelected.blueprintInstanceId,
+                        siteId = "NEW_EDEN"
+                    });
+                return;
+            }
             string site = ShipyardSite(shipyardSelected);
             string siteLabel = site switch { "NEW_EDEN" => "Новая Эдем", "MERIDIAN" => "Меридиан", _ => "Верфь недоступна" };
             GUI.Label(new Rect(47, 294, 421, 23), ShipyardPreviewLabel(siteLabel), shipyardLine);
@@ -187,9 +247,65 @@ namespace EternalGalaxy
                 if (pendingMarketAction == null && marketCharacter == worldCharacterId && string.IsNullOrEmpty(order.startedAt)
                     && order.state is "REQUESTED" or "MATERIALS_RESERVED" or "QUEUED" or "BLOCKED"
                     && DrawEskinButton(new Rect(331, y + 24, 112, 25), "Отменить"))
-                    QueueMarketAction($"ship-production/orders/{order.buildOrderId}/cancel", new ArrivalServer.MarketRequest());
+                    QueueMarketAction(string.IsNullOrEmpty(order.orderId) ? $"ship-production/orders/{order.buildOrderId}/cancel"
+                        : $"ship-production/module-orders/{order.orderId}/cancel", new ArrivalServer.MarketRequest());
             }
             GUI.EndScrollView();
+        }
+
+        private string FormatShipyardInputs(ArrivalServer.ShipyardInput[] inputs) =>
+            string.Join(" · ", (inputs ?? Array.Empty<ArrivalServer.ShipyardInput>())
+                .Select(input => $"{ShipyardItemName(input.itemId)} {input.quantity} {input.unit}"));
+
+        private string ShipyardItemName(string id) =>
+            marketSnapshot?.items?.FirstOrDefault(item => item.key == id)?.name ?? id;
+
+        private void DrawShipyardIndustry()
+        {
+            if (shipyardIndustry == null)
+                return;
+            var deposits = (shipyardIndustry.deposits ?? Array.Empty<ArrivalServer.ShipyardDepositView>())
+                .Where(entry => entry.accessible && entry.deposit.remainingPu > 0).ToArray();
+            var recipes = shipyardIndustry.recipes ?? Array.Empty<ArrivalServer.ShipyardRecipe>();
+            bool ready = pendingMarketAction == null && marketCharacter == worldCharacterId;
+            GUI.Label(new Rect(47, 178, 410, 25), "Добыча по разрешению земельного бюро", eskinText);
+            GUI.Label(new Rect(485, 178, 440, 25), "Переработка на складе мастерской", eskinText);
+            if (deposits.Length == 0)
+                GUI.Label(new Rect(47, 215, 415, 28), "Нет доступных месторождений", shipyardLine);
+            else
+            {
+                shipyardDepositIndex %= deposits.Length;
+                var deposit = deposits[shipyardDepositIndex].deposit;
+                if (DrawEskinButton(new Rect(47, 212, 407, 34),
+                    $"{ShipyardItemName(deposit.oreItemId)} · {deposit.remainingPu} PU  ›"))
+                    shipyardDepositIndex = (shipyardDepositIndex + 1) % deposits.Length;
+                GUI.Label(new Rect(47, 251, 407, 26), deposit.regionId, shipyardLine);
+                extractionQuantity = GUI.TextField(new Rect(47, 282, 89, 32), extractionQuantity, 6);
+                if (ready && int.TryParse(extractionQuantity, out int pu) && pu > 0 && pu <= deposit.remainingPu &&
+                    DrawEskinButton(new Rect(148, 282, 306, 32), "Добыть указанное количество PU"))
+                    QueueMarketAction("ship-production/industry/extract", new ArrivalServer.MarketRequest
+                    {
+                        depositId = deposit.depositId,
+                        quantityPu = pu
+                    });
+            }
+
+            if (recipes.Length == 0)
+                return;
+            shipyardRecipeIndex %= recipes.Length;
+            var recipe = recipes[shipyardRecipeIndex];
+            if (DrawEskinButton(new Rect(485, 212, 449, 34), FormatShipyardInputs(recipe.outputs) + "  ›"))
+                shipyardRecipeIndex = (shipyardRecipeIndex + 1) % recipes.Length;
+            GUI.Label(new Rect(485, 251, 449, 26), FormatShipyardInputs(recipe.inputs), shipyardLine);
+            refineryBatches = GUI.TextField(new Rect(485, 282, 89, 32), refineryBatches, 6);
+            if (ready && int.TryParse(refineryBatches, out int batches) && batches > 0 &&
+                DrawEskinButton(new Rect(585, 282, 349, 32), "Переработать указанное число партий"))
+                QueueMarketAction("ship-production/industry/process", new ArrivalServer.MarketRequest
+                {
+                    recipeId = recipe.id,
+                    version = recipe.version,
+                    batches = batches
+                });
         }
 
         private string ShipyardName(string id, string version) =>

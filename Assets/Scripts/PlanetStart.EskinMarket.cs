@@ -532,8 +532,12 @@ namespace EternalGalaxy
                 }
                 if (worldCharacterId != character)
                     return;
-                marketMessage = error ?? (action.route == "ship-production/orders" ? "Заказ передан верфи."
-                    : action.route.StartsWith("ship-production/orders/", StringComparison.Ordinal) ? "Заказ отменён."
+                marketMessage = error ?? (action.route is "ship-production/orders" or "ship-production/module-orders"
+                    ? "Заказ передан производству."
+                    : action.route == "ship-production/industry/extract" ? "Руда отправлена на склад мастерской."
+                    : action.route == "ship-production/industry/process" ? "Материалы зачислены на склад мастерской."
+                    : action.route.StartsWith("ship-production/", StringComparison.Ordinal)
+                        && action.route.EndsWith("/cancel", StringComparison.Ordinal) ? "Заказ отменён."
                     : action.route.EndsWith("/purchase", StringComparison.Ordinal)
                     ? "Покупка выполнена." : action.route.EndsWith("/cancel", StringComparison.Ordinal)
                         ? "Лот снят с продажи." : "Лот выставлен.");

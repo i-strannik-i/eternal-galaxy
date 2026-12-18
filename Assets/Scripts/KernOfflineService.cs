@@ -11,8 +11,18 @@ namespace EternalGalaxy
         public string shipStatus;
         public string cargoLocation;
         public int deliveries;
+        public bool starterClaimRequiresProduction;
+        public bool canBindProducedKern;
         public KernJourney trip;
         public KernSurfaceStock[] surfaceStock;
+        public KernSurfaceVisit surfaceVisit;
+    }
+
+    [Serializable]
+    internal sealed class KernSurfaceVisit
+    {
+        public string tripId, site;
+        public float x, z;
     }
 
     [Serializable]
@@ -72,6 +82,8 @@ namespace EternalGalaxy
 
         internal string Dispatch(string destination, bool cargo, long now)
         {
+            if (State.surfaceVisit != null)
+                return "return-to-ship-first";
             if (State.shipStatus != "OPERATIONAL" || State.trip?.status == "IN_TRANSIT")
                 return "kern-busy";
             string[] route = KernNetwork.Plan(State.locationId, destination);
@@ -87,6 +99,33 @@ namespace EternalGalaxy
             };
             if (cargo)
                 State.cargoLocation = "ONBOARD";
+            Save();
+            return null;
+        }
+
+        internal string ChangeSurfaceMode(ArrivalServer.KernDispatch request)
+        {
+            if (State.trip is not { status: "ARRIVED" } trip || trip.id != request.tripId
+                || KernNetwork.IsOrbital(State.locationId) || State.shipStatus != "OPERATIONAL")
+                return "kern-not-landed";
+            var visit = State.surfaceVisit;
+            switch (request.action)
+            {
+                case "exit":
+                    State.surfaceVisit ??= new KernSurfaceVisit
+                        { tripId = trip.id, site = State.locationId, x = KernNetwork.SurfaceExitX };
+                    break;
+                case "board":
+                    if (visit != null && Mathf.Abs(visit.z) > KernNetwork.SurfaceBoardRange)
+                        return "ship-door-out-of-range";
+                    State.surfaceVisit = null;
+                    break;
+                case "walk" when visit != null:
+                    (visit.x, visit.z) = KernNetwork.StepSurface(visit.x, visit.z, request.x, request.z, .25f);
+                    break;
+                default:
+                    return "invalid-surface-action";
+            }
             Save();
             return null;
         }

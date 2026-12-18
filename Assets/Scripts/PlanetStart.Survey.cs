@@ -47,6 +47,7 @@ namespace EternalGalaxy
                 {
                     activePlanetSurvey = slice;
                     slice.SetTravelActions(OpenKernDispatcher, () => ActiveKernJourney);
+                    slice.SetSurfaceActions(ChangeKernSurfaceMode, () => kernState?.surfaceVisit);
                     slice.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin, KernPlace);
                     slice.SetReturnAction(() =>
                     {

@@ -107,11 +107,14 @@ namespace EternalGalaxy.World.Orbital
 
         internal void UpdateStreet() => residents.Update();
 
-        internal void ShowFreight(KernJourney journey)
+        internal void ShowFreight(KernJourney journey, KernSurfaceVisit visit)
         {
             freight ??= new NewEdenRegionalFreight(root.transform, RegionalLayer, terrain, settlement, Camera);
-            freight.Update(journey);
+            freight.Update(journey, visit);
         }
+
+        internal void LookAtFreight(Vector2 delta, float zoom) => freight?.Look(delta, zoom);
+        internal Vector2 FreightWalkDirection(Vector2 steer) => freight?.WalkDirection(steer) ?? steer;
 
         internal void Rotate(float change)
         {

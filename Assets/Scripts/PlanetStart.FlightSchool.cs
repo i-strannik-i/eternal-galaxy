@@ -293,7 +293,8 @@ namespace EternalGalaxy
                 CompleteFlightStage(FlightStage.FreeFlight);
                 orbitalTarget = StationIndex;
                 RefreshFlightTarget();
-                AddSystemLine("Курс завершён. Открыт свободный полёт на «Керне».");
+                if (quests.AcademyDebriefDue)
+                    AddSystemLine("Пять уроков зачтены. Вернитесь на Новую Эдем и пройдите итоговый разбор у Таи.");
             }
         }
 

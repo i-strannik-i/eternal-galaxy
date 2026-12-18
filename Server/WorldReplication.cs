@@ -43,6 +43,19 @@ internal sealed class WorldReplication
         }
     }
 
+    internal bool IsPresentAt(Guid account, string token, Guid character, float x, float z, DateTimeOffset now)
+    {
+        lock (gate)
+        {
+            if (!peers.TryGetValue(account, out var peer) || peer.Session != Tokens.Hash(token)
+                || !peer.Avatar.Visible || peer.Avatar.Id != character || now - peer.SeenAt >= StaleAfter)
+                return false;
+            float dx = peer.Avatar.X - x;
+            float dz = peer.Avatar.Z - z;
+            return dx * dx + dz * dz <= 4f * 4f;
+        }
+    }
+
     private IResult Exchange(AccountStore store, string? token, Guid id, Input input, DateTimeOffset now)
     {
         lock (gate)

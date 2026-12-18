@@ -222,8 +222,8 @@ namespace EternalGalaxy
         {
             if (site.Id == AcademyId)
             {
-                int record = PlayerPrefs.GetInt(AcademyPreference, 0);
-                var briefing = new System.Text.StringBuilder("Учебный «Керн» всегда бесплатен.");
+                int record = quests.LessonsPassed;
+                var briefing = new System.Text.StringBuilder("Академия выдаёт «Кадет» бесплатно на время обучения. После пяти уроков инструктор подведёт итоги.");
                 for (int i = 0; i < LessonNames.Length; i++)
                     briefing.AppendLine().Append(i < record ? "✓ " : $"{i + 1}. ").Append(LessonNames[i]);
                 return briefing.ToString();
@@ -293,6 +293,9 @@ namespace EternalGalaxy
                     GUI.Label(caption, $"Партий {state.workshopJobsCompleted} · склад {state.oreStock} / {state.alloyStock}", hudSmall);
                     if (DrawHudButton(action, $"Руда → сплав · {state.refineryFee} кр.", primary: true))
                         SendEdenOrder("refine");
+                    if (FirstContractInProgress && !firstContractBusy && DrawHudButton(
+                        new Rect(x, y + 94, width, 33), "Передать служебный пакет", primary: true))
+                        ActOnFirstContract(true);
                     break;
                 case "market":
                     GUI.Label(caption, $"Фонд {state.treasury} кр. · сбор {state.salesLevy} кр. учтён", hudSmall);

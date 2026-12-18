@@ -48,11 +48,12 @@ if (builder.Configuration["NewEdenIndustryProfile"] is { } industryProfile)
     if (industryProfile != "kern-alpha-rc")
         throw new InvalidOperationException("Unknown New Eden industry profile.");
     var kern = NewEdenKernProfile.Load();
+    accountStore.RequireProducedFirstKern = true;
     industryOptions = kern.Industry;
     typedCargoOptions ??= kern.Cargo;
-    if (!shipProductionOptions.Offers.Any(offer => offer.BlueprintId == kern.StarterBlueprint.BlueprintId
-        && offer.Version == kern.StarterBlueprint.Version))
-        shipProductionOptions.Offers = [.. shipProductionOptions.Offers, kern.StarterBlueprint];
+    shipProductionOptions.Offers = [.. shipProductionOptions.Offers, .. kern.BlueprintOffers()
+        .Where(candidate => !shipProductionOptions.Offers.Any(offer =>
+            offer.BlueprintId == candidate.BlueprintId && offer.Version == candidate.Version))];
     shipProductionOptions.Sites = shipProductionOptions.Sites
         .Where(site => site.SiteId != ShipProductionCatalog.NewEden).Append(kern.Site).ToArray();
 }
@@ -257,6 +258,25 @@ app.MapPost("/characters/{id:guid}/campaign/new-eden", (Guid id,
     };
 });
 
+app.MapPost("/characters/{id:guid}/campaign/new-eden/contract/{action}", (Guid id, string action,
+    HttpContext context, AccountStore store, TimeProvider clock) =>
+{
+    var now = clock.GetUtcNow();
+    string? token = Bearer(context);
+    if (store.Authenticate(token, now) is not { } account)
+        return Results.Unauthorized();
+    if (action is not ("accept" or "deliver"))
+        return Results.BadRequest(new { error = "invalid-contract-action" });
+    bool deliver = action == "deliver";
+    // Match the existing workshop terminal and the spaceport dispatcher in PlanetStart.
+    bool present = deliver ? worldReplication.IsPresentAt(account, token!, id, 11.9f, 0.44f, now)
+        : worldReplication.IsPresentAt(account, token!, id, 12.8f, -16.7f, now);
+    var (state, error) = store.ExecuteFirstContract(account, id, deliver, present, now);
+    if (state != null)
+        return Results.Ok(new { state });
+    return error == "character-not-found" ? Results.NotFound(new { error }) : Results.Conflict(new { error });
+});
+
 app.MapGet("/characters/{id:guid}/kern", (Guid id, HttpContext context, AccountStore store, TimeProvider clock) =>
 {
     var now = clock.GetUtcNow();
@@ -280,6 +300,16 @@ app.MapPost("/characters/{id:guid}/kern/dispatch", (Guid id, KernDispatchRequest
         return Results.Unauthorized();
     var (state, error) = store.DispatchStarterKern(owner, id, request, now);
     return state is null ? Results.BadRequest(new { error }) : Results.Ok(new { state });
+});
+
+app.MapPost("/characters/{id:guid}/kern/surface", (Guid id, KernSurfaceCommand request,
+    HttpContext context, AccountStore store, TimeProvider clock) =>
+{
+    var now = clock.GetUtcNow();
+    if (store.Authenticate(Bearer(context), now) is not { } account)
+        return Results.Unauthorized();
+    var (state, error) = store.ChangeKernSurfaceMode(account, id, request, now);
+    return state == null ? Results.Conflict(new { error }) : Results.Ok(new { state });
 });
 
 app.MapGet("/characters/{id:guid}/ships", (Guid id, HttpContext context, AccountStore store) =>

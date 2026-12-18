@@ -52,6 +52,8 @@ namespace EternalGalaxy
                     offlineKern.Claim();
                 if (operation == "dispatch")
                     kernError = offlineKern.Dispatch(request.destination, request.cargo, KernNow);
+                if (operation == "surface")
+                    kernError = offlineKern.ChangeSurfaceMode(request);
                 kernState = offlineKern.State;
             }
             else
@@ -167,7 +169,33 @@ namespace EternalGalaxy
             }
             if (activePlanetSurvey == null)
                 yield return OpenOrbitalTerrain();
-            activePlanetSurvey?.OpenSettlement(destination);
+            activePlanetSurvey?.ShowKernTerminal(kernState.trip);
+        }
+
+        private IEnumerator RestoreKernSurfaceVisit()
+        {
+            if (IsLocalKern && !ArrivalServer.OfflineMode)
+                yield break;
+            yield return KernRequest(null);
+            if (kernState?.surfaceVisit != null)
+                yield return OpenLandedKern();
+        }
+
+        private IEnumerator OpenLandedKern()
+        {
+            if (kernState?.trip is not { status: "ARRIVED" } trip || KernNetwork.IsOrbital(trip.destination))
+                yield break;
+            kernPanel = surfaceFreightPanel = false;
+            if (activePlanetSurvey == null)
+                yield return OpenOrbitalTerrain();
+            activePlanetSurvey?.ShowKernTerminal(trip);
+        }
+
+        private void ChangeKernSurfaceMode(string trip, string action, float x, float z)
+        {
+            if (!kernBusy && kernState?.trip?.id == trip)
+                StartCoroutine(KernRequest("surface", new ArrivalServer.KernDispatch
+                    { tripId = trip, action = action, x = x, z = z }));
         }
 
         private void CloseKernSystemView()
@@ -234,6 +262,15 @@ namespace EternalGalaxy
             bool issued = !string.IsNullOrEmpty(kernState.shipId) && kernState.shipStatus != "DESTROYED";
             if (!issued)
             {
+                if (kernState.starterClaimRequiresProduction || kernState.canBindProducedKern)
+                {
+                    GUI.Label(new Rect(356, 105, 378, 50),
+                        "Первый «Керн» выпускает верфь. После регистрации борта откройте «Свой груз».", dialogueText);
+                    if (kernState.canBindProducedKern && !kernBusy &&
+                        DrawHudButton(new Rect(356, 168, 378, 36), "Подключить свой «Керн» к наземным рейсам", true))
+                        StartCoroutine(KernRequest("claim"));
+                    return;
+                }
                 GUI.Label(new Rect(356, 105, 378, 50), "Первый промышленный корабль. Замена после подтверждённой потери бесплатна.", dialogueText);
                 if (!kernBusy && DrawHudButton(new Rect(356, 168, 378, 36), "Получить «Керн» · 0 кр.", true))
                     StartCoroutine(KernRequest("claim"));
@@ -254,6 +291,12 @@ namespace EternalGalaxy
                 return;
             }
 
+            if (kernState.trip is { status: "ARRIVED" } landed && !KernNetwork.IsOrbital(landed.destination) && !kernBusy
+                && DrawHudButton(new Rect(356, 377, 378, 31), "К посадочной площадке"))
+            {
+                StartCoroutine(OpenLandedKern());
+                return;
+            }
             if (CanResumeMeridianFreight && !kernBusy &&
                 DrawHudButton(new Rect(356, 377, 378, 31), "Камера подлёта к «Меридиану»"))
             {

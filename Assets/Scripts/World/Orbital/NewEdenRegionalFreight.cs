@@ -14,6 +14,7 @@ namespace EternalGalaxy.World.Orbital
         private readonly Quaternion orientation;
         private readonly Vector3 pad, runway, apron;
         private readonly float hullOffset;
+        private float viewYaw, viewPitch, viewDistance = 1f;
 
         internal NewEdenRegionalFreight(Transform owner, int layer, NewEdenRegionalTerrain terrain,
             NewEdenRegionalStructures settlement, Camera camera)
@@ -65,7 +66,7 @@ namespace EternalGalaxy.World.Orbital
                     new Vector3(.001f, .0008f, .016f), paint);
         }
 
-        internal void Update(KernJourney journey)
+        internal void Update(KernJourney journey, KernSurfaceVisit visit)
         {
             float progress = Mathf.SmoothStep(0f, 1f, journey.Progress(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * .001d));
             bool landing = journey.status == "LANDING";
@@ -74,7 +75,7 @@ namespace EternalGalaxy.World.Orbital
                 - runway * (approach * .093f);
             ship.localRotation = orientation;
 
-            pallet.gameObject.SetActive(!landing);
+            pallet.gameObject.SetActive(!landing && journey.freight != null);
             Vector3 bay = pad - runway * .020f + apron * .008f;
             Vector3 staging = pad - runway * .032f + apron * .030f;
             pallet.localPosition = journey.status switch
@@ -84,11 +85,36 @@ namespace EternalGalaxy.World.Orbital
                 _ => staging
             };
 
+            if (visit != null)
+            {
+                Vector3 onFoot = pad + (apron * visit.x + runway * visit.z + Vector3.up * 1.68f) * .0076f;
+                Quaternion yaw = Quaternion.AngleAxis(viewYaw, Vector3.up) * orientation;
+                camera.nearClipPlane = .0008f;
+                camera.fieldOfView = Mathf.Clamp(64f * viewDistance, 45f, 80f);
+                camera.transform.SetPositionAndRotation(terminal.TransformPoint(onFoot), yaw * Quaternion.Euler(viewPitch, 0f, 0f));
+                return;
+            }
             Vector3 target = Vector3.Lerp(pad, ship.localPosition, landing ? .6f : .22f);
-            Vector3 eye = terminal.TransformPoint(target - runway * .126f + apron * .102f + Vector3.up * .067f);
+            Vector3 offset = -runway * .126f + apron * .102f;
+            offset = Quaternion.AngleAxis(viewYaw, Vector3.up) * offset;
+            float elevation = Mathf.Tan((23f + viewPitch) * Mathf.Deg2Rad) * offset.magnitude;
+            Vector3 eye = terminal.TransformPoint(target + (offset + Vector3.up * elevation) * viewDistance);
             camera.nearClipPlane = .002f;
             camera.fieldOfView = 44f;
             camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(terminal.TransformPoint(target) - eye));
+        }
+
+        internal void Look(Vector2 delta, float zoom)
+        {
+            viewYaw = Mathf.Repeat(viewYaw + delta.x * .25f, 360f);
+            viewPitch = Mathf.Clamp(viewPitch - delta.y * .20f, -18f, 52f);
+            viewDistance = Mathf.Clamp(viewDistance * zoom, .44f, 2.8f);
+        }
+
+        internal Vector2 WalkDirection(Vector2 steer)
+        {
+            Vector3 movement = Quaternion.AngleAxis(viewYaw, Vector3.up) * (apron * steer.x + runway * steer.y);
+            return new Vector2(Vector3.Dot(movement, apron), Vector3.Dot(movement, runway));
         }
 
         private Transform Block(string label, Transform parent, Vector3 position, Vector3 size, Material material)

@@ -13,7 +13,8 @@ namespace EternalGalaxy
 
         [Serializable] internal sealed class ShipyardDesign
         {
-            public string blueprintId, version, siteId;
+            public string blueprintId, version, siteId, productItemId;
+            public ShipyardInput[] inputs;
         }
 
         [Serializable] internal sealed class ShipyardBlueprints
@@ -33,7 +34,7 @@ namespace EternalGalaxy
 
         [Serializable] internal sealed class ShipyardOrder
         {
-            public string buildOrderId, blueprintId, version, state, shipId, startedAt;
+            public string buildOrderId, orderId, blueprintId, version, state, shipId, startedAt, productItemId;
             public int completedTicks, workTicks;
         }
 
@@ -54,6 +55,30 @@ namespace EternalGalaxy
         {
             public string itemId, unit;
             public int quantity;
+        }
+
+        [Serializable] internal sealed class ShipyardIndustry
+        {
+            public ShipyardDepositView[] deposits;
+            public ShipyardRecipe[] recipes;
+        }
+
+        [Serializable] internal sealed class ShipyardDepositView
+        {
+            public ShipyardDeposit deposit;
+            public bool accessible;
+        }
+
+        [Serializable] internal sealed class ShipyardDeposit
+        {
+            public string depositId, oreItemId, regionId;
+            public int remainingPu;
+        }
+
+        [Serializable] internal sealed class ShipyardRecipe
+        {
+            public string id, version;
+            public ShipyardInput[] inputs, outputs;
         }
 
         internal static IEnumerator ReadShipyard<T>(string character, string route, Action<T, string> complete,

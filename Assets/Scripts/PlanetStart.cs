@@ -145,6 +145,7 @@ namespace EternalGalaxy
             BeginWorldChat();
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
                 StartCoroutine(ReplicateArrivalWorld());
+            StartCoroutine(RestoreKernSurfaceVisit());
         }
 
         private void Update()

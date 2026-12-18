@@ -29,19 +29,45 @@ namespace EternalGalaxy
             for (int i = 0; i < 3; i++)
                 AddCargoCrate(port, new Vector3(5.5f, 0.06f, -2.35f + i * 1.18f), 90);
             AddEdenSite(port, SpaceportArrival - port.position, SpaceportId, "Космопорт", "Рэй · диспетчер космопорта",
-                "Первый «Керн», рейсы между городами и станциями. Для учебного вылета «Керн» выдаётся бесплатно.",
+                "Первый «Керн», рейсы между городами и станциями. Учебный «Кадет» выдаётся в Академии ВКС.",
                 false, Alloy);
             AddEdenRoad(outpost, new Vector2(3.2f, -15.75f), new Vector2(11.9f, -15.75f));
         }
 
         private void DrawSpaceport(Rect area)
         {
-            if (DrawHudButton(new Rect(area.x, area.y, area.width, 34), "Терминал «Керна» · 0 кр.", true))
+            if (DrawHudButton(new Rect(area.x, area.y, area.width, 34), "Терминал «Керна»", true))
                 OpenKernDispatcher();
-            bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= 5;
-            if (DrawHudButton(new Rect(area.x, area.y + 41, area.width, 34),
-                qualified ? "Свободный вылет · 0 кр." : "Учебный вылет · 0 кр.", true))
-                StartAcademyFlight(qualified);
+            if (AcademyProgressBusy)
+                return;
+
+            var course = new Rect(area.x, area.y + 41, area.width, 34);
+            if (quests.CadetReturnDue)
+            {
+                if (DrawHudButton(course, "Сдать учебный «Кадет» Рэю", true))
+                {
+                    int previousProgress = quests.Progress;
+                    quests.ReturnCadet();
+                    SaveQuestProgress(previousProgress);
+                    AddSystemLine("Рэй · диспетчер: «Кадет» принят. Курс Академии ВКС закрыт.");
+                }
+                return;
+            }
+
+            if (quests.CadetReturned)
+            {
+                if (firstContractReward > 0 && firstContract == null)
+                {
+                    if (!firstContractBusy && DrawHudButton(course, $"Доставить пакет Льву · {firstContractReward} кр.", true))
+                        ActOnFirstContract(false);
+                }
+                else if (FirstContractInProgress)
+                    GUI.Label(course, "Пакет выдан. Получатель — терминал Льва.", dialogueText);
+                else if (DrawHudButton(course, "Свободный учебный вылет · 0 кр."))
+                    StartAcademyFlight(true);
+            }
+            else if (quests.VisitAcademy || quests.AcademyEnrolled)
+                GUI.Label(course, "Курс пилота · инструктор Тая в Академии ВКС", dialogueText);
         }
 
         private void ArriveAtSpaceport()

@@ -108,6 +108,9 @@ internal sealed class MeridianCargoShipment
     public string? HoldId { get; set; }
     public bool LoadedOnShip { get; set; }
     public bool LedgerManaged { get; set; }
+    public bool FirstVoyage { get; set; }
+    public Guid? VoyageReceiptId { get; set; }
+    public bool VoyageReturned { get; set; }
     public int Quantity { get; set; }
     public string Status { get; set; } = "QUEUED";
     public int RouteLeg { get; set; }
@@ -135,12 +138,13 @@ internal sealed record MeridianCargoWorkOrderSnapshot(Guid Id, Guid ShipmentId,
     string Operation, string Status, string DispatcherNpcId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 internal sealed record MeridianCargoRequest(Guid RequestId, int Quantity, string? ItemId = null,
-    Guid? ShipId = null, string? HoldId = null);
+    Guid? ShipId = null, string? HoldId = null, bool FirstVoyage = false);
 internal sealed record MeridianCargoShipmentSnapshot(Guid Id, Guid RequestId, string Direction,
     string Resource, int Quantity, string Status, string CurrentNode, int RouteLeg,
     string DispatcherNpcId, string PlanetaryCarrierNpcId, string OrbitalCarrierNpcId,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, MeridianCargoItem? TypedItem = null,
-    Guid? ShipId = null, string? HoldId = null, Guid? OwnerCharacterId = null, bool LoadedOnShip = false);
+    Guid? ShipId = null, string? HoldId = null, Guid? OwnerCharacterId = null, bool LoadedOnShip = false,
+    bool FirstVoyage = false, Guid? VoyageReceiptId = null, bool VoyageReturned = false);
 internal sealed record MeridianLogisticsSnapshot(int StationOreWarehouse,
     int? StationOreWarehouseCapacity, IReadOnlyList<MeridianCargoShipmentSnapshot> Shipments,
     IReadOnlyList<MeridianCargoWorkOrderSnapshot> CargoWorkOrders);
@@ -212,6 +216,7 @@ internal static class MeridianLogistics
             return existing.CharacterId == characterId && existing.Quantity == request.Quantity
                 && existing.Direction == direction && existing.TypedItem?.ItemId == request.ItemId
                 && existing.ShipId == request.ShipId && existing.HoldId == request.HoldId
+                && existing.FirstVoyage == request.FirstVoyage
                 ? (Snapshot(existing), null) : (null, "idempotency-conflict");
 
         if (request.ItemId != typedItem?.ItemId)
@@ -233,6 +238,7 @@ internal static class MeridianLogistics
         {
             Id = Guid.NewGuid(), RequestId = request.RequestId, CharacterId = characterId,
             Direction = direction, Quantity = request.Quantity, ShipId = request.ShipId, HoldId = request.HoldId,
+            FirstVoyage = request.FirstVoyage,
             Resource = typedItem?.ItemId ?? "ORE", TypedItem = typedItem,
             Status = direction == "STATION_TO_PLANET" ? "AWAITING_STATION_LOADING" : "RESERVED",
             RouteLeg = 0, CreatedAt = now, UpdatedAt = now
@@ -481,7 +487,8 @@ internal static class MeridianLogistics
             shipment.Resource, shipment.Quantity, shipment.Status, node, shipment.RouteLeg,
             shipment.DispatcherNpcId, shipment.PlanetaryCarrierNpcId, shipment.OrbitalCarrierNpcId,
             shipment.CreatedAt, shipment.UpdatedAt, shipment.TypedItem, shipment.ShipId, shipment.HoldId,
-            shipment.ShipId.HasValue ? shipment.CharacterId : null, shipment.LoadedOnShip);
+            shipment.ShipId.HasValue ? shipment.CharacterId : null, shipment.LoadedOnShip,
+            shipment.FirstVoyage, shipment.VoyageReceiptId, shipment.VoyageReturned);
     }
 }
 

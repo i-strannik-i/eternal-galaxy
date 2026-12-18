@@ -38,7 +38,11 @@ namespace EternalGalaxy
         private bool questProgressSyncPending;
         private bool questProgressSyncFailed;
         private bool questProgressWriteRunning;
-        private int queuedQuestProgress = -1;
+        private bool firstContractBusy;
+        private int firstContractReward;
+        private ArrivalServer.NewEdenFirstContract firstContract;
+        private bool FirstContractInProgress => firstContract != null && string.IsNullOrEmpty(firstContract.receiptId);
+        private readonly Queue<int> queuedQuestProgress = new();
 
         private sealed class Site
         {
@@ -282,10 +286,14 @@ namespace EternalGalaxy
 
             questProgressSyncPending = true;
             questProgressSyncFailed = false;
-            StartCoroutine(ArrivalServer.ReadNewEdenQuestProgress(worldCharacterId, progress =>
+            StartCoroutine(ArrivalServer.ReadNewEdenQuestProgress(worldCharacterId, state =>
             {
-                quests.Restore(progress);
-                PlayerPrefs.SetInt(QuestProgressKey, progress);
+                quests.Restore(state.progress);
+                firstContractReward = state.firstContractReward;
+                firstContract = state.contract;
+                firstVoyageReturned = state.firstVoyageReturned;
+                campaignKernProduced = !string.IsNullOrEmpty(state.producedKernId);
+                PlayerPrefs.SetInt(QuestProgressKey, state.progress);
                 PlayerPrefs.Save();
                 RefreshQuestWorldState();
                 questProgressSyncPending = false;
@@ -304,17 +312,59 @@ namespace EternalGalaxy
                 if (site.Place is >= Place.SampleOne and <= Place.SampleThree)
                     site.Anchor.gameObject.SetActive(!quests.HasSample(site.Place));
 
-            if (quests.VisitAcademy)
+            string destination = quests.CadetReturnDue || quests.CadetReturned && firstContractReward > 0 && firstContract == null
+                ? SpaceportId : FirstContractInProgress ? "refinery"
+                : quests.VisitAcademy || quests.AcademyEnrolled && !quests.CadetReturned ? AcademyId : null;
+            if (destination != null)
             {
                 foreach (EdenSite site in edenSites)
-                    if (site.Id == AcademyId)
+                    if (site.Id == destination)
                     {
                         edenDestination = site;
                         break;
                     }
             }
-            else if (edenDestination?.Id == AcademyId)
+            else if (edenDestination?.Id == AcademyId || quests.CadetReturned && edenDestination?.Id is SpaceportId or "refinery")
                 edenDestination = null;
+        }
+
+        private string CampaignInstruction => firstVoyageReturned ? "Стартовая кампания завершена"
+            : FirstContractInProgress ? "Доставьте служебный пакет к терминалу Льва"
+            : firstContract != null && campaignKernProduced ? "Откройте терминал грузов своего «Керна» и выберите рейс к «Меридиану»"
+            : firstContract != null ? "Откройте рынок и верфь в Эскине, чтобы подготовить «Керн»"
+            : quests.CadetReturned && firstContractReward > 0 ? "Возьмите у Рэя первый оплачиваемый заказ"
+            : AcademyCourseInstruction;
+
+        private void ActOnFirstContract(bool deliver)
+        {
+            if (firstContractBusy || AcademyProgressBusy || !ArrivalServer.SignedIn)
+                return;
+            firstContractBusy = true;
+            StartCoroutine(ArrivalServer.ActOnFirstContract(worldCharacterId, deliver, state =>
+            {
+                firstContract = state.contract;
+                firstContractReward = state.firstContractReward;
+                firstContractBusy = false;
+                RefreshQuestWorldState();
+                if (deliver)
+                {
+                    if (edenOpen?.Id == "refinery")
+                        SendEdenOrder();
+                    AddSystemLine($"Эскин: Доставка принята. Фонд колонии перевёл {firstContract.rewardCredits} кр. Квитанция {firstContract.receiptId}.");
+                    AddSystemLine("Эскин: На рынке найдите чертежи и материалы для «Керна». Изготовьте комплектующие в мастерской или купите готовые. Затем оформите заказ на верфи.");
+                }
+                else
+                    AddSystemLine("Рэй · диспетчер: Передайте служебный пакет терминалу Льва. Маршрут отмечен на компасе.");
+            }, error =>
+            {
+                firstContractBusy = false;
+                AddSystemLine(error switch
+                {
+                    "contract-terminal-out-of-range" => "Сервер ещё не подтвердил ваше положение у терминала. Попробуйте снова.",
+                    "contract-payment-unavailable" => "Фонд колонии пока не может оплатить доставку. Пакет остаётся у вас.",
+                    _ => "Не удалось обновить контракт. Повторите запрос."
+                });
+            }));
         }
 
         private void SaveQuestProgress(int previous)
@@ -322,13 +372,17 @@ namespace EternalGalaxy
             if (quests.Progress == previous || (!ArrivalServer.OfflineMode && string.IsNullOrEmpty(worldCharacterId)))
                 return;
 
-            PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
-            PlayerPrefs.Save();
             RefreshQuestWorldState();
-            if (!ArrivalServer.SignedIn)
+            if (ArrivalServer.OfflineMode)
+            {
+                PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
+                PlayerPrefs.Save();
+                return;
+            }
+            if (!ArrivalServer.SignedIn || questProgressSyncFailed)
                 return;
 
-            queuedQuestProgress = quests.Progress;
+            queuedQuestProgress.Enqueue(quests.Progress);
             if (!questProgressWriteRunning)
                 StartCoroutine(FlushQuestProgress());
         }
@@ -336,10 +390,9 @@ namespace EternalGalaxy
         private System.Collections.IEnumerator FlushQuestProgress()
         {
             questProgressWriteRunning = true;
-            while (queuedQuestProgress >= 0)
+            while (queuedQuestProgress.Count > 0)
             {
-                int target = queuedQuestProgress;
-                queuedQuestProgress = -1;
+                int target = queuedQuestProgress.Dequeue();
                 bool finished = false;
                 string error = null;
                 int saved = target;
@@ -349,18 +402,14 @@ namespace EternalGalaxy
                 if (!finished || error != null)
                 {
                     questProgressSyncFailed = true;
+                    queuedQuestProgress.Clear();
                     Debug.LogWarning("New Eden campaign progress save failed: " + (error ?? "request interrupted"));
                     AddSystemLine("Не удалось сохранить задание на сервере. Прогресс не подтверждён.");
                     break;
                 }
 
-                if (saved != target)
-                {
-                    quests.Restore(saved);
-                    PlayerPrefs.SetInt(QuestProgressKey, saved);
-                    PlayerPrefs.Save();
-                    RefreshQuestWorldState();
-                }
+                PlayerPrefs.SetInt(QuestProgressKey, saved);
+                PlayerPrefs.Save();
             }
             questProgressWriteRunning = false;
         }
@@ -447,8 +496,8 @@ namespace EternalGalaxy
             {
                 DrawHudCard(questPanel);
                 GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                    questProgressSyncPending ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Complete ? "Академия ВКС" : quests.Title, dialogueTitle);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), questProgressSyncFailed ? "Перезайдите в локацию после восстановления соединения." : quests.Instruction, dialogueText);
+                    questProgressSyncPending || questProgressWriteRunning ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title, dialogueTitle);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), questProgressSyncFailed ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction, dialogueText);
             }
             DrawSettlementClock(safe);
 
@@ -566,7 +615,8 @@ namespace EternalGalaxy
             return edenOpen.Id switch
             {
                 SpaceportId => 78f,
-                AcademyId => PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length ? 78f : 36f,
+                AcademyId => quests.LessonsPassed > 0 && !quests.AcademyDebriefDue && !quests.CadetReturnDue ? 78f : 36f,
+                "refinery" when FirstContractInProgress => 134f,
                 "reserve" => 0f,
                 _ when edenState == null => 38f,
                 "market" => 134f,

@@ -2,6 +2,8 @@
 
 Космическая 3D sandbox MMORPG для Android. Игрок начинает на планете вместе с личным ИИ EGO и зарабатывает на первый корабль.
 
+[Кампания нового игрока Новой Эдем](docs/02_GAMEPLAY/NEW_PLAYER_JOURNEY_NEW_EDEN_TO_FIRST_SHIP_1_0.md) ведёт от заданий Миры и Льва через Академию, заработок и постройку «Керна» к первому самостоятельному рейсу.
+
 **Текущий рабочий этап: New Eden / Meridian Flight Alpha 0.1.** Ветка `codex/new-eden-meridian-flight-alpha-0-1` включает проверенный сервер Гелиоса и «Меридиана», Ledger-цепочку «Керна» и грузовой маршрут на синтетической конфигурации. В BlueStacks App Player 4 проверены запуск 0.1.2, высадка и HUD. Учебный маршрут «Кадета» в Unity проверяется отдельно от полной серверной интеграции. [Скачать Flight Test 0.1.2](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/flight-test-alpha-0.1.2) · [Отчёт Android](docs/reports/ANDROID_FLIGHT_TEST_APK_0_1_REPORT.md) · [Матрица приёмки](docs/reports/PROJECT_COMPLETION_AND_NEXT_STEPS_0_1.md).
 
 Исторический интеграционный кандидат остаётся в ветке `integration/eternal-galaxy-unified-review` ([Draft PR #36](https://github.com/i-strannik-i/eternal-galaxy/pull/36)). `rebuild/new-eden-topology-foundation` — исходная ветка планетарного прототипа.

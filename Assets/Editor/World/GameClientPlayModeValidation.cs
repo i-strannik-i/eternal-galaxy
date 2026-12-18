@@ -16,6 +16,7 @@ internal static class GameClientPlayModeValidation
     private const string OfflineChoice = "arrival.offline-selected";
     private const string OfflinePilot = "new-eden.offline-pilot.v1";
     private const string OfflineQuest = "new-eden.quest-progress.offline";
+    private const string OfflineKern = "new-eden.offline.kern-service.v1";
     private const string LanCode = "alpha-lan-server-code";
     private const string LanIdentity = "alpha-lan-server-identity";
     private const string LanAccount = "alpha-lan-account-identity";
@@ -50,7 +51,7 @@ internal static class GameClientPlayModeValidation
 
     private static void SaveAndClearPreferences()
     {
-        foreach (string key in new[] { LanCode, LanIdentity, LanAccount, OfflinePilot })
+        foreach (string key in new[] { LanCode, LanIdentity, LanAccount, OfflinePilot, OfflineKern })
         {
             SessionState.SetBool(Running + key, PlayerPrefs.HasKey(key));
             SessionState.SetString(Running + key, PlayerPrefs.GetString(key));
@@ -75,7 +76,7 @@ internal static class GameClientPlayModeValidation
     {
         if (state != PlayModeStateChange.EnteredPlayMode)
             return;
-        foreach (string key in new[] { LanCode, LanIdentity, LanAccount, OfflinePilot })
+        foreach (string key in new[] { LanCode, LanIdentity, LanAccount, OfflinePilot, OfflineKern })
             SavedStrings[key] = SessionState.GetBool(Running + key, false)
                 ? SessionState.GetString(Running + key, "") : null;
         foreach (string key in new[] { OfflineChoice, OfflineQuest })
@@ -194,14 +195,90 @@ internal static class GameClientPlayModeValidation
                         "The offline pilot and quest must reload from local storage, separate from the network character.");
                     Debug.Log("[Game client] Offline mode, a separate local pilot and persisted quest passed.");
                     Capture("03-offline-world");
-                    stage = 10;
+                    AdvanceToAcademy(planet);
+                    SceneManager.LoadSceneAsync("PlanetStart");
+                    stage = 11;
                     break;
                 case 10:
                     Finish(null);
                     break;
+                case 11 when planet != null && Read(planet, "walker") != null:
+                    object campaign = Read(planet, "quests");
+                    Require((bool)Read(campaign, "VisitAcademy") &&
+                        !(bool)Read(campaign, "AcademyEnrolled") &&
+                        (string)Read(Read(planet, "edenDestination"), "Id") == "academy",
+                        "A restored profile must point to Taya before the first lesson opens.");
+                    Call(campaign, "EnrollInAcademy");
+                    Call(planet, "SaveQuestProgress", 55);
+                    Call(planet, "StartAcademyFlight", false, 0);
+                    // Batch Play Mode can suspend frame updates while the editor is unfocused.
+                    Call(planet, "TickAcademyFlight", 2.5f);
+                    stage = 12;
+                    break;
+                case 12 when planet != null && Read(planet, "trainingShip") is Transform ship && ship != null:
+                    ship.localPosition = new Vector3(0, 0, 19);
+                    planet.GetType().GetField("shipSpeed", Instance).SetValue(planet, 10f);
+                    Call(planet, "UpdateLessonProgress", ship.localPosition);
+                    Require((int)Read(Read(planet, "quests"), "LessonsPassed") == 1,
+                        "Reaching the first checkpoint must credit the first lesson.");
+                    SceneManager.LoadSceneAsync("PlanetStart");
+                    stage = 13;
+                    break;
+                case 13 when planet != null && Read(planet, "walker") != null:
+                    Require((int)Read(Read(planet, "quests"), "LessonsPassed") == 1,
+                        "The client must restore its first lesson after reloading the scene.");
+                    Call(planet, "StartAcademyFlight", false, 1);
+                    Require(Read(planet, "flightStage").ToString() == "Gates",
+                        "The next lesson must be the orbital corridor after the first launch.");
+                    Debug.Log("[Game client] Settlement handoff, Academy enrollment, first checkpoint and lesson resume passed.");
+                    Call(planet, "EndAcademyFlight");
+                    var service = Read(planet, "offlineKern");
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    Call(service, "Claim");
+                    Require(Call(service, "Dispatch", "NE-CITY-002", false, now) == null, "Regional route was unavailable.");
+                    Call(service, "Refresh", now + 200);
+                    planet.StartCoroutine((System.Collections.IEnumerator)Call(planet, "OpenLandedKern"));
+                    stage = 14;
+                    break;
+                case 14 when planet != null && Read(planet, "activePlanetSurvey") is MonoBehaviour survey &&
+                    (string)Read(survey, "ActiveSettlementId") == "NE-CITY-002":
+                    var kern = Read(planet, "kernState");
+                    string trip = (string)Read(Read(kern, "trip"), "id");
+                    Call(planet, "ChangeKernSurfaceMode", trip, "exit", 0f, 0f);
+                    Require(Read(kern, "surfaceVisit") != null, "A landed pilot must be able to leave the ship.");
+                    var regional = Read(survey, "regionalView");
+                    var camera = (Camera)Read(regional, "Camera");
+                    Call(survey, "Update");
+                    Quaternion beforeLook = camera.transform.rotation;
+                    Call(regional, "LookAtFreight", new Vector2(260f, 0f), 1f);
+                    Call(planet, "ChangeKernSurfaceMode", trip, "walk", 4f, -1f);
+                    Call(survey, "Update");
+                    Require((float)Read(Read(kern, "surfaceVisit"), "z") < 0f &&
+                        Quaternion.Angle(beforeLook, camera.transform.rotation) > 30f,
+                        "A pilot on foot must move and turn the regional camera independently.");
+                    Call(planet, "ChangeKernSurfaceMode", trip, "board", 0f, 0f);
+                    Require(Read(kern, "surfaceVisit") == null, "A pilot near the exit must be able to board.");
+                    Debug.Log("[Game client] Regional landing, exit, walk, camera rotation and boarding passed.");
+                    stage = 10;
+                    break;
             }
         }
         catch (Exception ex) { Finish(ex.ToString()); }
+    }
+
+    private static void AdvanceToAcademy(PlanetStart planet)
+    {
+        object campaign = Read(planet, "quests");
+        var place = campaign.GetType().GetNestedType("Place");
+        foreach (string step in new[] { "Relay", "Mira", "Lev", "SampleOne", "SampleTwo", "SampleThree", "Lev" })
+        {
+            int previous = (int)Read(campaign, "Progress");
+            object dialogue = Call(campaign, "Open", Enum.Parse(place, step));
+            if (dialogue != null)
+                Call(dialogue, "Confirm");
+            Call(planet, "SaveQuestProgress", previous);
+        }
+        Require((bool)Read(campaign, "VisitAcademy"), "Lev must open the Academy objective after the third sample.");
     }
 
     private static string TestNicknameKey()

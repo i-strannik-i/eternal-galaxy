@@ -59,7 +59,7 @@ namespace EternalGalaxy
             if (departureShip != null)
             {
                 DrawHudCard(FlightBrief, DialogueBrass);
-                GUI.Label(new Rect(117, 87, 332, 26), "«Керн»", dialogueTitle);
+                GUI.Label(new Rect(117, 87, 332, 26), kernManualFlight ? "«Керн»" : "Учебный «Кадет»", dialogueTitle);
                 GUI.Label(new Rect(117, 121, 332, 28), "Выход на орбиту", hudCaption);
                 return;
             }
