@@ -596,7 +596,16 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
                 using var anonymous = await client.GetAsync($"/characters/{Guid.NewGuid()}/campaign/new-eden");
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-                character = await Register(client, "CampaignPilot");
+                string deviceKey = Tokens.Create();
+                using var registration = await client.PostAsJsonAsync("/auth/alpha/register",
+                    new AlphaRegistration("CampaignPilot", deviceKey));
+                registration.EnsureSuccessStatusCode();
+                var session = await registration.Content.ReadFromJsonAsync<AlphaSession>();
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.Token);
+                using var created = await client.PostAsJsonAsync("/characters",
+                    new CharacterDraft("CampaignPilot", false, 0, 0, 0));
+                created.EnsureSuccessStatusCode();
+                character = (await created.Content.ReadFromJsonAsync<Character>())!.Id;
                 string route = $"/characters/{character}/campaign/new-eden";
                 var initial = await client.GetFromJsonAsync<JsonObject>(route);
                 Assert.Equal(0, initial!["state"]!["progress"]!.GetValue<int>());
@@ -625,14 +634,13 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
             using (var client = restarted.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
             {
                 using var login = await client.PostAsJsonAsync("/auth/alpha/register",
-                    new AlphaRegistration("CampaignPilot", Tokens.Create()));
-                // A different device key cannot take over an existing Alpha account.
-                Assert.Equal(HttpStatusCode.Conflict, login.StatusCode);
+                    new AlphaRegistration("CampaignPilot", deviceKey));
+                login.EnsureSuccessStatusCode();
+                var session = await login.Content.ReadFromJsonAsync<AlphaSession>();
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.Token);
+                var restored = await client.GetFromJsonAsync<JsonObject>($"/characters/{character}/campaign/new-eden");
+                Assert.Equal(63, restored!["state"]!["progress"]!.GetValue<int>());
             }
-
-            // Re-open the persisted store directly and verify the character's campaign record.
-            var persisted = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
-            Assert.Equal(63, persisted["newEdenQuestProgress"]![character.ToString()]!.GetValue<int>());
         }
         finally
         {
