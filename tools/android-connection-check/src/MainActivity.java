@@ -56,13 +56,13 @@ public final class MainActivity extends Activity {
 
         TextView title = label(screen, "Проверка соединения");
         title.setTextSize(25);
-        label(screen, "Проверяет DNS, HTTPS и вход на сервер Eternal Galaxy с этой сети.");
+        label(screen, "Проверяет сеть, вход, персонажа, игровой мир и повторное подключение.");
         server = new EditText(this);
         server.setSingleLine(true);
         server.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         server.setText(DEFAULT_ORIGIN);
         screen.addView(server);
-        run = button(screen, "Проверить", v -> test());
+        run = button(screen, "Полная проверка", v -> test());
         feedback = label(screen, "");
         result = label(screen, "Результат появится здесь.");
         result.setTextIsSelectable(true);
@@ -161,62 +161,174 @@ public final class MainActivity extends Activity {
     }
 
     private static String probe(URI target, String network) {
-        StringBuilder log = new StringBuilder("Eternal Galaxy · Android Connection Check 1.0\n");
-        String stage = "DNS";
-        log.append(Instant.now()).append("\nAndroid API ").append(Build.VERSION.SDK_INT)
-                .append(" · ").append(network).append("\n").append(target).append("\n");
-
+        Checklist check = new Checklist(target, network);
         try {
             long dnsStart = System.nanoTime();
             InetAddress[] addresses = InetAddress.getAllByName(target.getHost());
             int ipv6 = 0;
             for (InetAddress address : addresses) if (address instanceof Inet6Address) ipv6++;
-            log.append("DNS: IPv4=").append(addresses.length - ipv6).append(", IPv6=").append(ipv6)
-                    .append(", ").append(elapsed(dnsStart)).append(" мс\n");
-            stage = "HTTPS /health";
-            Reply health = request(target.resolve("/health"), null, null);
-            health.record(log, stage);
-            if (health.code != 200) return log.append("Остановлено: сервер не подтвердил готовность.").toString();
-            JSONObject availability = new JSONObject(health.body);
-            if (!"ok".equals(availability.optString("status"))
-                    || !"nickname".equals(availability.optString("authMode"))
-                    || !"alpha".equals(availability.optString("authStage"))) {
-                return log.append("Остановлено: ответ не соответствует серверу Alpha.").toString();
-            }
+            check.note("DNS: IPv4=" + (addresses.length - ipv6) + ", IPv6=" + ipv6 + ", "
+                    + elapsed(dnsStart) + " мс");
+            check.tls(addresses, false);
+            check.tls(addresses, true);
+        } catch (Exception ex) {
+            check.fail("DNS", ex.getClass().getSimpleName());
+        }
 
-            stage = "HTTPS /characters без сессии";
-            Reply access = request(target.resolve("/characters"), null, null);
-            access.record(log, stage);
-            if (access.code != 401) return log.append("Остановлено: ожидается HTTP 401 без сессии.").toString();
+        Reply health = check.step("Готовность Alpha", "/health", null, null, 200);
+        JSONObject info = check.json(health);
+        boolean alpha = "ok".equals(info.optString("status"))
+                && "nickname".equals(info.optString("authMode")) && "alpha".equals(info.optString("authStage"));
+        if (!alpha) check.fail("Профиль сервера", "ожидается Alpha с входом по нику");
 
-            stage = "HTTPS /auth/alpha/register";
+        check.step("Доступ без сессии", "/characters", null, null, 401);
+        if (!alpha) {
+            check.note("Вход и связанные проверки пропущены: профиль Alpha не подтверждён.");
+            return check.summary();
+        }
+
+        check.step("POST с пустой формой", "/auth/alpha/register", new JSONObject(), null, 400);
+        try {
             byte[] deviceKey = new byte[32];
             RANDOM.nextBytes(deviceKey);
             String nickname = "Probe " + (100_000_000 + RANDOM.nextInt(900_000_000));
             JSONObject registration = new JSONObject().put("nickname", nickname)
                     .put("deviceKey", Base64.getUrlEncoder().withoutPadding().encodeToString(deviceKey));
-            Reply login = request(target.resolve("/auth/alpha/register"), registration, null);
-            login.record(log, stage);
-            if (login.code != 200) return log.append("Остановлено: тестовый вход отклонён.").toString();
-            String session = new JSONObject(login.body).optString("token");
-            if (session.isEmpty()) return log.append("Остановлено: в ответе нет игровой сессии.").toString();
+            String session = check.login(registration, false);
+            if (session.isEmpty()) session = check.login(registration, true);
+            if (session.isEmpty()) {
+                check.note("Персонаж, игровой мир, рынок, Эскин, верфь и выход пропущены: сессия не получена.");
+                return check.summary();
+            }
 
-            stage = "HTTPS /characters с сессией";
-            Reply characters = request(target.resolve("/characters"), null, session);
-            characters.record(log, stage);
-            if (characters.code != 200 || new JSONObject(characters.body).optJSONArray("characters") == null) {
-                return log.append("Остановлено: список персонажей не получен.").toString();
+            check.step("Список персонажей", "/characters", null, session, 200);
+            check.step("Карта Гелиоса", "/system/helios", null, session, 200);
+            check.step("Трафик Гелиоса", "/system/helios/traffic", null, session, 200);
+            JSONObject player = new JSONObject().put("name", "Diag " + (100_000_000 + RANDOM.nextInt(900_000_000)))
+                    .put("female", false).put("complexion", 0).put("uniform", 0).put("background", 0);
+            Reply creation = check.step("Создание тестового персонажа", "/characters", player, session, 201);
+            String character = check.json(creation).optString("id");
+            if (character.matches("[0-9a-fA-F-]{36}")) {
+                String path = "/characters/" + character;
+                JSONObject arrival = new JSONObject().put("stream", java.util.UUID.randomUUID().toString())
+                        .put("sequence", 1).put("x", 0).put("z", -13).put("yaw", 180).put("visible", false);
+                check.step("Подключение к району прибытия", path + "/world/arrival", arrival, session, 200);
+                check.step("Рынок", path + "/market", null, session, 200);
+                check.step("Поручения Эскина", path + "/eskin/agents", null, session, 200);
+                check.step("Каталог верфи", path + "/ship-production/catalog", null, session, 200);
+                check.step("Реестр кораблей", path + "/ships", null, session, 200);
+                check.step("Грузовые рейсы", path + "/meridian/logistics", null, session, 200);
+            } else {
+                check.note("Подключение к району и запросы персонажа пропущены: персонаж не создан.");
             }
-            return log.append("Итог: DNS, HTTPS и тестовый вход работают.").toString();
+
+            check.step("Завершение сессии", "/auth/logout", new JSONObject(), session, 204);
+            check.step("Проверка закрытой сессии", "/characters", null, session, 401);
+            String restored = check.login(registration, true);
+            if (!restored.isEmpty()) {
+                Reply list = check.step("Список после повторного входа", "/characters", null, restored, 200);
+                if (!character.isEmpty() && (list == null || !list.body.contains(character))) {
+                    check.fail("Повторный вход", "тестовый персонаж не найден");
+                }
+                check.step("Закрытие повторной сессии", "/auth/logout", new JSONObject(), restored, 204);
+            }
         } catch (Exception ex) {
-            log.append(stage).append(": ");
-            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-                if (cause != ex) log.append(" → ");
-                log.append(cause.getClass().getSimpleName());
+            check.fail("Обработка ответа", ex.getClass().getSimpleName());
+        }
+        return check.summary();
+    }
+
+    private static final class Checklist {
+        private final URI target;
+        private final StringBuilder log = new StringBuilder("Eternal Galaxy · Android Connection Check 1.1\n");
+        private final long started = System.nanoTime();
+        private int errors;
+
+        Checklist(URI target, String network) {
+            this.target = target;
+            log.append(Instant.now()).append("\nAndroid API ").append(Build.VERSION.SDK_INT)
+                    .append(" · ").append(network).append("\n").append(target).append("\n");
+        }
+
+        void note(String text) { log.append(text).append("\n"); }
+
+        void fail(String name, String details) {
+            errors++;
+            note(name + " · сбой: " + details);
+        }
+
+        void tls(InetAddress[] addresses, boolean ipv6) {
+            String name = ipv6 ? "TLS напрямую по IPv6" : "TLS напрямую по IPv4";
+            for (InetAddress address : addresses) {
+                if ((address instanceof Inet6Address) != ipv6) continue;
+                try (java.net.Socket tcp = new java.net.Socket()) {
+                    long start = System.nanoTime();
+                    int port = target.getPort() < 0 ? 443 : target.getPort();
+                    tcp.connect(new java.net.InetSocketAddress(address, port), 3500);
+                    tcp.setSoTimeout(4500);
+                    long tcpTime = elapsed(start);
+                    javax.net.ssl.SSLSocketFactory factory =
+                            (javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault();
+                    try (javax.net.ssl.SSLSocket tls =
+                                 (javax.net.ssl.SSLSocket) factory.createSocket(tcp, target.getHost(), port, true)) {
+                        javax.net.ssl.SSLParameters params = tls.getSSLParameters();
+                        params.setEndpointIdentificationAlgorithm("HTTPS");
+                        tls.setSSLParameters(params);
+                        tls.startHandshake();
+                        note(name + ": TCP " + tcpTime + " мс, " + tls.getSession().getProtocol()
+                                + ", всего " + elapsed(start) + " мс");
+                    }
+                } catch (Exception ex) {
+                    note(name + ": " + ex.getClass().getSimpleName() + " (основной HTTPS проверяется отдельно)");
+                }
+                return;
             }
+            note(name + ": DNS не выдал адрес этого семейства");
+        }
+
+        Reply step(String name, String route, JSONObject payload, String token, int expected) {
+            return step(name, route, payload, token, expected, false);
+        }
+
+        Reply step(String name, String route, JSONObject payload, String token, int expected, boolean buffered) {
+            if (elapsed(started) > 160_000) {
+                fail(name, "достигнут лимит времени теста");
+                return null;
+            }
+            try {
+                Reply result = request(target.resolve(route), payload, token, buffered);
+                result.record(log, name + " · " + route);
+                if (result.code == expected) return result;
+                fail(name, "ожидался HTTP " + expected);
+            } catch (HttpFailure ex) {
+                errors++;
+                ex.record(log, name + " · " + route);
+            } catch (Exception ex) {
+                fail(name, ex.getClass().getSimpleName());
+            }
+            return null;
+        }
+
+        JSONObject json(Reply reply) {
+            if (reply != null) {
+                try { return new JSONObject(reply.body); }
+                catch (org.json.JSONException ex) { fail("Ответ сервера", "ожидался JSON"); }
+            }
+            return new JSONObject();
+        }
+
+        String login(JSONObject payload, boolean buffered) {
+            String name = buffered ? "Вход · буферизация / Connection: close" : "Вход · фиксированная длина";
+            return json(step(name, "/auth/alpha/register", payload, null, 200, buffered)).optString("token");
+        }
+
+        String summary() {
+            note("Итог: " + (errors == 0 ? "ошибок на пути входа не обнаружено."
+                    : "зафиксировано сбоев основных шагов: " + errors + ". Подробности выше."));
             return log.toString();
         }
     }
+
 
     private String readToken() {
         String key = token.getText().toString().trim();
@@ -279,11 +391,17 @@ public final class MainActivity extends Activity {
     }
 
     private static Reply request(URI address, JSONObject payload, String bearer) throws Exception {
+        return request(address, payload, bearer, false);
+    }
+
+    private static Reply request(URI address, JSONObject payload, String bearer, boolean buffered) throws Exception {
         long start = System.nanoTime();
+        String phase = "подготовка соединения";
         HttpsURLConnection http = (HttpsURLConnection) address.toURL().openConnection();
         try {
             http.setConnectTimeout(12_000);
-            http.setReadTimeout(12_000);
+            http.setReadTimeout(buffered ? 25_000 : 12_000);
+            if (buffered) http.setRequestProperty("Connection", "close");
             http.setInstanceFollowRedirects(false);
             if (ISSUE_API.equals(address.toString())) {
                 http.setRequestProperty("Accept", "application/vnd.github+json");
@@ -295,25 +413,53 @@ public final class MainActivity extends Activity {
                 http.setDoOutput(true);
                 http.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 byte[] json = payload.toString().getBytes(StandardCharsets.UTF_8);
-                http.setFixedLengthStreamingMode(json.length);
-                try (OutputStream out = http.getOutputStream()) { out.write(json); }
+                if (!buffered) http.setFixedLengthStreamingMode(json.length);
+                phase = "открытие POST-потока";
+                try (OutputStream out = http.getOutputStream()) {
+                    phase = "запись тела POST";
+                    out.write(json);
+                    phase = "завершение тела POST";
+                }
             }
+            phase = "ожидание заголовков ответа";
             int status = http.getResponseCode();
             String cipher = http.getCipherSuite();
             String content = "";
             if (status >= 200 && status < 300) {
+                phase = "чтение тела ответа";
                 try (InputStream input = http.getInputStream(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
                     byte[] chunk = new byte[4096];
                     for (int size; (size = input.read(chunk)) != -1;) {
-                        if (buffer.size() + size > 65_536) throw new java.io.IOException("Response too large");
+                        if (buffer.size() + size > 1_048_576) throw new java.io.IOException("Response too large");
                         buffer.write(chunk, 0, size);
                     }
                     content = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
                 }
             }
             return new Reply(status, content, cipher, elapsed(start));
+        } catch (java.io.IOException ex) {
+            throw new HttpFailure(phase, elapsed(start), ex);
         } finally {
             http.disconnect();
+        }
+    }
+
+    private static final class HttpFailure extends java.io.IOException {
+        private final String phase;
+        private final long millis;
+
+        HttpFailure(String phase, long millis, java.io.IOException cause) {
+            super(cause);
+            this.phase = phase;
+            this.millis = millis;
+        }
+
+        void record(StringBuilder log, String name) {
+            log.append(name).append(" · ").append(phase).append(": ").append(millis).append(" мс");
+            for (Throwable cause = getCause(); cause != null; cause = cause.getCause()) {
+                log.append(" · ").append(cause.getClass().getSimpleName());
+            }
+            log.append("\n");
         }
     }
 

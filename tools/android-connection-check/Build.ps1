@@ -22,7 +22,7 @@ $dex = Join-Path $scratch 'dex'
 New-Item -ItemType Directory -Path $classes,$dex | Out-Null
 $unsigned = Join-Path $scratch 'unsigned.apk'
 $aligned = Join-Path $scratch 'aligned.apk'
-$apk = Join-Path $out 'EternalGalaxy-Connection-Check-1.0.apk'
+$apk = Join-Path $out 'EternalGalaxy-Connection-Check-1.1.apk'
 
 Run $javac @('-encoding','UTF-8','--release','8','-cp',$androidJar,'-d',$classes,(Join-Path $PSScriptRoot 'src/MainActivity.java'))
 $classFiles = Get-ChildItem -LiteralPath $classes -Recurse -Filter '*.class' | Select-Object -ExpandProperty FullName
@@ -37,6 +37,6 @@ Run $java @('-jar',$signer,'sign','--ks',$keyStore,'--ks-key-alias','androiddebu
 Run $java @('-jar',$signer,'verify','--verbose',$apk)
 Run (Join-Path $toolset 'zipalign.exe') @('-c','-P','16','4',$apk)
 $hash = (Get-FileHash -LiteralPath $apk).Hash.ToLowerInvariant()
-"$hash  EternalGalaxy-Connection-Check-1.0.apk" | Set-Content -Encoding ascii -LiteralPath (Join-Path $out 'SHA256SUMS.txt')
+"$hash  EternalGalaxy-Connection-Check-1.1.apk" | Set-Content -Encoding ascii -LiteralPath (Join-Path $out 'SHA256SUMS.txt')
 Get-Item -LiteralPath $apk | Select-Object Name,Length
 $hash
