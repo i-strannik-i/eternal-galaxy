@@ -20,6 +20,7 @@ namespace EternalGalaxy
 
         private EskinSection eskinSection;
         private Texture2D eskinPortrait, eskinBlinkPortrait;
+        private Texture2D eskinRoundPortrait, eskinRoundBlinkPortrait;
         private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField, eskinTabStyle;
         private string eskinSearch = "";
         private TouchScreenKeyboard eskinKeyboard;
@@ -91,19 +92,21 @@ namespace EternalGalaxy
         {
             if (Event.current.type != EventType.Repaint)
                 return;
-            Vector2 center = hit.center;
             float half = size * .5f;
-            var frame = new Rect(center.x - half, center.y - half, size, size);
-            float inset = size / 15f;
-            float badge = size / 6f;
+            Vector2 center = hit.center;
+            var portrait = new Rect(center.x - half, center.y - half, size, size);
+            float inset = size * .045f;
+            portrait = Rect.MinMaxRect(portrait.xMin + inset, portrait.yMin + inset,
+                portrait.xMax - inset, portrait.yMax - inset);
             bool hover = hit.Contains(Event.current.mousePosition);
-            float pulse = eskinInMotion ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 2.4f) : .6f;
-            DrawEskinFrame(frame, hover ? EskinSelected : EskinPanelBlue, Color.Lerp(EskinEdge, EskinBlue, .25f + pulse * .55f));
-            DrawEskinPortrait(new Rect(frame.x + inset, frame.y + inset, size - inset * 2f, size - inset * 2f), compact: true);
-            FillPanel(new Rect(frame.xMax - badge - 1f, frame.yMax - badge - 1f, badge, badge), EskinSignal);
+            joystickDisc ??= MakeControlDisc(false);
+            serverRing ??= MakeControlDisc(true);
+            DrawStickTexture(joystickDisc, center, half, hover ? EskinSelected : EskinPanelBlue);
+            DrawEskinPortrait(portrait, compact: true);
+            DrawStickTexture(serverRing, center, half, hover ? Color.Lerp(EskinSignal, Color.white, .2f) : EskinSignal);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (offeredClientVersion > 0)
-                FillPanel(new Rect(frame.xMax - badge - 1f, frame.y + 1, badge, badge), DialogueBrass);
+                DrawStickTexture(joystickDisc, center + new Vector2(.31f, -.31f) * size, size / 12f, DialogueBrass);
 #endif
         }
 
@@ -112,7 +115,7 @@ namespace EternalGalaxy
             eskinPortrait ??= Resources.Load<Texture2D>("Colony/EskinPortrait");
             if (eskinPortrait != null)
             {
-                PaintEskinPortraitFrame(rect, eskinPortrait, compact);
+                PaintEskinPortraitFrame(rect, eskinPortrait, compact, ref eskinRoundPortrait);
                 if (eskinInMotion)
                 {
                     float elapsed = Mathf.Repeat(Time.unscaledTime + .31f, 4.7f);
@@ -124,7 +127,7 @@ namespace EternalGalaxy
                         {
                             Color previous = GUI.color;
                             GUI.color = new Color(1f, 1f, 1f, blink);
-                            PaintEskinPortraitFrame(rect, eskinBlinkPortrait, compact);
+                            PaintEskinPortraitFrame(rect, eskinBlinkPortrait, compact, ref eskinRoundBlinkPortrait);
                             GUI.color = previous;
                         }
                     }
@@ -142,17 +145,55 @@ namespace EternalGalaxy
             if (eskinInMotion)
             {
                 float sweep = Mathf.Repeat(Time.unscaledTime * .42f, 1f);
-                FillPanel(new Rect(rect.x, Mathf.Lerp(rect.y, rect.yMax - 2, sweep), rect.width, compact ? 1 : 2),
+                float sweepY = Mathf.Lerp(rect.y, rect.yMax - 2, sweep);
+                float edgeDistance = Mathf.Abs(sweepY + .5f - rect.center.y);
+                float halfWidth = compact ? Mathf.Sqrt(Mathf.Max(0f, rect.width * rect.width * .25f - edgeDistance * edgeDistance))
+                    : rect.width * .5f;
+                FillPanel(new Rect(rect.center.x - halfWidth, sweepY, 2f * halfWidth, compact ? 1 : 2),
                     new Color(.40f, .82f, 1f, compact ? .32f : .19f));
             }
         }
 
-        private static void PaintEskinPortraitFrame(Rect rect, Texture2D portrait, bool compact)
+        private static void PaintEskinPortraitFrame(Rect rect, Texture2D portrait, bool compact, ref Texture2D roundPortrait)
         {
             if (compact)
-                GUI.DrawTextureWithTexCoords(rect, portrait, new Rect(.14f, .34f, .72f, .48f));
+            {
+                roundPortrait ??= CreateRoundEskinPortrait(portrait);
+                GUI.DrawTexture(rect, roundPortrait);
+            }
             else
                 GUI.DrawTexture(rect, portrait, ScaleMode.ScaleAndCrop);
+        }
+
+        private static Texture2D CreateRoundEskinPortrait(Texture2D portrait)
+        {
+            const int size = 96;
+            const float radius = size * .5f - 1f;
+            var round = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = portrait.name + " HUD" };
+            var previous = RenderTexture.active;
+            var crop = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                Graphics.Blit(portrait, crop, new Vector2(.72f, .48f), new Vector2(.14f, .34f));
+                RenderTexture.active = crop;
+                round.ReadPixels(new Rect(0f, 0f, size, size), 0, 0, false);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(crop);
+            }
+            Color32[] pixels = round.GetPixels32();
+            var center = Vector2.one * ((size - 1) * .5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = (new Vector2(x, y) - center).magnitude;
+                pixels[y * size + x].a = (byte)(255f * Mathf.Clamp01(radius + .5f - distance));
+            }
+            round.SetPixels32(pixels);
+            round.Apply(false, true);
+            return round;
         }
 
         private void TickEskinSearch()
@@ -202,8 +243,7 @@ namespace EternalGalaxy
             PaintEskinIcon(new Rect(26, 24, 44, 44));
             GUI.Label(new Rect(72, 28, 102, 36), "Эскин", eskinTitle);
             GUI.Label(new Rect(178, 34, 157, 26), "Личный помощник", eskinDim);
-            FillPanel(new Rect(351, 43, 7, 7), EskinSignal);
-            GUI.Label(new Rect(366, 34, 163, 26), EskinConnection, eskinDim);
+            GUI.Label(new Rect(351, 34, 178, 26), EskinConnection, eskinDim);
             GUI.Label(new Rect(528, 33, 349, 25), EskinLocation, eskinDim);
             GUI.Label(new Rect(886, 33, 72, 25), $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00}", eskinText);
 

@@ -16,7 +16,7 @@ namespace EternalGalaxy
         private static readonly GUIContent GroundLocationLabel = new("Новая Эдем · " + GroundDistrict, "Открыть карту");
         private string deviceClock;
         private float nextDeviceClockRefresh;
-        private const float GroundClockWidth = 52f;
+        private const float HudClockWidth = 52f;
         private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
         private static readonly Color HudRule = new Color32(59, 87, 100, 255);
         private static readonly Color HudMuted = new Color32(181, 200, 206, 255);
@@ -29,8 +29,8 @@ namespace EternalGalaxy
         private GUIStyle dialogueText;
         private GUIStyle dialogueTitle;
         private GUIStyle hudCaption;
-        private GUIStyle groundLocationStyle;
-        private GUIStyle groundBuildStyle;
+        private GUIStyle hudLocationStyle;
+        private GUIStyle hudBuildStyle;
         private GUIStyle hudButtonText;
         private GUIStyle hudPrimaryText;
         private GUIStyle conversationActionText;
@@ -539,9 +539,7 @@ namespace EternalGalaxy
             return service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
         }
 
-        private static string GroundBuildNumber => ArrivalServer.SignedIn ? ArrivalServer.ServerVersion : null;
-
-        private Rect GroundLocationArea
+        private Rect HudLocationArea
         {
             get
             {
@@ -559,14 +557,20 @@ namespace EternalGalaxy
 
         private void DrawSettlementIdentity()
         {
-            groundLocationStyle ??= new GUIStyle(hudCaption)
+            if (DrawHudIdentity(GroundLocationLabel, CanOpenNewEdenMap))
+                TogglePlanetMap();
+        }
+
+        private bool DrawHudIdentity(GUIContent locationLabel, bool opensMap)
+        {
+            hudLocationStyle ??= new GUIStyle(hudCaption)
             {
                 fontStyle = FontStyle.Bold, wordWrap = false,
                 hover = { textColor = Color.white }, active = { textColor = Color.white }
             };
-            groundBuildStyle ??= new GUIStyle(hudSmall) { fontSize = 14, wordWrap = false };
+            hudBuildStyle ??= new GUIStyle(hudSmall) { fontSize = 14, wordWrap = false };
 
-            Rect location = GroundLocationArea;
+            Rect location = HudLocationArea;
             float rowY = location.y - 20f;
             if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
             {
@@ -574,19 +578,16 @@ namespace EternalGalaxy
                     System.Globalization.CultureInfo.InvariantCulture);
                 nextDeviceClockRefresh = Time.unscaledTime + 1f;
             }
-            GUI.Label(new Rect(location.x, rowY, GroundClockWidth, 20f), deviceClock, hudCaption);
+            GUI.Label(new Rect(location.x, rowY, HudClockWidth, 20f), deviceClock, hudCaption);
 
-            string version = GroundBuildNumber;
+            string version = ArrivalServer.SignedIn ? ArrivalServer.ServerVersion : null;
             if (!string.IsNullOrEmpty(version))
-                GUI.Label(new Rect(location.x + GroundClockWidth, rowY,
-                    location.width - GroundClockWidth, 20f), version, groundBuildStyle);
-            if (CanOpenNewEdenMap)
-            {
-                if (GUI.Button(location, GroundLocationLabel, groundLocationStyle))
-                    TogglePlanetMap();
-            }
-            else
-                GUI.Label(location, GroundLocationLabel, groundLocationStyle);
+                GUI.Label(new Rect(location.x + HudClockWidth, rowY,
+                    location.width - HudClockWidth, 20f), version, hudBuildStyle);
+            if (opensMap)
+                return GUI.Button(location, locationLabel, hudLocationStyle);
+            GUI.Label(location, locationLabel, hudLocationStyle);
+            return false;
         }
 
         private void DrawChatAndEskin()

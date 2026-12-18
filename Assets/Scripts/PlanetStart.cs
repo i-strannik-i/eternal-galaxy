@@ -431,7 +431,7 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
-            && (!CanOpenNewEdenMap || !GroundLocationArea.Contains(point))
+            && (!CanOpenNewEdenMap || !HudLocationArea.Contains(point))
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
@@ -795,6 +795,8 @@ namespace EternalGalaxy
             DisposeResidents();
             DisposePortrait();
             DisposeGroundNavigation();
+            Destroy(eskinRoundPortrait);
+            Destroy(eskinRoundBlinkPortrait);
             DisposeColonyWeather();
             DestroyOrbit();
             RestoreDawnQuality();

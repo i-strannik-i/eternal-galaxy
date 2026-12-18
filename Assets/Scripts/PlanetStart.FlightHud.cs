@@ -8,8 +8,8 @@ namespace EternalGalaxy
         private int orbitLookButton = -1;
         private bool orbitMouseDragging;
         private Vector2 lastOrbitLookPoint;
-        private static readonly Rect FlightBrief = new Rect(105, 75, 358, 119);
-        private static readonly Rect FlightTools = new Rect(105, 23, 199, 48);
+        private static readonly Rect DepartureBrief = new Rect(105, 75, 358, 119);
+        private static readonly GUIContent OrbitLocationLabel = new("Гелиос · Орбита Новой Эдем", "Открыть орбитальную карту");
         private static readonly Rect FlightTargetChip = new Rect(756, 23, 220, 48);
         private static readonly Rect FlightActions = new Rect(707, 74, 269, 51);
         private static readonly Rect SpaceFlightStatus = new Rect(362, 300, 276, 35);
@@ -38,7 +38,12 @@ namespace EternalGalaxy
         private bool FlightAdjustmentPreview => flightAdjustment != FlightAdjustment.None &&
             (flightAdjustmentDragged || Time.unscaledTime - flightAdjustmentStartedAt >= FlightHoldSeconds);
 
-        private Rect FlightNavigatorPanel => new Rect(105, flightBriefOpen ? 202 : 75, 249,
+        private Vector2 FlightToolCenter(int row) =>
+            FlightToolsOrigin + new Vector2(24f, 24f + 50f * row);
+
+        private Vector2 FlightToolsOrigin => chatSafeBounds.min + new Vector2(13f, 80f);
+        private Rect FlightBrief => new Rect(FlightToolsOrigin + new Vector2(60f, 0f), new Vector2(358f, 119f));
+        private Rect FlightNavigatorPanel => new Rect(FlightBrief.x, flightBriefOpen ? FlightBrief.yMax + 8f : FlightBrief.y, 249,
             flightStage == FlightStage.FreeFlight ? 241f : 109f);
 
         private void DrawFlightHud()
@@ -62,7 +67,7 @@ namespace EternalGalaxy
             }
             if (departureShip != null)
             {
-                DrawHudCard(FlightBrief, DialogueBrass);
+                DrawHudCard(DepartureBrief, DialogueBrass);
                 GUI.Label(new Rect(117, 87, 332, 26), kernManualFlight ? "«Керн»" : "Учебный «Кадет»", dialogueTitle);
                 GUI.Label(new Rect(117, 121, 332, 28), "Выход на орбиту", hudCaption);
                 return;
@@ -89,25 +94,26 @@ namespace EternalGalaxy
             }
 
             HandleEskin();
+            if (DrawHudIdentity(OrbitLocationLabel, opensMap: true))
+                OpenFlightMap();
             DrawFlightReadout();
             if (Application.isMobilePlatform && !chatOpen && !eskinOpen)
                 DrawJoystick();
 
-            if (DrawFlightPad(new Vector2(129, 47), "route", Aqua, flightNavigatorOpen))
+            Vector2 helpCenter = FlightToolCenter(2);
+            if (DrawFlightPad(FlightToolCenter(0), "route", Aqua, flightNavigatorOpen))
                 flightNavigatorOpen = !flightNavigatorOpen;
-            if (DrawFlightPad(new Vector2(179, 47), "map", Aqua, false))
-            {
-                orbitalMapOpen = true;
-                RefreshHeliosEphemeris();
-            }
-            if (DrawFlightPad(new Vector2(229, 47), "help", DialogueBrass, flightBriefOpen))
+            if (DrawFlightPad(FlightToolCenter(1), "map", Aqua, false))
+                OpenFlightMap();
+            if (DrawFlightPad(helpCenter, "help", DialogueBrass, flightBriefOpen))
                 flightBriefOpen = !flightBriefOpen;
-            if (flightStage != FlightStage.FreeFlight)
-                GUI.Label(new Rect(254, 33, 46, 28), $"{(int)flightStage + 1}/{LessonNames.Length}", hudCaption);
             if (flightBriefOpen && DrawFlightBrief())
                 return;
             if (flightNavigatorOpen)
                 DrawFlightNavigator();
+            if (flightStage != FlightStage.FreeFlight)
+                GUI.Label(new Rect(helpCenter.x - 12f, helpCenter.y + 24f, 40f, 21f),
+                    $"{(int)flightStage + 1}/{LessonNames.Length}", hudCaption);
             DrawFlightTarget();
             if (flightActionsOpen)
                 DrawFlightActions();
@@ -118,6 +124,12 @@ namespace EternalGalaxy
             DrawFlightViewMenu();
             DrawChatAndEskin();
             DrawSpaceObjectMenu();
+        }
+
+        private void OpenFlightMap()
+        {
+            orbitalMapOpen = true;
+            RefreshHeliosEphemeris();
         }
 
         private Rect AcademyFlightActionArea => CanDeliverTrainingCargo ? InteractionAboveChat : SpaceFlightStatus;
@@ -155,11 +167,12 @@ namespace EternalGalaxy
         private bool DrawFlightBrief()
         {
             flightBriefText ??= new GUIStyle(dialogueText) { alignment = TextAnchor.UpperLeft };
-            DrawHudCard(FlightBrief, DialogueBrass);
+            Rect brief = FlightBrief;
+            DrawHudCard(brief, DialogueBrass);
             string title = flightStage == FlightStage.FreeFlight ? "Свободный полёт" : LessonNames[(int)flightStage];
-            GUI.Label(new Rect(117, 84, 334, 26), title, dialogueTitle);
-            GUI.Label(new Rect(117, 113, 334, 48), FlightInstruction(), flightBriefText);
-            if (!DrawHudButton(new Rect(117, 158, 145, 29), "В космопорт"))
+            GUI.Label(new Rect(brief.x + 12f, brief.y + 9f, 334, 26), title, dialogueTitle);
+            GUI.Label(new Rect(brief.x + 12f, brief.y + 38f, 334, 48), FlightInstruction(), flightBriefText);
+            if (!DrawHudButton(new Rect(brief.x + 12f, brief.y + 83f, 145, 29), "В космопорт"))
                 return false;
             EndAcademyFlight();
             return true;
@@ -576,6 +589,10 @@ namespace EternalGalaxy
             Vector2 edge = new Vector2(Mathf.Clamp(logical.x, 33f, 967f), Mathf.Clamp(logical.y, 83f, 330f));
             Rect marker = FlightPadArea(edge);
             if (!marker.Overlaps(eskinPlacement.Area)
+                && !marker.Overlaps(HudLocationArea)
+                && !marker.Overlaps(FlightPadArea(FlightToolCenter(0)))
+                && !marker.Overlaps(FlightPadArea(FlightToolCenter(1)))
+                && !marker.Overlaps(FlightPadArea(FlightToolCenter(2)))
                 && (!flightNavigatorOpen || !marker.Overlaps(FlightNavigatorPanel))
                 && (!flightBriefOpen || !marker.Overlaps(FlightBrief))
                 && (!flightActionsOpen || !marker.Overlaps(FlightActions)))
@@ -606,7 +623,9 @@ namespace EternalGalaxy
             (!(flightStage != FlightStage.FreeFlight || quests.AcademyDebriefDue) ||
                 !AcademyFlightActionArea.Contains(point)) &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&
-            (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTools.Contains(point) && !FlightTargetChip.Contains(point)
+            !HudLocationArea.Contains(point) && !FlightPadArea(FlightToolCenter(0)).Contains(point)
+            && !FlightPadArea(FlightToolCenter(1)).Contains(point) && !FlightPadArea(FlightToolCenter(2)).Contains(point)
+            && (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTargetChip.Contains(point)
             && (!flightActionsOpen || !FlightActions.Contains(point)) && !FlightReadout.Contains(point)
             && (!flightNavigatorOpen || !FlightNavigatorPanel.Contains(point))
             && !eskinPlacement.Area.Contains(point);

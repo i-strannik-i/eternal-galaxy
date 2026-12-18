@@ -912,7 +912,7 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static void CheckPlanetMap(PlanetStart game)
     {
-        var location = (Rect)typeof(PlanetStart).GetProperty("GroundLocationArea", Instance).GetValue(game);
+        var location = (Rect)typeof(PlanetStart).GetProperty("HudLocationArea", Instance).GetValue(game);
         Require(!(bool)Call(game, "CanStartLook", location.center), "A tap on the location must be reserved for the map.");
         Call(game, "TogglePlanetMap");
         Require(Get<bool>(game, "planetMapOpen"), "The ground map action must open the navigator.");
@@ -1278,6 +1278,15 @@ internal static class HeliosSurveyPlayModeValidation
             AdvanceUntil(() => (bool)deliver.GetValue(game), "The approach must reach the cargo buoy at delivery speed.");
             Rect cargoAction = (Rect)typeof(PlanetStart).GetProperty("AcademyFlightActionArea", Instance).GetValue(game);
             Rect chatDock = (Rect)typeof(PlanetStart).GetProperty("ChatDockArea", Instance).GetValue(game);
+            Rect location = (Rect)typeof(PlanetStart).GetProperty("HudLocationArea", Instance).GetValue(game);
+            Vector2 route = (Vector2)Call(game, "FlightToolCenter", 0);
+            Vector2 map = (Vector2)Call(game, "FlightToolCenter", 1);
+            Vector2 help = (Vector2)Call(game, "FlightToolCenter", 2);
+            Require(route.x == map.x && map.x == help.x && route.y > location.yMax && route.y < map.y && map.y < help.y &&
+                !(bool)Call(game, "CanStartOrbitLook", location.center) &&
+                !(bool)Call(game, "CanStartOrbitLook", route) && !(bool)Call(game, "CanStartOrbitLook", map) &&
+                !(bool)Call(game, "CanStartOrbitLook", help),
+                "The orbital location and the vertical flight toolbar must own their pointer input.");
             Require(cargoAction.xMin == chatDock.xMin && cargoAction.yMax < chatDock.yMin &&
                 !(bool)Call(game, "CanStartOrbitLook", cargoAction.center) &&
                 (bool)Call(game, "CanStartOrbitLook", new Vector2(500f, 317f)),
