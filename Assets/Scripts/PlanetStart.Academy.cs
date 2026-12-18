@@ -64,6 +64,19 @@ namespace EternalGalaxy
 
         private void DrawAcademyBriefing(Rect area)
         {
+            if (quests.VisitAcademy)
+            {
+                if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
+                    "Поговорить с Таей · начать поступление", primary: true))
+                {
+                    int previousProgress = quests.Progress;
+                    quests.CompleteAcademyIntroduction();
+                    SaveQuestProgress(previousProgress);
+                    AddSystemLine("Тая · инструктор: Добро пожаловать в Академию. Учебный курс открыт — начнём с первого взлёта.");
+                }
+                return;
+            }
+
             bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length;
             if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
                 qualified ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true))
