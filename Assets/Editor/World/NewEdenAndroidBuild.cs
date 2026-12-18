@@ -31,6 +31,40 @@ namespace EternalGalaxy.Editor
                 "com.eternalgalaxy.neweden.alpharc", AlphaRcVersion, 31, lanAlpha: true, clientRelease: true);
         }
 
+        public static void BuildAlphaRcPublic()
+        {
+            const string assetPath = "Assets/Resources/Arrival/ServerEndpoint.txt";
+            string configured = RequiredEnvironment("EG_ALPHA_RC_PUBLIC_URL").Trim();
+            if (!System.Uri.TryCreate(configured, System.UriKind.Absolute, out var address)
+                || address.Scheme != "https" || address.HostNameType != System.UriHostNameType.Dns
+                || address.IsLoopback || !address.Host.Contains(".") || address.AbsolutePath != "/"
+                || address.UserInfo.Length != 0 || address.Query.Length != 0 || address.Fragment.Length != 0)
+                throw new System.InvalidOperationException("Set EG_ALPHA_RC_PUBLIC_URL to the root HTTPS address of the public test server.");
+
+            byte[] previous = File.Exists(assetPath) ? File.ReadAllBytes(assetPath) : null;
+            bool hadMeta = File.Exists(assetPath + ".meta");
+            try
+            {
+                File.WriteAllText(assetPath, address.GetLeftPart(System.UriPartial.Authority));
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+                BuildPlayer("Builds/Android/EternalGalaxy-AlphaRC-Public.apk",
+                    "ETERNAL GALAXY - Alpha RC Internet", "com.eternalgalaxy.neweden.alpharc.internet",
+                    "0.2.23", 32, clientRelease: true);
+            }
+            finally
+            {
+                if (previous != null)
+                    File.WriteAllBytes(assetPath, previous);
+                else
+                {
+                    File.Delete(assetPath);
+                    if (!hadMeta)
+                        File.Delete(assetPath + ".meta");
+                }
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+        }
+
         public static void BuildGameClient()
         {
             RequireGameServerConfiguration();
