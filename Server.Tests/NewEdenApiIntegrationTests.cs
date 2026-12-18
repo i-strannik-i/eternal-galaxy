@@ -583,6 +583,63 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
         }
     }
 
+    [Fact]
+    public async Task NewEdenCampaignProgress_IsAuthenticatedMonotonicAndSurvivesRestart()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"eg-new-eden-campaign-{Guid.NewGuid():N}.json");
+        try
+        {
+            Guid character;
+            using (var factory = StartTicker(path, new TestClock(DateTimeOffset.UtcNow)))
+            using (var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+            {
+                using var anonymous = await client.GetAsync($"/characters/{Guid.NewGuid()}/campaign/new-eden");
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+                character = await Register(client, "CampaignPilot");
+                string route = $"/characters/{character}/campaign/new-eden";
+                var initial = await client.GetFromJsonAsync<JsonObject>(route);
+                Assert.Equal(0, initial!["state"]!["progress"]!.GetValue<int>());
+
+                async Task Save(int progress, HttpStatusCode expected)
+                {
+                    using var response = await client.PostAsJsonAsync(route, new NewEdenQuestProgressRequest(progress));
+                    Assert.Equal(expected, response.StatusCode);
+                }
+
+                await Save(8, HttpStatusCode.OK);   // First Signal handed off to Lev.
+                await Save(24, HttpStatusCode.Conflict); // Cannot skip the second mission.
+                await Save(16, HttpStatusCode.OK);
+                await Save(24, HttpStatusCode.OK);
+                await Save(32, HttpStatusCode.OK);  // Start collecting samples.
+                await Save(33, HttpStatusCode.OK);
+                await Save(35, HttpStatusCode.OK);
+                await Save(47, HttpStatusCode.OK);  // Third sample and report stage.
+                await Save(55, HttpStatusCode.OK);  // Lev directs the player to the Academy.
+                await Save(63, HttpStatusCode.OK);  // Taya's introduction completed.
+                await Save(55, HttpStatusCode.Conflict); // Progress cannot be rolled back.
+                await Save(64, HttpStatusCode.BadRequest); // Invalid stage encoding.
+            }
+
+            using (var restarted = StartTicker(path, new TestClock(DateTimeOffset.UtcNow)))
+            using (var client = restarted.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+            {
+                using var login = await client.PostAsJsonAsync("/auth/alpha/register",
+                    new AlphaRegistration("CampaignPilot", Tokens.Create()));
+                // A different device key cannot take over an existing Alpha account.
+                Assert.Equal(HttpStatusCode.Conflict, login.StatusCode);
+            }
+
+            // Re-open the persisted store directly and verify the character's campaign record.
+            var persisted = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+            Assert.Equal(63, persisted["newEdenQuestProgress"]![character.ToString()]!.GetValue<int>());
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     private static WebApplicationFactory<Program> StartTicker(string path, TestClock clock) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
