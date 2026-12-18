@@ -96,6 +96,18 @@ namespace EternalGalaxy
                 labelHeight = site.LabelHeight;
                 return true;
             }
+            if (quests.VisitAcademy)
+            {
+                foreach (EdenSite academy in edenSites)
+                {
+                    if (academy.Id != AcademyId)
+                        continue;
+                    anchor = academy.Anchor;
+                    name = academy.Name;
+                    labelHeight = 2.15f;
+                    return true;
+                }
+            }
             anchor = null;
             name = null;
             labelHeight = 0f;
