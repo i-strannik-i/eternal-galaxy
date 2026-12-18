@@ -14,7 +14,10 @@ namespace EternalGalaxy
         private const float ChatWidth = 416f;
         private const float ChatHeight = 300f;
         private const float ChatContentX = 119f;
-        private const float ChatDockButtonWidth = 94f;
+        private const float ChatDockButtonWidth = 58f;
+        private const float ChatDockButtonHeight = 32f;
+        private const float ChatDockColumnStep = ChatDockButtonWidth + 6f;
+        private const float ChatDockRowStep = ChatDockButtonHeight + 5f;
         private int DockBadgesPerRow => HasPlanetCruise ? 2 : 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
@@ -24,6 +27,7 @@ namespace EternalGalaxy
         private static readonly Color MessageAccent = new Color32(117, 230, 209, 255);
         private static readonly Color MessageNew = new Color32(239, 191, 111, 255);
         private static readonly Color MessageMuted = new Color32(170, 192, 203, 255);
+        private enum ChatDockIcon { Chat, Mail, System, Local, Rookies }
 
         private sealed class ChannelLine
         {
@@ -86,10 +90,10 @@ namespace EternalGalaxy
             get
             {
                 int count = UnreadChannelCount();
-                float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * 31f;
+                float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * ChatDockRowStep;
                 return new Rect(chatSafeBounds.xMin + 9f,
-                    chatSafeBounds.yMax - 43f - extraRow,
-                    113f + ChatDockButtonWidth * Mathf.Min(count, DockBadgesPerRow), 32f + extraRow);
+                    chatSafeBounds.yMax - ChatDockButtonHeight - 11f - extraRow,
+                    ChatDockButtonWidth + ChatDockColumnStep * Mathf.Min(count, DockBadgesPerRow), ChatDockButtonHeight + extraRow);
             }
         }
         private GUIStyle chatText, chatSender, chatTitle, chatTime, chatPreviewText, chatInputStyle, chatButtonText, chatBadge;
@@ -303,11 +307,11 @@ namespace EternalGalaxy
         private void DrawChatDock()
         {
             Rect dock = ChatDockArea;
-            Rect open = new(dock.x, dock.yMax - 32f, 107, 32f);
+            Rect open = new(dock.x, dock.yMax - ChatDockButtonHeight, ChatDockButtonWidth, ChatDockButtonHeight);
             int unread = 0;
             foreach (ChannelView channel in channelViews)
                 unread += channel.Unread;
-            if (MessageButton(open, unread == 0 ? "Диалоги" : $"Диалоги · {UnreadText(unread)}"))
+            if (ChatDockButton(open, ChatDockIcon.Chat, "Диалоги", unread))
                 SetChatOpen(true);
 
             int badge = 0;
@@ -316,15 +320,89 @@ namespace EternalGalaxy
                 int count = channelViews[i].Unread;
                 if (count == 0)
                     continue;
-                float x = open.xMax + 6f + badge % DockBadgesPerRow * ChatDockButtonWidth;
-                float y = open.y + 2f - badge / DockBadgesPerRow * 31f;
-                if (MessageButton(new Rect(x, y, ChatDockButtonWidth - 5f, 28f),
-                    $"{ChannelName(ChatChannels[i])} {UnreadText(count)}", small: true, accent: true))
+                float x = open.x + (1 + badge % DockBadgesPerRow) * ChatDockColumnStep;
+                float y = open.y - badge / DockBadgesPerRow * ChatDockRowStep;
+                string channel = ChatChannels[i];
+                ChatDockIcon icon = channel switch
+                {
+                    DialogueChannel => ChatDockIcon.Mail,
+                    "local" => ChatDockIcon.Local,
+                    "rookies" => ChatDockIcon.Rookies,
+                    _ => ChatDockIcon.System
+                };
+                if (ChatDockButton(new Rect(x, y, ChatDockButtonWidth, ChatDockButtonHeight),
+                    icon, ChannelName(channel), count))
                 {
                     SelectChatChannel(i);
                     SetChatOpen(true);
                 }
                 badge++;
+            }
+        }
+
+        private bool ChatDockButton(Rect area, ChatDockIcon icon, string title, int unread)
+        {
+            bool hover = GUI.enabled && !Application.isMobilePlatform && area.Contains(Event.current.mousePosition);
+            if (Event.current.type == EventType.Repaint)
+            {
+                NavigatorBox(area, hover ? new Color32(43, 69, 84, 255) : new Color32(21, 40, 52, 235), 7f);
+                var center = new Vector2(unread > 0 ? area.x + 16f : area.center.x, area.center.y);
+                DrawChatDockIcon(center, icon, unread > 0 && icon != ChatDockIcon.Chat ? MessageNew : MessageAccent);
+                if (unread > 0)
+                {
+                    var mark = new Rect(area.xMax - 28f, area.center.y - 8.5f, 23f, 17f);
+                    NavigatorBox(mark, MessageNew, 5f);
+                    GUI.Label(mark, UnreadText(unread), chatBadge);
+                }
+                if (hover)
+                {
+                    var content = new GUIContent(title);
+                    float width = Mathf.Ceil(chatSender.CalcSize(content).x) + 16f;
+                    float x = Mathf.Clamp(area.center.x - width * .5f, chatSafeBounds.xMin, chatSafeBounds.xMax - width);
+                    var tooltip = new Rect(x, area.yMin - 29f, width, 24f);
+                    NavigatorBox(tooltip, MessagePanel, 5f);
+                    tooltip.xMin += 8f;
+                    GUI.Label(tooltip, content, chatSender);
+                }
+            }
+            return GUI.Button(area, GUIContent.none, GUIStyle.none);
+        }
+
+        private static void DrawChatDockIcon(Vector2 center, ChatDockIcon icon, Color color)
+        {
+            void Stroke(float x1, float y1, float x2, float y2) =>
+                DrawCompassLine(center + new Vector2(x1, y1), center + new Vector2(x2, y2), 1.65f, color);
+
+            switch (icon)
+            {
+                case ChatDockIcon.Chat:
+                    Stroke(-9, -6, 9, -6); Stroke(9, -6, 9, 5); Stroke(9, 5, -2, 5);
+                    Stroke(-2, 5, -7, 9); Stroke(-7, 9, -7, 5); Stroke(-7, 5, -9, 5); Stroke(-9, 5, -9, -6);
+                    NavigatorDisc(center + Vector2.left * 4f, 1f, color);
+                    NavigatorDisc(center, 1f, color);
+                    NavigatorDisc(center + Vector2.right * 4f, 1f, color);
+                    break;
+                case ChatDockIcon.Mail:
+                    Stroke(-9, -6, 9, -6); Stroke(9, -6, 9, 6); Stroke(9, 6, -9, 6); Stroke(-9, 6, -9, -6);
+                    Stroke(-9, -5, 0, 1); Stroke(0, 1, 9, -5);
+                    break;
+                case ChatDockIcon.System:
+                    Stroke(-8, 5, 8, 5); Stroke(-8, 5, -5, 2); Stroke(8, 5, 5, 2);
+                    Stroke(-5, 2, -5, -3); Stroke(5, 2, 5, -3);
+                    Stroke(-5, -3, -3, -6); Stroke(5, -3, 3, -6); Stroke(-3, -6, 3, -6);
+                    Stroke(0, -6, 0, -8); Stroke(-1.5f, 8, 1.5f, 8);
+                    break;
+                case ChatDockIcon.Local:
+                    NavigatorDisc(center + new Vector2(5f, -4f), 3f, color);
+                    NavigatorBox(new Rect(center.x + 3f, center.y + 1f, 7f, 6f), color, 2.5f);
+                    NavigatorDisc(center + new Vector2(-4f, -4f), 3.5f, color);
+                    NavigatorBox(new Rect(center.x - 10f, center.y + 1f, 11f, 7f), color, 3f);
+                    break;
+                case ChatDockIcon.Rookies:
+                    Stroke(-10, -2, 0, -7); Stroke(0, -7, 10, -2); Stroke(10, -2, 0, 3); Stroke(0, 3, -10, -2);
+                    Stroke(-5, 1, -5, 5); Stroke(-5, 5, 0, 7); Stroke(0, 7, 5, 5); Stroke(5, 5, 5, 1);
+                    Stroke(10, -2, 10, 4);
+                    break;
             }
         }
 
@@ -501,15 +579,14 @@ namespace EternalGalaxy
             }));
         }
 
-        private bool MessageButton(Rect area, string title, bool selected = false, bool small = false,
-            bool accent = false, string badge = null)
+        private bool MessageButton(Rect area, string title, bool selected = false, bool small = false, string badge = null)
         {
             bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
             NavigatorBox(area, selected ? new Color32(41, 79, 84, 255) : hover ? new Color32(43, 69, 84, 255)
                 : new Color32(28, 49, 64, 250), 7f);
             if (selected)
                 FillPanel(new Rect(area.x + 2, area.y + 6, 2, area.height - 12), MessageAccent);
-            chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : accent ? MessageNew : selected ? MessageAccent : NavigatorText;
+            chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : selected ? MessageAccent : NavigatorText;
             chatButtonText.fontSize = small ? badge == null ? 12 : 11 : 14;
             Rect label = area;
             if (badge != null)
