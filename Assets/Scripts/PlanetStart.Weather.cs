@@ -21,6 +21,13 @@ namespace EternalGalaxy
         private Mesh rainMesh;
         private Material rainMaterial;
         private float rainIntensity;
+        private readonly Vector4[] colonyLamps = new Vector4[12];
+        private int colonyLampCount;
+
+        private void AddColonyLamp(Vector3 position, float range)
+        {
+            colonyLamps[colonyLampCount++] = new Vector4(position.x, position.y, position.z, 1f / (range * range));
+        }
 
         private void UpdateColonyWeather()
         {
@@ -64,7 +71,8 @@ namespace EternalGalaxy
             colonySun.color = sunlight;
             colonySun.intensity = sun;
             Color distanceHaze = Color.Lerp(horizon, new Color(.48f, .59f, .72f), light * (1 - cloud) * .54f);
-            SetColonyLighting(ambient, sunlight * sun, distanceHaze, fog);
+            float lamps = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.12f, .09f, direction.y));
+            SetColonyLighting(ambient, sunlight * sun, distanceHaze, fog, lamps);
             Shader.SetGlobalVector("_ColonySunDirection", direction);
             sky.SetColor("_Zenith", zenith);
             sky.SetColor("_Haze", horizon);
@@ -77,11 +85,12 @@ namespace EternalGalaxy
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.04f, 0.035f, direction.y)) * (1f - cloud * 0.90f)));
         }
 
-        private static void SetColonyLighting(Color ambient, Color sunlight, Color horizon, float fog)
+        private static void SetColonyLighting(Color ambient, Color sunlight, Color horizon, float fog, float lamps = 0f)
         {
             Shader.SetGlobalColor("_ColonyAmbient", ambient);
             Shader.SetGlobalColor("_ColonySunlight", sunlight);
             Shader.SetGlobalVector("_ColonyFog", new Vector4(horizon.r, horizon.g, horizon.b, fog));
+            Shader.SetGlobalFloat("_ColonyLampStrength", lamps);
         }
 
         private static float CloudCover(ColonyWeather state) => state switch
@@ -150,6 +159,7 @@ namespace EternalGalaxy
 
         private void DisposeColonyWeather()
         {
+            Shader.SetGlobalFloat("_ColonyLampStrength", 0f);
             Destroy(rainMaterial);
             Destroy(rainMesh);
         }

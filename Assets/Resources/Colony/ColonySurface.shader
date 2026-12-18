@@ -40,6 +40,8 @@ Shader "EternalGalaxy/ColonySurface"
             half _Gloss, _Glow, _SurveyLight;
             half _VertexTint, _HullDetail, _TerrainDetail;
             half4 _ColonyAmbient, _ColonySunlight, _ColonyFog;
+            float4 _ColonyLamps[12];
+            half _ColonyLampStrength;
 
             struct Varyings
             {
@@ -149,6 +151,22 @@ Shader "EternalGalaxy/ColonySurface"
                 half3 ambient = lerp(_ColonyAmbient.rgb, half3(0.43h, 0.48h, 0.55h), _SurveyLight) * lerp(0.56h, 1.0h, sky);
                 half3 sunlight = lerp(_ColonySunlight.rgb, half3(1.0h, 0.93h, 0.82h), _SurveyLight);
                 half3 lit = albedo * (ambient + diffuse * shadow * sunlight);
+                UNITY_BRANCH
+                if (_ColonyLampStrength > 0 && _SurveyLight < .5h && range < 85 &&
+                    abs(i.world.x) < 27 && abs(i.world.y) < 11 && abs(i.world.z) < 27)
+                {
+                    half lamps = 0;
+                    [unroll]
+                    for (int lamp = 0; lamp < 12; ++lamp)
+                    {
+                        float3 offset = _ColonyLamps[lamp].xyz - i.world;
+                        float distanceSquared = dot(offset, offset);
+                        half falloff = saturate(1 - distanceSquared * _ColonyLamps[lamp].w);
+                        half facing = saturate(dot(n, offset) * rsqrt(max(distanceSquared, .05)));
+                        lamps += falloff * falloff * lerp(.28h, 1.12h, facing);
+                    }
+                    lit += albedo * half3(1.0h, .88h, .70h) * saturate(lamps) * _ColonyLampStrength;
+                }
                 half glint = pow(saturate(dot(n, normalize(eye + sun))), lerp(12, 72, _Gloss));
                 lit += (_Gloss * glint * shadow * sunlight + rim * _ColonyAmbient.rgb * 0.24h) * (_Gloss + 0.10h);
                 lit += albedo * _Glow;

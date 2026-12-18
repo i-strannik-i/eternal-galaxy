@@ -38,6 +38,8 @@ namespace EternalGalaxy
         private float cameraZoom = 1f;
         private float cameraYaw;
         private float cameraTilt;
+        private float walkHeading;
+        private bool walkingInput;
         private int lookFinger = -1;
         private int movementFinger = -1;
         private int pinchFirstFinger = -1;
@@ -45,6 +47,8 @@ namespace EternalGalaxy
         private float pinchDistance;
         private bool mouseLooking;
         private bool mouseMoving;
+        private int groundLookButton = -1;
+        private Vector2 lastGroundLookPoint;
         private Vector2 joystickPosition;
         private Vector2 lastLookPointer;
         private float fallSpeed;
@@ -120,6 +124,11 @@ namespace EternalGalaxy
             BuildAcademy(outpost);
             BuildSpaceport(outpost);
             BuildRiverside(outpost);
+            AddColonyLamp(outpost.TransformPoint(new Vector3(-5.95f, 2.45f, -1.5f)), 6.7f);
+            AddColonyLamp(outpost.TransformPoint(new Vector3(7.7f, 2.9f, 3.5f)), 7f);
+            AddColonyLamp(outpost.TransformPoint(AcademySite + new Vector3(2f, 2.9f, -2.7f)), 7.5f);
+            AddColonyLamp(outpost.TransformPoint(SpaceportSite + new Vector3(-5.4f, 3.24f, .45f)), 8f);
+            Shader.SetGlobalVectorArray("_ColonyLamps", colonyLamps);
             PrepareGroundNavigation(outpost);
         }
 
@@ -182,6 +191,8 @@ namespace EternalGalaxy
                 return;
             if (inAcademyFlight)
             {
+                groundLookButton = -1;
+                walkingInput = false;
                 TickAcademyFlight(Time.deltaTime);
                 return;
             }
@@ -194,6 +205,8 @@ namespace EternalGalaxy
                 ResetPinch();
                 mouseLooking = false;
                 mouseMoving = false;
+                groundLookButton = -1;
+                walkingInput = false;
                 joystickPosition = Vector2.zero;
                 movementVelocity = Vector3.zero;
                 actorTurn = 0f;
@@ -210,7 +223,7 @@ namespace EternalGalaxy
             input = Vector2.ClampMagnitude(input, 1);
 
             float dt = Time.deltaTime;
-            Vector3 direction = Quaternion.Euler(0, cameraYaw, 0) * new Vector3(input.x, 0, input.y);
+            Vector3 direction = GroundWalkDirection(input);
             float acceleration = input.sqrMagnitude > 0.001f ? 25f : 31f;
             movementVelocity = Vector3.MoveTowards(movementVelocity, direction * WalkSpeed, acceleration * dt);
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
@@ -230,9 +243,27 @@ namespace EternalGalaxy
 
             Vector3 travel = walker.transform.position - position;
             travel.y = 0f;
+            if (travel.sqrMagnitude > 0.000001f && lookFinger < 0 && pinchFirstFinger < 0 &&
+                (groundLookButton < 0 || !Input.GetMouseButton(groundLookButton)))
+                FollowGroundHeading(dt);
             float distance = travel.magnitude;
             float speed = dt > 0f ? distance / (dt * WalkSpeed) : 0f;
             appearance.Animate(walker.transform.position.y, speed, distance, dt, turn: actorTurn);
+        }
+
+        private Vector3 GroundWalkDirection(Vector2 input)
+        {
+            // Hold the movement basis while steering the camera behind the pilot.
+            if (!walkingInput)
+                walkHeading = cameraYaw;
+            walkingInput = input.sqrMagnitude > .0001f;
+            return Quaternion.Euler(0, walkHeading, 0) * new Vector3(input.x, 0, input.y);
+        }
+
+        private void FollowGroundHeading(float dt)
+        {
+            float blend = 1f - Mathf.Exp(-5f * dt);
+            cameraYaw = Mathf.LerpAngle(cameraYaw, actorYaw + 180f, blend);
         }
 
         private Vector2 ReadPointerMovement()
@@ -242,7 +273,7 @@ namespace EternalGalaxy
             joystickPosition = Vector2.zero;
             if (Input.touchCount > 0)
             {
-                mouseLooking = false;
+                groundLookButton = -1;
                 mouseMoving = false;
                 if (pinchFirstFinger >= 0)
                 {
@@ -256,21 +287,8 @@ namespace EternalGalaxy
                 {
                     Touch touch = Input.GetTouch(i);
                     Vector2 point = InterfacePoint(touch.position, area, scale);
-                    if (touch.phase == TouchPhase.Began)
-                    {
-                        if (movementFinger == -1 && CanStartMovement(point))
-                            movementFinger = touch.fingerId;
-                        else if (lookFinger == -1 && CanStartLook(point))
-                            lookFinger = touch.fingerId;
-                    }
-                    if (touch.fingerId == lookFinger)
-                    {
-                        if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
-                            lookFinger = -1;
-                        else if (touch.phase == TouchPhase.Moved)
-                            RotateView(touch.deltaPosition / scale);
-                    }
-                    else if (touch.fingerId == movementFinger && touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
+                    TrackGroundTouch(touch, point, scale);
+                    if (touch.fingerId == movementFinger && IsActiveTouch(touch))
                     {
                         movementSeen = true;
                         movement = ReadJoystick(point);
@@ -289,25 +307,48 @@ namespace EternalGalaxy
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f && !chatTyping && CanStartLook(pointUnderMouse))
                 ApplyCameraZoom(Mathf.Pow(0.86f, wheel));
-            bool mobile = Application.isMobilePlatform;
-            int lookButton = mobile ? 0 : 1;
             if (Input.GetMouseButtonDown(0))
                 mouseMoving = CanStartMovement(pointUnderMouse);
             if (!Input.GetMouseButton(0))
                 mouseMoving = false;
-            if (Input.GetMouseButtonDown(lookButton))
-            {
-                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && !ChatHitArea.Contains(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
-                lastLookPointer = pointer;
-            }
-            if (!Input.GetMouseButton(lookButton))
-                mouseLooking = false;
-            if (mouseLooking)
-            {
-                RotateView((pointer - lastLookPointer) / scale);
-                lastLookPointer = pointer;
-            }
             return mouseMoving ? ReadJoystick(pointUnderMouse) : Vector2.zero;
+        }
+
+        private void TrackGroundTouch(Touch touch, Vector2 point, float scale)
+        {
+            if (touch.phase == TouchPhase.Began)
+            {
+                if (movementFinger < 0 && CanStartMovement(point))
+                    movementFinger = touch.fingerId;
+                else if (lookFinger < 0 && CanStartLook(point))
+                    lookFinger = touch.fingerId;
+            }
+            if (touch.fingerId != lookFinger)
+                return;
+            if (touch.phase is TouchPhase.Moved or TouchPhase.Ended)
+                RotateView(touch.deltaPosition / scale);
+            if (!IsActiveTouch(touch))
+                lookFinger = -1;
+        }
+
+        private bool TrackGroundMouse(EventType phase, int button, Vector2 position)
+        {
+            if (phase == EventType.MouseDown && button is 0 or 1)
+            {
+                if (!CanStartLook(position))
+                    return false;
+                groundLookButton = button;
+                lastGroundLookPoint = position;
+                return true;
+            }
+            if (button != groundLookButton || phase is not (EventType.MouseDrag or EventType.MouseUp))
+                return false;
+            Vector2 delta = position - lastGroundLookPoint;
+            RotateView(new Vector2(delta.x, -delta.y));
+            lastGroundLookPoint = position;
+            if (phase == EventType.MouseUp)
+                groundLookButton = -1;
+            return true;
         }
 
         private bool TryStartPinch(Rect area, float scale, bool orbitCamera = false)
@@ -391,6 +432,7 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
+            && (!CanOpenNewEdenMap || !GroundMapButton.Contains(point))
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
@@ -403,6 +445,7 @@ namespace EternalGalaxy
         {
             float turn = delta.x * LookSensitivity;
             cameraYaw = Mathf.Repeat(cameraYaw + turn, 360f);
+            walkHeading += turn;
             actorYaw = Mathf.Repeat(actorYaw + turn, 360f);
             movementVelocity = Quaternion.Euler(0, turn, 0) * movementVelocity;
             cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, -18f, 35f);

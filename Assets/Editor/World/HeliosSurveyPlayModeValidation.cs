@@ -118,11 +118,13 @@ internal static class HeliosSurveyPlayModeValidation
                 !(bool)clearance.Invoke(null, new object[] { tree.x, tree.z, tree.w })),
             "A tree canopy overlaps the academy or spaceport foundation.");
         yield return game.StartCoroutine(CheckRiversideRoute(game));
+        CheckGroundControls(game);
         CheckPlanetMap(game);
         if (!Application.isBatchMode && Environment.GetEnvironmentVariable("EG_NAVIGATOR_CAPTURE_DIR") is { } navigatorOutput)
             yield return game.StartCoroutine(CaptureNavigator(game, navigatorOutput));
         yield return game.StartCoroutine(CheckDialogueChannels(game));
         CheckQuestPrompts(game);
+        CheckAcademyCourse(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
         yield return game.StartCoroutine(CheckContinuousMeridianFreight(game));
@@ -1096,6 +1098,63 @@ internal static class HeliosSurveyPlayModeValidation
             }
         }
     }
+    private static void CheckGroundControls(PlanetStart game)
+    {
+        Type type = typeof(PlanetStart);
+        string[] fields = { "cameraYaw", "cameraTilt", "actorYaw", "walkHeading", "walkingInput", "lookFinger",
+            "movementFinger", "movementVelocity", "groundLookButton", "lastGroundLookPoint" };
+        object[] saved = fields.Select(name => type.GetField(name, Instance).GetValue(game)).ToArray();
+        void Set(string name, object value) => type.GetField(name, Instance).SetValue(game, value);
+        try
+        {
+            Set("cameraYaw", 0f);
+            Set("cameraTilt", 0f);
+            Set("lookFinger", -1);
+            Set("movementFinger", -1);
+            var center = new Vector2(500f, 260f);
+            var touch = new Touch { fingerId = 4, phase = TouchPhase.Began };
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(80f, 50f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Require(Get<float>(game, "cameraYaw") > 15f && Get<float>(game, "cameraTilt") < -9f &&
+                Get<int>(game, "lookFinger") == -1, "The release of a short swipe must apply yaw and pitch.");
+            Require((bool)Call(game, "TrackGroundMouse", EventType.MouseDown, 0, center),
+                "A desktop drag must capture a press in the playfield.");
+            Require((bool)Call(game, "TrackGroundMouse", EventType.MouseUp, 0, center + new Vector2(-80f, 50f)),
+                "A desktop drag must capture its release.");
+            Require(Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "cameraYaw"), 0f)) < .1f &&
+                Mathf.Abs(Get<float>(game, "cameraTilt")) < .1f, "A short desktop drag must rotate both axes in the opposite direction.");
+
+            Set("walkingInput", false);
+            Vector3 first = (Vector3)Call(game, "GroundWalkDirection", Vector2.right);
+            Set("actorYaw", -90f);
+            Call(game, "FollowGroundHeading", 1f);
+            Vector3 held = (Vector3)Call(game, "GroundWalkDirection", Vector2.right);
+            Require(Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "cameraYaw"), 90f)) < 2f &&
+                Vector3.Angle(first, held) < .1f, "The camera must follow a turn without steering held movement again.");
+            Call(game, "GroundWalkDirection", Vector2.zero);
+            Vector3 next = (Vector3)Call(game, "GroundWalkDirection", Vector2.up);
+            Require(Vector3.Angle(first, next) < 2f, "A new input must use the current camera direction.");
+
+            Call(game, "ApplyColonyWeather", 1440d * .12);
+            Require(Shader.GetGlobalFloat("_ColonyLampStrength") > .95f &&
+                Shader.GetGlobalVectorArray("_ColonyLamps").All(lamp => lamp.w > 0) &&
+                !ShaderUtil.ShaderHasError(Resources.Load<Shader>("Colony/ColonySurface")),
+                "The night cycle must illuminate the registered settlement lights with a valid shader.");
+            Call(game, "ApplyColonyWeather", 1440d * .50);
+            Require(Shader.GetGlobalFloat("_ColonyLampStrength") < .01f, "Settlement lights must fade out in daylight.");
+            Debug.Log("[Ground controls] Quick touch and mouse yaw/pitch, stable walking heading and day/night lighting passed.");
+        }
+        finally
+        {
+            for (int i = 0; i < fields.Length; i++)
+                Set(fields[i], saved[i]);
+            Set("nextWeatherUpdate", 0f);
+            Call(game, "UpdateColonyWeather");
+        }
+    }
+
     private static void CheckQuestPrompts(PlanetStart game)
     {
         Type questType = Get<object>(game, "quests").GetType();
@@ -1129,7 +1188,91 @@ internal static class HeliosSurveyPlayModeValidation
         questType.GetMethod("Restore").Invoke(quest, new[] { saved });
         Require(Status("FieldSamples") == "Active" && !Available("SampleOne") && Available("SampleTwo"),
             "Restoring the journal must preserve accepted quests and collected samples.");
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleTwo") });
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleThree") });
+        object longDialogue = questType.GetMethod("Open").Invoke(quest, new[] { Site("Lev") });
+        FieldInfo active = typeof(PlanetStart).GetField("activeDialogue", Instance);
+        object previous = active.GetValue(game);
+        try
+        {
+            active.SetValue(game, longDialogue);
+            float actionHeight = (float)Call(game, "ConversationActionsHeight", 285f);
+            Require(actionHeight > 36f && actionHeight < 110f,
+                $"Lev's long reply button reserved {actionHeight} units for its wrapped label.");
+        }
+        finally
+        {
+            active.SetValue(game, previous);
+        }
         Debug.Log("[Settlement quests] Interaction prompts follow the current objective and preserve optional medical dialogue.");
+    }
+
+    private static void CheckAcademyCourse(PlanetStart game)
+    {
+        const string progressKey = "new-eden.quest-progress.offline";
+        bool hadProgress = PlayerPrefs.HasKey(progressKey);
+        int savedProgress = PlayerPrefs.GetInt(progressKey);
+        object quests = Get<object>(game, "quests");
+        Type questType = quests.GetType();
+        int initialProgress = (int)questType.GetProperty("Progress").GetValue(quests);
+        void SetProgress(int value) => questType.GetMethod("Restore").Invoke(quests, new object[] { value });
+        void QuestAction(string name) => questType.GetMethod(name).Invoke(quests, null);
+        Type order = typeof(PlanetStart).GetNestedType("FlightOrder", BindingFlags.NonPublic);
+        int Lessons() => (int)questType.GetProperty("LessonsPassed").GetValue(quests);
+        bool State(string flag) => (bool)questType.GetProperty(flag).GetValue(quests);
+        void SetOrder(string name) => Call(game, "StartFlightOrder", Enum.Parse(order, name));
+        void AdvanceUntil(Func<bool> done, string message)
+        {
+            for (int step = 0; step < 4200 && !done(); step++)
+                Call(game, "TickAcademyFlight", 1f / 30f);
+            Require(done(), message);
+        }
+
+        try
+        {
+            SetProgress(55);
+            QuestAction("EnrollInAcademy");
+            Call(game, "StartAcademyFlight", false, 0);
+            AdvanceUntil(() => Get<Transform>(game, "trainingShip") != null, "The Cadet must enter training orbit.");
+            SetOrder("Approach");
+            AdvanceUntil(() => Lessons() == 1, "The approach command must credit the first launch.");
+            AdvanceUntil(() => Lessons() == 2, "The approach command must pass all three corridor beacons.");
+            SetOrder("Dock");
+            AdvanceUntil(() => Get<bool>(game, "stationDocked"), "The automatic corridor must dock the Cadet.");
+            Require(Lessons() == 3, "Docking must credit the third lesson.");
+            Call(game, "LoadTrainingCargo");
+            Require(Get<bool>(game, "trainingCargo"), "The training terminal must load a container.");
+            Call(game, "UndockFromMeridian");
+            AdvanceUntil(() => Get<object>(game, "dockTransit").ToString() == "None", "The Cadet must leave the dock.");
+            SetOrder("Approach");
+            var deliver = typeof(PlanetStart).GetProperty("CanDeliverTrainingCargo", Instance);
+            AdvanceUntil(() => (bool)deliver.GetValue(game), "The approach must reach the cargo buoy at delivery speed.");
+            Call(game, "DeliverTrainingCargo");
+            Require(Lessons() == 4, "Delivering the container must credit the freight lesson.");
+            Call(game, "SelectOrbitalDestination", 3);
+            SetOrder("Approach");
+            AdvanceUntil(() => State("AcademyDebriefDue"), "The Selena approach must complete the navigation lesson.");
+            Call(game, "EndAcademyFlight");
+            Require(!Get<bool>(game, "inAcademyFlight") && Lessons() == 5,
+                "Returning to the Academy must preserve all five lessons.");
+            QuestAction("ConfirmAcademyDebrief");
+            Require(State("CadetReturnDue"), "The debrief must permit returning the Cadet to Ray.");
+            QuestAction("ReturnCadet");
+            Require(State("CadetReturned"), "Returning the Cadet must finish the course.");
+            Debug.Log("[Academy course] All five lessons, debrief and Cadet return passed.");
+        }
+        finally
+        {
+            if (Get<bool>(game, "inAcademyFlight"))
+                Call(game, "EndAcademyFlight");
+            SetProgress(initialProgress);
+            Call(game, "RefreshQuestWorldState");
+            if (hadProgress)
+                PlayerPrefs.SetInt(progressKey, savedProgress);
+            else
+                PlayerPrefs.DeleteKey(progressKey);
+            PlayerPrefs.Save();
+        }
     }
 
     private static IEnumerator CheckEskinCargoContracts(PlanetStart game)

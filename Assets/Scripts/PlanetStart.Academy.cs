@@ -8,6 +8,7 @@ namespace EternalGalaxy
         private const float TrainingKernLength = 4.75f;
         private const float AcademyPadTop = 0.065f;
         private static readonly Vector3 AcademySite = new(-16.5f, 0.18f, -11.9f);
+        private static readonly Vector3 AcademyInstructorOffset = new(4.05f, 0, -2.57f);
         private static readonly Vector2 AcademyFoundation = new(11.6f, 8.6f);
         private enum FlightStage { Launch, Gates, Dock, Freight, Survey, FreeFlight }
         private static readonly string[] LessonNames =
@@ -59,7 +60,7 @@ namespace EternalGalaxy
             foreach (MeshRenderer renderer in academyDisplay.GetComponentsInChildren<MeshRenderer>())
                 hullBottom = Mathf.Min(hullBottom, renderer.bounds.min.y);
             academyDisplay.position += Vector3.up * (academy.position.y + AcademyPadTop - hullBottom);
-            AddEdenSite(academy, new Vector3(4.05f, 0, -2.57f), AcademyId, "Академия ВКС", "Тая · инструктор полётов",
+            AddEdenSite(academy, AcademyInstructorOffset, AcademyId, "Академия ВКС", "Тая · инструктор полётов",
                 "Курс пилота Вооружённых космических сил. Учебный «Кадет» доступен бесплатно при каждом учебном вылете.",
                 true, new Color32(68, 96, 143, 255));
             AddEdenRoad(outpost, new Vector2(-12.2f, -14.9f), new Vector2(-3.28f, -14.9f));
@@ -237,9 +238,17 @@ namespace EternalGalaxy
             nextWeatherUpdate = 0;
             UpdateColonyWeather();
             ArriveAtSpaceport();
+            bool returnToInstructor = quests.AcademyDebriefDue && flightStage == FlightStage.FreeFlight;
+            if (returnToInstructor)
+            {
+                walker.enabled = false;
+                walker.transform.position = AcademySite + AcademyInstructorOffset + new Vector3(1.7f, .12f, 0);
+                walker.enabled = true;
+            }
             Follow(true);
             stationDocked = orbitalMapOpen = false;
-            AddSystemLine("Вы вернулись в космопорт Новой Эдем.");
+            AddSystemLine(returnToInstructor ? "Вы вернулись в Академию ВКС. Подойдите к Тае для итогового разбора."
+                : "Вы вернулись в космопорт Новой Эдем.");
         }
 
         private void CompleteFlightStage(FlightStage next)

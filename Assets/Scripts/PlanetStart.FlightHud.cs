@@ -107,11 +107,42 @@ namespace EternalGalaxy
             DrawFlightTarget();
             if (flightActionsOpen)
                 DrawFlightActions();
+            if (DrawAcademyFlightAction())
+                return;
             DrawOrbitMarker();
             DrawFlightAdjustmentPreview();
             DrawFlightViewMenu();
             DrawChatAndEskin();
             DrawSpaceObjectMenu();
+        }
+
+        private bool DrawAcademyFlightAction()
+        {
+            bool needsDock = flightStage == FlightStage.Dock || flightStage == FlightStage.Freight && !trainingCargo;
+            string action = flightStage switch
+            {
+                FlightStage.FreeFlight => quests.AcademyDebriefDue ? "К Тае на итоговый разбор" : null,
+                _ when needsDock => "Стыковка с «Меридианом»",
+                FlightStage.Freight => CanDeliverTrainingCargo ? "Передать учебный груз" : "Подойти к бую М-02",
+                FlightStage.Survey => surveyRouteSet ? "Подойти к Селене" : "Выбрать Селену для зачёта",
+                _ => "Подойти к маяку"
+            };
+            if (action == null || !DrawHudButton(SpaceFlightStatus, action, primary: true))
+                return false;
+            if (flightStage == FlightStage.FreeFlight)
+            {
+                EndAcademyFlight();
+                return true;
+            }
+            if (needsDock)
+                RequestStationDock();
+            else if (CanDeliverTrainingCargo)
+                DeliverTrainingCargo();
+            else if (flightStage == FlightStage.Survey && !surveyRouteSet)
+                SelectOrbitalDestination(MoonIndex);
+            else
+                StartFlightOrder(FlightOrder.Approach);
+            return false;
         }
 
         private bool DrawFlightBrief()
@@ -157,7 +188,7 @@ namespace EternalGalaxy
             GUI.Label(new Rect(left, top + 9, 190, 25), "Учебные цели", dialogueTitle);
             if (DrawHudButton(new Rect(panel.xMax - 42, top + 8, 29, 28), "×"))
                 flightNavigatorOpen = false;
-            if (flightStage == FlightStage.FreeFlight)
+                if (flightStage == FlightStage.FreeFlight)
             {
                 var layout = new Rect(left, top + 43, 224, panel.height - 54);
                 flightNavigatorScroll = GUI.BeginScrollView(layout, flightNavigatorScroll,
@@ -245,12 +276,7 @@ namespace EternalGalaxy
                 GUI.enabled = enabled;
             }
             if (SelectedStation && DrawFlightPad(context, "dock", DialogueBrass, flightOrder == FlightOrder.Dock))
-            {
-                if (CanDock)
-                    DockAtMeridian();
-                else if (flightOrder != FlightOrder.Dock)
-                    StartFlightOrder(FlightOrder.Dock);
-            }
+                RequestStationDock();
             if (flightStage == FlightStage.Freight && trainingCargo)
             {
                 GUI.enabled = enabled && CanDeliverTrainingCargo;
@@ -260,12 +286,21 @@ namespace EternalGalaxy
             }
         }
 
+        private void RequestStationDock()
+        {
+            if (CanDock)
+                DockAtMeridian();
+            else if (flightOrder != FlightOrder.Dock)
+                StartFlightOrder(FlightOrder.Dock);
+        }
+
         private void DrawFlightReadout()
         {
             float currentSetting = flightOrder == FlightOrder.Stop ? shipSpeed : flightSpeedLimit;
             if (flightOrder != FlightOrder.Warp)
                 UpdateSpeedSelection(SpeedDialCenter, 55f, SpeedMode.Space, currentSetting, MaximumSchoolSpeed);
-            if (flightStage == FlightStage.FreeFlight && flightSystemDetail == null && !FlightAdjustmentPreview)
+            if (flightStage == FlightStage.FreeFlight && !quests.AcademyDebriefDue &&
+                flightSystemDetail == null && !FlightAdjustmentPreview)
                 DrawFlightHint(SpaceFlightStatus, SpaceFlightMode());
             DrawSpeedDial(SpeedDialCenter);
             flightSpeedText ??= new GUIStyle(hudButtonText) { wordWrap = false, fontSize = 27 };
@@ -561,6 +596,8 @@ namespace EternalGalaxy
                 return !DockCorridorPanel.Contains(point);
             return
             flightAdjustment == FlightAdjustment.None &&
+            (!(flightStage != FlightStage.FreeFlight || quests.AcademyDebriefDue) ||
+                !SpaceFlightStatus.Contains(point)) &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&
             (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTools.Contains(point) && !FlightTargetChip.Contains(point)
             && (!flightActionsOpen || !FlightActions.Contains(point)) && !FlightReadout.Contains(point)

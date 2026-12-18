@@ -29,6 +29,14 @@ namespace EternalGalaxy
         private GUIStyle hudCaption;
         private GUIStyle hudButtonText;
         private GUIStyle hudPrimaryText;
+        private GUIStyle conversationActionText;
+        private GUIStyle ConversationActionText => conversationActionText ??= MakeHudButtonText(
+            new Color32(12, 31, 36, 255), new GUIStyle
+            {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                wordWrap = true,
+                padding = new RectOffset(8, 8, 5, 5)
+            });
         private GUIStyle hudSmall;
         private GUIStyle hudSiteName;
         private Texture2D joystickDisc;
@@ -483,9 +491,12 @@ namespace EternalGalaxy
             }
 
 
+            Event pointer = Event.current;
+            if (Input.touchCount == 0 && TrackGroundMouse(pointer.type, pointer.button, pointer.mousePosition))
+                pointer.Use();
             HandleEskin();
             Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
-            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35), "Карта"))
+            if (CanOpenNewEdenMap && DrawHudButton(GroundMapButton, "Карта"))
             {
                 TogglePlanetMap();
             }
@@ -511,6 +522,16 @@ namespace EternalGalaxy
             string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
             if (action != null && (!chatOpen || !ChatHitArea.Overlaps(InteractionButton)) && DrawHudButton(InteractionButton, action, primary: true))
                 Interact();
+        }
+
+        private static Rect GroundMapButton
+        {
+            get
+            {
+                Rect area = InterfaceArea(out float scale);
+                Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
+                return new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35);
+            }
         }
 
         private void DrawSettlementClock(Rect safe)
@@ -598,10 +619,11 @@ namespace EternalGalaxy
             _ => edenOpen.Contact
         });
 
-        private float ConversationActionsHeight()
+        private float ConversationActionsHeight(float width)
         {
             if (activeDialogue != null)
-                return 36f;
+                return Mathf.Max(36f,
+                    MeasureHudText(activeDialogue.Action, ConversationActionWidth(width), ConversationActionText));
             return edenOpen.Id switch
             {
                 SpaceportId => 78f,
@@ -614,6 +636,8 @@ namespace EternalGalaxy
             };
         }
 
+        private float ConversationActionWidth(float width) => width - (activeDialogue.Action == "Закрыть" ? 0f : 104f);
+
         private void DrawConversationActions(Rect area)
         {
             if (activeDialogue == null)
@@ -624,14 +648,15 @@ namespace EternalGalaxy
 
             string action = activeDialogue.Action;
             bool canLeave = action != "Закрыть";
-            if (canLeave && DrawHudButton(new Rect(area.x, area.y, 96, 35), "Уйти"))
+            if (canLeave && DrawHudButton(new Rect(area.x, area.center.y - 18f, 96, 36), "Уйти"))
             {
                 CloseActiveConversation();
                 return;
             }
 
-            float actionWidth = Mathf.Min(208f, area.width - (canLeave ? 104f : 0f));
-            if (DrawHudButton(new Rect(area.xMax - actionWidth, area.y, actionWidth, 35), action, primary: true))
+            float actionWidth = ConversationActionWidth(area.width);
+            if (DrawHudButton(new Rect(area.xMax - actionWidth, area.y, actionWidth, area.height), action,
+                primary: true, textStyle: ConversationActionText))
                 ConfirmNpcDialogue();
         }
 
@@ -672,7 +697,7 @@ namespace EternalGalaxy
             FillPanel(new Rect(area.x, area.y, area.width, accent.HasValue ? 2 : 1), accent ?? HudRule);
         }
 
-        private bool DrawHudButton(Rect area, string title, bool primary = false)
+        private bool DrawHudButton(Rect area, string title, bool primary = false, GUIStyle textStyle = null)
         {
             bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
             Color fill = primary
@@ -681,18 +706,16 @@ namespace EternalGalaxy
             if (!GUI.enabled)
                 fill = new Color32(46, 58, 65, 255);
             FillPanel(area, fill);
-            return GUI.Button(area, title, primary && GUI.enabled ? hudPrimaryText : hudButtonText);
+            return GUI.Button(area, title, textStyle ?? (primary && GUI.enabled ? hudPrimaryText : hudButtonText));
         }
 
-        private static GUIStyle MakeHudButtonText(Color color)
+        private static GUIStyle MakeHudButtonText(Color color, GUIStyle style = null)
         {
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 17,
-                fontStyle = FontStyle.Bold,
-                clipping = TextClipping.Clip
-            };
+            style ??= new GUIStyle(GUI.skin.label);
+            style.alignment = TextAnchor.MiddleCenter;
+            style.fontSize = 17;
+            style.fontStyle = FontStyle.Bold;
+            style.clipping = TextClipping.Clip;
             style.normal.textColor = color;
             style.hover.textColor = color;
             style.active.textColor = color;

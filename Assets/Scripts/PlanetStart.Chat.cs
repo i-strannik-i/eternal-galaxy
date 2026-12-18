@@ -379,9 +379,10 @@ namespace EternalGalaxy
 
         private Rect ChatTranscript(Vector2 size)
         {
-            float reserved = ShowingConversation ? ConversationActionsHeight() + 18f
+            float width = size.x - ChatContentX - 12f;
+            float reserved = ShowingConversation ? ConversationActionsHeight(width) + 18f
                 : CanPostToChat ? (string.IsNullOrEmpty(ActiveChannel.Status) ? 52f : 70f) : 11f;
-            return new Rect(ChatContentX, ChatBodyTop, size.x - ChatContentX - 12f, size.y - ChatBodyTop - reserved);
+            return new Rect(ChatContentX, ChatBodyTop, width, size.y - ChatBodyTop - reserved);
         }
 
         private void DrawChatTimeline(Rect viewport)
