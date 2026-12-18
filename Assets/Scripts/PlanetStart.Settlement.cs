@@ -548,6 +548,8 @@ namespace EternalGalaxy
             int progress = quests.Progress;
             finished.Confirm();
             SaveQuestProgress(progress);
+            if (quests.Progress != progress && quests.VisitAcademy)
+                AddSystemLine("EGO: Вводные поручения завершены. Следующая цель — Академия ВКС. Найдите Таю; маршрут отмечен на компасе.");
         }
 
         private string ConversationHeading() => activeDialogue?.Name ?? (edenOpen.Id switch
