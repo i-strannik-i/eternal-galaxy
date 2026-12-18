@@ -70,6 +70,14 @@ internal sealed partial class AccountStore
                 && nextSamples != currentSamples;
         if (nextStage != currentStage + 1)
             return false;
-        return currentStage != 4 || currentSamples == 7;
+        return currentStage != 4 || CountSampleBits(currentSamples) == 2 && nextSamples == 7;
+    }
+
+    private static int CountSampleBits(int value)
+    {
+        int count = 0;
+        for (; value != 0; value &= value - 1)
+            count++;
+        return count;
     }
 }
