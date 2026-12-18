@@ -75,7 +75,7 @@ namespace EternalGalaxy.World.Orbital
                 - runway * (approach * .093f);
             ship.localRotation = orientation;
 
-            pallet.gameObject.SetActive(!landing && journey.freight != null);
+            pallet.gameObject.SetActive(!landing && (journey.HasTypedFreight || journey.cargo));
             Vector3 bay = pad - runway * .020f + apron * .008f;
             Vector3 staging = pad - runway * .032f + apron * .030f;
             pallet.localPosition = journey.status switch

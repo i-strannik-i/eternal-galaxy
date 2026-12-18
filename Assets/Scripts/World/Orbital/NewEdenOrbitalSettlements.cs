@@ -17,6 +17,7 @@ namespace EternalGalaxy.World.Orbital
         private NewEdenRegionalView regionalView;
         private KernJourney regionalFreight;
         private int freightLookFinger = -1;
+        private Vector2 freightTouchPointer;
         private bool freightMouseLook;
         private Vector2 freightPointer;
         private Action<string, string, float, float> surfaceAction;
@@ -137,13 +138,18 @@ namespace EternalGalaxy.World.Orbital
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
-                    if (touch.phase == TouchPhase.Began && !OverControls(touch.position)
-                        && (SurfaceVisit == null || touch.position.x >= Screen.safeArea.center.x))
+                    Vector2 origin = touch.position - touch.deltaPosition;
+                    if (freightLookFinger < 0 && StartsFreightDrag(touch) && !OverControls(origin)
+                        && (SurfaceVisit == null || origin.x >= Screen.safeArea.center.x))
+                    {
                         freightLookFinger = touch.fingerId;
+                        freightTouchPointer = origin;
+                    }
                     if (touch.fingerId != freightLookFinger)
                         continue;
-                    if (touch.phase == TouchPhase.Moved)
-                        regionalView.LookAtFreight(touch.deltaPosition / HeliosSurvey.SurveyUiScale, 1f);
+                    if (touch.phase != TouchPhase.Canceled)
+                        regionalView.LookAtFreight((touch.position - freightTouchPointer) / HeliosSurvey.SurveyUiScale, 1f);
+                    freightTouchPointer = touch.position;
                     if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
                         freightLookFinger = -1;
                 }
@@ -165,6 +171,9 @@ namespace EternalGalaxy.World.Orbital
             freightPointer = point;
         }
 
+        private static bool StartsFreightDrag(Touch touch) => touch.phase == TouchPhase.Began
+            || touch.phase is TouchPhase.Moved or TouchPhase.Ended && touch.deltaPosition.sqrMagnitude > 1f;
+
         private void ReadSurfaceWalk(KernSurfaceVisit visit)
         {
             if (visit == null)
@@ -177,15 +186,16 @@ namespace EternalGalaxy.World.Orbital
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
-                if (touch.phase == TouchPhase.Began && surfaceWalkFinger < 0
-                    && touch.position.x < Screen.safeArea.center.x && !OverControls(touch.position))
+                Vector2 origin = touch.position - touch.deltaPosition;
+                if (surfaceWalkFinger < 0 && StartsFreightDrag(touch)
+                    && origin.x < Screen.safeArea.center.x && !OverControls(origin))
                 {
                     surfaceWalkFinger = touch.fingerId;
-                    surfaceWalkOrigin = touch.position;
+                    surfaceWalkOrigin = origin;
                 }
-                if (touch.fingerId != surfaceWalkFinger || touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
+                if (touch.fingerId != surfaceWalkFinger || touch.phase == TouchPhase.Canceled)
                     continue;
-                walkingTouch = true;
+                walkingTouch = touch.phase != TouchPhase.Ended;
                 steer += Vector2.ClampMagnitude((touch.position - surfaceWalkOrigin) / (48f * HeliosSurvey.SurveyUiScale), 1f);
             }
             if (!walkingTouch)
@@ -313,13 +323,15 @@ namespace EternalGalaxy.World.Orbital
                     "LOADING" => "Погрузка на площадке",
                     "LANDING" => "Посадка «Керна»",
                     "UNLOADING" => "Посадка завершена · разгрузка",
-                    _ => regionalFreight.freight == null ? "Корабль на площадке" : "Товар принят на складе"
+                    _ => regionalFreight.cargo || regionalFreight.HasTypedFreight
+                        ? "Груз принят на складе" : "Корабль на площадке"
                 };
                 var cargo = regionalFreight.freight;
                 var visit = SurfaceVisit;
                 GUI.Label(new Rect(x, y + 31, w, 25), phase, titleStyle);
                 string details = visit != null ? "Пешком · обзор справа, движение слева"
-                    : cargo == null ? "Площадка прибытия" : $"{cargo.name} · {cargo.quantity} {cargo.unit}";
+                    : regionalFreight.HasTypedFreight ? $"{cargo.name} · {cargo.quantity} {cargo.unit}"
+                    : regionalFreight.cargo ? "Служебный контейнер · 1 ед." : "Площадка прибытия";
                 GUI.Label(new Rect(x, y + 62, w, 36), details, infoStyle);
                 if (regionalFreight.status == "ARRIVED" && surfaceAction != null)
                 {

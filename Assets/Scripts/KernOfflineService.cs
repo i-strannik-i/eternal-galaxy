@@ -51,6 +51,7 @@ namespace EternalGalaxy
         [NonSerialized] public bool orbitalCargo;
 
         internal bool Active => status is "LOADING" or "IN_TRANSIT" or "LANDING" or "UNLOADING";
+        internal bool HasTypedFreight => freight != null && !string.IsNullOrEmpty(freight.itemId) && freight.quantity > 0;
 
         internal float Progress(double unixNow) =>
             Mathf.Clamp01((float)(unixNow - legStartUnix) / Math.Max(1L, legEndUnix - legStartUnix));
