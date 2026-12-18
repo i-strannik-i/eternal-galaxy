@@ -1357,6 +1357,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public Dictionary<string, AlphaAccount> AlphaAccounts { get; set; } = new(StringComparer.Ordinal);
         public Dictionary<string, SessionRecord> Sessions { get; set; } = new(StringComparer.Ordinal);
         public List<CharacterRecord> Characters { get; set; } = [];
+        public Dictionary<Guid, int> NewEdenQuestProgress { get; set; } = [];
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
         public EdenLogisticsState EdenLogistics { get; set; } = new();
