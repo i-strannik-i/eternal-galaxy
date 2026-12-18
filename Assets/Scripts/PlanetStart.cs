@@ -612,10 +612,17 @@ namespace EternalGalaxy
             {
                 frameRateStyle = HudStyle(14, FontStyle.Bold, new Color32(222, 234, 237, 255));
                 frameRateStyle.alignment = TextAnchor.MiddleCenter;
+                frameRateStyle.wordWrap = false;
             }
             var area = new Rect(454, 7, 92, 23);
             DrawHudCard(area);
             GUI.Label(area, frameRateText, frameRateStyle);
+            if (ArrivalServer.SignedIn)
+            {
+                var serverBuild = new Rect(365, 32, 270, 22);
+                DrawHudCard(serverBuild);
+                GUI.Label(serverBuild, $"Сервер · {ArrivalServer.ServerVersion ?? "версия неизвестна"}", frameRateStyle);
+            }
         }
 
         private void LoadRoster()

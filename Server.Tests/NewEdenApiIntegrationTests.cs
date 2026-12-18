@@ -360,6 +360,9 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
             Assert.Equal("alpha", status?["authStage"]?.GetValue<string>());
             Assert.Equal("nickname", status?["authMode"]?.GetValue<string>());
             Assert.False(status?["yandexConfigured"]?.GetValue<bool>() ?? true);
+            var assembly = typeof(Program).Assembly;
+            string buildId = assembly.ManifestModule.ModuleVersionId.ToString("N")[..12];
+            Assert.Equal($"{assembly.GetName().Version!.ToString(3)}+{buildId}", status?["serverVersion"]?.GetValue<string>());
 
             using var yandexStart = await client.PostAsJsonAsync("/auth/yandex/start", new { });
             Assert.Equal(HttpStatusCode.NotFound, yandexStart.StatusCode);

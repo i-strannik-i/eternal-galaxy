@@ -140,9 +140,13 @@ app.MapGet("/system/helios/traffic",
     });
 });
 
+var serverAssembly = typeof(Program).Assembly;
+string buildId = serverAssembly.ManifestModule.ModuleVersionId.ToString("N")[..12];
+string serverVersion = $"{serverAssembly.GetName().Version!.ToString(3)}+{buildId}";
 app.MapGet("/health", (YandexLogin login) => Results.Ok(new
 {
-    status = "ok", authStage, authMode, yandexConfigured = authStage == "beta" && !nicknameMode && login.Configured
+    status = "ok", serverVersion, authStage, authMode,
+    yandexConfigured = authStage == "beta" && !nicknameMode && login.Configured
 }));
 app.MapPost("/auth/alpha/register", (AlphaRegistration entry, AccountStore store) =>
 {
