@@ -2133,7 +2133,9 @@ internal static class HeliosSurveyPlayModeValidation
         Require(Get<object>(game, "activeSystemSurvey") == null && Get<object>(game, "flightOrder").ToString() == "Approach",
             "Approaching Boreas from the system map must return to the flight view and steer the ship.");
         var marker = Get<Transform>(game, "orbitMarker").gameObject;
-        Require(marker.activeSelf, "The approach must display its waypoint.");
+        Require(marker.activeSelf && marker.GetComponentsInChildren<Renderer>(true).Length == 0 &&
+            Get<Transform>(game, "orbit").Find("Врата Гелиоса") == null,
+            "The approach must keep its guidance point without the world rings at the waypoint and portal.");
         Vector3 boreasApproach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
         for (int i = 0; i < 4200 && Vector3.Distance(ship.localPosition, boreasApproach) > 5f; i++)
             Tick();

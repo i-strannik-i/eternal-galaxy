@@ -66,10 +66,6 @@ namespace EternalGalaxy
         private float orbitCameraYaw;
         private float orbitCameraPitch;
         private float orbitCameraDistance;
-        private ArrivalServer.HeliosSnapshot heliosEphemeris;
-        private bool readingHeliosEphemeris;
-        private Vector2 heliosEphemerisScroll;
-        private GUIStyle ephemerisNameStyle;
         private Vector2 orbitalMapScroll;
         private int orbitalMapTarget;
 
@@ -551,13 +547,11 @@ namespace EternalGalaxy
 
             if (DrawOrbitalMapActions(new Rect(364, 38, 594, 106)))
                 return;
-            DrawHeliosEphemeris(new Rect(364, 152, 594, online ? 224 : 264));
-            float navigationY = online ? 384f : 424f;
-            if (DrawHudButton(new Rect(364, navigationY, 292, 30), "Новая Эдем с орбиты"))
+            if (DrawHudButton(new Rect(364, 154, 292, 30), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());
-            if (DrawHudButton(new Rect(666, navigationY, 292, 30), "Гелиос в 3D"))
+            if (DrawHudButton(new Rect(666, 154, 292, 30), "Гелиос в 3D"))
                 OpenSystemSurvey();
-            if (online && DrawHudButton(new Rect(666, 424, 292, 30), "EGO · Реестр «Меридиана»"))
+            if (online && DrawHudButton(new Rect(666, 192, 292, 30), "EGO · Реестр «Меридиана»"))
                 OpenMeridianEgo();
         }
 
@@ -600,69 +594,6 @@ namespace EternalGalaxy
                     supported == SpaceTargetActions.None ? "У цели нет команд манёвра."
                         : "Остальные манёвры доступны в свободном полёте.", hudSmall);
             return false;
-        }
-
-        private void RefreshHeliosEphemeris()
-        {
-            if (!ArrivalServer.SignedIn)
-            {
-                heliosEphemeris = ArrivalServer.OfflineHelios()?.system;
-                return;
-            }
-            if (readingHeliosEphemeris)
-                return;
-            readingHeliosEphemeris = true;
-            StartCoroutine(ArrivalServer.ReadHelios(snapshot =>
-            {
-                heliosEphemeris = snapshot;
-                readingHeliosEphemeris = false;
-            }));
-        }
-
-        private void DrawHeliosEphemeris(Rect panel)
-        {
-            DrawHudCard(panel, Aqua);
-            float x = panel.x + 12f;
-            GUI.Label(new Rect(x, panel.y + 8f, panel.width - 146f, 28f),
-                ArrivalServer.SignedIn ? "Гелиос · Серверная эфемерида" : "Гелиос · Офлайн-снимок v4.1", dialogueTitle);
-            if (ArrivalServer.SignedIn && !readingHeliosEphemeris &&
-                DrawHudButton(new Rect(panel.xMax - 119f, panel.y + 8f, 107, 30), "Обновить"))
-                RefreshHeliosEphemeris();
-
-            var snapshot = ArrivalServer.SignedIn ? heliosEphemeris : ArrivalServer.OfflineHelios()?.system;
-            if (snapshot?.massiveBodies == null || snapshot.stations == null)
-            {
-                string status = readingHeliosEphemeris ? "Загрузка…" : ArrivalServer.SignedIn
-                    ? "Серверная эфемерида недоступна." : "Для серверной эфемериды войдите в аккаунт.";
-                GUI.Label(new Rect(x, panel.y + 43f, panel.width - 24f, 29), status, hudCaption);
-                return;
-            }
-
-            GUI.Label(new Rect(x, panel.y + 41f, panel.width - 24f, 23),
-                $"Барицентрические X, Y, Z в а.е. · {snapshot.julianYearsFromEpoch:F6} юлианского года от эпохи",
-                hudSmall);
-            int rowCount = snapshot.massiveBodies.Length + snapshot.stations.Length;
-            float viewportHeight = panel.height - 80f;
-            heliosEphemerisScroll = GUI.BeginScrollView(new Rect(x, panel.y + 68f, panel.width - 24f, viewportHeight),
-                heliosEphemerisScroll, new Rect(0, 0, panel.width - 43f, rowCount * 25f), false,
-                rowCount * 25f > viewportHeight);
-            int row = 0;
-            foreach (var body in snapshot.massiveBodies)
-                DrawHeliosPosition(body, row++);
-            foreach (var station in snapshot.stations)
-                DrawHeliosPosition(station, row++);
-            GUI.EndScrollView();
-        }
-
-        private void DrawHeliosPosition(ArrivalServer.HeliosObject body, int row)
-        {
-            if (body?.positionAu == null)
-                return;
-            float y = row * 25f;
-            ephemerisNameStyle ??= new GUIStyle(hudCaption) { wordWrap = false, clipping = TextClipping.Clip };
-            GUI.Label(new Rect(0, y, 174, 24), body.name, ephemerisNameStyle);
-            var position = body.positionAu;
-            GUI.Label(new Rect(180, y, 345, 24), $"{position.x:G7}   {position.y:G7}   {position.z:G7}", hudSmall);
         }
 
         private bool CanDeliverTrainingCargo => flightStage == FlightStage.Freight && trainingCargo && shipSpeed <= 6f

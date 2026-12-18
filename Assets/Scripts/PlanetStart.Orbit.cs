@@ -89,15 +89,10 @@ namespace EternalGalaxy
                 BuildBelt(6, 714);
                 BuildBelt(7, 2056);
             }
-            Transform portal = Building(orbit, "Врата Гелиоса", OrbitalDestinations[8].Position);
-            BuildOrbitRing(portal, 17f, 22, new Color(0.26f, 0.59f, 0.75f), 0.38f);
-            BuildOrbitRing(portal, 13f, 24, Frame, 0.12f);
             Transform cargo = Building(orbit, "Грузовой буй М-02", FreightPoint);
             Panel(cargo, Vector3.up * -3f, new Vector3(2f, 2f, 2f), Alloy);
             Panel(cargo, Vector3.up * -1.6f, new Vector3(0.28f, 0.54f, 0.28f), Safety, glow: 0.95f);
             orbitMarker = Building(orbit, "Курсовой маяк", Vector3.zero);
-            BuildOrbitRing(orbitMarker, 10.5f, 18, Aqua, 0.80f);
-            orbitMarker.localScale = Vector3.one * 0.9f;
             MarkFlightHull(trainingShip);
         }
 
@@ -117,18 +112,6 @@ namespace EternalGalaxy
                 renderer.GetPropertyBlock(properties);
                 properties.SetFloat("_HullDetail", 1f);
                 renderer.SetPropertyBlock(properties);
-            }
-        }
-
-        private void BuildOrbitRing(Transform parent, float radius, int segments, Color tint, float glow)
-        {
-            for (int i = 0; i < segments; i++)
-            {
-                float yaw = i * (360f / segments);
-                Quaternion rotation = Quaternion.Euler(0, 0, yaw);
-                GameObject segment = Panel(parent, rotation * Vector3.up * radius,
-                    new Vector3(radius * 4.65f / segments, radius * 0.035f, radius * 0.055f), tint, glow: glow);
-                segment.transform.localRotation = rotation;
             }
         }
 

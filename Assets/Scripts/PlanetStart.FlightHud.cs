@@ -143,7 +143,6 @@ namespace EternalGalaxy
         {
             orbitalMapTarget = flightStage == FlightStage.Survey ? MoonIndex : orbitalTarget;
             orbitalMapOpen = true;
-            RefreshHeliosEphemeris();
         }
 
         private Rect AcademyFlightActionArea => CanDeliverTrainingCargo ? InteractionAboveChat : SpaceFlightStatus;
@@ -603,7 +602,6 @@ namespace EternalGalaxy
                 Vector3 relative = view.transform.InverseTransformPoint(orbitMarker.position);
                 logical = new Vector2(relative.x >= 0f ? 665f : 176f, 238f);
             }
-            // The ring in the world indicates on-screen targets. Only add an arrow at the edge.
             if (point.z > 0f && new Rect(24, 76, 952, 268).Contains(logical))
                 return;
             Vector2 edge = new Vector2(Mathf.Clamp(logical.x, 33f, 967f), Mathf.Clamp(logical.y, 83f, 330f));
@@ -619,7 +617,7 @@ namespace EternalGalaxy
                 && (!flightNavigatorOpen || !marker.Overlaps(FlightNavigatorPanel))
                 && (!FlightBriefVisible || !marker.Overlaps(FlightBrief))
                 && (!flightActionsOpen || !marker.Overlaps(FlightActions)))
-                PaintFlightPad(edge, "route", Aqua, false);
+                DrawFlightIcon(edge, "route", Aqua);
         }
 
         private bool CanStartOrbitLook(Vector2 point)
