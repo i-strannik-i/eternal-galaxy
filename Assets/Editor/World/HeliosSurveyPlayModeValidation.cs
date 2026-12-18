@@ -147,6 +147,24 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SearchEskin");
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
+        foreach (string origin in new[] { "Assets", "Contracts" })
+        {
+            Call(game, "OpenEskin", Enum.Parse(section, origin));
+            Call(game, "OpenKernDispatcher", new object[] { null });
+            Require(Get<bool>(game, "kernPanel") && !Get<bool>(game, "eskinOpen"),
+                "The dispatcher must take focus from Eskin.");
+            Call(game, "CloseKernDispatcher");
+            Require(!Get<bool>(game, "kernPanel") && Get<bool>(game, "eskinOpen")
+                && Get<object>(game, "eskinSection").ToString() == origin,
+                "Closing the dispatcher must restore its Eskin tab.");
+        }
+        Call(game, "CloseEskin");
+        Call(game, "OpenKernDispatcher", new object[] { null });
+        Call(game, "CloseKernDispatcher");
+        Require(!Get<bool>(game, "eskinOpen") && !Get<bool>(game, "kernPanel"),
+            "The dispatcher opened from the world must return to the world.");
+        Debug.Log("[Eskin HUD] The dispatcher restores Contracts, Assets or the world.");
+
         string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(valleyOutput))
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);

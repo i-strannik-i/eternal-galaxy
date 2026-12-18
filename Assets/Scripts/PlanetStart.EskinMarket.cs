@@ -97,7 +97,8 @@ namespace EternalGalaxy
 
         private void DrawEskinInventory()
         {
-            DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
+            if (DrawEskinButton(new Rect(47, 203, 286, 38), "Рейсы «Керна» и груз"))
+                OpenKernDispatcher();
             if (EskinOffline || !ArrivalServer.SignedIn)
                 return;
 

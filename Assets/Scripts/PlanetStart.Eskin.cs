@@ -84,7 +84,8 @@ namespace EternalGalaxy
                 eskinKeyboard.active = false;
             eskinKeyboard = null;
             CloseMarketKeyboard();
-            GUI.FocusControl(null);
+            if (Event.current != null)
+                GUI.FocusControl(null);
         }
 
         private void DrawEskin() => PaintEskinIcon(eskinPlacement.Area, 60f);
@@ -514,7 +515,9 @@ namespace EternalGalaxy
             if (kernError != null || kernState == null)
                 eskinContractsMessage = "Не удалось получить доступные контракты";
             else if (string.IsNullOrEmpty(kernState.shipId) || kernState.shipStatus == "DESTROYED")
-                eskinContractsMessage = "Получите «Керн» в терминале рейсов";
+                eskinContractsMessage = kernState.canBindProducedKern ? "«Керн» зарегистрирован. Откройте терминал рейсов."
+                    : kernState.starterClaimRequiresProduction ? "Для первого рейса изготовьте и зарегистрируйте «Керн»."
+                    : "Получите «Керн» в терминале рейсов.";
             else if (kernState.trip?.status == "IN_TRANSIT")
                 eskinContractsMessage = $"Рейс в пути · {KernPlace(kernState.trip.destination)}";
             else if (kernState.shipStatus != "OPERATIONAL" || kernState.cargoLocation != kernState.locationId)
@@ -576,14 +579,12 @@ namespace EternalGalaxy
                     var (destination, seconds) = eskinCargoRoutes[i];
                     GUI.Label(new Rect(10, i * 36, 655, 32), $"{KernPlace(eskinCargoOrigin)} → {KernPlace(destination)} · {seconds} с", eskinText);
                     if (DrawEskinButton(new Rect(680, i * 36, 196, 32), "Условия рейса"))
-                    {
-                        CloseEskin();
                         OpenKernDispatcher(destination);
-                    }
                 }
                 GUI.EndScrollView();
             }
-            DrawEskinLink(350, "Терминал рейсов «Керна»", () => OpenKernDispatcher());
+            if (DrawEskinButton(new Rect(47, 350, 286, 38), "Терминал рейсов «Керна»"))
+                OpenKernDispatcher();
             if (DrawEskinButton(new Rect(348, 350, 230, 38), "Поручения агентам"))
                 OpenEskinAgents();
         }

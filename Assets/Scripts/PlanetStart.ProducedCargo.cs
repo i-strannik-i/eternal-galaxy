@@ -184,8 +184,8 @@ namespace EternalGalaxy
         private void DrawProducedCargo()
         {
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, 335, 31), "Груз своего «Керна»", dialogueTitle);
-            if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
+            GUI.Label(new Rect(356, 44, 285, 31), "Груз своего «Керна»", dialogueTitle);
+            if (DrawHudButton(new Rect(650, 44, 84, 31), "Назад"))
             {
                 cargoPanel = false;
                 return;
