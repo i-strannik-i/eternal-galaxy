@@ -1,0 +1,28 @@
+{
+  "server_sha256": "25d745951645091b6e6a06b37927717780f94d1a82cf6f97c0f5e6a7cc7671ce",
+  "server_version": "1.0.0+42e4d72bb5b9",
+  "arrival_exchange": "two sessions saw motion; a hidden pilot left the replicated area",
+  "load": {
+    "seconds": 600.19,
+    "workers": 8,
+    "success": 23907,
+    "errors": 0,
+    "p50_ms": 1.37,
+    "p95_ms": 2.7,
+    "max_ms": 85.44
+  },
+  "pre_shutdown": {
+    "active_contract": "198114a0-d7a1-4b9d-86a2-33c7b6174ace",
+    "reward_credits": 96,
+    "paid": false
+  },
+  "initial_graceful": true,
+  "save_after_shutdown_sha256": "b29e77c22b2b7400922aada338f9298b27a6dfaa42a6f4583cfe2b58bfb7dedd",
+  "post_restart": {
+    "same_pilot": true,
+    "same_contract": true,
+    "receipt_replayed": true,
+    "credits_paid_once": 96
+  },
+  "restart_graceful": true
+}
