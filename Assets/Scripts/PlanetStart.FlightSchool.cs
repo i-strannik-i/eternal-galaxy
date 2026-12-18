@@ -112,7 +112,7 @@ namespace EternalGalaxy
                 CancelFlightAdjustment();
                 lookFinger = movementFinger = -1;
                 joystickPosition = Vector2.zero;
-                mouseLooking = false;
+                orbitLookButton = -1;
                 ResetPinch();
                 if (!stationDocked)
                     AdvanceTrainingShip(dt, Vector2.zero);

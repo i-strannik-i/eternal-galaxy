@@ -147,7 +147,8 @@ namespace EternalGalaxy
             SetChatOpen(false);
             eskinOpen = false;
             lookFinger = movementFinger = -1;
-            mouseLooking = mouseMoving = false;
+            orbitLookButton = -1;
+            mouseMoving = false;
             movementVelocity = Vector3.zero;
             joystickPosition = Vector2.zero;
             stationDocked = orbitalMapOpen = trainingCargo = false;

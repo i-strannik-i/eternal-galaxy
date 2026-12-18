@@ -2125,6 +2125,7 @@ internal static class HeliosSurveyPlayModeValidation
             boreasOrbit = (bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game);
         }
         Require(boreasOrbit, "The chart's orbit command must establish an orbit about Boreas.");
+        CheckOrbitCameraInput(game, camera);
         Debug.Log("[Helios planet commands] All six approach menus, Boreas approach and Boreas orbit passed.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
         Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
@@ -2159,6 +2160,61 @@ internal static class HeliosSurveyPlayModeValidation
             Tick();
         Require(!Get<bool>(game, "inAcademyFlight"), "New Eden landing did not return the pilot to the spaceport.");
         Debug.Log("[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.");
+    }
+
+    private static void CheckOrbitCameraInput(PlanetStart game, Camera camera)
+    {
+        Type type = typeof(PlanetStart);
+        FieldInfo yaw = type.GetField("orbitCameraYaw", Instance);
+        FieldInfo pitch = type.GetField("orbitCameraPitch", Instance);
+        object savedYaw = yaw.GetValue(game);
+        object savedPitch = pitch.GetValue(game);
+        var start = new Vector2(450f, 210f);
+        bool Mouse(EventType phase, int button, Vector2 position) =>
+            (bool)Call(game, "TrackOrbitMouse", phase, button, position);
+        try
+        {
+            yaw.SetValue(game, 0f);
+            pitch.SetValue(game, 15f);
+            Call(game, "FollowTrainingShip", 1f);
+            Vector3 position = camera.transform.position;
+            Require(!Mouse(EventType.MouseDown, 0, start) && !Mouse(EventType.MouseUp, 0, start + Vector2.one),
+                "A left click must remain available for object selection.");
+            Mouse(EventType.MouseDown, 0, start);
+            Require(Mouse(EventType.MouseUp, 0, start + new Vector2(120f, 80f)) &&
+                Get<float>(game, "orbitCameraYaw") > 24f && Get<float>(game, "orbitCameraPitch") > 30f,
+                "A quick left drag must turn the orbital camera on both axes at release.");
+            Call(game, "FollowTrainingShip", 1f);
+            Require(Vector3.Distance(camera.transform.position, position) > 3f &&
+                Get<object>(game, "flightOrder").ToString() == "Orbit",
+                "Camera rotation must move the view without interrupting the autopilot.");
+
+            Mouse(EventType.MouseDown, 1, start);
+            Require(Mouse(EventType.MouseDrag, 1, start - new Vector2(60f, 40f)) &&
+                Mouse(EventType.MouseUp, 1, start - new Vector2(120f, 80f)) &&
+                Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "orbitCameraYaw"), 0f)) < .1f &&
+                Mathf.Abs(Get<float>(game, "orbitCameraPitch") - 15f) < .1f,
+                "Right drag must turn the camera and apply its final motion.");
+
+            var touch = new Touch { fingerId = 8, phase = TouchPhase.Began };
+            Call(game, "TrackOrbitTouch", touch, start, 1f);
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(-60f, 55f);
+            Call(game, "TrackOrbitTouch", touch, start, 1f);
+            Require(Get<float>(game, "orbitCameraYaw") > 340f && Get<float>(game, "orbitCameraPitch") < 5f &&
+                Get<int>(game, "lookFinger") == -1, "A short swipe must turn on both axes and release the camera.");
+
+            var targetStrip = new Vector2(860f, 47f);
+            Mouse(EventType.MouseDown, 0, targetStrip);
+            Require(!Mouse(EventType.MouseUp, 0, start), "A press on the flight HUD must never start a camera drag.");
+            Debug.Log("[Orbit camera] Left/right drag, short touch swipe, click selection and uninterrupted Boreas orbit passed.");
+        }
+        finally
+        {
+            yaw.SetValue(game, savedYaw);
+            pitch.SetValue(game, savedPitch);
+            Call(game, "FollowTrainingShip", 1f);
+        }
     }
 
     private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)

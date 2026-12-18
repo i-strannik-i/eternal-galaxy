@@ -47,12 +47,10 @@ namespace EternalGalaxy
         private int pinchFirstFinger = -1;
         private int pinchSecondFinger = -1;
         private float pinchDistance;
-        private bool mouseLooking;
         private bool mouseMoving;
         private int groundLookButton = -1;
         private Vector2 lastGroundLookPoint;
         private Vector2 joystickPosition;
-        private Vector2 lastLookPointer;
         private float fallSpeed;
         private const float WalkSpeed = 5.4f;
         private Vector3 movementVelocity;
@@ -205,7 +203,6 @@ namespace EternalGalaxy
                 lookFinger = -1;
                 movementFinger = -1;
                 ResetPinch();
-                mouseLooking = false;
                 mouseMoving = false;
                 groundLookButton = -1;
                 walkingInput = false;
@@ -568,6 +565,20 @@ namespace EternalGalaxy
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(area.x, area.y, 0), Quaternion.identity,
                 new Vector3(scale, scale, 1));
+
+            Event pointer = Event.current;
+            bool cameraAvailable = kernRideTerrain != null || inAcademyFlight && walker != null &&
+                departureShip == null && !stationDocked && !orbitalMapOpen && !chatOpen && !eskinOpen && !meridianEgoOpen;
+            if (cameraAvailable && Input.touchCount == 0)
+            {
+                if (TrackOrbitMouse(pointer.type, pointer.button, pointer.mousePosition))
+                {
+                    spaceSelectionPress = null;
+                    pointer.Use();
+                }
+            }
+            else
+                orbitLookButton = -1;
 
             if (kernRideTerrain != null)
                 DrawKernOverflight();

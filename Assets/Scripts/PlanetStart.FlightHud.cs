@@ -4,6 +4,10 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
+        private const float FlightPointerDragDistanceSquared = 36f;
+        private int orbitLookButton = -1;
+        private bool orbitMouseDragging;
+        private Vector2 lastOrbitLookPoint;
         private static readonly Rect FlightBrief = new Rect(105, 75, 358, 119);
         private static readonly Rect FlightTools = new Rect(105, 23, 199, 48);
         private static readonly Rect FlightTargetChip = new Rect(756, 23, 220, 48);
@@ -630,7 +634,7 @@ namespace EternalGalaxy
             Rect area = InterfaceArea(out float scale);
             if (Input.touchCount > 0)
             {
-                mouseLooking = false;
+                orbitLookButton = -1;
                 if (pinchFirstFinger >= 0)
                 {
                     UpdatePinch(orbitCamera: true);
@@ -641,39 +645,52 @@ namespace EternalGalaxy
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
-                    if (touch.phase == TouchPhase.Began && lookFinger < 0 &&
-                        CanStartOrbitLook(InterfacePoint(touch.position, area, scale)))
-                        lookFinger = touch.fingerId;
-                    if (touch.fingerId != lookFinger)
-                        continue;
-                    if (!IsActiveTouch(touch))
-                        lookFinger = -1;
-                    else if (touch.phase == TouchPhase.Moved)
-                        RotateOrbitCamera(touch.deltaPosition / scale);
+                    TrackOrbitTouch(touch, InterfacePoint(touch.position, area, scale), scale);
                 }
                 return;
             }
 
             lookFinger = -1;
             ResetPinch();
-            Vector2 pointer = Input.mousePosition;
-            bool available = CanStartOrbitLook(InterfacePoint(pointer, area, scale));
             float wheel = Input.mouseScrollDelta.y;
-            if (available && wheel != 0f)
+            if (wheel != 0f && CanStartOrbitLook(InterfacePoint(Input.mousePosition, area, scale)))
                 ZoomOrbitCamera(Mathf.Pow(0.86f, wheel));
-            int button = Application.isMobilePlatform ? 0 : 1;
-            if (Input.GetMouseButtonDown(button))
+        }
+
+        private void TrackOrbitTouch(Touch touch, Vector2 point, float scale)
+        {
+            if (touch.phase == TouchPhase.Began && lookFinger < 0 && CanStartOrbitLook(point))
+                lookFinger = touch.fingerId;
+            if (touch.fingerId != lookFinger)
+                return;
+            if (touch.phase is TouchPhase.Moved or TouchPhase.Ended)
+                RotateOrbitCamera(touch.deltaPosition / scale);
+            if (!IsActiveTouch(touch))
+                lookFinger = -1;
+        }
+
+        private bool TrackOrbitMouse(EventType phase, int button, Vector2 position)
+        {
+            if (phase == EventType.MouseDown && button is 0 or 1)
             {
-                mouseLooking = available;
-                lastLookPointer = pointer;
+                orbitLookButton = CanStartOrbitLook(position) ? button : -1;
+                orbitMouseDragging = false;
+                lastOrbitLookPoint = position;
+                return false; // A click can still select a body in the flight view.
             }
-            if (!Input.GetMouseButton(button))
-                mouseLooking = false;
-            if (mouseLooking)
+            if (button != orbitLookButton || phase is not (EventType.MouseDrag or EventType.MouseUp))
+                return false;
+
+            Vector2 delta = position - lastOrbitLookPoint;
+            if (orbitMouseDragging || delta.sqrMagnitude > FlightPointerDragDistanceSquared)
             {
-                RotateOrbitCamera((pointer - lastLookPointer) / scale);
-                lastLookPointer = pointer;
+                orbitMouseDragging = true;
+                RotateOrbitCamera(new Vector2(delta.x, -delta.y));
+                lastOrbitLookPoint = position;
             }
+            if (phase == EventType.MouseUp)
+                orbitLookButton = -1;
+            return orbitMouseDragging;
         }
 
         private void RotateOrbitCamera(Vector2 delta)

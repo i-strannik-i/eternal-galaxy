@@ -225,7 +225,7 @@ namespace EternalGalaxy
             else if (input.type == EventType.MouseUp && spaceSelectionPress is Vector2 press)
             {
                 spaceSelectionPress = null;
-                if ((input.mousePosition - press).sqrMagnitude <= 36f && CanStartOrbitLook(input.mousePosition))
+                if ((input.mousePosition - press).sqrMagnitude <= FlightPointerDragDistanceSquared && CanStartOrbitLook(input.mousePosition))
                 {
                     int target = PickLocalSpaceTarget(input.mousePosition);
                     if (target >= 0)
