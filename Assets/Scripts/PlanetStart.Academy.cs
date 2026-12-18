@@ -64,6 +64,14 @@ namespace EternalGalaxy
 
         private void DrawAcademyBriefing(Rect area)
         {
+            if (!quests.VisitAcademy && !quests.Complete)
+            {
+                GUI.Label(new Rect(area.x, area.y, area.width, 48),
+                    "Тая · инструктор: сначала завершите вводные поручения Миры и Льва. После этого я открою вам курс пилота.",
+                    dialogueText);
+                return;
+            }
+
             if (quests.VisitAcademy)
             {
                 if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
