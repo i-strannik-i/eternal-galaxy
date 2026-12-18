@@ -5,7 +5,7 @@ namespace EternalGalaxy
         public enum Place { Mira, Relay, Lev, SampleOne, SampleTwo, SampleThree, Medic }
         public enum Mission { FirstSignal, FieldSamples }
         public enum MissionStatus { Locked, Available, Active, Completed }
-        private enum Stage { MeetMira, CheckRelay, ReportMira, MeetLev, Collect, ReportLev, Complete }
+        private enum Stage { MeetMira, CheckRelay, ReportMira, MeetLev, Collect, ReportLev, VisitAcademy, AcademyIntroComplete }
 
         private Stage stage;
         private int samples;
@@ -30,9 +30,11 @@ namespace EternalGalaxy
 
         public int SampleCount => ((samples & 1) != 0 ? 1 : 0) + ((samples & 2) != 0 ? 1 : 0)
             + ((samples & 4) != 0 ? 1 : 0);
-        public bool Complete => stage == Stage.Complete;
+        public bool Complete => stage == Stage.AcademyIntroComplete;
+        public bool VisitAcademy => stage == Stage.VisitAcademy;
 
-        public string Title => MissionTitle(stage <= Stage.ReportMira ? Mission.FirstSignal : Mission.FieldSamples);
+        public string Title => stage >= Stage.VisitAcademy ? "Академия ВКС"
+            : MissionTitle(stage <= Stage.ReportMira ? Mission.FirstSignal : Mission.FieldSamples);
 
         public static string MissionTitle(Mission mission) => mission == Mission.FirstSignal ? "Первый сигнал" : "Полевые образцы";
 
@@ -45,7 +47,7 @@ namespace EternalGalaxy
         {
             Stage.MeetLev => MissionStatus.Available,
             Stage.Collect or Stage.ReportLev => MissionStatus.Active,
-            Stage.Complete => MissionStatus.Completed,
+            Stage.VisitAcademy or Stage.AcademyIntroComplete => MissionStatus.Completed,
             _ => MissionStatus.Locked
         };
 
@@ -53,7 +55,7 @@ namespace EternalGalaxy
 
         public void Restore(int progress)
         {
-            if (progress < 0 || progress > (int)Stage.Complete * 8 + 7)
+            if (progress < 0 || progress > (int)Stage.AcademyIntroComplete * 8 + 7)
                 return;
             Stage savedStage = (Stage)(progress / 8);
             int savedSamples = progress % 8;
@@ -73,7 +75,8 @@ namespace EternalGalaxy
             Stage.MeetLev => "Найдите Льва у мастерской",
             Stage.Collect => $"Соберите образцы у заводи · {SampleCount}/3",
             Stage.ReportLev => "Передайте образцы Льву",
-            _ => "Ретранслятор работает. Образцы переданы."
+            Stage.VisitAcademy => "Посетите Академию ВКС и поговорите с Таей",
+            _ => "Поговорите с Таей, чтобы начать обучение пилота."
         };
 
         public bool IsObjective(Place place) => stage switch
@@ -118,8 +121,8 @@ namespace EternalGalaxy
                             "Собери три образца синих растений у заводи. Я проверю, можно ли выращивать их рядом с колонией.",
                             "Взять контейнеры", Stage.Collect);
                     return Advance("Лев · техник",
-                        "Все три на месте. Запишу результаты и передам их в медпункт. Для первого выхода ты отлично справился.",
-                        "Передать образцы", Stage.Complete);
+                        "Все три на месте. Запишу результаты. Для первого выхода ты отлично справился. Теперь тебе стоит получить допуск пилота. Найди Таю в Академии ВКС — она расскажет, как начать обучение.",
+                        "Передать образцы и отправиться в Академию", Stage.VisitAcademy);
                 case Place.Medic:
                     return new Dialogue("Ада · медик",
                         "Это медпункт. Если идёшь к заводи, держись тропы и обходи глубокую воду.", "Закрыть");
@@ -130,6 +133,12 @@ namespace EternalGalaxy
                         stage = Stage.ReportLev;
                     return null;
             }
+        }
+
+        public void CompleteAcademyIntroduction()
+        {
+            if (stage == Stage.VisitAcademy)
+                stage = Stage.AcademyIntroComplete;
         }
 
         private Dialogue Advance(string name, string text, string action, Stage next)
