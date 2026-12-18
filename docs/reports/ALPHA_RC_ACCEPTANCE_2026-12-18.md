@@ -22,6 +22,10 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 На приёмочном профиле кнопка «Изготовить» отправила два заказа на комплект сервисного оборудования. Оба появились в серверной очереди. Во время проверки изготовления авионики полоса заполнилась после очередного такта, оставшееся время уменьшилось. Для заявок в очереди показана длительность обработки после старта. [Материалы и управление количеством](ALPHA_RC_ACCEPTANCE_2026-12-18/13-workshop-quantity.jpg) · [Прогресс и два принятых заказа](ALPHA_RC_ACCEPTANCE_2026-12-18/14-workshop-batch-and-progress.jpg)
 
+## Обзор Эскина и терминал «Керна»
+
+В Windows Player на живом сервере имя «Пилот Проверки 76» целиком помещается между приветствием и названием текущего этапа. Терминал до выпуска корабля показывает условие первого рейса. Кнопка **К чертежам и заказам** открывает верфь. Кнопка **Назад** из терминала вернула в «Контракты», Esc при открытии из «Имущества» вернула в «Имущество». Unity Play Mode также подтвердил возврат в игровой мир при входе в терминал вне Эскина. [Приветствие](ALPHA_RC_ACCEPTANCE_2026-12-18/18-eskin-greeting.jpg) · [Терминал](ALPHA_RC_ACCEPTANCE_2026-12-18/19-kern-terminal-next-step.jpg) · [Возврат в контракты](ALPHA_RC_ACCEPTANCE_2026-12-18/20-kern-terminal-back-contracts.jpg) · [Переход к верфи](ALPHA_RC_ACCEPTANCE_2026-12-18/21-kern-terminal-shipyard.jpg)
+
 ## Два клиента и эксплуатация
 
 Два независимых Windows Player подключены к внешнему серверу через отдельные тестовые аккаунты. На планете каждый увидел второго персонажа. Затем оба перешли в орбитальную сцену и вручную разогнались до 18 и 24 м/с. На каждом кадре отображается собственный корабль. Второй корабль в орбитальной сцене не показан. Действующий серверный обмен `/characters/{id}/world/arrival` передаёт координаты X/Z персонажа стартового района и записи реестра, а клиент показывает эти сущности в пределах района прибытия. Приёмка синхронного ручного полёта остаётся открытой.
@@ -38,6 +42,6 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 | Компонент | Сборка и контрольная сумма SHA-256 |
 |---|---|
-| Windows x64 | `a4ba12e96e0b3085f16a4a27e5636795203d52fa`, ZIP `c2b2bbfb824e0745e47edac5a61ad309136f72f4a7c87b6e369c363382853e0d`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-market-quantity-qa-20261218) |
+| Windows x64 | `537497696e8f68d212e47664822e1b189c1155e7`, ZIP `ab1c74ce430845ba7e046c5387331815b06a8d35d4d7321a4e503e884bf13268`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-kern-terminal-qa-20261218) |
 | Живой сервер Windows x64 | `1.0.0+99b385b234e4`, ZIP `649eeb6c8f7b987569d1533399b7ff2afd676b2a805ca8023bbd218db98dcbe0`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-onboarding-online-qa-20261218) |
 | Android ARM64 | `0.2.23 (32)`, `com.eternalgalaxy.neweden.nettest`, исходники `2caa5e69343f819acf4a274c987e1504f2ab0945`. APK SHA-256 `c162d765f448ed50ed6b4f17bddba59da8fdb56f7d96e5920390b39f162c8f3a`. Unity `EternalGalaxy.Editor.NewEdenAndroidBuild.BuildAlphaFunnelCandidate` собрал пакет, apksigner подтвердил схему v2 и совпадение сертификата с 0.2.22, в ресурсах проверен внешний адрес. Физическая проверка назначена владельцу. [Скачать APK](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.23-alpha-rc-phone-check-20261218) |

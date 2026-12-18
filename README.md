@@ -10,11 +10,11 @@
 
 | Сборка | Где скачать и как запустить |
 | --- | --- |
-| **Актуальный клиент Windows x64** | Распакуйте ZIP целиком, запустите `EternalGalaxyExternalQA.exe` и нажмите «Играть онлайн». Адрес сервера уже встроен. Для первого входа задайте ник. [Скачать Windows-клиент](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.20-market-quantity-qa-20261218/EternalGalaxy-NewEden-Online-Win64.zip) |
+| **Актуальный клиент Windows x64** | Распакуйте ZIP целиком, запустите `EternalGalaxyExternalQA.exe` и нажмите «Играть онлайн». Адрес сервера уже встроен. Для первого входа задайте ник. [Скачать Windows-клиент](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.20-kern-terminal-qa-20261218/EternalGalaxy-NewEden-Online-Win64.zip) |
 | **Android ARM64 · 0.2.23 (32)** | Подписанный кандидат подключается к тому же внешнему адресу. Проверка на физическом телефоне открыта. [Скачать APK](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.23-alpha-rc-phone-check-20261218/EternalGalaxy-AlphaRC-Funnel-0.2.23.apk) |
 | **Сервер Windows x64 для своего стенда** | Пакет работающей серверной сборки. Для запуска нужен ASP.NET Core Runtime 10. Укажите адрес, хранилище и профиль `kern-alpha-rc` по инструкции. [Скачать сервер](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.20-onboarding-online-qa-20261218/EternalGalaxy-Server-1.0.0-99b385b234e4-Win64.zip) · [Инструкция подключения и запуска](docs/02_GAMEPLAY/ACCOUNT_ENTRY.md) |
 
-Архивы доступны после входа в GitHub под аккаунтом с доступом к приватному репозиторию. Для игры через внешний адрес достаточно клиента. На земле и на орбите номер серверной сборки виден справа от часов. Нажатие на название местоположения открывает карту. [Предрелиз Windows-клиента и контрольная сумма](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-market-quantity-qa-20261218)
+Архивы доступны после входа в GitHub под аккаунтом с доступом к приватному репозиторию. Для игры через внешний адрес достаточно клиента. На земле и на орбите номер серверной сборки виден справа от часов. Нажатие на название местоположения открывает карту. [Предрелиз Windows-клиента и контрольная сумма](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-kern-terminal-qa-20261218)
 
 ## Что готово и проверено
 
