@@ -116,10 +116,13 @@ namespace EternalGalaxy
                 hullOrders = data?.items;
                 failure ??= error;
             }, list: true);
+            bool outputArrived = false;
             yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "module-orders", (data, error) =>
             {
                 if (shipyardCharacter == character)
                 {
+                    var completed = shipyardOrders.Where(order => order.state is "COMPLETED" or "REGISTERED")
+                        .Select(order => (order.orderId, order.buildOrderId)).ToHashSet();
                     shipyardOrders = (hullOrders ?? Array.Empty<ArrivalServer.ShipyardOrder>())
                         .Concat(data?.items ?? Array.Empty<ArrivalServer.ShipyardOrder>()).Reverse()
                         .OrderBy(order => order.state switch
@@ -128,6 +131,8 @@ namespace EternalGalaxy
                             "REQUESTED" or "MATERIALS_RESERVED" or "QUEUED" => 1,
                             _ => 2
                         }).ToArray();
+                    outputArrived = shipyardOrders.Any(order => (order.state is "COMPLETED" or "REGISTERED")
+                        && !completed.Contains((order.orderId, order.buildOrderId)));
                     campaignKernProduced |= shipyardOrders.Any(order =>
                         order.blueprintId == "BP_INDUSTRIAL_KERN" && order.state == "REGISTERED");
                 }
@@ -137,6 +142,11 @@ namespace EternalGalaxy
                 shipyardMessage = failure;
             shipyardLoading = false;
             shipyardRefreshAfter = Time.unscaledTime + 4f;
+            if (outputArrived && eskinOpen && eskinSection == EskinSection.Production && character == worldCharacterId)
+            {
+                RefreshEskinMarket();
+                RefreshSelectedHull();
+            }
         }
 
         private ArrivalServer.ShipyardDesign WorkshopDesign(ArrivalServer.ShipyardBlueprint blueprint) =>

@@ -23,6 +23,7 @@ namespace EternalGalaxy
         private Texture2D eskinRoundPortrait, eskinRoundBlinkPortrait;
         private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField, eskinTabStyle;
         private GUIStyle eskinPilotName;
+        private float[] eskinTabWidths;
         private string eskinSearch = "";
         private TouchScreenKeyboard eskinKeyboard;
         private string eskinFeedback;
@@ -222,6 +223,19 @@ namespace EternalGalaxy
             eskinDim ??= HudStyle(14, FontStyle.Normal, new Color32(166, 202, 228, 255));
             eskinCentered ??= new GUIStyle(eskinText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
             eskinTabStyle ??= new GUIStyle(eskinCentered) { fontSize = 14 };
+            if (eskinTabWidths == null)
+            {
+                eskinTabWidths = new float[EskinTabs.Length];
+                float measuredWidth = 0f;
+                for (int i = 0; i < EskinTabs.Length; ++i)
+                {
+                    eskinTabWidths[i] = eskinTabStyle.CalcSize(new GUIContent(EskinTabs[i])).x;
+                    measuredWidth += eskinTabWidths[i];
+                }
+                float padding = (940f - 3f * (EskinTabs.Length - 1) - measuredWidth) / EskinTabs.Length;
+                for (int i = 0; i < EskinTabs.Length; ++i)
+                    eskinTabWidths[i] += padding;
+            }
             eskinField ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, padding = new RectOffset(10, 10, 7, 5) };
         }
 
@@ -253,12 +267,10 @@ namespace EternalGalaxy
             GUI.Label(new Rect(886, 33, 72, 25), $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00}", eskinText);
 
             const float gap = 3f;
-            const float productionTabWidth = 116f;
-            float tabWidth = (940f - productionTabWidth - gap * (EskinTabs.Length - 1)) / (EskinTabs.Length - 1);
             float tabX = 30f;
             for (int i = 0; i < EskinTabs.Length; ++i)
             {
-                float width = i == (int)EskinSection.Production ? productionTabWidth : tabWidth;
+                float width = eskinTabWidths[i];
                 if (DrawEskinButton(new Rect(tabX, 73, width, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
                     SelectEskinSection((EskinSection)i);
                 tabX += width + gap;
