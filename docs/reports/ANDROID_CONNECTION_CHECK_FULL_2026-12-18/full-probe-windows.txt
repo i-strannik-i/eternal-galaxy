@@ -1,0 +1,27 @@
+Eternal Galaxy · Android Connection Check 1.1
+2026-12-18T06:18:51.825515500Z
+Android API 0 · проводная сеть · JVM Windows
+https://salvation-beginning-mil-discovery.trycloudflare.com/
+DNS: IPv4=2, IPv6=0, 7 мс
+TLS напрямую по IPv4: TCP 23 мс, TLSv1.3, всего 321 мс
+TLS напрямую по IPv6: DNS не выдал адрес этого семейства
+Готовность Alpha · /health: HTTP 200, 279 мс, TLS_AES_256_GCM_SHA384
+Доступ без сессии · /characters: HTTP 401, 136 мс, TLS_AES_256_GCM_SHA384
+POST с пустой формой · /auth/alpha/register: HTTP 400, 59 мс, TLS_AES_256_GCM_SHA384
+Вход · фиксированная длина · /auth/alpha/register: HTTP 200, 113 мс, TLS_AES_256_GCM_SHA384
+Список персонажей · /characters: HTTP 200, 64 мс, TLS_AES_256_GCM_SHA384
+Карта Гелиоса · /system/helios: HTTP 200, 131 мс, TLS_AES_256_GCM_SHA384
+Трафик Гелиоса · /system/helios/traffic: HTTP 200, 120 мс, TLS_AES_256_GCM_SHA384
+Создание тестового персонажа · /characters: HTTP 201, 99 мс, TLS_AES_256_GCM_SHA384
+Подключение к району прибытия · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/world/arrival: HTTP 200, 100 мс, TLS_AES_256_GCM_SHA384
+Рынок · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/market: HTTP 200, 196 мс, TLS_AES_256_GCM_SHA384
+Поручения Эскина · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/eskin/agents: HTTP 200, 113 мс, TLS_AES_256_GCM_SHA384
+Каталог верфи · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/ship-production/catalog: HTTP 200, 156 мс, TLS_AES_256_GCM_SHA384
+Реестр кораблей · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/ships: HTTP 200, 117 мс, TLS_AES_256_GCM_SHA384
+Грузовые рейсы · /characters/3d4b3764-bb3a-40c7-a92a-510976ca35eb/meridian/logistics: HTTP 200, 132 мс, TLS_AES_256_GCM_SHA384
+Завершение сессии · /auth/logout: HTTP 204, 82 мс, TLS_AES_256_GCM_SHA384
+Проверка закрытой сессии · /characters: HTTP 401, 69 мс, TLS_AES_256_GCM_SHA384
+Вход · буферизация / Connection: close · /auth/alpha/register: HTTP 200, 63 мс, TLS_AES_256_GCM_SHA384
+Список после повторного входа · /characters: HTTP 200, 260 мс, TLS_AES_256_GCM_SHA384
+Закрытие повторной сессии · /auth/logout: HTTP 204, 129 мс, TLS_AES_256_GCM_SHA384
+Итог: ошибок на пути входа не обнаружено.
