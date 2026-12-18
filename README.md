@@ -14,7 +14,7 @@
 
 В полный игровой APK 0.2.22 и Android Connection Check 1.2 уже встроен адрес `https://frezer.tail5de08d.ts.net`. Игровой APK обновляет предыдущую интернет-сборку. Установите APK, откройте игру через мобильную сеть и введите ник. [Проверить доступность сервера через Funnel](https://frezer.tail5de08d.ts.net/health)
 
-**Статус проверки на 18 декабря 2026 года.** Через публичный IPv4-узел Funnel на Windows прошли все 19 HTTP-проверок, включая регистрацию, создание персонажа, запросы игрового мира и повторный вход. При проверке заведомо недоступного адреса диагностика сформировала отчёт об ошибке DNS. Проверка на физическом Android через мобильную сеть ещё впереди. [Успешный прогон](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-available.txt) · [Отчёт при недоступности](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-unavailable.txt)
+**Статус проверки на 18 декабря 2026 года.** Через публичный IPv4-узел Funnel на Windows прошли все 19 HTTP-проверок, включая регистрацию, создание персонажа, запросы игрового мира и повторный вход. При проверке заведомо недоступного адреса диагностика сформировала отчёт об ошибке DNS. Пользователь подтвердил, что сборка через Funnel заработала. [Успешный прогон](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-available.txt) · [Отчёт при недоступности](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-unavailable.txt)
 
 ## Полная проверка соединения на Android
 
