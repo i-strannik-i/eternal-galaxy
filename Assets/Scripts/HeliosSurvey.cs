@@ -19,7 +19,6 @@ namespace EternalGalaxy
         private const float MaximumMapDistance = 2500f;
         private const float LocalScale = 22000f;
         private const float InnerSubsystemDistance = 19f;
-        private const float OuterSubsystemDistance = 12f;
         internal const double KmPerAu = 149597870.7;
         private const float DetailDiameter = 5.3f;
         private const float SurveyFieldOfView = 53f;
@@ -58,7 +57,6 @@ namespace EternalGalaxy
         private string detail;
         private bool widePhase;
         private string selectedBelt;
-        private string selectedBeltName;
         private readonly Dictionary<string, Material> bodyMaterials = new();
         private readonly List<(Rect Area, string Id)> markerLabels = new();
         private Material lineMaterial;
@@ -66,7 +64,6 @@ namespace EternalGalaxy
         private Action close;
         private string focus;
         private float receivedAt;
-        private bool connected;
 
         internal void Initialize(Action onClose, Action openNewEden, Action openHangar, bool openStation, bool localPreview = false)
         {
@@ -186,7 +183,7 @@ namespace EternalGalaxy
                     reply = ArrivalServer.OfflineHelios();
                 else
                     yield return ArrivalServer.ReadHelios(geometry, value => reply = value);
-                connected = reply?.system?.referenceFrames != null && reply.system.belts != null &&
+                bool connected = reply?.system?.referenceFrames != null && reply.system.belts != null &&
                     reply.system.massiveBodies != null && reply.system.stations != null && reply.system.tracers != null &&
                     (!geometry || reply.orbitGuides != null);
                 if (connected)
@@ -247,7 +244,6 @@ namespace EternalGalaxy
             FocusOn(belt.parent, Mathf.Clamp((float)belt.maximumSemiMajorAxisAu * 5.2f, 15f, 1500f));
             selectedObject = null;
             selectedBelt = belt.id;
-            selectedBeltName = belt.name;
         }
 
         private ObjectEdgeMenu.Kind ObjectKind(string id)
@@ -646,7 +642,9 @@ namespace EternalGalaxy
 
         private void DrawMapMarkers()
         {
-            Rect panel = Panel();
+            Rect panel = ContextPanel();
+            Rect closeButton = CloseButton();
+            Rect eskinButton = EskinButton();
             Rect safe = Screen.safeArea;
             markerLabels.Clear();
             foreach (var body in Bodies())
@@ -656,7 +654,7 @@ namespace EternalGalaxy
                     !safe.Contains(new Vector2(projected.x, projected.y)))
                     continue;
                 Vector2 pixel = new(projected.x, Screen.height - projected.y);
-                if (panel.Contains(pixel))
+                if (panel.Contains(pixel) || closeButton.Contains(pixel) || eskinButton.Contains(pixel))
                     continue;
                 var name = new GUIContent(BodyName(body));
                 Vector2 labelSize = mapLabel.CalcSize(name) + new Vector2(6f, 4f);
@@ -674,7 +672,8 @@ namespace EternalGalaxy
                 float pointSize = selected ? 8f : star ? 6f : 4f;
                 GUI.DrawTexture(new Rect(pixel.x - pointSize * .5f, pixel.y - pointSize * .5f, pointSize, pointSize),
                     Texture2D.whiteTexture);
-                if (area.xMin >= safe.xMin && !area.Overlaps(panel) && !markerLabels.Any(marker => marker.Area.Overlaps(area)))
+                if (area.xMin >= safe.xMin && !area.Overlaps(panel) && !area.Overlaps(closeButton) &&
+                    !area.Overlaps(eskinButton) && !markerLabels.Any(marker => marker.Area.Overlaps(area)))
                 {
                     markerLabels.Add((area, body.id));
                     GUI.Label(area, name, mapLabel);
@@ -711,14 +710,43 @@ namespace EternalGalaxy
         private GUIStyle surveyButton;
         private GUIStyle surveyTitle;
         private GUIStyle mapLabel;
-        private Vector2 surveyScroll;
 
-        private static Rect Panel()
+        private static Rect CloseButton()
         {
             Rect safe = Screen.safeArea;
+            float size = 39f * SurveyUiScale;
+            return new Rect(safe.xMax - size - 8f, Screen.height - safe.yMax + 8f, size, size);
+        }
+
+        private Rect EskinButton()
+        {
+            if (drawEskin == null)
+                return Rect.zero;
+            Rect safe = Screen.safeArea;
             float scale = SurveyUiScale;
-            return new Rect(safe.xMin + 8, Screen.height - safe.yMax + 8,
-                Mathf.Min(278f * scale, safe.width * .42f), Mathf.Min(483f * scale, safe.height - 16f));
+            return new Rect(safe.xMin + 8f, Screen.height - safe.yMax + 8f, 136f * scale, 37f * scale);
+        }
+
+        private Rect ContextPanel()
+        {
+            float height = detail switch
+            {
+                "MERIDIAN" => 248f,
+                not null => 112f,
+                _ when selectedObject == "Planet_2" && showNewEden != null => 107f,
+                _ when selectedObject != null => 69f,
+                _ => 0f
+            };
+            if (OrbitalJourney != null)
+                height += 86f;
+            if (height <= 0f)
+                return Rect.zero;
+
+            Rect safe = Screen.safeArea;
+            float scale = SurveyUiScale;
+            height *= scale;
+            return new Rect(safe.xMin + 8f, Screen.height - safe.yMin - height - 8f,
+                Mathf.Min(278f * scale, safe.width * .42f), height);
         }
 
         private void EnsureSurveyStyles()
@@ -744,7 +772,8 @@ namespace EternalGalaxy
         private bool OverGui(Vector2 point)
         {
             PlanetStart.ObjectMenuViewport(out Rect layout, out float scale);
-            return Panel().Contains(point) || objectMenu.Contains((point - layout.position) / scale);
+            return CloseButton().Contains(point) || EskinButton().Contains(point) ||
+                ContextPanel().Contains(point) || objectMenu.Contains((point - layout.position) / scale);
         }
 
         private void DrawObjectRail(Matrix4x4 previous)
@@ -788,13 +817,27 @@ namespace EternalGalaxy
             DrawObjectRail(GUI.matrix);
             if (!gameObject.activeSelf)
                 return;
-            Rect panel = Panel();
             float scale = SurveyUiScale;
             Matrix4x4 matrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(panel.x, panel.y), Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             try
             {
-                DrawSurveyPanel(new Rect(0f, 0f, panel.width / scale, panel.height / scale));
+                Rect closeArea = CloseButton();
+                if (GUI.Button(new Rect(closeArea.position / scale, closeArea.size / scale),
+                        new GUIContent("×", "Закрыть обзор"), surveyButton) ||
+                    (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
+                {
+                    gameObject.SetActive(false);
+                    close?.Invoke();
+                    Destroy(gameObject);
+                    return;
+                }
+
+                Rect eskinArea = EskinButton();
+                drawEskin?.Invoke(new Rect(eskinArea.position / scale, eskinArea.size / scale));
+                Rect context = ContextPanel();
+                if (context.height > 0f)
+                    DrawContextControls(new Rect(context.position / scale, context.size / scale));
             }
             finally
             {
@@ -802,28 +845,11 @@ namespace EternalGalaxy
             }
         }
 
-        private void DrawSurveyPanel(Rect area)
+        private void DrawContextControls(Rect area)
         {
             GUILayout.BeginArea(area, GUI.skin.box);
-            if (drawEskin != null)
-                drawEskin(GUILayoutUtility.GetRect(0f, 37f, GUILayout.ExpandWidth(true)));
-            GUILayout.Label("Карта Гелиоса", surveyTitle);
-            if (SurveyButton("Закрыть обзор") || (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape))
+            try
             {
-                GUILayout.EndArea();
-                gameObject.SetActive(false);
-                close?.Invoke();
-                Destroy(gameObject);
-                return;
-            }
-
-            if (snapshot == null)
-                GUILayout.Label("Загружаем карту…", surveyLabel);
-            else
-            {
-                surveyScroll = GUILayout.BeginScrollView(surveyScroll, false, true);
-                if (!offline && (!connected || Time.unscaledTime - receivedAt > RefreshSeconds * 2.5f))
-                    GUILayout.Label("Показан последний полученный снимок", surveyLabel);
                 if (OrbitalJourney is { } trip)
                 {
                     string destination = freightPlace?.Invoke(trip.legTo);
@@ -833,47 +859,28 @@ namespace EternalGalaxy
                     if (SurveyButton("К кораблю"))
                         FocusOnFreighter();
                 }
-                if (DrawSelectedObject())
-                {
-                    GUILayout.EndScrollView();
-                    GUILayout.EndArea();
+                if (DrawSelectedObject() || detail == null)
                     return;
-                }
-                if (detail != null)
+                GUILayout.Label(BodyName(frames[detail]), surveyTitle);
+                if (detail == "MERIDIAN")
                 {
-                    GUILayout.Label(BodyName(frames[detail]), surveyTitle);
-                    if (detail == "MERIDIAN")
+                    if (showHangar != null && SurveyButton("Осмотреть ангар изнутри"))
                     {
-                        if (showHangar != null && SurveyButton("Осмотреть ангар изнутри"))
-                        {
-                            GUILayout.EndScrollView();
-                            GUILayout.EndArea();
-                            OpenHangar();
-                            return;
-                        }
-                        DrawStationViews();
+                        OpenHangar();
+                        return;
                     }
-                    if (detail != "MERIDIAN" && !detail.StartsWith("Star_", StringComparison.Ordinal) &&
-                        SurveyButton(widePhase ? "Освещённая сторона" : "Звезда и фаза"))
-                        ViewBodyPhase(detail, !widePhase);
-                    if (SurveyButton("Положение на орбите"))
-                        FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
+                    DrawStationViews();
                 }
-                else if (selectedBeltName != null)
-                    GUILayout.Label(selectedBeltName, surveyTitle);
-                if (SurveyButton("Вся система"))
-                    FocusOn(null, SystemDistance);
-                GUILayout.BeginHorizontal();
-                if (SurveyButton("Подсистема AB"))
-                    FocusOn("AB", InnerSubsystemDistance);
-                if (SurveyButton("Подсистема C"))
-                    FocusOn("C", OuterSubsystemDistance);
-                GUILayout.EndHorizontal();
-                if (SurveyButton("Окрестности Новой Эдем"))
-                    FocusOn("Planet_2", 190f);
-                GUILayout.EndScrollView();
+                else if (!detail.StartsWith("Star_", StringComparison.Ordinal) &&
+                    SurveyButton(widePhase ? "Освещённая сторона" : "Звезда и фаза"))
+                    ViewBodyPhase(detail, !widePhase);
+                if (SurveyButton("Положение на орбите"))
+                    FocusOn(detail, detail is "MERIDIAN" or "Moon_2_1" ? 65f : detail == "Planet_6" ? 155f : 20f);
             }
-            GUILayout.EndArea();
+            finally
+            {
+                GUILayout.EndArea();
+            }
         }
 
         private bool DrawSelectedObject()
@@ -904,7 +911,7 @@ namespace EternalGalaxy
             stationSector = -1;
             focus = id;
             widePhase = false;
-            detail = selectedBelt = selectedBeltName = null;
+            detail = selectedBelt = null;
             cameraControls.SetView(30f, 44f, zoom, immediate);
         }
 
