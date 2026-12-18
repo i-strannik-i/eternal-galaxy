@@ -340,9 +340,9 @@ namespace EternalGalaxy
                 : shipyardPreview.shortfalls.Select(row => (Input: row.input, Required: (long)row.input.quantity,
                     Available: (decimal)Math.Max(0, row.available), Conflict: row.definitionConflict)).ToArray();
 
-            string title = recipe != null ? FormatShipyardInputs(recipe.outputs)
-                : ShipyardName(shipyardSelected.blueprintId, shipyardSelected.version);
-            GUI.Label(new Rect(47, 168, 890, 25), $"{title} · {amount:N0} {(recipe == null ? "шт." : "партий")}", eskinText);
+            string title = recipe != null ? $"{FormatShipyardInputs(recipe.outputs.Take(1))} · Партий: {amount:N0}"
+                : $"{ShipyardName(shipyardSelected.blueprintId, shipyardSelected.version)} · {amount:N0} шт.";
+            GUI.Label(new Rect(47, 168, 890, 25), title, eskinText);
             if (shortages.Length == 0)
             {
                 GUI.Label(new Rect(47, 200, 891, 29), "Все материалы для выбранного количества доступны.", eskinDim);
@@ -533,7 +533,7 @@ namespace EternalGalaxy
                 : $"{duration.Minutes}:{duration.Seconds:00}";
         }
 
-        private string FormatShipyardInputs(ArrivalServer.ShipyardInput[] inputs) =>
+        private string FormatShipyardInputs(IEnumerable<ArrivalServer.ShipyardInput> inputs) =>
             string.Join(" · ", (inputs ?? Array.Empty<ArrivalServer.ShipyardInput>())
                 .Select(input => $"{ShipyardItemName(input.itemId)} {input.quantity} {input.unit}"));
 
@@ -548,6 +548,7 @@ namespace EternalGalaxy
         {
             if (shipyardIndustry == null)
                 return;
+            LoadKernCities();
             var deposits = AvailableProductionDeposits();
             var recipes = shipyardIndustry.recipes ?? Array.Empty<ArrivalServer.ShipyardRecipe>();
             bool ready = pendingMarketAction == null && marketCharacter == worldCharacterId;
@@ -562,7 +563,7 @@ namespace EternalGalaxy
                 if (DrawEskinButton(new Rect(47, 212, 407, 34),
                     $"{ShipyardItemName(deposit.oreItemId)} · {deposit.remainingPu} PU  ›"))
                     shipyardDepositIndex = (shipyardDepositIndex + 1) % deposits.Length;
-                GUI.Label(new Rect(47, 251, 407, 26), deposit.regionId, shipyardLine);
+                GUI.Label(new Rect(47, 251, 407, 26), KernPlace(deposit.regionId), shipyardLine);
                 extractionQuantity = GUI.TextField(new Rect(47, 282, 89, 32), extractionQuantity, 6);
                 if (ready && shipyardMiningPermit == true && int.TryParse(extractionQuantity, out int pu)
                     && pu > 0 && pu <= deposit.remainingPu &&
@@ -592,18 +593,25 @@ namespace EternalGalaxy
                 return;
             shipyardRecipeIndex %= recipes.Length;
             var recipe = recipes[shipyardRecipeIndex];
-            if (DrawEskinButton(new Rect(485, 212, 449, 34), FormatShipyardInputs(recipe.outputs) + "  ›"))
+            if (DrawEskinButton(new Rect(485, 212, 449, 34), FormatShipyardInputs(recipe.outputs.Take(1)) + "  ›", false, eskinTabStyle))
                 shipyardRecipeIndex = (shipyardRecipeIndex + 1) % recipes.Length;
-            GUI.Label(new Rect(485, 251, 449, 26), FormatShipyardInputs(recipe.inputs), shipyardLine);
+            if (recipe.outputs.Length > 1)
+                GUI.Label(new Rect(485, 246, 449, 17), "Также на выходе · " + FormatShipyardInputs(recipe.outputs.Skip(1)), shipyardLine);
+            GUI.Label(new Rect(485, 263, 449, 18), FormatShipyardInputs(recipe.inputs), shipyardLine);
             refineryBatches = GUI.TextField(new Rect(485, 282, 89, 32), refineryBatches, 6);
-            if (ready && int.TryParse(refineryBatches, out int batches) && batches > 0 &&
-                DrawEskinButton(new Rect(585, 282, 349, 32), "Переработать указанное число партий"))
+            bool validBatches = int.TryParse(refineryBatches, out int batches) && batches > 0;
+            bool supplied = validBatches && marketSnapshot != null && recipe.inputs.All(input =>
+                WorkshopStock(input.itemId) >= (long)input.quantity * batches);
+            var refineArea = new Rect(585, 282, 349, 32);
+            if (supplied && ready && DrawEskinButton(refineArea, "Переработать"))
                 QueueMarketAction("ship-production/industry/process", new ArrivalServer.MarketRequest
                 {
                     recipeId = recipe.id,
                     version = recipe.version,
                     batches = batches
                 });
+            else if (!supplied)
+                GUI.Label(refineArea, validBatches ? "Проверьте наличие сырья" : "Введите число партий", eskinDim);
             if (DrawEskinButton(new Rect(485, 322, 449, 31), "Недостающие материалы для переработки"))
             {
                 shipyardMissingScroll = Vector2.zero;
