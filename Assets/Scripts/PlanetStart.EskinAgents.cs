@@ -14,6 +14,7 @@ namespace EternalGalaxy
         private ArrivalServer.EskinAgentSnapshot agentSnapshot;
         private ArrivalServer.EskinAgentCommand pendingAgent;
         private string miningPermitRouteCharacter;
+        private EskinSection miningPermitReturnSection;
 
         private bool ReturningToAgentMining => miningPermitRouteCharacter != null
             && miningPermitRouteCharacter == worldCharacterId;
@@ -209,19 +210,32 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(47, 245, 418, 55), "Нет доступных месторождений с запасом.", eskinText);
                 return;
             }
+            var crew = agentSnapshot.miningCrew;
+            if (crew == null)
+            {
+                GUI.Label(new Rect(47, 242, 418, 55), "Наём бригады недоступен. Самостоятельная добыча — во вкладке «Производство».", eskinText);
+                return;
+            }
+            GUI.Label(new Rect(47, 234, 418, 25), $"{crew.name} · {crew.creditsPerPu:N0} кр./PU · оплата после добычи", eskinDim);
             int index = Math.Max(0, Array.FindIndex(deposits, x => x.depositId == agentDepositId));
             var deposit = deposits[index];
-            if (DrawEskinButton(new Rect(47, 237, 418, 31), $"{deposit.depositId} · {deposit.remainingPu} PU  ›"))
+            if (DrawEskinButton(new Rect(47, 261, 418, 30), $"{deposit.oreName} · запас {deposit.remainingPu} PU  ›", false, eskinTabStyle))
                 deposit = deposits[(index + 1) % deposits.Length];
             agentDepositId = deposit.depositId;
-            GUI.Label(new Rect(47, 275, 313, 24), $"{deposit.oreName} · объём, PU", eskinDim);
-            agentQuantity = GUI.TextField(new Rect(365, 273, 100, 28), agentQuantity, 9, eskinField);
+            GUI.Label(new Rect(47, 297, 313, 24), $"Объём, PU · баланс {agentSnapshot.credits:N0} кр.", eskinDim);
+            agentQuantity = GUI.TextField(new Rect(365, 295, 100, 28), agentQuantity, 9, eskinField);
             bool valid = int.TryParse(agentQuantity, out int quantity) && quantity > 0 && quantity <= deposit.remainingPu;
-            if (pendingAgent == null && !agentSending && valid
-                && DrawEskinButton(new Rect(47, 315, 418, 35), $"Поручить добычу · {quantity} PU"))
+            long cost = valid ? quantity * crew.creditsPerPu : 0;
+            var hireArea = new Rect(47, 326, 418, 31);
+            if (agentSnapshot.miningCrewBusy || !valid || cost <= 0 || agentSnapshot.credits < cost)
+                GUI.Label(hireArea, agentSnapshot.miningCrewBusy ? "Бригада занята. Дождитесь окончания работ."
+                    : !valid ? "Укажите объём в пределах запаса." : "Недостаточно кредитов для найма.", eskinDim);
+            else if (pendingAgent == null && !agentSending
+                && DrawEskinButton(hireArea, $"Нанять бригаду · {cost:N0} кр.", true))
                 QueueAgent(new ArrivalServer.EskinAgentCommand
                 {
-                    action = "MINE_SURFACE", depositId = deposit.depositId, quantityPu = quantity
+                    action = "MINE_SURFACE", depositId = deposit.depositId, quantityPu = quantity,
+                    contractorId = crew.id, maxCredits = cost
                 });
         }
 
@@ -231,6 +245,7 @@ namespace EternalGalaxy
             if (office == null)
                 return;
             miningPermitRouteCharacter = worldCharacterId;
+            miningPermitReturnSection = eskinSection;
             edenDestination = office;
             routeAnchor = null;
             CloseEskin();
@@ -239,6 +254,13 @@ namespace EternalGalaxy
         private void ReturnToAgentMining()
         {
             miningPermitRouteCharacter = null;
+            if (miningPermitReturnSection == EskinSection.Production)
+            {
+                OpenEskin(EskinSection.Production);
+                shipyardIndustryOpen = true;
+                RefreshShipyard();
+                return;
+            }
             agentSnapshot = null;
             agentReadFailed = false;
             OpenEskin(EskinSection.Contracts);
@@ -263,11 +285,13 @@ namespace EternalGalaxy
                 var order = orders[i];
                 int y = i * height;
                 bool trade = order.command?.action == "TRADE_BUY";
-                string name = trade ? $"Торговый агент · {ShortAgentId(order.command.shipId)}" : "Наземная добыча";
+                string name = trade ? $"Торговый агент · {ShortAgentId(order.command.shipId)}"
+                    : order.miningCrew?.name ?? "Наземная добыча";
                 string state = order.state switch { "QUEUED" => "в очереди", "COMPLETED" => "выполнено", _ => "отклонено" };
                 GUI.Label(new Rect(4, y, 428, 25), $"{name} · {state}", eskinText);
                 string detail = order.state == "COMPLETED" && order.receipt != null
-                    ? $"{order.receipt.itemName} × {order.receipt.quantity}" + (trade ? $" · {order.receipt.spentCredits} кр." : " PU")
+                    ? $"{order.receipt.itemName} × {order.receipt.quantity}" + (trade ? "" : " PU")
+                        + (order.receipt.spentCredits > 0 ? $" · {order.receipt.spentCredits} кр." : "")
                     : order.state == "FAILED" ? AgentError(order.error) : "Ожидает серверного тика";
                 GUI.Label(new Rect(4, y + 26, 428, 26), detail, eskinDim);
                 if (order.state == "COMPLETED" && order.receipt != null)
@@ -287,6 +311,9 @@ namespace EternalGalaxy
             "agent-price-limit" => "Цена выше подтверждённого лимита.",
             "insufficient-credits" => "Недостаточно кредитов.",
             "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
+            "mining-crew-required" => "Обновите список исполнителей и выберите бригаду.",
+            "mining-crew-busy" => "Бригада Романа выполняет другой заказ.",
+            "mining-fee-unavailable" => "Расчёт с бригадой сейчас недоступен.",
             "deposit-inaccessible" => "Месторождение закрыто.",
             "deposit-exhausted" => "Недостаточно запаса месторождения.",
             "quota-exhausted" => "Дневная квота исчерпана.",

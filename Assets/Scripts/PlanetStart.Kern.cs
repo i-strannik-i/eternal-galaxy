@@ -59,8 +59,7 @@ namespace EternalGalaxy
         {
             kernPanel = cargoPanel = surfaceFreightPanel = false;
             kernReturnSection = null;
-            OpenEskin(EskinSection.Assets);
-            OpenEskinShipyard();
+            OpenEskin(EskinSection.Production);
         }
 
         private void LoadKernCities() => kernCities ??= JsonUtility.FromJson<CityRegistryAsset>(

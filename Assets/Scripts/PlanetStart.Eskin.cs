@@ -7,10 +7,10 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum EskinSection { Overview, Finance, Market, Assets, Tasks, Contracts, Navigation, Development, Social, Settings }
+        private enum EskinSection { Overview, Finance, Market, Assets, Production, Tasks, Contracts, Navigation, Development, Social, Settings }
 
         private static readonly string[] EskinTabs =
-            { "Обзор", "Финансы", "Рынок", "Имущество", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
+            { "Обзор", "Финансы", "Рынок", "Имущество", "Производство", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
         private static readonly Color EskinBlue = new Color32(99, 215, 255, 255);
         private static readonly Color EskinEdge = new Color32(41, 101, 149, 255);
         private static readonly Color EskinPanelBlue = new Color32(9, 29, 50, 250);
@@ -73,6 +73,8 @@ namespace EternalGalaxy
                 StartEskinContractsRefresh();
             if (eskinSection is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
+            if (eskinSection == EskinSection.Production)
+                OpenEskinShipyard();
         }
 
         private void CloseEskin()
@@ -251,14 +253,18 @@ namespace EternalGalaxy
             GUI.Label(new Rect(886, 33, 72, 25), $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00}", eskinText);
 
             const float gap = 3f;
-            float tabWidth = (940f - gap * (EskinTabs.Length - 1)) / EskinTabs.Length;
+            const float productionTabWidth = 116f;
+            float tabWidth = (940f - productionTabWidth - gap * (EskinTabs.Length - 1)) / (EskinTabs.Length - 1);
+            float tabX = 30f;
             for (int i = 0; i < EskinTabs.Length; ++i)
             {
-                if (DrawEskinButton(new Rect(30 + i * (tabWidth + gap), 73, tabWidth, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
+                float width = i == (int)EskinSection.Production ? productionTabWidth : tabWidth;
+                if (DrawEskinButton(new Rect(tabX, 73, width, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
                     SelectEskinSection((EskinSection)i);
+                tabX += width + gap;
             }
 
-            if (eskinSection == EskinSection.Assets && eskinShipyardOpen)
+            if (eskinSection == EskinSection.Production)
                 DrawEskinShipyard();
             else if (eskinSection == EskinSection.Overview)
                 DrawEskinOverview();
@@ -267,7 +273,7 @@ namespace EternalGalaxy
             else
                 DrawEskinSection();
 
-            if (eskinSection == EskinSection.Assets && eskinShipyardOpen && !shipyardIndustryOpen
+            if (eskinSection == EskinSection.Production && !shipyardIndustryOpen && !shipyardMissingOpen
                 && shipyardSelected != null && WorkshopDesign(shipyardSelected) is { } component)
             {
                 DrawWorkshopActions(component);
@@ -684,6 +690,8 @@ namespace EternalGalaxy
                 SelectEskinSection(EskinSection.Contracts);
             else if (MatchesEskin(query, "корабли", "керн", "рейсы"))
                 SelectEskinSection(EskinSection.Assets);
+            else if (MatchesEskin(query, "верфь", "изготовить", "переработка"))
+                SelectEskinSection(EskinSection.Production);
             else if (MatchesEskin(query, "чертежи", "оборудование", "материалы"))
             {
                 SetMarketKind(query.Equals("чертежи", StringComparison.OrdinalIgnoreCase) ? "blueprints"
@@ -721,6 +729,8 @@ namespace EternalGalaxy
                 StartEskinContractsRefresh();
             if (section is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
+            if (section == EskinSection.Production)
+                OpenEskinShipyard();
             if (section != EskinSection.Market)
                 CloseMarketKeyboard();
         }

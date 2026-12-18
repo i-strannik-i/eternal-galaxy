@@ -1,7 +1,8 @@
 namespace EternalGalaxy.Server;
 
 internal sealed record EskinAgentCommand(Guid RequestId, string? Action, string? ShipId, string? ListingId,
-    long MaxCredits, string? DepositId, int QuantityPu);
+    long MaxCredits, string? DepositId, int QuantityPu, string? ContractorId = null);
+internal sealed record EskinMiningCrew(string Id, string Name, long CreditsPerPu);
 internal sealed record EskinAgentShip(Guid ShipId, string DisplayName);
 internal sealed record EskinAgentOffer(Guid ListingId, string ItemId, int Quantity, long PriceCredits)
 {
@@ -17,14 +18,16 @@ internal sealed record EskinAgentReceipt(string ItemId, int Quantity, string Loc
 }
 internal sealed record EskinAgentOrder(Guid AccountId, Guid CharacterId, EskinAgentCommand Command,
     DateTimeOffset CreatedAt, string State = "QUEUED", DateTimeOffset? CompletedAt = null,
-    EskinAgentReceipt? Receipt = null, string? Error = null);
+    EskinAgentReceipt? Receipt = null, string? Error = null, EskinMiningCrew? MiningCrew = null);
 internal sealed record EskinAgentSnapshot(long Credits, bool MiningPermit, EskinAgentShip[] Ships,
-    EskinAgentOffer[] Offers, EskinAgentDeposit[] Deposits, EskinAgentOrder[] Orders);
+    EskinAgentOffer[] Offers, EskinAgentDeposit[] Deposits, EskinAgentOrder[] Orders, EskinMiningCrew? MiningCrew,
+    bool MiningCrewBusy);
 
 internal sealed partial class AccountStore
 {
     private const string AgentTrade = "TRADE_BUY";
     private const string AgentMining = "MINE_SURFACE";
+    private static readonly EskinMiningCrew QuarryCrew = new("NEW_EDEN_QUARRY_CREW", "Бригада Романа", 1);
 
     internal EskinAgentSnapshot? GetEskinAgents(Guid account, Guid character, DateTimeOffset now)
     {
@@ -53,7 +56,8 @@ internal sealed partial class AccountStore
                 .ToArray();
             var orders = data.EskinAgentOrders.Values.Where(order => order.AccountId == account && order.CharacterId == character)
                 .OrderBy(order => order.State != "QUEUED").ThenByDescending(order => order.CreatedAt).Take(20).ToArray();
-            return new(citizen.Credits, citizen.Permit, ships, offers, deposits, orders);
+            return new(citizen.Credits, citizen.Permit, ships, offers, deposits, orders,
+                industryDeposits.Count == 0 ? null : QuarryCrew, MiningCrewBusy(data));
         }
     }
 
@@ -71,9 +75,14 @@ internal sealed partial class AccountStore
                 return saved.AccountId == account && saved.CharacterId == character && saved.Command == command
                     ? (saved, null) : (null, "request-id-conflict");
 
-            var order = new EskinAgentOrder(account, character, command, now);
+            if (command.Action == AgentMining && command.ContractorId != QuarryCrew.Id)
+                return (null, "mining-crew-required");
+            var order = new EskinAgentOrder(account, character, command, now,
+                MiningCrew: command.Action == AgentMining ? QuarryCrew : null);
             if (ValidateAgentOrder(data, order, now) is { } error)
                 return (null, error);
+            if (order.MiningCrew is not null && MiningCrewBusy(data))
+                return (null, "mining-crew-busy");
             if (data.EskinAgentOrders.Values.Any(previous => previous.AccountId == account
                 && previous.CharacterId == character && previous.State == "QUEUED"
                 && previous.Command.Action == command.Action
@@ -92,7 +101,8 @@ internal sealed partial class AccountStore
         if (command.Action == AgentTrade)
         {
             if (!Guid.TryParse(command.ShipId, out Guid shipId) || !Guid.TryParse(command.ListingId, out Guid listingId)
-                || command.MaxCredits <= 0 || !string.IsNullOrEmpty(command.DepositId) || command.QuantityPu != 0)
+                || command.MaxCredits <= 0 || !string.IsNullOrEmpty(command.DepositId) || command.QuantityPu != 0
+                || !string.IsNullOrEmpty(command.ContractorId))
                 return "invalid-agent-command";
             if (!data.MeridianShips.Ships.TryGetValue(shipId, out var ship)
                 || !ReadyTradeShip(ship, order.AccountId, order.CharacterId))
@@ -107,11 +117,22 @@ internal sealed partial class AccountStore
             return null;
         }
         if (command.Action != AgentMining || !string.IsNullOrEmpty(command.ShipId)
-            || !string.IsNullOrEmpty(command.ListingId) || command.MaxCredits != 0
+            || !string.IsNullOrEmpty(command.ListingId)
             || string.IsNullOrEmpty(command.DepositId) || command.DepositId.Length > 128 || command.QuantityPu <= 0)
             return "invalid-agent-command";
-        if (data.EdenCitizens.GetValueOrDefault(order.CharacterId)?.Permit != true)
+        var citizen = data.EdenCitizens.GetValueOrDefault(order.CharacterId);
+        if (citizen?.Permit != true)
             return "permit-required";
+        if (order.MiningCrew is { } crew)
+        {
+            long cost = crew.CreditsPerPu * command.QuantityPu;
+            if (command.ContractorId != crew.Id || cost <= 0 || command.MaxCredits < cost)
+                return "agent-price-limit";
+            if (citizen.Credits < cost)
+                return "insufficient-credits";
+            if (data.EdenDistrict.Treasury > long.MaxValue - cost)
+                return "mining-fee-unavailable";
+        }
         if (!industryDeposits.TryGetValue(command.DepositId, out var config) || !config.Accessible)
             return "deposit-inaccessible";
         return data.NewEdenIndustry.Deposits[command.DepositId].RemainingPu < command.QuantityPu
@@ -145,7 +166,15 @@ internal sealed partial class AccountStore
                 if (result.Industry is { } industry)
                 {
                     var output = industry.Outputs.Single();
-                    receipt = new(output.ItemId, output.Quantity, industry.LocationId, 0);
+                    long fee = (order.MiningCrew?.CreditsPerPu ?? 0) * command.QuantityPu;
+                    if (fee > 0)
+                    {
+                        var citizen = data.EdenCitizens[order.CharacterId];
+                        citizen.Credits -= fee;
+                        citizen.Revision++;
+                        data.EdenDistrict.Treasury += fee;
+                    }
+                    receipt = new(output.ItemId, output.Quantity, industry.LocationId, fee);
                 }
             }
             data.EskinAgentOrders[command.RequestId] = order with
@@ -155,6 +184,9 @@ internal sealed partial class AccountStore
         }
         return queued.Length != 0;
     }
+
+    private static bool MiningCrewBusy(StoreData data) => data.EskinAgentOrders.Values.Any(order =>
+        order.State == "QUEUED" && order.MiningCrew?.Id == QuarryCrew.Id);
 
     private static bool AvailableAgentLot(GoodsMarketListing listing, Guid account, DateTimeOffset now) =>
         listing.SellerAccountId != account && listing.State == "ACTIVE" && listing.ExpiresAt > now

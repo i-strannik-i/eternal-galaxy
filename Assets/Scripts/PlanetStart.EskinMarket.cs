@@ -24,6 +24,8 @@ namespace EternalGalaxy
         private ArrivalServer.MarketSnapshot marketSnapshot;
         private string marketCharacter, marketMessage;
         private string marketKind = "equipment", marketGroup, marketSubgroup;
+        private string marketProductionItem;
+        private bool marketFromProduction;
         private MarketMode marketMode;
         private Vector2 marketCategoriesScroll, marketRowsScroll;
         private MarketRow[] marketRows = Array.Empty<MarketRow>();
@@ -88,6 +90,7 @@ namespace EternalGalaxy
             if (marketKind == kind)
                 return;
             marketKind = kind;
+            marketProductionItem = null;
             marketGroup = null;
             marketSubgroup = null;
             marketCategoriesScroll = Vector2.zero;
@@ -104,7 +107,7 @@ namespace EternalGalaxy
 
             if (DrawEskinButton(new Rect(47, 251, 286, 38), "Реестр «Меридиана»"))
                 OpenMeridianEgo();
-            if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
+            if (DrawEskinButton(new Rect(47, 299, 286, 38), "Открыть производство"))
                 OpenEskinShipyard();
 
             GUI.Label(new Rect(353, 134, 220, 34), "Инвентарь", eskinText);
@@ -209,6 +212,7 @@ namespace EternalGalaxy
             if (marketMode == mode)
                 return;
             marketMode = mode;
+            marketProductionItem = null;
             CloseMarketKeyboard();
             RebuildMarketRows();
         }
@@ -229,7 +233,8 @@ namespace EternalGalaxy
             var kindItems = marketSnapshot.items.Where(item => item.kind == marketKind).ToArray();
             marketCategories = kindItems.GroupBy(item => item.category).Select(group =>
                 new KeyValuePair<string, string[]>(group.Key, group.Select(item => item.subcategory).Distinct().ToArray())).ToArray();
-            var catalog = kindItems.Where(item => (marketGroup == null || item.category == marketGroup)
+            var catalog = kindItems.Where(item => (marketProductionItem == null || item.key == marketProductionItem)
+                && (marketGroup == null || item.category == marketGroup)
                 && (marketSubgroup == null || item.subcategory == marketSubgroup)).ToArray();
             var itemsByKey = catalog.ToDictionary(item => item.key);
             var offers = (marketSnapshot.offers ?? Array.Empty<ArrivalServer.MarketOffer>())
@@ -256,6 +261,20 @@ namespace EternalGalaxy
                     .OrderBy(row => row.Offer == null).ThenBy(row => row.Item.name)
                     .ThenBy(row => row.Offer?.priceCredits).ToArray();
             }
+            if (marketProductionItem != null)
+                marketSelection = marketRows.FirstOrDefault();
+        }
+
+        private void OpenProductionMarket(string kind, string item = null)
+        {
+            marketKind = kind;
+            marketMode = MarketMode.Buy;
+            marketGroup = marketSubgroup = null;
+            marketCategoriesScroll = Vector2.zero;
+            marketProductionItem = item;
+            marketFromProduction = true;
+            RebuildMarketRows();
+            SelectEskinSection(EskinSection.Market);
         }
 
         private void DrawEskinMarket()
@@ -288,8 +307,17 @@ namespace EternalGalaxy
             {
                 MarketMode.Sell => "На ваших складах",
                 MarketMode.Orders => "Активные лоты",
-                _ => marketSubgroup ?? marketGroup ?? "Товары и предложения"
+                _ => marketProductionItem != null ? "Материал для заказа" : marketSubgroup ?? marketGroup ?? "Товары и предложения"
             }, eskinText);
+            if (marketFromProduction && DrawEskinButton(new Rect(669, 167, 146, 29), "К производству", false, eskinTabStyle))
+            {
+                marketFromProduction = false;
+                marketProductionItem = null;
+                RebuildMarketRows();
+                SelectEskinSection(EskinSection.Production);
+                RefreshSelectedHull();
+                return;
+            }
             if (DrawEskinButton(new Rect(820, 167, 133, 29), "Обновить") && !marketSending)
             {
                 if (pendingMarketAction == null)
@@ -367,6 +395,7 @@ namespace EternalGalaxy
 
         private void SelectMarketCategory(string group, string subgroup)
         {
+            marketProductionItem = null;
             marketGroup = group;
             marketSubgroup = subgroup;
             CloseMarketKeyboard();

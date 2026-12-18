@@ -347,7 +347,8 @@ namespace EternalGalaxy
                         if (DrawHudButton(action, $"Оформить разрешение · {state.permitFee} кр.", primary: true))
                             SendEdenOrder("permit");
                     }
-                    else if (ReturningToAgentMining && DrawHudButton(action, "К поручению добычи", primary: true))
+                    else if (ReturningToAgentMining && DrawHudButton(action,
+                        miningPermitReturnSection == EskinSection.Production ? "К производству" : "К поручению добычи", primary: true))
                         ReturnToAgentMining();
                     break;
                 case "quarry":

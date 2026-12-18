@@ -135,6 +135,7 @@ namespace EternalGalaxy
             return error switch
             {
                 "production-inputs-missing" => "На складе верфи не хватает комплектующих.",
+                "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
                 "production-site-unconfigured" => "Верфь недоступна на этом сервере.",
                 "production-shift-unavailable" => "Рабочая смена на верфи ещё не началась.",
                 "build-already-started" => "Работы уже начались, заказ нельзя отменить.",
