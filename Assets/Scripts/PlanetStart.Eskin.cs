@@ -46,7 +46,7 @@ namespace EternalGalaxy
             : stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
             : MeridianFreightActive && FreightOrbitReached ? "Гелиос / Новая Эдем / Орбитальный рейс"
             : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
-            : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
+            : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / " + GroundDistrict;
 
         private void HandleEskin()
         {

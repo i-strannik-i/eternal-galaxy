@@ -431,7 +431,7 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
-            && (!CanOpenNewEdenMap || !GroundMapButton.Contains(point))
+            && (!CanOpenNewEdenMap || !GroundLocationArea.Contains(point))
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
@@ -617,12 +617,6 @@ namespace EternalGalaxy
             var area = new Rect(454, 7, 92, 23);
             DrawHudCard(area);
             GUI.Label(area, frameRateText, frameRateStyle);
-            if (ArrivalServer.SignedIn)
-            {
-                var serverBuild = new Rect(365, 32, 270, 22);
-                DrawHudCard(serverBuild);
-                GUI.Label(serverBuild, $"Сервер · {ArrivalServer.ServerVersion ?? "версия неизвестна"}", frameRateStyle);
-            }
         }
 
         private void LoadRoster()

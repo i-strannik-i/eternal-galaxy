@@ -912,6 +912,11 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static void CheckPlanetMap(PlanetStart game)
     {
+        var location = (Rect)typeof(PlanetStart).GetProperty("GroundLocationArea", Instance).GetValue(game);
+        Require(!(bool)Call(game, "CanStartLook", location.center), "A tap on the location must be reserved for the map.");
+        Call(game, "TogglePlanetMap");
+        Require(Get<bool>(game, "planetMapOpen"), "The ground map action must open the navigator.");
+        Call(game, "TogglePlanetMap");
         var placeGoal = typeof(PlanetStart).GetMethod("PlaceNavigatorGoal", Static);
         Rect usable = new(0, 0, 240, 130);
         foreach (Vector2 playerPin in new[] { new Vector2(70f, 60f), new Vector2(8f, 8f), new Vector2(230f, 120f) })
