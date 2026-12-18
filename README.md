@@ -8,7 +8,10 @@
 
 `https://salvation-beginning-mil-discovery.trycloudflare.com`
 
-Адрес действует, пока работает текущий Quick Tunnel. APK с автоматическим подключением по этому адресу ожидает сборки. Для постоянного адреса используется именованный туннель на домене. [Настройка домашнего тестового сервера](docs/SERVER_INSTALL_RU.md#сервер-через-https-туннель)
+- [Полный игровой APK для теста через интернет · Android ARM64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-internet-test/EternalGalaxy-AlphaRC-Internet-0.2.22.apk)
+- [Предварительный выпуск и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.22-internet-test)
+
+Адрес уже встроен в APK. Установите приложение, откройте игру через мобильный интернет и введите игровой ник. Эта сборка устанавливается отдельно. Адрес действует, пока работает текущий Quick Tunnel. Для постоянного адреса используется именованный туннель на домене. [Настройка домашнего тестового сервера](docs/SERVER_INSTALL_RU.md#сервер-через-https-туннель)
 
 ## Игровой Alpha RC 0.2.22 для локальной сети
 
