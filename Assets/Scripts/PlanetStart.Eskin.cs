@@ -22,6 +22,7 @@ namespace EternalGalaxy
         private Texture2D eskinPortrait, eskinBlinkPortrait;
         private Texture2D eskinRoundPortrait, eskinRoundBlinkPortrait;
         private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField, eskinTabStyle;
+        private GUIStyle eskinPilotName;
         private string eskinSearch = "";
         private TouchScreenKeyboard eskinKeyboard;
         private string eskinFeedback;
@@ -213,6 +214,7 @@ namespace EternalGalaxy
         private void EnsureEskinStyles()
         {
             eskinTitle ??= HudStyle(25, FontStyle.Bold, new Color32(226, 246, 255, 255));
+            eskinPilotName ??= new GUIStyle(eskinTitle) { wordWrap = false, clipping = TextClipping.Clip };
             eskinText ??= HudStyle(16, FontStyle.Bold, new Color32(222, 243, 255, 255));
             eskinDim ??= HudStyle(14, FontStyle.Normal, new Color32(166, 202, 228, 255));
             eskinCentered ??= new GUIStyle(eskinText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
@@ -305,9 +307,14 @@ namespace EternalGalaxy
                 DrawEskinPortrait(new Rect(32, 122, 190, 275));
 
             DrawEskinFrame(new Rect(235, 120, 429, 279), EskinPanelBlue, EskinEdge);
-            string pilot = string.IsNullOrWhiteSpace(creator.Nickname) ? "пилот" : creator.Nickname;
-            GUI.Label(new Rect(250, 133, 399, 36), $"Добрый день, {pilot}", eskinTitle);
-            GUI.Label(new Rect(250, 171, 395, 26), eskinFeedback ?? quests.Title, eskinDim);
+            var pilot = new GUIContent(string.IsNullOrWhiteSpace(creator.Nickname) ? "Пилот" : creator.Nickname);
+            var nameArea = new Rect(250, 149, 399, 31);
+            eskinPilotName.fontSize = eskinTitle.fontSize;
+            while (eskinPilotName.fontSize > 1 && eskinPilotName.CalcSize(pilot).x > nameArea.width)
+                --eskinPilotName.fontSize;
+            GUI.Label(new Rect(250, 130, 399, 18), "Добрый день", eskinDim);
+            GUI.Label(nameArea, pilot, eskinPilotName);
+            GUI.Label(new Rect(250, 180, 395, 20), eskinFeedback ?? quests.Title, eskinDim);
             DrawEskinTile(new Rect(250, 201, 192, 69), "Финансы", EskinBalance(), EskinSection.Finance);
             DrawEskinTile(new Rect(454, 201, 195, 69), "Имущество", "Корабли и грузы", EskinSection.Assets);
             DrawEskinTile(new Rect(250, 278, 192, 69), "Задания", "Принятые и доступные", EskinSection.Tasks);
