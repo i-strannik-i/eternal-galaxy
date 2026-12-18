@@ -301,8 +301,8 @@ namespace EternalGalaxy
         private void RefreshQuestWorldState()
         {
             foreach (Site site in sites)
-                if (quests.HasSample(site.Place))
-                    site.Anchor.gameObject.SetActive(false);
+                if (site.Place is >= Place.SampleOne and <= Place.SampleThree)
+                    site.Anchor.gameObject.SetActive(!quests.HasSample(site.Place));
 
             if (quests.VisitAcademy)
             {
