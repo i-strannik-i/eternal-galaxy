@@ -13,7 +13,7 @@
 
 Адрес уже встроен в APK. Установите приложение, откройте игру через мобильный интернет и введите игровой ник. Эта сборка устанавливается отдельно. Адрес действует, пока работает текущий Quick Tunnel. Для постоянного адреса используется именованный туннель на домене. [Настройка домашнего тестового сервера](docs/SERVER_INSTALL_RU.md#сервер-через-https-туннель)
 
-Если игра показывает «Сервер входа недоступен», установите [APK проверки соединения для Android](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v1.0-android-connection-check/EternalGalaxy-Connection-Check-1.0.apk) и запустите его в той же сети. Тестер проверит DNS, HTTPS и вход, затем подготовит отчёт для GitHub. [Инструкция и результаты проверки](https://github.com/i-strannik-i/eternal-galaxy/blob/213774a2760c55c886a446abc49c1df444233439/docs/reports/ANDROID_CONNECTION_CHECK_2026-12-18.md)
+Если игра показывает «Сервер входа недоступен», установите [APK полной проверки соединения 1.1](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v1.1-android-connection-check/EternalGalaxy-Connection-Check-1.1.apk) и нажмите **«Полная проверка»** в той же сети. Один прогон проверит сеть, вход, игровой мир, запросы Эскина и повторное подключение. [Инструкция и результаты](https://github.com/i-strannik-i/eternal-galaxy/blob/93e3a3c0f1f9ad45a8969528f5c82d0cc357b745/docs/reports/ANDROID_CONNECTION_CHECK_FULL_2026-12-18.md)
 
 ## Игровой Alpha RC 0.2.22 для локальной сети
 
