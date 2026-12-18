@@ -35,6 +35,10 @@ namespace EternalGalaxy
         private GUIStyle hudSmall;
         private GUIStyle hudSiteName;
         private Texture2D joystickDisc;
+        private bool questProgressSyncPending;
+        private bool questProgressSyncFailed;
+        private bool questProgressWriteRunning;
+        private int queuedQuestProgress = -1;
 
         private sealed class Site
         {
@@ -234,6 +238,8 @@ namespace EternalGalaxy
 
         private void Interact()
         {
+            if (questProgressSyncPending || questProgressSyncFailed)
+                return;
             if (edenMapOpen)
             {
                 edenMapOpen = false;
@@ -270,17 +276,93 @@ namespace EternalGalaxy
         private void LoadQuestProgress()
         {
             quests.Restore(PlayerPrefs.GetInt(QuestProgressKey));
+            RefreshQuestWorldState();
+            if (!ArrivalServer.SignedIn || string.IsNullOrEmpty(worldCharacterId))
+                return;
+
+            questProgressSyncPending = true;
+            questProgressSyncFailed = false;
+            StartCoroutine(ArrivalServer.ReadNewEdenQuestProgress(worldCharacterId, progress =>
+            {
+                quests.Restore(progress);
+                PlayerPrefs.SetInt(QuestProgressKey, progress);
+                PlayerPrefs.Save();
+                RefreshQuestWorldState();
+                questProgressSyncPending = false;
+            }, error =>
+            {
+                questProgressSyncPending = false;
+                questProgressSyncFailed = true;
+                AddSystemLine("Не удалось загрузить задания с сервера. Проверьте соединение и перезайдите в локацию.");
+                Debug.LogWarning("New Eden campaign progress load failed: " + error);
+            }));
+        }
+
+        private void RefreshQuestWorldState()
+        {
             foreach (Site site in sites)
                 if (quests.HasSample(site.Place))
                     site.Anchor.gameObject.SetActive(false);
+
+            if (quests.VisitAcademy)
+            {
+                foreach (EdenSite site in edenSites)
+                    if (site.Id == AcademyId)
+                    {
+                        edenDestination = site;
+                        break;
+                    }
+            }
+            else if (edenDestination?.Id == AcademyId)
+                edenDestination = null;
         }
 
         private void SaveQuestProgress(int previous)
         {
-            if ((!ArrivalServer.OfflineMode && string.IsNullOrEmpty(worldCharacterId)) || quests.Progress == previous)
+            if (quests.Progress == previous || (!ArrivalServer.OfflineMode && string.IsNullOrEmpty(worldCharacterId)))
                 return;
+
             PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
             PlayerPrefs.Save();
+            RefreshQuestWorldState();
+            if (!ArrivalServer.SignedIn)
+                return;
+
+            queuedQuestProgress = quests.Progress;
+            if (!questProgressWriteRunning)
+                StartCoroutine(FlushQuestProgress());
+        }
+
+        private System.Collections.IEnumerator FlushQuestProgress()
+        {
+            questProgressWriteRunning = true;
+            while (queuedQuestProgress >= 0)
+            {
+                int target = queuedQuestProgress;
+                queuedQuestProgress = -1;
+                bool finished = false;
+                string error = null;
+                int saved = target;
+                yield return ArrivalServer.SaveNewEdenQuestProgress(worldCharacterId, target,
+                    value => { saved = value; finished = true; },
+                    message => { error = message; finished = true; });
+                if (!finished || error != null)
+                {
+                    questProgressSyncFailed = true;
+                    Debug.LogWarning("New Eden campaign progress save failed: " + (error ?? "request interrupted"));
+                    AddSystemLine("Не удалось сохранить задание на сервере. Прогресс не подтверждён.");
+                    break;
+                }
+
+                if (saved != target)
+                {
+                    quests.Restore(saved);
+                    PlayerPrefs.SetInt(QuestProgressKey, saved);
+                    PlayerPrefs.Save();
+                    RefreshQuestWorldState();
+                }
+            }
+            questProgressWriteRunning = false;
         }
 
         private Site NearestSite(bool objective, float maximumDistance)
@@ -365,8 +447,8 @@ namespace EternalGalaxy
             {
                 DrawHudCard(questPanel);
                 GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                    quests.Complete ? "Задания завершены" : quests.Title, dialogueTitle);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), quests.Instruction, dialogueText);
+                    questProgressSyncPending ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Complete ? "Академия ВКС" : quests.Title, dialogueTitle);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), questProgressSyncFailed ? "Перезайдите в локацию после восстановления соединения." : quests.Instruction, dialogueText);
             }
             DrawSettlementClock(safe);
 
