@@ -16,7 +16,7 @@ namespace EternalGalaxy
         private static readonly GUIContent GroundLocationLabel = new("Новая Эдем · " + GroundDistrict, "Открыть карту");
         private string deviceClock;
         private float nextDeviceClockRefresh;
-        private static readonly Rect InteractionButton = new Rect(578, 415, 224, 41);
+        private const float GroundClockWidth = 52f;
         private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
         private static readonly Color HudRule = new Color32(59, 87, 100, 255);
         private static readonly Color HudMuted = new Color32(181, 200, 206, 255);
@@ -499,9 +499,11 @@ namespace EternalGalaxy
             if (Input.touchCount == 0 && TrackGroundMouse(pointer.type, pointer.button, pointer.mousePosition))
                 pointer.Use();
             HandleEskin();
-            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
             DrawSettlementIdentity();
-            Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
+            string action = GroundInteractionAction();
+            Rect actionArea = InteractionAboveChat;
+            bool showAction = action != null && (!chatOpen || !ChatHitArea.Overlaps(actionArea));
+            Rect questPanel = PanelAbove(showAction ? actionArea : ChatDockArea, 82f);
             if (!chatOpen || !ChatHitArea.Overlaps(questPanel))
             {
                 DrawHudCard(questPanel);
@@ -511,16 +513,30 @@ namespace EternalGalaxy
             }
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
             if (hasGoal)
-                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, questPanel);
+            {
+                Rect reserved = questPanel;
+                if (showAction)
+                    reserved.yMax = actionArea.yMax;
+                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, reserved);
+            }
 
             DrawJoystick();
 
             DrawChatAndEskin();
+            if (showAction && DrawHudButton(actionArea, action, primary: true))
+                Interact();
+        }
+
+        private Rect InteractionAboveChat => PanelAbove(ChatDockArea, 44f);
+
+        private static Rect PanelAbove(Rect lower, float height) =>
+            new Rect(lower.xMin, lower.yMin - height - 7f, 278f, height);
+
+        private string GroundInteractionAction()
+        {
             Site nearby = NearestSite(false, InteractionRange);
             bool service = UseEdenService(nearby, false, out string serviceName);
-            string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
-            if (action != null && (!chatOpen || !ChatHitArea.Overlaps(InteractionButton)) && DrawHudButton(InteractionButton, action, primary: true))
-                Interact();
+            return service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
         }
 
         private static string GroundBuildNumber => ArrivalServer.SignedIn ? ArrivalServer.ServerVersion : null;
@@ -533,9 +549,8 @@ namespace EternalGalaxy
                 Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
                 const float width = 282f;
                 float top = safe.yMin + 6f;
-                float locationY = top + (string.IsNullOrEmpty(GroundBuildNumber) ? 0f : 20f);
-                var location = new Rect(safe.xMin + 12f, locationY, width, 33f);
-                var textStack = new Rect(location.x, top, width, location.yMax + 24f - top);
+                var location = new Rect(safe.xMin + 12f, top + 20f, width, 33f);
+                var textStack = Rect.MinMaxRect(location.xMin, top, location.xMax, location.yMax);
                 if (textStack.Overlaps(eskinPlacement.Area))
                     location.x = eskinPlacement.Area.xMax + 8f;
                 return location;
@@ -552,9 +567,19 @@ namespace EternalGalaxy
             groundBuildStyle ??= new GUIStyle(hudSmall) { fontSize = 14, wordWrap = false };
 
             Rect location = GroundLocationArea;
+            float rowY = location.y - 20f;
+            if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
+            {
+                deviceClock = System.DateTime.Now.ToString("HH:mm",
+                    System.Globalization.CultureInfo.InvariantCulture);
+                nextDeviceClockRefresh = Time.unscaledTime + 1f;
+            }
+            GUI.Label(new Rect(location.x, rowY, GroundClockWidth, 20f), deviceClock, hudCaption);
+
             string version = GroundBuildNumber;
             if (!string.IsNullOrEmpty(version))
-                GUI.Label(new Rect(location.x, location.y - 20f, location.width, 20f), version, groundBuildStyle);
+                GUI.Label(new Rect(location.x + GroundClockWidth, rowY,
+                    location.width - GroundClockWidth, 20f), version, groundBuildStyle);
             if (CanOpenNewEdenMap)
             {
                 if (GUI.Button(location, GroundLocationLabel, groundLocationStyle))
@@ -562,14 +587,6 @@ namespace EternalGalaxy
             }
             else
                 GUI.Label(location, GroundLocationLabel, groundLocationStyle);
-
-            if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
-            {
-                deviceClock = System.DateTime.Now.ToString("HH:mm",
-                    System.Globalization.CultureInfo.InvariantCulture);
-                nextDeviceClockRefresh = Time.unscaledTime + 1f;
-            }
-            GUI.Label(new Rect(location.x, location.yMax - 3f, 60f, 24f), deviceClock, hudCaption);
         }
 
         private void DrawChatAndEskin()

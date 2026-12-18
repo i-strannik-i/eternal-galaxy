@@ -435,7 +435,7 @@ namespace EternalGalaxy
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
-            && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
+            && (!InteractionAboveChat.Contains(point) || GroundInteractionAction() == null);
 
         private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
             && !ChatHitArea.Contains(point) && !eskinOpen;
@@ -591,7 +591,7 @@ namespace EternalGalaxy
                 DrawPlanetMap();
             DrawSpeedSelector();
             if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
-                DrawFrameRate();
+                DrawFrameRate(HudDragBounds(Screen.safeArea, Screen.height, area, scale));
             GUI.matrix = previous;
         }
 
@@ -606,7 +606,7 @@ namespace EternalGalaxy
             frameRateSeconds = 0;
         }
 
-        private void DrawFrameRate()
+        private void DrawFrameRate(Rect safe)
         {
             if (frameRateStyle == null)
             {
@@ -614,8 +614,7 @@ namespace EternalGalaxy
                 frameRateStyle.alignment = TextAnchor.MiddleCenter;
                 frameRateStyle.wordWrap = false;
             }
-            var area = new Rect(454, 7, 92, 23);
-            DrawHudCard(area);
+            var area = new Rect(safe.center.x - 46f, safe.yMin, 92f, 23f);
             GUI.Label(area, frameRateText, frameRateStyle);
         }
 

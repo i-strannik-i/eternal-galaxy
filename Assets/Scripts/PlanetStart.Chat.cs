@@ -88,7 +88,7 @@ namespace EternalGalaxy
                 int count = UnreadChannelCount();
                 float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * 31f;
                 return new Rect(chatSafeBounds.xMin + 9f,
-                    chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f) - extraRow,
+                    chatSafeBounds.yMax - 43f - extraRow,
                     113f + ChatDockButtonWidth * Mathf.Min(count, DockBadgesPerRow), 32f + extraRow);
             }
         }

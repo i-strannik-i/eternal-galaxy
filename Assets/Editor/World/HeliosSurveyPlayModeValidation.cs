@@ -1276,6 +1276,12 @@ internal static class HeliosSurveyPlayModeValidation
             SetOrder("Approach");
             var deliver = typeof(PlanetStart).GetProperty("CanDeliverTrainingCargo", Instance);
             AdvanceUntil(() => (bool)deliver.GetValue(game), "The approach must reach the cargo buoy at delivery speed.");
+            Rect cargoAction = (Rect)typeof(PlanetStart).GetProperty("AcademyFlightActionArea", Instance).GetValue(game);
+            Rect chatDock = (Rect)typeof(PlanetStart).GetProperty("ChatDockArea", Instance).GetValue(game);
+            Require(cargoAction.xMin == chatDock.xMin && cargoAction.yMax < chatDock.yMin &&
+                !(bool)Call(game, "CanStartOrbitLook", cargoAction.center) &&
+                (bool)Call(game, "CanStartOrbitLook", new Vector2(500f, 317f)),
+                "The cargo action must sit above the chat dock, capture its own press and leave the old area open for camera input.");
             Call(game, "DeliverTrainingCargo");
             Require(Lessons() == 4, "Delivering the container must credit the freight lesson.");
             Call(game, "SelectOrbitalDestination", 3);

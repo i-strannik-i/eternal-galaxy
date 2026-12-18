@@ -120,6 +120,8 @@ namespace EternalGalaxy
             DrawSpaceObjectMenu();
         }
 
+        private Rect AcademyFlightActionArea => CanDeliverTrainingCargo ? InteractionAboveChat : SpaceFlightStatus;
+
         private bool DrawAcademyFlightAction()
         {
             bool needsDock = flightStage == FlightStage.Dock || flightStage == FlightStage.Freight && !trainingCargo;
@@ -131,7 +133,8 @@ namespace EternalGalaxy
                 FlightStage.Survey => surveyRouteSet ? "Подойти к Селене" : "Выбрать Селену для зачёта",
                 _ => "Подойти к маяку"
             };
-            if (action == null || !DrawHudButton(SpaceFlightStatus, action, primary: true))
+            Rect area = AcademyFlightActionArea;
+            if (action == null || (chatOpen && ChatHitArea.Overlaps(area)) || !DrawHudButton(area, action, primary: true))
                 return false;
             if (flightStage == FlightStage.FreeFlight)
             {
@@ -601,7 +604,7 @@ namespace EternalGalaxy
             return
             flightAdjustment == FlightAdjustment.None &&
             (!(flightStage != FlightStage.FreeFlight || quests.AcademyDebriefDue) ||
-                !SpaceFlightStatus.Contains(point)) &&
+                !AcademyFlightActionArea.Contains(point)) &&
             (!Application.isMobilePlatform || !OnJoystick(point)) &&
             (!flightBriefOpen || !FlightBrief.Contains(point)) && !FlightTools.Contains(point) && !FlightTargetChip.Contains(point)
             && (!flightActionsOpen || !FlightActions.Contains(point)) && !FlightReadout.Contains(point)
