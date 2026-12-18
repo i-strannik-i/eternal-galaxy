@@ -590,13 +590,13 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
         try
         {
             Guid character;
+            string deviceKey = Tokens.Create();
             using (var factory = StartTicker(path, new TestClock(DateTimeOffset.UtcNow)))
             using (var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
             {
                 using var anonymous = await client.GetAsync($"/characters/{Guid.NewGuid()}/campaign/new-eden");
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-                string deviceKey = Tokens.Create();
                 using var registration = await client.PostAsJsonAsync("/auth/alpha/register",
                     new AlphaRegistration("CampaignPilot", deviceKey));
                 registration.EnsureSuccessStatusCode();
