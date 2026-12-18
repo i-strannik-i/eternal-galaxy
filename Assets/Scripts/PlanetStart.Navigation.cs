@@ -125,7 +125,8 @@ namespace EternalGalaxy
             bool hasGoal = TryNavigationGoal(out Transform goal, out _, out _);
             Vector3 start = walker.transform.position;
             goalNearby = hasGoal && (goal.position - start).sqrMagnitude <= InteractionRange * InteractionRange;
-            bool needsRoute = showRoute || planetMapOpen && ShowingColonyMap;
+            bool showGroundRoute = showRoute || FollowingMiningPermitRoute;
+            bool needsRoute = showGroundRoute || planetMapOpen && ShowingColonyMap;
             if (!needsRoute || !hasGoal || goalNearby || !groundNavInstance.valid)
             {
                 routeAnchor = null;
@@ -154,7 +155,7 @@ namespace EternalGalaxy
                 }
             }
 
-            routeRenderer.enabled = showRoute && routeFound && routeMesh.vertexCount > 0
+            routeRenderer.enabled = showGroundRoute && routeFound && routeMesh.vertexCount > 0
                 && activeDialogue == null && edenOpen == null && !edenMapOpen;
         }
 

@@ -5,6 +5,8 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
+        private const string LandOfficeId = "office";
+
         private sealed class EdenSite
         {
             public readonly string Id;
@@ -27,6 +29,9 @@ namespace EternalGalaxy
         private EdenSite edenDestination;
         private EdenSite edenOpen;
         private bool edenMapOpen;
+        private EskinSection? edenMapReturnSection;
+        private bool edenCitiesOpen;
+        private Vector2 edenCitiesScroll;
         private bool edenWaiting;
         private string worldCharacterId;
         private ArrivalServer.EdenState edenState;
@@ -39,8 +44,8 @@ namespace EternalGalaxy
             Panel(admin, new Vector3(0, 2.47f, 0.8f), new Vector3(4.85f, 0.23f, 4.1f), Ceramic);
             Panel(admin, new Vector3(0, 1.22f, -0.5f), new Vector3(2.1f, 1.4f, 0.15f), Glass, gloss: 0.52f);
             AddFacilitySign(admin, new Vector3(0, 2.44f, -1.32f), "ЗЕМЕЛЬНОЕ БЮРО", Aqua);
-            AddEdenSite(admin, new Vector3(0, 0, -1.7f), "office", "Бюро", "Ная · инспектор",
-                "Разрешение действует в Каменном карьере. Суточная квота — 4 единицы. Заводь охраняется.",
+            AddEdenSite(admin, new Vector3(0, 0, -1.7f), LandOfficeId, "Земельное бюро", "Ная · инспектор",
+                "Разрешение нужно для добычи в карьере и наземных поручений Эскина. В Заводи промышленная добыча запрещена.",
                 true, Aqua);
 
             var refinery = Building(outpost, "Refinery service", new Vector3(11.9f, 0, 1.1f));
@@ -148,7 +153,11 @@ namespace EternalGalaxy
             {
                 edenOpen = nearby;
                 if (edenDestination == nearby)
+                {
                     edenDestination = null;
+                    if (nearby.Id == LandOfficeId && ReturningToAgentMining)
+                        RefreshQuestWorldState();
+                }
                 edenState = null;
                 AddDialogueLine(nearby.Contact, EdenConversationText(nearby), openConversation: true);
                 if (nearby.Id is not ("reserve" or AcademyId or SpaceportId))
@@ -174,7 +183,12 @@ namespace EternalGalaxy
             {
                 if (edenOpen == requestedSite)
                     edenState = snapshot;
-                string result = error == null ? action == null ? null : "Операция проведена." : EdenError(error);
+                string result = error != null ? EdenError(error) : action switch
+                {
+                    null => null,
+                    "permit" => "Разрешение на добычу оформлено. Можно поручить наземную добычу Эскину.",
+                    _ => "Операция проведена."
+                };
                 if (!string.IsNullOrEmpty(result))
                     AddDialogueLine(requestedSite.Contact, result);
                 edenWaiting = false;
@@ -185,14 +199,32 @@ namespace EternalGalaxy
 
         private void DrawEdenMap()
         {
+            bool escape = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape;
+            if (escape)
+            {
+                Event.current.Use();
+                if (edenCitiesOpen)
+                    edenCitiesOpen = false;
+                else
+                    CloseEdenMap();
+                return;
+            }
+            if (edenCitiesOpen)
+            {
+                DrawEdenCities();
+                return;
+            }
             DrawExplorationMenu();
             Rect panel = mapPlacement.Area;
             mapPlacement.Drag(new Rect(panel.x, panel.y, panel.width - 55, 31));
             panel = mapPlacement.Area;
             DrawHudCard(panel, Aqua);
             GUI.Label(new Rect(panel.x + 12, panel.y + 4, 223, 25), "Районы колонии", dialogueTitle);
-            if (DrawHudButton(new Rect(panel.xMax - 38f, panel.y + 4, 28, 25), "×"))
-                edenMapOpen = false;
+            if (DrawHudButton(new Rect(panel.xMax - 82f, panel.y + 4, 70, 25), "Назад"))
+            {
+                CloseEdenMap();
+                return;
+            }
             const float rowHeight = 24f;
             const float visibleRows = rowHeight * 7;
             float rowsWidth = panel.width - (edenSites.Count > 7 ? 35f : 24f);
@@ -216,6 +248,36 @@ namespace EternalGalaxy
                 edenDestination = null;
                 edenMapOpen = false;
             }
+        }
+
+        private void CloseEdenMap()
+        {
+            edenCitiesOpen = edenMapOpen = false;
+            var origin = edenMapReturnSection;
+            edenMapReturnSection = null;
+            if (origin is { } section)
+            {
+                eskinSection = section;
+                eskinOpen = true;
+            }
+        }
+
+        private void DrawEdenCities()
+        {
+            DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
+            GUI.Label(new Rect(356, 44, 281, 31), "Города Новой Эдем", dialogueTitle);
+            if (DrawHudButton(new Rect(650, 44, 84, 31), "Назад"))
+            {
+                edenCitiesOpen = false;
+                return;
+            }
+            const int rowHeight = 32;
+            var viewport = new Rect(356, 85, 378, 351);
+            edenCitiesScroll = GUI.BeginScrollView(viewport, edenCitiesScroll,
+                new Rect(0, 0, 355, Mathf.Max(viewport.height, kernCities.Length * rowHeight)));
+            for (int i = 0; i < kernCities.Length; ++i)
+                GUI.Label(new Rect(7, i * rowHeight, 341, rowHeight), kernCities[i].displayName, dialogueText);
+            GUI.EndScrollView();
         }
 
         private string EdenConversationText(EdenSite site)
@@ -278,11 +340,15 @@ namespace EternalGalaxy
             var action = new Rect(x, y + 55, width, 33);
             switch (site.Id)
             {
-                case "office":
+                case LandOfficeId:
                     GUI.Label(caption, state.permit ? "Разрешение действует" : "Разрешение ещё не оформлено", hudSmall);
-                    if (!state.permit && DrawHudButton(action,
-                        $"Оформить разрешение · {state.permitFee} кр.", primary: true))
-                        SendEdenOrder("permit");
+                    if (!state.permit)
+                    {
+                        if (DrawHudButton(action, $"Оформить разрешение · {state.permitFee} кр.", primary: true))
+                            SendEdenOrder("permit");
+                    }
+                    else if (ReturningToAgentMining && DrawHudButton(action, "К поручению добычи", primary: true))
+                        ReturnToAgentMining();
                     break;
                 case "quarry":
                     GUI.Label(caption, $"Запас {state.quarry} ед.   Остаток квоты {state.remainingQuota} ед.", hudSmall);

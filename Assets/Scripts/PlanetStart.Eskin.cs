@@ -372,7 +372,8 @@ namespace EternalGalaxy
                     string lesson = ValleyFlightActive ? "Свободный полёт над Новой Эдем"
                         : inAcademyFlight ? $"Текущий этап · {FlightInstruction()}" : "Академия ВКС · Стартовая долина";
                     GUI.Label(new Rect(47, 203, 890, 32), lesson, eskinText);
-                    DrawEskinLink(254, "Карта долины или маршрута", OpenEskinMap);
+                    if (DrawEskinButton(new Rect(47, 254, 286, 38), "Карта долины или маршрута"))
+                        OpenEskinMap();
                     GUI.Label(new Rect(47, 307, 890, 26), "Навыки и импланты пока недоступны.", eskinDim);
                     break;
                 case EskinSection.Social:
@@ -392,7 +393,8 @@ namespace EternalGalaxy
                         PlayerPrefs.SetInt(RoutePreference, showRoute ? 1 : 0);
                         routeAnchor = null;
                     }
-                    DrawEskinLink(302, "Открыть карту", OpenEskinMap);
+                    if (DrawEskinButton(new Rect(47, 302, 286, 38), "Открыть карту"))
+                        OpenEskinMap();
                     DrawEskinLink(350, "Главное меню", ArrivalTitle.ReturnToTitle);
                     DrawEskinUpdate();
                     break;
@@ -410,8 +412,13 @@ namespace EternalGalaxy
             }
             if (activeSystemSurvey == null)
             {
-                DrawEskinLink(203, "Карта Гелиоса", OpenSystemSurvey);
-                DrawEskinLink(251, "Местная карта", OpenEskinMap);
+                if (stationDocked || hangarPreview || inAcademyFlight && !ValleyFlightActive)
+                {
+                    if (DrawEskinButton(new Rect(47, 203, 286, 38), "Карта Гелиоса"))
+                        OpenEskinMap();
+                }
+                else if (DrawEskinButton(new Rect(47, 203, 286, 38), "Местная карта"))
+                    OpenEskinMap();
                 return;
             }
 
@@ -720,16 +727,21 @@ namespace EternalGalaxy
 
         private void OpenEskinMap()
         {
+            var origin = eskinSection;
+            CloseEskin();
             if (activeSystemSurvey != null || activePlanetSurvey != null)
                 return;
             if (stationDocked || hangarPreview)
                 OpenSystemSurveyAt(true);
             else if (ValleyFlightActive)
-                OpenSystemSurvey();
+                TogglePlanetMap();
             else if (inAcademyFlight)
                 OpenFlightMap();
             else
+            {
                 edenMapOpen = true;
+                edenMapReturnSection = origin;
+            }
         }
 
         private void DrawEskinUpdate()

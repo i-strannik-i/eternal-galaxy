@@ -273,13 +273,13 @@ namespace EternalGalaxy
             bool issued = !string.IsNullOrEmpty(kernState?.shipId) && kernState.shipStatus != "DESTROYED";
             bool waitingForShip = !issued && kernState?.starterClaimRequiresProduction == true && !kernState.canBindProducedKern;
             bool showCargo = !IsLocalKern && kernState != null && !waitingForShip;
-            float backWidth = kernReturnSection.HasValue ? 84 : 34;
+            const float backWidth = 84;
             float backX = 734 - backWidth;
             float cargoX = backX - 119;
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
             GUI.Label(new Rect(356, 44, (showCargo ? cargoX : backX) - 361, 31),
                 IsLocalKern ? "Керн · офлайн-стенд" : "Рейсы «Керна»", dialogueTitle);
-            if (DrawHudButton(new Rect(backX, 44, backWidth, 31), kernReturnSection.HasValue ? "Назад" : "×"))
+            if (DrawHudButton(new Rect(backX, 44, backWidth, 31), "Назад"))
             {
                 CloseKernDispatcher();
                 return;

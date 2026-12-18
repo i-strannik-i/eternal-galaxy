@@ -322,6 +322,8 @@ namespace EternalGalaxy
                 if (site.Place is >= Place.SampleOne and <= Place.SampleThree)
                     site.Anchor.gameObject.SetActive(!quests.HasSample(site.Place));
 
+            if (FollowingMiningPermitRoute)
+                return;
             string destination = quests.CadetReturnDue || quests.CadetReturned && firstContractReward > 0 && firstContract == null
                 ? SpaceportId : FirstContractInProgress ? "refinery"
                 : quests.VisitAcademy || quests.AcademyEnrolled && !quests.CadetReturned ? AcademyId : null;
@@ -508,8 +510,11 @@ namespace EternalGalaxy
             {
                 DrawHudCard(questPanel);
                 GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                    questProgressSyncPending || questProgressWriteRunning ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title, dialogueTitle);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), questProgressSyncFailed ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction, dialogueText);
+                    FollowingMiningPermitRoute ? "Разрешение на добычу" : questProgressSyncPending || questProgressWriteRunning
+                        ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title, dialogueTitle);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39),
+                    FollowingMiningPermitRoute ? "Следуйте к инспектору Нае" : questProgressSyncFailed
+                        ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction, dialogueText);
             }
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
             if (hasGoal)

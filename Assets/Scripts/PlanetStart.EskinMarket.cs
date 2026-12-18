@@ -102,7 +102,8 @@ namespace EternalGalaxy
             if (EskinOffline || !ArrivalServer.SignedIn)
                 return;
 
-            DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
+            if (DrawEskinButton(new Rect(47, 251, 286, 38), "Реестр «Меридиана»"))
+                OpenMeridianEgo();
             if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
                 OpenEskinShipyard();
 

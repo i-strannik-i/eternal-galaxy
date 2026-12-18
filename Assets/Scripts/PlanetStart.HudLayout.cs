@@ -4,7 +4,7 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private readonly HudPlacement mapPlacement = new HudPlacement("colony-districts", new Rect(24, 225, 300, 233));
+        private readonly HudPlacement mapPlacement = new HudPlacement("colony-districts", new Rect(24, 105, 300, 233));
         private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner-large", new Rect(2, 2, 70, 70), insetFromTopLeft: true);
         private readonly HudPlacement chatPlacement = new HudPlacement("dialogue-dock", new Rect(9, 9, ChatWidth, ChatHeight), insetFromBottomLeft: true);
 

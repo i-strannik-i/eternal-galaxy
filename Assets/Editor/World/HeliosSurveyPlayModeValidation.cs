@@ -165,6 +165,33 @@ internal static class HeliosSurveyPlayModeValidation
             "The dispatcher opened from the world must return to the world.");
         Debug.Log("[Eskin HUD] The dispatcher restores Contracts, Assets or the world.");
 
+        var characterField = typeof(PlanetStart).GetField("worldCharacterId", Instance);
+        var destinationField = typeof(PlanetStart).GetField("edenDestination", Instance);
+        object originalCharacter = characterField.GetValue(game);
+        object originalDestination = destinationField.GetValue(game);
+        try
+        {
+            characterField.SetValue(game, "offline-mining-route-test");
+            Call(game, "OpenEskin", Enum.Parse(section, "Contracts"));
+            Call(game, "RouteToLandOffice");
+            var office = Get<object>(game, "edenDestination");
+            Require(!Get<bool>(game, "eskinOpen") && Equals(office?.GetType().GetField("Id").GetValue(office), "office"),
+                "The permit action must close Eskin and set a destination at the land office.");
+            Call(game, "RefreshQuestWorldState");
+            Require(ReferenceEquals(office, destinationField.GetValue(game)),
+                "A campaign refresh must keep the permit route until the player reaches the office.");
+            Call(game, "ReturnToAgentMining");
+            Require(Get<bool>(game, "eskinOpen") && Get<bool>(game, "eskinAgentsOpen") && Get<bool>(game, "agentMining"),
+                "The land office must return directly to the mining order.");
+        }
+        finally
+        {
+            characterField.SetValue(game, originalCharacter);
+            destinationField.SetValue(game, originalDestination);
+            Call(game, "CloseEskin");
+        }
+        Debug.Log("[Eskin HUD] Mining permit route and return to the mining order passed.");
+
         string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(valleyOutput))
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
@@ -401,10 +428,9 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "OpenEskin", overview);
         Require(EskinText(game, "EskinLocation").EndsWith("/ Полёт"), "Eskin must identify the atmospheric flight.");
         Call(game, "OpenEskinMap");
-        Require(Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
-            "The atmospheric map must open the system view without activating the orbital flight HUD.");
-        Call(game, "CloseKernSystemView");
-        game.GetType().GetField("eskinOpen", Instance).SetValue(game, false);
+        Require(Get<bool>(game, "planetMapOpen") && !Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
+            "The atmospheric map must stay on New Eden without activating the system map or orbital flight HUD.");
+        Call(game, "ClosePlanetMap");
 
         Call(game, "BeginMeridianTransfer");
         Call(game, "TickValleyFlight", 4f);

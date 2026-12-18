@@ -13,6 +13,12 @@ namespace EternalGalaxy
         private Vector2 agentHistoryScroll;
         private ArrivalServer.EskinAgentSnapshot agentSnapshot;
         private ArrivalServer.EskinAgentCommand pendingAgent;
+        private string miningPermitRouteCharacter;
+
+        private bool ReturningToAgentMining => miningPermitRouteCharacter != null
+            && miningPermitRouteCharacter == worldCharacterId;
+        private bool FollowingMiningPermitRoute => ReturningToAgentMining && edenDestination?.Id == LandOfficeId;
+        private bool CanRouteToLandOffice => walker != null && !inAcademyFlight && !surveySceneOpen && !hangarPreview;
 
         private void OpenEskinAgents()
         {
@@ -184,10 +190,23 @@ namespace EternalGalaxy
         {
             var deposits = agentSnapshot.deposits ?? Array.Empty<ArrivalServer.EskinAgentDeposit>();
             GUI.Label(new Rect(47, 209, 418, 24), "Новая Эдем · добыча на склад мастерской", eskinDim);
-            if (!agentSnapshot.miningPermit || deposits.Length == 0)
+            if (!agentSnapshot.miningPermit)
             {
-                GUI.Label(new Rect(47, 245, 418, 55), agentSnapshot.miningPermit
-                    ? "Нет доступных месторождений с запасом." : "Требуется разрешение на добычу.", eskinText);
+                GUI.Label(new Rect(47, 239, 418, 27), "Требуется разрешение на добычу", eskinText);
+                GUI.Label(new Rect(47, 267, 418, 40),
+                    "Разрешение выдаёт инспектор Ная в земельном бюро Стартовой долины. Стоимость покажет бюро.", eskinDim);
+                if (CanRouteToLandOffice)
+                {
+                    if (DrawEskinButton(new Rect(47, 315, 418, 35), "Проложить маршрут к земельному бюро", true))
+                        RouteToLandOffice();
+                }
+                else
+                    GUI.Label(new Rect(47, 315, 418, 35), "Вернитесь в Стартовую долину, чтобы посетить бюро.", eskinDim);
+                return;
+            }
+            if (deposits.Length == 0)
+            {
+                GUI.Label(new Rect(47, 245, 418, 55), "Нет доступных месторождений с запасом.", eskinText);
                 return;
             }
             int index = Math.Max(0, Array.FindIndex(deposits, x => x.depositId == agentDepositId));
@@ -204,6 +223,27 @@ namespace EternalGalaxy
                 {
                     action = "MINE_SURFACE", depositId = deposit.depositId, quantityPu = quantity
                 });
+        }
+
+        private void RouteToLandOffice()
+        {
+            var office = edenSites.Find(site => site.Id == LandOfficeId);
+            if (office == null)
+                return;
+            miningPermitRouteCharacter = worldCharacterId;
+            edenDestination = office;
+            routeAnchor = null;
+            CloseEskin();
+        }
+
+        private void ReturnToAgentMining()
+        {
+            miningPermitRouteCharacter = null;
+            agentSnapshot = null;
+            agentReadFailed = false;
+            OpenEskin(EskinSection.Contracts);
+            OpenEskinAgents();
+            agentMining = true;
         }
 
         private void DrawAgentHistory()
@@ -246,7 +286,7 @@ namespace EternalGalaxy
             "agent-station-lot-unavailable" or "goods-listing-unavailable" => "Лот недоступен.",
             "agent-price-limit" => "Цена выше подтверждённого лимита.",
             "insufficient-credits" => "Недостаточно кредитов.",
-            "permit-required" => "Требуется разрешение на добычу.",
+            "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
             "deposit-inaccessible" => "Месторождение закрыто.",
             "deposit-exhausted" => "Недостаточно запаса месторождения.",
             "quota-exhausted" => "Дневная квота исчерпана.",
