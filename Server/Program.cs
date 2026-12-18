@@ -234,6 +234,29 @@ app.MapGet("/characters/{id:guid}", (Guid id, HttpContext context, AccountStore 
     return character is null ? Results.NotFound() : Results.Ok(character);
 });
 
+app.MapGet("/characters/{id:guid}/campaign/new-eden", (Guid id, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.ReadNewEdenQuestProgress(owner, id);
+    return state is null ? Results.NotFound(new { error }) : Results.Ok(new { state });
+});
+app.MapPost("/characters/{id:guid}/campaign/new-eden", (Guid id,
+    NewEdenQuestProgressRequest request, HttpContext context, AccountStore store) =>
+{
+    if (store.Authenticate(Bearer(context), DateTimeOffset.UtcNow) is not { } owner)
+        return Results.Unauthorized();
+    var (state, error) = store.SaveNewEdenQuestProgress(owner, id, request.Progress);
+    if (state is not null)
+        return Results.Ok(new { state });
+    return error switch
+    {
+        "character-not-found" => Results.NotFound(new { error }),
+        "invalid-progress" => Results.BadRequest(new { error }),
+        _ => Results.Conflict(new { error })
+    };
+});
+
 app.MapGet("/characters/{id:guid}/kern", (Guid id, HttpContext context, AccountStore store, TimeProvider clock) =>
 {
     var now = clock.GetUtcNow();
