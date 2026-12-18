@@ -105,7 +105,7 @@ namespace EternalGalaxy
             }, station, !ArrivalServer.SignedIn);
             activeSystemSurvey.AttachCourier(() => ActiveKernJourney, CargoLocation);
             activeSystemSurvey.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin);
-            activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
+            activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction, InactiveSurveyManeuvers);
         }
         private void DrawExplorationMenu()
         {

@@ -2079,8 +2079,29 @@ internal static class HeliosSurveyPlayModeValidation
         int stationIndex = (int)type.GetField("StationIndex", Static).GetRawConstantValue();
         var actionFor = type.GetMethod("SpaceActions", Static);
         Require(actionFor.Invoke(null, new object[] { stationIndex }).ToString() == "Dock" &&
-            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land",
-            "The station must offer docking, while New Eden offers orbit and landing.");
+            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land, Approach",
+            "The station must offer docking, while New Eden offers approach, orbit and landing.");
+        for (int i = 1; i <= 6; i++)
+            Require(Call(game, "SurveySpaceActions", $"Planet_{i}").ToString().Contains("Approach"),
+                $"Planet {i} must support flight orders on the system map.");
+        Call(game, "OpenSystemSurvey");
+        Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Approach"));
+        Require(Get<object>(game, "activeSystemSurvey") == null && Get<object>(game, "flightOrder").ToString() == "Approach",
+            "Approaching Boreas from the system map must return to the flight view and steer the ship.");
+        Vector3 boreasApproach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
+        for (int i = 0; i < 4200 && Vector3.Distance(ship.localPosition, boreasApproach) > 5f; i++)
+            Tick();
+        Require(Vector3.Distance(ship.localPosition, boreasApproach) <= 5f, "The ship must reach the Boreas approach point.");
+        Call(game, "OpenSystemSurvey");
+        Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Orbit"));
+        bool boreasOrbit = false;
+        for (int i = 0; i < 4200 && !boreasOrbit; i++)
+        {
+            Tick();
+            boreasOrbit = (bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game);
+        }
+        Require(boreasOrbit, "The chart's orbit command must establish an orbit about Boreas.");
+        Debug.Log("[Helios planet commands] All six approach menus, Boreas approach and Boreas orbit passed.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
         Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
         bool established = false;

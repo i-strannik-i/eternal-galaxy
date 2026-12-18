@@ -39,6 +39,7 @@ namespace EternalGalaxy
         private Action showNewEden;
         private Action showHangar;
         private Func<string, SpaceTargetActions> availableFlightOrders;
+        private Func<string, SpaceTargetActions> unavailableFlightOrders;
         private Action<string, SpaceTargetActions> sendFlightOrder;
         private string selectedObject;
         private readonly ObjectEdgeMenu objectMenu = new();
@@ -108,9 +109,11 @@ namespace EternalGalaxy
                 StartCoroutine(RefreshTraffic());
         }
 
-        internal void AttachFlightOrders(Func<string, SpaceTargetActions> available, Action<string, SpaceTargetActions> send)
+        internal void AttachFlightOrders(Func<string, SpaceTargetActions> available, Action<string, SpaceTargetActions> send,
+            Func<string, SpaceTargetActions> unavailable)
         {
             availableFlightOrders = available;
+            unavailableFlightOrders = unavailable;
             sendFlightOrder = send;
         }
 
@@ -760,7 +763,7 @@ namespace EternalGalaxy
                             FocusCatalogObject(entry.Id);
                         else
                             sendFlightOrder?.Invoke(entry.Id, action);
-                    });
+                    }, entry => unavailableFlightOrders?.Invoke(entry.Id) ?? SpaceTargetActions.None);
             }
             finally
             {

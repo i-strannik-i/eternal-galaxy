@@ -53,6 +53,7 @@ namespace EternalGalaxy
         private ArrivalServer.HeliosSnapshot heliosEphemeris;
         private bool readingHeliosEphemeris;
         private Vector2 heliosEphemerisScroll;
+        private Vector2 orbitalMapScroll;
 
         private Vector3 FlightTarget => flightStage switch
         {
@@ -505,25 +506,28 @@ namespace EternalGalaxy
 
         private void DrawOrbitalMap()
         {
-            DrawHudCard(new Rect(24, 98, 315, 69 + OrbitalDestinations.Length * 32), Aqua);
+            DrawHudCard(new Rect(24, 98, 315, 345), Aqua);
             GUI.Label(new Rect(36, 105, 242, 26), "Гелиос · Карта системы", dialogueTitle);
             GUI.Label(new Rect(36, 137, 287, 22), "Учебный маршрут · локальные цели", hudCaption);
             if (DrawHudButton(new Rect(298, 105, 29, 28), "×"))
                 orbitalMapOpen = false;
+            orbitalMapScroll = GUI.BeginScrollView(new Rect(36, 157, 294, 278), orbitalMapScroll,
+                new Rect(0, 0, 276, OrbitalDestinations.Length * 32));
             for (int i = 0; i < OrbitalDestinations.Length; i++)
             {
                 OrbitalDestination entry = OrbitalDestinations[i];
-                float y = 157 + 32 * i;
+                float y = 32 * i;
                 bool canSet = flightStage == FlightStage.FreeFlight || (flightStage == FlightStage.Survey && i == MoonIndex);
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && canSet;
-                if (DrawHudButton(new Rect(36, y, 154, 28), entry.Name, canSet && (i == orbitalTarget || flightStage == FlightStage.Survey)))
+                if (DrawHudButton(new Rect(0, y, 154, 28), entry.Name, canSet && (i == orbitalTarget || flightStage == FlightStage.Survey)))
                 {
                     SelectOrbitalDestination(i);
                 }
                 GUI.enabled = enabled;
-                GUI.Label(new Rect(200, y, 127, 28), entry.Kind, hudSmall);
+                GUI.Label(new Rect(164, y, 112, 28), entry.Kind, hudSmall);
             }
+            GUI.EndScrollView();
             DrawHeliosEphemeris();
             if (DrawHudButton(new Rect(350, 452, 266, 32), "Новая Эдем с орбиты"))
                 StartCoroutine(OpenOrbitalTerrain());

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace EternalGalaxy
 {
     [Flags]
-    internal enum SpaceTargetActions { None = 0, Orbit = 1, Dock = 2, Land = 4, Fly = 8, Focus = 16 }
+    internal enum SpaceTargetActions { None = 0, Orbit = 1, Dock = 2, Land = 4, Fly = 8, Focus = 16, Approach = 32 }
 
     public sealed partial class PlanetStart
     {
@@ -35,32 +35,42 @@ namespace EternalGalaxy
         private int nearbySpaceBodyIndex = -1;
         private Vector3 planetLandingGate;
 
-        private bool CanOrderSpaceFlight => inAcademyFlight && flightStage == FlightStage.FreeFlight
-            && orbit != null && trainingShip != null && !ValleyFlightActive && !stationDocked && !OnDockCorridor;
+        private bool CanPilotInOrbit => inAcademyFlight && orbit != null && trainingShip != null
+            && !ValleyFlightActive && !stationDocked && !OnDockCorridor;
+        private bool CanOrderSpaceFlight => CanPilotInOrbit && flightStage == FlightStage.FreeFlight;
 
         private static SpaceTargetActions SpaceActions(int target)
         {
             if (target == StationIndex)
                 return SpaceTargetActions.Dock;
             if (target == EdenIndex)
-                return SpaceTargetActions.Orbit | SpaceTargetActions.Land;
-            return OrbitalDestinations[target].VisualRadius > 0f ? SpaceTargetActions.Orbit : SpaceTargetActions.None;
+                return SpaceTargetActions.Approach | SpaceTargetActions.Orbit | SpaceTargetActions.Land;
+            return OrbitalDestinations[target].VisualRadius > 0f
+                ? SpaceTargetActions.Approach | SpaceTargetActions.Orbit : SpaceTargetActions.None;
         }
 
-        private static int SurveyFlightTarget(string id) => id switch
+        private static int SurveyFlightTarget(string id) => string.IsNullOrEmpty(id) ? -1 :
+            Array.FindIndex(OrbitalDestinations, body => body.CatalogId == id);
+
+        private SpaceTargetActions ActiveSpaceActions(int target)
         {
+            if (target < 0 || target >= OrbitalDestinations.Length || !CanPilotInOrbit)
+                return SpaceTargetActions.None;
+            if (CanOrderSpaceFlight)
+                return SpaceActions(target);
+            return flightStage == FlightStage.Survey && target == MoonIndex
+                ? SpaceTargetActions.Approach : SpaceTargetActions.None;
+        }
 
-            "Planet_2" => EdenIndex,
-            "Moon_2_1" => MoonIndex,
-            "Planet_6" => GiantIndex,
-            "MERIDIAN" => StationIndex,
-            _ => -1
-        };
+        private SpaceTargetActions SurveySpaceActions(string id) => ActiveSpaceActions(SurveyFlightTarget(id));
 
-        private SpaceTargetActions SurveySpaceActions(string id)
+        private SpaceTargetActions InactiveSurveyManeuvers(string id)
         {
             int target = SurveyFlightTarget(id);
-            return CanOrderSpaceFlight && target >= 0 ? SpaceActions(target) : SpaceTargetActions.None;
+            if (target < 0)
+                return SpaceTargetActions.None;
+            return SpaceActions(target) & ~ActiveSpaceActions(target) &
+                (SpaceTargetActions.Approach | SpaceTargetActions.Orbit);
         }
 
         private void ExecuteSurveySpaceAction(string id, SpaceTargetActions action)
@@ -73,14 +83,16 @@ namespace EternalGalaxy
 
         private void OrderSpaceTarget(int target, SpaceTargetActions action)
         {
-            if (!CanOrderSpaceFlight || target < 0 || target >= OrbitalDestinations.Length ||
-                (SpaceActions(target) & action) == 0)
+            if ((ActiveSpaceActions(target) & action) == 0)
                 return;
 
             SelectOrbitalDestination(target);
             flightActionsOpen = false;
             switch (action)
             {
+                case SpaceTargetActions.Approach:
+                    StartFlightOrder(FlightOrder.Approach);
+                    break;
                 case SpaceTargetActions.Orbit:
                     StartFlightOrder(FlightOrder.Orbit);
                     break;
@@ -101,31 +113,29 @@ namespace EternalGalaxy
             }
         }
 
-        private static string SpaceBackdropId(int target) => target switch
-        {
-            EdenIndex => "Planet_2",
-            MoonIndex => "Moon_2_1",
-            GiantIndex => "Planet_6",
-            _ => null
-        };
+        private static string SpaceBackdropId(int target) =>
+            target >= 0 && target < OrbitalDestinations.Length ? OrbitalDestinations[target].CatalogId : null;
 
         private void RefreshNearbySpaceBody(int target)
         {
-            if (offlineSkyBodies == null || flightStage != FlightStage.FreeFlight || target == nearbySpaceBodyIndex)
+            if (flightStage != FlightStage.FreeFlight || target == nearbySpaceBodyIndex)
                 return;
 
             if (nearbySpaceBody != null)
             {
-                nearbySpaceBody.gameObject.SetActive(false);
-                string oldId = SpaceBackdropId(nearbySpaceBodyIndex);
-                if (oldId != null && offlineSkyBodies.Find(oldId) is Transform oldBackdrop)
-                    oldBackdrop.gameObject.SetActive(true);
+                if (offlineSkyBodies != null)
+                {
+                    nearbySpaceBody.gameObject.SetActive(false);
+                    string oldId = SpaceBackdropId(nearbySpaceBodyIndex);
+                    if (oldId != null && offlineSkyBodies.Find(oldId) is Transform oldBackdrop)
+                        oldBackdrop.gameObject.SetActive(true);
+                }
             }
 
             nearbySpaceBody = null;
             nearbySpaceBodyIndex = target;
             string id = SpaceBackdropId(target);
-            if (id == null)
+            if (id == null || target == StationIndex)
                 return;
 
             nearbySpaceBody = orbit.Find(OrbitalDestinations[target].Name);
@@ -133,6 +143,9 @@ namespace EternalGalaxy
             {
                 switch (target)
                 {
+                    case 1:
+                        BuildOrbitalBody(target, Resources.Load<Texture2D>("Colony/AshSurface"), 0f, longitude: .21f);
+                        break;
                     case EdenIndex:
                         BuildOrbitalBody(target, Resources.Load<Texture2D>("Colony/EdenSurface"), 1f,
                             new Color(.15f, .45f, 1f, .91f), .57f);
@@ -143,11 +156,14 @@ namespace EternalGalaxy
                     case GiantIndex:
                         BuildOrbitalBody(target, granMap, 2f, new Color(.57f, .66f, .79f, .36f), .52f);
                         break;
+                    default:
+                        BuildCatalogPlanet(target);
+                        break;
                 }
                 nearbySpaceBody = orbit.Find(OrbitalDestinations[target].Name);
             }
             nearbySpaceBody.gameObject.SetActive(true);
-            if (offlineSkyBodies.Find(id) is Transform backdrop)
+            if (offlineSkyBodies != null && offlineSkyBodies.Find(id) is Transform backdrop)
                 backdrop.gameObject.SetActive(false);
         }
 
