@@ -10,6 +10,8 @@ namespace EternalGalaxy
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
+        private const float MinGroundArmTilt = -18f;
+        private const float MinGroundLookTilt = -93f;
         private const float MinCameraZoom = 0.42f;
         private const float MaxCameraZoom = 1.65f;
 
@@ -448,7 +450,7 @@ namespace EternalGalaxy
             walkHeading += turn;
             actorYaw = Mathf.Repeat(actorYaw + turn, 360f);
             movementVelocity = Quaternion.Euler(0, turn, 0) * movementVelocity;
-            cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, -18f, 35f);
+            cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, MinGroundLookTilt, 35f);
         }
 
         private static Vector2 InterfacePoint(Vector2 screen, Rect area, float scale) =>
@@ -506,7 +508,9 @@ namespace EternalGalaxy
             cameraPivot = instant ? pivot : Vector3.Lerp(cameraPivot, pivot, blend);
             cameraZoom = instant ? desiredCameraZoom : Mathf.Lerp(cameraZoom, desiredCameraZoom, 1 - Mathf.Exp(-13f * Time.deltaTime));
             Quaternion yaw = Quaternion.Euler(0, cameraYaw, 0);
-            Vector3 arm = yaw * Quaternion.Euler(cameraTilt, 0, 0) * LookArm;
+            // Looking farther up tilts the lens while the camera arm stays above the ground.
+            float armTilt = Mathf.Max(cameraTilt, MinGroundArmTilt);
+            Vector3 arm = yaw * Quaternion.Euler(armTilt, 0, 0) * LookArm;
             Vector3 back = arm.normalized;
             float limit = arm.magnitude * cameraZoom;
             int hitCount = Physics.SphereCastNonAlloc(cameraPivot, 0.25f, back, cameraHits, limit,
@@ -519,7 +523,9 @@ namespace EternalGalaxy
             }
             cameraDistance = instant || limit < cameraDistance ? limit : Mathf.Lerp(cameraDistance, limit, blend);
             view.transform.position = cameraPivot + back * cameraDistance;
-            view.transform.LookAt(cameraPivot + yaw * Vector3.forward * (4.5f * cameraDistance / arm.magnitude));
+            Vector3 target = cameraPivot + yaw * Vector3.forward * (4.5f * cameraDistance / arm.magnitude);
+            Quaternion extraPitch = Quaternion.AngleAxis(cameraTilt - armTilt, yaw * Vector3.right);
+            view.transform.rotation = Quaternion.LookRotation(extraPitch * (target - view.transform.position));
         }
 
         private void OnGUI()

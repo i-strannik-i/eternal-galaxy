@@ -1126,6 +1126,29 @@ internal static class HeliosSurveyPlayModeValidation
             Require(Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "cameraYaw"), 0f)) < .1f &&
                 Mathf.Abs(Get<float>(game, "cameraTilt")) < .1f, "A short desktop drag must rotate both axes in the opposite direction.");
 
+            var camera = Get<Camera>(game, "view");
+            touch.phase = TouchPhase.Began;
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            touch.phase = TouchPhase.Moved;
+            touch.deltaPosition = new Vector2(0f, 120f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Call(game, "Follow", true);
+            Vector3 raisedPosition = camera.transform.position;
+            float raisedPitch = camera.transform.forward.y;
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(0f, 600f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Call(game, "Follow", true);
+            Require(camera.transform.forward.y > Mathf.Sin(68f * Mathf.Deg2Rad) &&
+                camera.transform.forward.y > raisedPitch && camera.transform.position.y > Get<Vector3>(game, "cameraPivot").y &&
+                Vector3.Distance(camera.transform.position, raisedPosition) < .001f,
+                "Looking high into the sky must keep the camera above the pivot and at the same distance.");
+            Call(game, "RotateView", new Vector2(0f, -700f));
+            Call(game, "Follow", true);
+            Require(Get<float>(game, "cameraTilt") == 35f && camera.transform.forward.y < -.5f,
+                "The opposite drag must still reach the original downward limit.");
+            Set("cameraTilt", 0f);
+
             Set("walkingInput", false);
             Vector3 first = (Vector3)Call(game, "GroundWalkDirection", Vector2.right);
             Set("actorYaw", -90f);
@@ -1144,12 +1167,13 @@ internal static class HeliosSurveyPlayModeValidation
                 "The night cycle must illuminate the registered settlement lights with a valid shader.");
             Call(game, "ApplyColonyWeather", 1440d * .50);
             Require(Shader.GetGlobalFloat("_ColonyLampStrength") < .01f, "Settlement lights must fade out in daylight.");
-            Debug.Log("[Ground controls] Quick touch and mouse yaw/pitch, stable walking heading and day/night lighting passed.");
+            Debug.Log("[Ground controls] Quick touch and mouse yaw/pitch, expanded sky view, stable walking heading and day/night lighting passed.");
         }
         finally
         {
             for (int i = 0; i < fields.Length; i++)
                 Set(fields[i], saved[i]);
+            Call(game, "Follow", true);
             Set("nextWeatherUpdate", 0f);
             Call(game, "UpdateColonyWeather");
         }
