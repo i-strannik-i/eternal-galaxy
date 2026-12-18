@@ -716,10 +716,7 @@ namespace EternalGalaxy
             else if (ValleyFlightActive)
                 OpenSystemSurvey();
             else if (inAcademyFlight)
-            {
-                orbitalMapOpen = true;
-                RefreshHeliosEphemeris();
-            }
+                OpenFlightMap();
             else
                 edenMapOpen = true;
         }

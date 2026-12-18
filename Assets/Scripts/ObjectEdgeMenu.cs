@@ -38,6 +38,7 @@ namespace EternalGalaxy
             (SpaceTargetActions.Land, "Посадка"),
             (SpaceTargetActions.Focus, "К объекту")
         };
+        internal static System.ReadOnlySpan<(SpaceTargetActions Action, string Label)> CommandLabels => Commands;
 
         private readonly List<Kind> categories = new();
         private IReadOnlyList<Entry> entries;

@@ -1289,8 +1289,8 @@ internal static class HeliosSurveyPlayModeValidation
                 "The orbital location and the vertical flight toolbar must own their pointer input.");
             Require(cargoAction.xMin == chatDock.xMin && cargoAction.yMax < chatDock.yMin &&
                 !(bool)Call(game, "CanStartOrbitLook", cargoAction.center) &&
-                (bool)Call(game, "CanStartOrbitLook", new Vector2(500f, 317f)),
-                "The cargo action must sit above the chat dock, capture its own press and leave the old area open for camera input.");
+                (bool)Call(game, "CanStartOrbitLook", new Vector2(700f, 317f)),
+                "The cargo action must sit above the chat dock and must not capture presses in the surrounding playfield.");
             Call(game, "DeliverTrainingCargo");
             Require(Lessons() == 4, "Delivering the container must credit the freight lesson.");
             Call(game, "SelectOrbitalDestination", 3);
@@ -2152,6 +2152,9 @@ internal static class HeliosSurveyPlayModeValidation
         Debug.Log("[Helios planet commands] All six approach menus, Boreas approach and Boreas orbit passed.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
         Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
+        string radiusLabel = (string)Call(game, "FormatOrbitHudRadius", 140f);
+        Require(radiusLabel.EndsWith(" км") && new string(radiusLabel.Where(char.IsDigit).ToArray()) == "7433",
+            "The New Eden orbital HUD must convert the scene radius using the planet radius in the catalog.");
         bool established = false;
         Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
         float travelledAngle = 0f;
@@ -2193,7 +2196,7 @@ internal static class HeliosSurveyPlayModeValidation
         FieldInfo pitch = type.GetField("orbitCameraPitch", Instance);
         object savedYaw = yaw.GetValue(game);
         object savedPitch = pitch.GetValue(game);
-        var start = new Vector2(450f, 210f);
+        var start = new Vector2(460f, 145f);
         bool Mouse(EventType phase, int button, Vector2 position) =>
             (bool)Call(game, "TrackOrbitMouse", phase, button, position);
         try
@@ -2228,8 +2231,13 @@ internal static class HeliosSurveyPlayModeValidation
             Require(Get<float>(game, "orbitCameraYaw") > 340f && Get<float>(game, "orbitCameraPitch") < 5f &&
                 Get<int>(game, "lookFinger") == -1, "A short swipe must turn on both axes and release the camera.");
 
-            var targetStrip = new Vector2(860f, 47f);
-            Mouse(EventType.MouseDown, 0, targetStrip);
+            Rect targetStrip = (Rect)type.GetProperty("FlightTargetChip", Instance).GetValue(game);
+            Rect status = (Rect)type.GetProperty("SpaceFlightStatus", Instance).GetValue(game);
+            Rect actions = (Rect)type.GetProperty("FlightActions", Instance).GetValue(game);
+            Rect readout = (Rect)type.GetProperty("FlightReadout", Instance).GetValue(game);
+            Require(targetStrip.yMax < status.yMin && actions.yMin > readout.yMax,
+                "The target card and the maneuver row must stay clear of the flight status and readout.");
+            Mouse(EventType.MouseDown, 0, targetStrip.center);
             Require(!Mouse(EventType.MouseUp, 0, start), "A press on the flight HUD must never start a camera drag.");
             Debug.Log("[Orbit camera] Left/right drag, short touch swipe, click selection and uninterrupted Boreas orbit passed.");
         }
