@@ -17,8 +17,6 @@ namespace EternalGalaxy
         };
         private float nextWeatherUpdate;
         private int colonyMinutes;
-        private string colonyDayPhase;
-        private ColonyWeather weather;
         private GameObject rain;
         private Mesh rainMesh;
         private Material rainMaterial;
@@ -46,14 +44,12 @@ namespace EternalGalaxy
             ColonyWeather incoming = Forecast[index];
             ColonyWeather outgoing = Forecast[(index + Forecast.Length - 1) % Forecast.Length];
             float blend = Mathf.SmoothStep(0f, 1f, (float)((elapsed - step * WeatherPeriodSeconds) / 22));
-            weather = blend < 0.5f ? outgoing : incoming;
             float cloud = previewDay ? .18f : Mathf.Lerp(CloudCover(outgoing), CloudCover(incoming), blend);
             float fog = previewDay ? FogDensity(ColonyWeather.Clear) : Mathf.Lerp(FogDensity(outgoing), FogDensity(incoming), blend);
             rainIntensity = previewDay ? 0f : Mathf.Lerp(outgoing == ColonyWeather.Rain ? 1f : 0f, incoming == ColonyWeather.Rain ? 1f : 0f, blend);
 
             float angle = (day - 0.25f) * 2f * Mathf.PI;
             Vector3 direction = new Vector3(-Mathf.Cos(angle), Mathf.Sin(angle) * 0.82f, Mathf.Sin(angle) * 0.57f).normalized;
-            colonyDayPhase = DayPhase(direction.y, colonyMinutes);
             float light = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.2f, 0.23f, direction.y));
             float sun = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.03f, 0.30f, direction.y)) * (1f - cloud * 0.75f);
             float warmth = 1f - Mathf.InverseLerp(0f, 0.48f, Mathf.Abs(direction.y));
@@ -102,23 +98,6 @@ namespace EternalGalaxy
             ColonyWeather.Rain => 0.025f,
             ColonyWeather.Cloudy => 0.014f,
             _ => 0.009f
-        };
-
-        private static string DayPhase(float sunElevation, int localMinutes)
-        {
-            if (sunElevation < -0.10f)
-                return "ночь";
-            if (sunElevation > 0.10f)
-                return "день";
-            return localMinutes < 720 ? "рассвет" : "закат";
-        }
-
-        private string WeatherCaption() => weather switch
-        {
-            ColonyWeather.Rain => "дождь",
-            ColonyWeather.Fog => "туман",
-            ColonyWeather.Cloudy => "облачно",
-            _ => "ясно"
         };
 
         private void DrawRain()

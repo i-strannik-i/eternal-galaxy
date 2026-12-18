@@ -66,7 +66,6 @@ namespace EternalGalaxy
             Application.targetFrameRate = 60;
             Rect layout = InterfaceArea(out float scale);
             UpdateHudPlacementBounds(layout, scale);
-            compassPlacement.Load();
             mapPlacement.Load();
             eskinPlacement.Load();
             eskinInMotion = PlayerPrefs.GetInt(EskinMotionPreference, 1) != 0;
@@ -395,12 +394,10 @@ namespace EternalGalaxy
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
-            && !compassPlacement.Area.Contains(point)
             && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
 
         private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
-            && !ChatHitArea.Contains(point) && !eskinOpen
-            && !compassPlacement.Area.Contains(point);
+            && !ChatHitArea.Contains(point) && !eskinOpen;
 
         private void RotateView(Vector2 delta)
         {

@@ -28,6 +28,7 @@ namespace EternalGalaxy
         private sealed class ChannelLine
         {
             public readonly ArrivalServer.ChatMessage Message;
+            public readonly DateTimeOffset Sent;
             public readonly string Time;
             public bool Unread = true;
             public float HighlightUntil;
@@ -35,9 +36,9 @@ namespace EternalGalaxy
             public ChannelLine(ArrivalServer.ChatMessage message)
             {
                 Message = message;
-                DateTimeOffset sent = DateTimeOffset.TryParse(message.sentAt, out DateTimeOffset serverTime)
+                Sent = DateTimeOffset.TryParse(message.sentAt, out DateTimeOffset serverTime)
                     ? serverTime.ToLocalTime() : DateTimeOffset.Now;
-                Time = sent.ToString("HH:mm");
+                Time = Sent.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 
@@ -58,7 +59,6 @@ namespace EternalGalaxy
             public float Scroll;
             public float ScrollLimit;
             public bool Follow = true;
-            public ChannelLine Reveal;
             public string Draft = "";
             public string Status;
             public ArrivalServer.ChatDraft Pending;
@@ -154,7 +154,7 @@ namespace EternalGalaxy
 
         private void AddDialogueLine(string author, string message, bool openConversation = false)
         {
-            ChannelLine line = AppendChat(new ArrivalServer.ChatMessage
+            AppendChat(new ArrivalServer.ChatMessage
             {
                 channel = DialogueChannel, author = author, text = message
             });
@@ -162,22 +162,20 @@ namespace EternalGalaxy
                 return;
             SelectChatChannel(0);
             SetChatOpen(true);
-            // Show the beginning of a briefing even if it is taller than the transcript.
-            ActiveChannel.Reveal = line;
-            ActiveChannel.Follow = false;
+            ActiveChannel.Follow = true;
         }
 
-        private ChannelLine AppendChat(ArrivalServer.ChatMessage message)
+        private void AppendChat(ArrivalServer.ChatMessage message)
         {
             int index = Array.IndexOf(ChatChannels, message.channel);
             if (index < 0 || string.IsNullOrWhiteSpace(message.text))
-                return null;
+                return;
             ChannelView channel = channelViews[index];
-            if (channel.Lines.Count >= ChannelHistoryLimit)
-                channel.Lines.RemoveAt(0);
             var line = new ChannelLine(message);
-            channel.Lines.Add(line);
-            return line;
+            int previous = channel.Lines.FindLastIndex(existing => existing.Sent <= line.Sent);
+            channel.Lines.Insert(previous + 1, line);
+            if (channel.Lines.Count > ChannelHistoryLimit)
+                channel.Lines.RemoveAt(0);
         }
 
         private void TickChat()
@@ -257,6 +255,7 @@ namespace EternalGalaxy
             chatOpen = open;
             if (open)
             {
+                ActiveChannel.Follow = true;
                 edenMapOpen = false;
                 ClosePlanetMap();
                 return;
@@ -400,27 +399,17 @@ namespace EternalGalaxy
             const float gap = 9f;
             float contentWidth = width - 22f;
             float height = 0f;
-            float revealAt = -1f;
             foreach (ChannelLine line in channel.Lines)
-            {
-                if (line == channel.Reveal)
-                    revealAt = height;
                 height += header + MeasureHudText(line.Message.text, contentWidth, chatText) + gap;
-            }
             channel.ScrollLimit = Mathf.Max(0, height - viewport.height);
-            if (revealAt >= 0f)
-            {
-                channel.Scroll = Mathf.Clamp(revealAt, 0f, channel.ScrollLimit);
-                channel.Reveal = null;
-            }
-            else if (channel.Follow)
+            if (channel.Follow)
                 channel.Scroll = channel.ScrollLimit;
 
             float previous = channel.Scroll;
             Vector2 scroll = GUI.BeginScrollView(viewport, new Vector2(0, Mathf.Clamp(previous, 0, channel.ScrollLimit)),
-                new Rect(0, 0, width, height), false, height > viewport.height);
+                new Rect(0, 0, width, Mathf.Max(height, viewport.height)), false, height > viewport.height);
             channel.Scroll = scroll.y;
-            float y = 0;
+            float y = Mathf.Max(0, viewport.height - height);
             foreach (ChannelLine line in channel.Lines)
             {
                 float body = MeasureHudText(line.Message.text, contentWidth, chatText);
@@ -430,8 +419,8 @@ namespace EternalGalaxy
                     NavigatorBox(new Rect(1, y + 1, width - 2, header + body + 3), MessageCard, 6);
                     if (line.Unread || Time.unscaledTime < line.HighlightUntil)
                         FillPanel(new Rect(2, y + 5, 2, header + body - 5), MessageNew);
-                    GUI.Label(new Rect(10, y + 3, width - 67, 17), line.Message.author, chatSender);
-                    GUI.Label(new Rect(width - 49, y + 3, 40, 17), line.Time, chatTime);
+                    GUI.Label(new Rect(10, y + 3, width - 129, 17), line.Message.author, chatSender);
+                    GUI.Label(new Rect(width - 115, y + 3, 106, 17), line.Time, chatTime);
                     GUI.Label(new Rect(10, y + header, contentWidth, body), line.Message.text, chatText);
                     if (line.Unread && Event.current.type == EventType.Repaint && bottom <= scroll.y + viewport.height &&
                         bottom >= scroll.y + 6f)

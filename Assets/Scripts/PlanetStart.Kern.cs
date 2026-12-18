@@ -177,7 +177,7 @@ namespace EternalGalaxy
             if (IsLocalKern && !ArrivalServer.OfflineMode)
                 yield break;
             yield return KernRequest(null);
-            if (kernState?.surfaceVisit != null)
+            if (!string.IsNullOrEmpty(kernState?.surfaceVisit?.tripId))
                 yield return OpenLandedKern();
         }
 

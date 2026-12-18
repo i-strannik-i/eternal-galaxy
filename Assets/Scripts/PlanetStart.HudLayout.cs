@@ -4,15 +4,13 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private readonly HudPlacement compassPlacement = new HudPlacement("compass", new Rect(746, 21, 230, 76));
         private readonly HudPlacement mapPlacement = new HudPlacement("colony-districts", new Rect(24, 225, 300, 233));
-        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner", new Rect(12, 12, 46, 46), insetFromTopLeft: true);
+        private readonly HudPlacement eskinPlacement = new HudPlacement("eskin-corner-large", new Rect(2, 2, 70, 70), insetFromTopLeft: true);
         private readonly HudPlacement chatPlacement = new HudPlacement("dialogue-dock", new Rect(9, 9, ChatWidth, ChatHeight), insetFromBottomLeft: true);
 
         private void UpdateHudPlacementBounds(Rect layout, float scale)
         {
             Rect bounds = HudDragBounds(Screen.safeArea, Screen.height, layout, scale);
-            compassPlacement.SetBounds(bounds);
             mapPlacement.SetBounds(bounds);
             eskinPlacement.SetBounds(bounds);
             chatSafeBounds = bounds;
@@ -141,7 +139,6 @@ namespace EternalGalaxy
         {
             if (!paused)
                 return;
-            compassPlacement.Save();
             mapPlacement.Save();
             eskinPlacement.Save();
             chatPlacement.Save();

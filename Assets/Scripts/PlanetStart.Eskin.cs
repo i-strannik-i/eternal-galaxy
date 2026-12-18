@@ -85,22 +85,25 @@ namespace EternalGalaxy
             GUI.FocusControl(null);
         }
 
-        private void DrawEskin() => PaintEskinIcon(eskinPlacement.Area);
+        private void DrawEskin() => PaintEskinIcon(eskinPlacement.Area, 60f);
 
-        private void PaintEskinIcon(Rect hit)
+        private void PaintEskinIcon(Rect hit, float size = 30f)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
             Vector2 center = hit.center;
-            var frame = new Rect(center.x - 15, center.y - 15, 30, 30);
+            float half = size * .5f;
+            var frame = new Rect(center.x - half, center.y - half, size, size);
+            float inset = size / 15f;
+            float badge = size / 6f;
             bool hover = hit.Contains(Event.current.mousePosition);
             float pulse = eskinInMotion ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 2.4f) : .6f;
             DrawEskinFrame(frame, hover ? EskinSelected : EskinPanelBlue, Color.Lerp(EskinEdge, EskinBlue, .25f + pulse * .55f));
-            DrawEskinPortrait(new Rect(frame.x + 2, frame.y + 2, 26, 26), compact: true);
-            FillPanel(new Rect(frame.xMax - 6, frame.yMax - 6, 5, 5), EskinSignal);
+            DrawEskinPortrait(new Rect(frame.x + inset, frame.y + inset, size - inset * 2f, size - inset * 2f), compact: true);
+            FillPanel(new Rect(frame.xMax - badge - 1f, frame.yMax - badge - 1f, badge, badge), EskinSignal);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (offeredClientVersion > 0)
-                FillPanel(new Rect(frame.xMax - 6, frame.y + 1, 5, 5), DialogueBrass);
+                FillPanel(new Rect(frame.xMax - badge - 1f, frame.y + 1, badge, badge), DialogueBrass);
 #endif
         }
 

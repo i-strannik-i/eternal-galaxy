@@ -129,7 +129,7 @@ internal static class HeliosSurveyPlayModeValidation
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
-        Require(hit.width == 46f && hit.height == 46f, "Eskin must retain a 46-unit touch target.");
+        Require(hit.width == 70f && hit.height == 70f, "The larger Eskin portrait needs its 70-unit touch target.");
         Require(Resources.Load<Texture2D>("Colony/EskinPortrait") != null
             && Resources.Load<Texture2D>("Colony/EskinPortraitBlink") != null, "Both Eskin portrait frames must be packaged.");
 
@@ -150,7 +150,7 @@ internal static class HeliosSurveyPlayModeValidation
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
         yield return game.StartCoroutine(CheckValleyFlight(game));
         yield return game.StartCoroutine(CheckPlanetFlight(game));
-        Call(game, "StartAcademyFlight", true);
+        Call(game, "StartAcademyFlight", true, 0);
         Require(Get<Transform>(game, "departureShip").GetComponent(hull) != null && !parked.gameObject.activeSelf,
             "The academy launch must use the Kern without keeping its parked copy.");
         float flightUntil = Time.realtimeSinceStartup + 10;
@@ -168,7 +168,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(EskinText(game, "EskinLocation").Contains("Ангар") &&
             Get<object>(game, "eskinSection").ToString() == "Social", "Hangar mail must open the shared communications section.");
         yield return null;
-        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.");
+        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 70-unit touch target passed.");
         object sky = Get<object>(game, "offlineSkyBodies");
         Require(sky is Transform, "Offline flight must use the ephemeris sky.");
         var catalogRoot = (Transform)sky;
@@ -980,17 +980,26 @@ internal static class HeliosSurveyPlayModeValidation
         object feed = JsonUtility.FromJson(
             @"{""stream"":""test-dialogues"",""messages"":[
             {""id"":1,""channel"":""system"",""author"":""Система"",""text"":""Проверка уведомлений колонии.""},
-            {""id"":2,""channel"":""local"",""author"":""Илья"",""text"":""Подход к космопорту свободен. Контейнеры у площадки готовы к выдаче.""},
-            {""id"":3,""channel"":""rookies"",""author"":""Ника"",""text"":""Где найти инструктора для первого учебного вылета?""}]}", feedType);
+            {""id"":2,""channel"":""local"",""author"":""Илья"",""text"":""Подход к космопорту свободен. Контейнеры у площадки готовы к выдаче."",""sentAt"":""2026-12-18T10:00:00Z""},
+            {""id"":3,""channel"":""rookies"",""author"":""Ника"",""text"":""Где найти инструктора для первого учебного вылета?""},
+            {""id"":4,""channel"":""local"",""author"":""Илья"",""text"":""Предыдущая сводка"",""sentAt"":""2026-12-18T09:30:00Z""}]}", feedType);
         Call(game, "ReadChatFeed", feed);
         Call(game, "ReadChatFeed", feed);
         Array channels = Get<Array>(game, "channelViews");
         var system = History(1);
         var local = History(2);
         var rookies = History(3);
-        Require(local.Count == 1 && rookies.Count == 1 && Unread(2) == 1 && Unread(3) == 1 &&
+        Require(local.Count == 2 && rookies.Count == 1 && Unread(2) == 2 && Unread(3) == 1 &&
             Contains(system, "Проверка уведомлений колонии.") && !Contains(system, "Подход к космопорту свободен"),
             "The same network feed must not duplicate deliveries or blend channel histories.");
+        var firstLine = local[0];
+        var lastLine = local[1];
+        var sentField = firstLine.GetType().GetField("Sent");
+        var sent = (DateTimeOffset)sentField.GetValue(lastLine);
+        Require((DateTimeOffset)sentField.GetValue(firstLine) < sent &&
+            (string)lastLine.GetType().GetField("Time").GetValue(lastLine) ==
+                sent.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            "The newest timestamp must be last and show both local date and time.");
 
         string output = Application.isBatchMode ? null : Environment.GetEnvironmentVariable("EG_DIALOGUE_CAPTURE_DIR");
         if (output != null)
@@ -1034,7 +1043,7 @@ internal static class HeliosSurveyPlayModeValidation
         Transform portAnchor = (Transform)port.GetType().GetField("Anchor").GetValue(port);
         PlaceAt(portAnchor.position);
         Call(game, "Interact");
-        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Contains(History(0), "выдаётся бесплатно."),
+        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Contains(History(0), "выдаётся в Академии ВКС."),
             "The entire spaceport briefing must be preserved in the common transcript.");
         Call(game, "SelectChatChannel", 2);
         Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Unread(3) == 1,
@@ -1221,7 +1230,7 @@ internal static class HeliosSurveyPlayModeValidation
         string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(valleyOutput))
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
-        Call(game, "StartAcademyFlight", false);
+        Call(game, "StartAcademyFlight", false, 0);
         float flightUntil = Time.realtimeSinceStartup + 20;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
             yield return null;

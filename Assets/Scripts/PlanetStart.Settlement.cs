@@ -18,7 +18,6 @@ namespace EternalGalaxy
         private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
         private static readonly Color HudRule = new Color32(59, 87, 100, 255);
         private static readonly Color HudMuted = new Color32(181, 200, 206, 255);
-        private static readonly string[] CompassDirections = { "С", "В", "Ю", "З" };
 
         private readonly SettlementQuests quests = new SettlementQuests();
         private readonly List<Site> sites = new List<Site>();
@@ -28,8 +27,6 @@ namespace EternalGalaxy
         private GUIStyle dialogueText;
         private GUIStyle dialogueTitle;
         private GUIStyle hudCaption;
-        private GUIStyle compassCardinal;
-        private GUIStyle compassTitle;
         private GUIStyle hudButtonText;
         private GUIStyle hudPrimaryText;
         private GUIStyle hudSmall;
@@ -41,7 +38,8 @@ namespace EternalGalaxy
         private bool firstContractBusy;
         private int firstContractReward;
         private ArrivalServer.NewEdenFirstContract firstContract;
-        private bool FirstContractInProgress => firstContract != null && string.IsNullOrEmpty(firstContract.receiptId);
+        private bool FirstContractInProgress => quests.CadetReturned && firstContract != null
+            && string.IsNullOrEmpty(firstContract.receiptId);
         private readonly Queue<int> queuedQuestProgress = new();
 
         private sealed class Site
@@ -290,7 +288,7 @@ namespace EternalGalaxy
             {
                 quests.Restore(state.progress);
                 firstContractReward = state.firstContractReward;
-                firstContract = state.contract;
+                firstContract = string.IsNullOrEmpty(state.contract?.contractId) ? null : state.contract;
                 firstVoyageReturned = state.firstVoyageReturned;
                 campaignKernProduced = !string.IsNullOrEmpty(state.producedKernId);
                 PlayerPrefs.SetInt(QuestProgressKey, state.progress);
@@ -502,7 +500,6 @@ namespace EternalGalaxy
             DrawSettlementClock(safe);
 
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
-            DrawObjectiveCompass(goalName, hasGoal ? goal.position : walker.transform.position);
             if (hasGoal)
                 DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, questPanel);
 
@@ -522,28 +519,14 @@ namespace EternalGalaxy
                 return;
             if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
             {
-                deviceClock = "Время устройства · " + System.DateTime.Now.ToString("HH:mm",
+                deviceClock = System.DateTime.Now.ToString("HH:mm",
                     System.Globalization.CultureInfo.InvariantCulture);
                 nextDeviceClockRefresh = Time.unscaledTime + 1f;
             }
-            Rect card = SettlementClockArea(safe, eskinPlacement.Area, compassPlacement.Area);
-            DrawHudCard(card);
-            GUI.Label(new Rect(card.x + 10, card.y + 5, card.width - 20, 20), deviceClock, hudSmall);
-            GUI.Label(new Rect(card.x + 10, card.y + 25, card.width - 20, 20),
-                $"Новая Эдем · {colonyMinutes / 60:00}:{colonyMinutes % 60:00} · {colonyDayPhase}", hudCaption);
-            GUI.Label(new Rect(card.x + 10, card.y + 45, card.width - 20, 20), $"Погода · {WeatherCaption()}", hudSmall);
-        }
-
-        private static Rect SettlementClockArea(Rect safe, Rect eskin, Rect compass)
-        {
-            var card = new Rect(safe.xMin + 12, safe.yMin + 12, 240, 70);
-            Rect first = eskin.xMin <= compass.xMin ? eskin : compass;
-            Rect second = eskin.xMin <= compass.xMin ? compass : eskin;
-            if (card.Overlaps(first))
-                card.x = first.xMax + 8;
-            if (card.Overlaps(second))
-                card.x = second.xMax + 8;
-            return card;
+            var clock = new Rect(safe.xMin + 12f, safe.yMin + 8f, 60f, 25f);
+            if (clock.Overlaps(eskinPlacement.Area))
+                clock.x = eskinPlacement.Area.xMax + 8f;
+            GUI.Label(clock, deviceClock, hudCaption);
         }
 
         private void DrawChatAndEskin()
@@ -562,9 +545,10 @@ namespace EternalGalaxy
                 serverRing = MakeControlDisc(true);
 
             Vector2 centre = JoystickCenter;
-            DrawStickTexture(joystickDisc, centre, JoystickRadius, new Color32(9, 24, 35, 198));
-            DrawStickTexture(serverRing, centre, JoystickRadius, new Color32(118, 178, 191, 170));
-            DrawStickTexture(serverRing, centre, 45, new Color32(118, 178, 191, 80));
+            float opacity = joystickPosition.sqrMagnitude > 1f ? .46f : .22f;
+            DrawStickTexture(joystickDisc, centre, JoystickRadius, Fade(new Color32(9, 24, 35, 198), opacity));
+            DrawStickTexture(serverRing, centre, JoystickRadius, Fade(new Color32(118, 178, 191, 170), opacity));
+            DrawStickTexture(serverRing, centre, 45, Fade(new Color32(118, 178, 191, 80), opacity));
             for (int i = 0; i < 4; i++)
             {
                 float angle = i * Mathf.PI * 0.5f;
@@ -572,14 +556,20 @@ namespace EternalGalaxy
                 var across = new Vector2(-axis.y, axis.x);
                 Vector2 tip = centre + axis * 63;
                 Vector2 wings = tip - axis * 8;
-                Color arrow = Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230);
+                Color arrow = Fade(Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230), opacity);
                 DrawCompassLine(wings + across * 7, tip, 2.4f, arrow);
                 DrawCompassLine(tip, wings - across * 7, 2.4f, arrow);
             }
             Vector2 thumb = centre + joystickPosition;
-            DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
-            DrawStickTexture(serverRing, thumb, 20, Aqua);
-            DrawStickTexture(joystickDisc, thumb, 4, Aqua);
+            DrawStickTexture(joystickDisc, thumb, 20, Fade(new Color32(42, 84, 99, 245), opacity));
+            DrawStickTexture(serverRing, thumb, 20, Fade(Aqua, opacity));
+            DrawStickTexture(joystickDisc, thumb, 4, Fade(Aqua, opacity));
+        }
+
+        private static Color Fade(Color color, float opacity)
+        {
+            color.a *= opacity;
+            return color;
         }
 
         private static void DrawStickTexture(Texture2D texture, Vector2 center, float radius, Color tint)
@@ -598,7 +588,7 @@ namespace EternalGalaxy
             finished.Confirm();
             SaveQuestProgress(progress);
             if (quests.Progress != progress && quests.VisitAcademy)
-                AddSystemLine("EGO: Вводные поручения завершены. Следующая цель — Академия ВКС. Найдите Таю; маршрут отмечен на компасе.");
+                AddSystemLine("EGO: Вводные поручения завершены. Найдите Таю в Академии ВКС. Следуйте указателям на земле.");
         }
 
         private string ConversationHeading() => activeDialogue?.Name ?? (edenOpen.Id switch
@@ -645,62 +635,6 @@ namespace EternalGalaxy
                 ConfirmNpcDialogue();
         }
 
-        private void DrawObjectiveCompass(string name, Vector3 position)
-        {
-            if (planetMapOpen)
-                return;
-
-            if (compassPlacement.Drag(ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
-            {
-                SetChatOpen(false);
-                edenMapOpen = true;
-            }
-            if (Event.current.type != EventType.Repaint)
-                return;
-
-            compassCardinal ??= new GUIStyle(hudCaption)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                wordWrap = false
-            };
-            compassCardinal.normal.textColor = HudMuted;
-            compassTitle ??= HudStyle(17, FontStyle.Bold, Color.white);
-            Rect panel = compassPlacement.Area;
-            DrawHudCard(panel);
-            FillPanel(new Rect(panel.x + 77, panel.y + 11, 1, 54), HudRule);
-
-            var center = new Vector2(panel.x + 39, panel.y + 38);
-            Vector3 forward = view.transform.forward;
-            float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-            for (int i = 0; i < CompassDirections.Length; i++)
-            {
-                float angle = (i * 90f - heading) * Mathf.Deg2Rad;
-                var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
-                Vector2 mark = center + axis * 25f;
-                GUI.Label(new Rect(mark.x - 10, mark.y - 10, 20, 20), CompassDirections[i], compassCardinal);
-                DrawCompassLine(center + axis * 15f, center + axis * 17f, 1f, HudMuted);
-            }
-
-            Vector3 offset = position - walker.transform.position;
-            var horizontal = new Vector2(offset.x, offset.z);
-            FillPanel(new Rect(center.x - 2, center.y - 2, 4, 4), Signal);
-            if (horizontal.sqrMagnitude > 0.04f)
-            {
-                float relative = Mathf.Atan2(horizontal.x, horizontal.y) - heading * Mathf.Deg2Rad;
-                var direction = new Vector2(Mathf.Sin(relative), -Mathf.Cos(relative));
-                var across = new Vector2(-direction.y, direction.x);
-                Vector2 tip = center + direction * 14;
-                Vector2 wings = tip - direction * 6;
-                DrawCompassLine(center, tip, 2.5f, Signal);
-                DrawCompassLine(wings + across * 5, tip, 2.5f, Signal);
-                DrawCompassLine(wings - across * 5, tip, 2.5f, Signal);
-            }
-            GUI.Label(new Rect(panel.x + 88, panel.y + 9, 132, 38), name ?? "Карта колонии", compassTitle);
-            GUI.Label(new Rect(panel.x + 89, panel.y + 47, 128, 19),
-                name == null ? "Открыть карту" : $"{horizontal.magnitude:0} м · карта", hudCaption);
-        }
-
         private static void DrawCompassLine(Vector2 from, Vector2 to, float width, Color color)
         {
             Vector2 direction = to - from;
@@ -722,7 +656,7 @@ namespace EternalGalaxy
                 return;
             float width = Mathf.Max(60f, hudSiteName.CalcSize(new GUIContent(name)).x + 20f);
             var marker = new Rect(x - width * 0.5f, y - 23, width, 24);
-            if (!compassPlacement.Area.Overlaps(marker) && !questPanel.Overlaps(marker))
+            if (!questPanel.Overlaps(marker))
             {
                 FillPanel(marker, HudSurface);
                 GUI.Label(marker, name, hudSiteName);
