@@ -45,10 +45,18 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 На той же версии повторён длительный прогон. За 600,17 с восемь параллельных клиентов выполнили **23 901 запрос без ошибок**, p95 — **4,01 мс**. После штатной остановки активный контракт восстановился, выплата прошла один раз. [Квитанция нагрузки на версии живого сервера](ALPHA_RC_ACCEPTANCE_2026-12-18/live-version-soak-receipt.json)
 
+## Вкладка «Производство» и бригада Романа
+
+На живом сервере бригада Романа приняла договор на 2 PU кремниевой руды. При постановке в очередь баланс тестового пилота был 9 кр. После доставки на склад мастерской баланс составил 7 кр., запас месторождения уменьшился с 80 до 78 PU. В квитанции видны исполнитель, объём, цена и склад. [Квитанция бригады](ALPHA_RC_ACCEPTANCE_2026-12-18/27-mining-crew-receipt.jpg)
+
+Список материалов для двух деталей авионики показал дефицит 6 PU кремния, 4 PU меди и 2 PU редкоземельных металлов. Переход на рынок открыл только кремний и вернул к исходному списку. Переход на переработку выбрал рецепт и одну партию. После доставки бригадой двух единиц руды и самостоятельной добычи восьми одна партия дала 6 PU кремния, и позиция исчезла из списка. Оставшиеся материалы также добыты и переработаны. Мастерская приняла два заказа, они восстановились в очереди после повторного входа. На момент проверки физический выпуск этих двух деталей ещё ожидался. [Исходный дефицит](ALPHA_RC_ACCEPTANCE_2026-12-18/28-production-material-shortages.jpg) · [Дефицит после переработки](ALPHA_RC_ACCEPTANCE_2026-12-18/29-production-shortages-after-refining.jpg) · [Два принятых заказа](ALPHA_RC_ACCEPTANCE_2026-12-18/30-production-two-orders.jpg) · [Итоговый экран переработки](ALPHA_RC_ACCEPTANCE_2026-12-18/31-production-refinery-final.jpg)
+
+Сборка сервера `1.0.0+d0bdccb47444` прошла 243 теста .NET Release. Перед переключением внешнего адреса она запущена на копии живого сохранения. После резервного копирования и смены процесса внешний ответ подтвердил новую версию. В сохранении до и после обновления было 10 персонажей.
+
 ## Релизный комплект
 
 | Компонент | Сборка и контрольная сумма SHA-256 |
 |---|---|
-| Windows x64 | `3addab86f63778f8b30843aa4677809babf32762`, ZIP `07eaa559490e214649bb081fc6902ee50067224457ae08bebc62b76fcd41c39a`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-world-navigation-qa-20261218) |
-| Живой сервер Windows x64 | `1.0.0+99b385b234e4`, ZIP `649eeb6c8f7b987569d1533399b7ff2afd676b2a805ca8023bbd218db98dcbe0`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-onboarding-online-qa-20261218) |
+| Windows x64 | `a6cd1f69a951750e498b75a4889d8d3a54b7dab4`, ZIP `7f5cc4cc3300191cbe6fdbed67000c3774d1f9f9adb37dc66478c404f3593cd7`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-production-workshop-qa-20261218) |
+| Живой сервер Windows x64 | `1.0.0+d0bdccb47444`, ZIP `1a792e57403fec0d1fa444e600e4c460dbe7f5f00d355f6e10f1aa6962e38aec`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-production-workshop-qa-20261218) |
 | Android ARM64 | `0.2.23 (32)`, `com.eternalgalaxy.neweden.nettest`, исходники `2caa5e69343f819acf4a274c987e1504f2ab0945`. APK SHA-256 `c162d765f448ed50ed6b4f17bddba59da8fdb56f7d96e5920390b39f162c8f3a`. Unity `EternalGalaxy.Editor.NewEdenAndroidBuild.BuildAlphaFunnelCandidate` собрал пакет, apksigner подтвердил схему v2 и совпадение сертификата с 0.2.22, в ресурсах проверен внешний адрес. Физическая проверка назначена владельцу. [Скачать APK](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.23-alpha-rc-phone-check-20261218) |
