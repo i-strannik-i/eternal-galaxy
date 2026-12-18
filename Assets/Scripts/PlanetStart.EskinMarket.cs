@@ -35,12 +35,17 @@ namespace EternalGalaxy
         private TouchScreenKeyboard marketKeyboard;
         private bool marketEditingQuantity;
         private GUIStyle marketRowText, marketDetailTitle, marketCategoryStyle;
+        private string inventoryLocation, inventoryItem;
+        private bool inventorySortByQuantity;
+        private Vector2 inventoryPlacesScroll, inventoryCardsScroll;
 
         private void RefreshEskinMarket()
         {
             if (marketCharacter != worldCharacterId)
             {
                 marketSnapshot = null;
+                inventoryLocation = inventoryItem = null;
+                inventoryPlacesScroll = inventoryCardsScroll = Vector2.zero;
                 marketCharacter = worldCharacterId;
                 pendingMarketAction = string.IsNullOrEmpty(marketCharacter) ? null
                     : ArrivalServer.RestoreMarketAction(marketCharacter);
@@ -87,6 +92,100 @@ namespace EternalGalaxy
             marketCategoriesScroll = Vector2.zero;
             CloseMarketKeyboard();
             RebuildMarketRows();
+        }
+
+        private void DrawEskinInventory()
+        {
+            DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
+            if (EskinOffline || !ArrivalServer.SignedIn)
+                return;
+
+            DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
+            if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
+                OpenEskinShipyard();
+
+            GUI.Label(new Rect(353, 134, 220, 34), "Инвентарь", eskinText);
+            if (DrawEskinButton(new Rect(666, 136, 152, 30), inventorySortByQuantity ? "По остатку" : "По названию",
+                false, eskinTabStyle))
+            {
+                inventorySortByQuantity = !inventorySortByQuantity;
+                inventoryCardsScroll = Vector2.zero;
+            }
+            if (DrawEskinButton(new Rect(826, 136, 126, 30), "Обновить", false, eskinTabStyle))
+                RefreshEskinMarket();
+
+            var holdings = marketSnapshot?.holdings;
+            if (holdings == null)
+            {
+                GUI.Label(new Rect(353, 178, 598, 23), marketLoading ? "Загружаем остатки…"
+                    : marketMessage ?? "Остатки недоступны.", eskinDim);
+                return;
+            }
+
+            var positions = holdings.Where(holding => holding.quantity > 0).ToArray();
+            var places = positions.Select(holding => holding.locationId ?? "").Distinct()
+                .OrderBy(place => MarketLocation(place) ?? "Чертежи").ToArray();
+            if (inventoryLocation != null && !places.Contains(inventoryLocation))
+                inventoryLocation = null;
+
+            inventoryPlacesScroll = GUI.BeginScrollView(new Rect(353, 177, 182, 183), inventoryPlacesScroll,
+                new Rect(0, 0, 161, Math.Max(183, (places.Length + 1) * 36)));
+            if (DrawEskinButton(new Rect(0, 0, 159, 32), "Все запасы", inventoryLocation == null, eskinTabStyle))
+                SelectInventoryPlace(null);
+            for (int i = 0; i < places.Length; i++)
+            {
+                string place = places[i];
+                string name = place switch
+                {
+                    CargoWorkshop => "Мастерская",
+                    "MERIDIAN_CARGO_TERMINAL" => "Терминал",
+                    "NEW_EDEN_MAIN_SPACEPORT" => "Космопорт",
+                    "" => "Чертежи",
+                    _ => place
+                };
+                if (DrawEskinButton(new Rect(0, (i + 1) * 36, 159, 32), name, inventoryLocation == place, eskinTabStyle))
+                    SelectInventoryPlace(place);
+            }
+            GUI.EndScrollView();
+
+            var stock = positions.Where(holding => inventoryLocation == null || (holding.locationId ?? "") == inventoryLocation)
+                .GroupBy(holding => holding.itemKey).ToDictionary(group => group.Key, group => group.Sum(holding => holding.quantity));
+            var items = marketSnapshot.items.Where(item => stock.ContainsKey(item.key));
+            var cards = (inventorySortByQuantity ? items.OrderByDescending(item => stock[item.key]).ThenBy(item => item.name)
+                : items.OrderBy(item => item.name)).ToArray();
+            if (cards.Length == 0)
+                GUI.Label(new Rect(541, 177, 411, 28), "Здесь пока нет доступных предметов.", eskinDim);
+            DrawInventoryCards(cards, stock);
+            var selected = cards.FirstOrDefault(item => item.key == inventoryItem);
+            if (selected != null)
+                GUI.Label(new Rect(353, 367, 598, 22), $"{MarketName(selected)} · Доступно {MarketQuantity(selected, stock[selected.key])}", eskinDim);
+        }
+
+        private void SelectInventoryPlace(string place)
+        {
+            inventoryLocation = place;
+            inventoryItem = null;
+            inventoryCardsScroll = Vector2.zero;
+        }
+
+        private void DrawInventoryCards(ArrivalServer.MarketItem[] cards, Dictionary<string, int> stock)
+        {
+            const int columns = 3;
+            const int rowHeight = 61;
+            const int viewportHeight = rowHeight * 3;
+            inventoryCardsScroll = GUI.BeginScrollView(new Rect(541, 177, 411, viewportHeight), inventoryCardsScroll,
+                new Rect(0, 0, 389, Math.Max(viewportHeight, (cards.Length + columns - 1) / columns * rowHeight)));
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var item = cards[i];
+                var tile = new Rect(i % columns * 130, i / columns * rowHeight, 125, 56);
+                if (GUI.Button(tile, GUIContent.none, GUIStyle.none))
+                    inventoryItem = item.key;
+                DrawEskinFrame(tile, item.key == inventoryItem ? EskinSelected : EskinTileBlue, EskinEdge);
+                GUI.Label(new Rect(tile.x + 5, tile.y + 2, 115, 34), item.name, eskinDim);
+                GUI.Label(new Rect(tile.x + 5, tile.y + 36, 115, 18), MarketQuantity(item, stock[item.key]), eskinText);
+            }
+            GUI.EndScrollView();
         }
 
         private void SetMarketMode(MarketMode mode)
@@ -326,7 +425,8 @@ namespace EternalGalaxy
             }
 
             GUI.Label(new Rect(678, 205, 264, 44), MarketName(row.Item), marketDetailTitle);
-            string summary = row.Holding != null && row.Item.note != null ? row.Item.note : MarketSummary(row);
+            string summary = row.Holding is { } stock
+                ? $"Доступно: {MarketQuantity(row.Item, stock.quantity)}" : MarketSummary(row);
             GUI.Label(new Rect(678, 245, 264, 21), summary, eskinDim);
             bool ready = !marketLoading && !marketSending && pendingMarketAction == null;
             if (row.Holding is { } holding)
@@ -432,20 +532,30 @@ namespace EternalGalaxy
         private static string MarketName(ArrivalServer.MarketItem item) =>
             string.IsNullOrEmpty(item.version) ? item.name : $"{item.name} · v{item.version}";
 
+        private static string MarketUnit(ArrivalServer.MarketItem item) =>
+            string.IsNullOrEmpty(item.unit) || item.unit == "EA" ? "шт." : item.unit;
+
         private static string MarketQuantity(ArrivalServer.MarketItem item, int quantity) =>
-            $"{quantity:N0} {(item.unit == "EA" ? "шт." : item.unit)}";
+            $"{quantity:N0} {MarketUnit(item)}";
 
         private static string MarketSummary(MarketRow row)
         {
             if (row.Holding is { } owned)
             {
                 string location = MarketLocation(owned.locationId);
-                return location == null ? "Готов к продаже" : $"{MarketQuantity(row.Item, owned.quantity)} · {location}";
+                return location == null ? MarketQuantity(row.Item, owned.quantity)
+                    : $"{MarketQuantity(row.Item, owned.quantity)} · {location}";
             }
             if (row.Offer is not { } offer)
                 return "Нет предложений";
-            string source = offer.source == "NPC_BLUEPRINT" ? "NPC · за экземпляр" : "Игрок · за лот";
-            return $"{offer.priceCredits:N0} кр. · {MarketQuantity(row.Item, offer.quantity)} · {source}";
+            bool npc = offer.source == "NPC_BLUEPRINT";
+            string source = npc ? "NPC" : "Игрок";
+            decimal unitPrice = offer.source == "PLAYER_GOODS" && offer.quantity > 0
+                ? (decimal)offer.priceCredits / offer.quantity : offer.priceCredits;
+            decimal rounded = Math.Round(unitPrice, 2, MidpointRounding.AwayFromZero);
+            string price = unitPrice > 0 && rounded == 0 ? $"<{0.01m:0.##}"
+                : (rounded != unitPrice ? "≈" : "") + rounded.ToString("#,0.##");
+            return $"{price} кр./{MarketUnit(row.Item)} · {MarketQuantity(row.Item, offer.quantity)} · {source}";
         }
 
         private static string MarketLocation(string id) => id switch
@@ -488,13 +598,19 @@ namespace EternalGalaxy
             QueueMarketAction($"{root}/{offer.id}/{(cancel ? "cancel" : "purchase")}", new ArrivalServer.MarketRequest());
         }
 
-        private void QueueMarketAction(string route, ArrivalServer.MarketRequest request)
+        private void QueueMarketAction(string route, ArrivalServer.MarketRequest request,
+            params ArrivalServer.MarketRequest[] remaining)
         {
             if (pendingMarketAction != null)
                 return;
 
             request.requestId = Guid.NewGuid().ToString("D");
-            var action = new ArrivalServer.PendingMarketAction { route = route, request = request };
+            foreach (var next in remaining)
+                next.requestId = Guid.NewGuid().ToString("D");
+            var action = new ArrivalServer.PendingMarketAction
+            {
+                route = route, request = request, remainingRequests = remaining
+            };
             try { ArrivalServer.SaveMarketAction(worldCharacterId, action); }
             catch (PlayerPrefsException)
             {
@@ -517,22 +633,52 @@ namespace EternalGalaxy
         private IEnumerator CommitEskinMarket(string character, ArrivalServer.PendingMarketAction action)
         {
             marketSending = true;
-            bool confirm = false;
-            yield return ArrivalServer.PostMarket(character, action.route, action.request, (error, uncertain) =>
+            bool confirmed = false;
+            string message = null;
+            while (worldCharacterId == character && ArrivalServer.SignedIn)
             {
-                confirm = !uncertain;
-                if (confirm)
+                string error = null;
+                bool uncertain = true;
+                yield return ArrivalServer.PostMarket(character, action.route, action.request, (failure, retry) =>
                 {
-                    try { ArrivalServer.SaveMarketAction(character, null); }
-                    catch (PlayerPrefsException)
-                    {
-                        confirm = false;
-                        error = "Не удалось записать подтверждение. Проверьте ту же сделку.";
-                    }
+                    error = failure;
+                    uncertain = retry;
+                });
+                int accepted = action.acceptedCount + (error == null && !uncertain ? 1 : 0);
+                bool batch = action.acceptedCount > 0 || action.remainingRequests?.Length > 0;
+                if (uncertain)
+                {
+                    message = batch ? $"Принято {accepted}. Проверьте операцию. {error}" : error;
+                    break;
                 }
-                if (worldCharacterId != character)
-                    return;
-                marketMessage = error ?? (action.route is "ship-production/orders" or "ship-production/module-orders"
+
+                ArrivalServer.PendingMarketAction next = null;
+                if (error == null && action.remainingRequests?.Length > 0)
+                    next = new ArrivalServer.PendingMarketAction
+                    {
+                        route = action.route,
+                        request = action.remainingRequests[0],
+                        remainingRequests = action.remainingRequests.Skip(1).ToArray(),
+                        acceptedCount = accepted
+                    };
+                try { ArrivalServer.SaveMarketAction(character, next); }
+                catch (PlayerPrefsException)
+                {
+                    message = "Не удалось записать подтверждение. Проверьте ту же операцию.";
+                    break;
+                }
+
+                if (worldCharacterId == character)
+                    pendingMarketAction = next;
+                if (next != null)
+                {
+                    action = next;
+                    continue;
+                }
+
+                confirmed = true;
+                message = batch ? $"Принято заказов: {accepted}. {error}".TrimEnd()
+                    : error ?? (action.route is "ship-production/orders" or "ship-production/module-orders"
                     ? "Заказ передан производству."
                     : action.route == "ship-production/industry/extract" ? "Руда отправлена на склад мастерской."
                     : action.route == "ship-production/industry/process" ? "Материалы зачислены на склад мастерской."
@@ -541,11 +687,13 @@ namespace EternalGalaxy
                     : action.route.EndsWith("/purchase", StringComparison.Ordinal)
                     ? "Покупка выполнена." : action.route.EndsWith("/cancel", StringComparison.Ordinal)
                         ? "Лот снят с продажи." : "Лот выставлен.");
-                if (confirm)
-                    pendingMarketAction = null;
-            });
+                break;
+            }
             marketSending = false;
-            if (confirm)
+            if (worldCharacterId != character)
+                yield break;
+            marketMessage = message;
+            if (confirmed)
             {
                 RefreshEskinMarket();
                 if (eskinShipyardOpen)

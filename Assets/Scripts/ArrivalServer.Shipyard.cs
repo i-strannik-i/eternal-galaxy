@@ -35,7 +35,8 @@ namespace EternalGalaxy
         [Serializable] internal sealed class ShipyardOrder
         {
             public string buildOrderId, orderId, blueprintId, version, state, shipId, startedAt, productItemId;
-            public int completedTicks, workTicks;
+            public string nextWorkAt;
+            public int completedTicks, workTicks, tickSeconds;
         }
 
         [Serializable] internal sealed class ShipyardPreview

@@ -52,6 +52,8 @@ namespace EternalGalaxy
         {
             public string route;
             public MarketRequest request;
+            public MarketRequest[] remainingRequests;
+            public int acceptedCount;
         }
 
         private static string MarketActionPreference(string characterId) =>

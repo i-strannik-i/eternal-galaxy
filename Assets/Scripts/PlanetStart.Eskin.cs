@@ -70,7 +70,7 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (eskinSection == EskinSection.Contracts)
                 StartEskinContractsRefresh();
-            if (eskinSection == EskinSection.Market)
+            if (eskinSection is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
         }
 
@@ -264,6 +264,15 @@ namespace EternalGalaxy
             else
                 DrawEskinSection();
 
+            if (eskinSection == EskinSection.Assets && eskinShipyardOpen && !shipyardIndustryOpen
+                && shipyardSelected != null && WorkshopDesign(shipyardSelected) is { } component)
+            {
+                DrawWorkshopActions(component);
+                if (DrawEskinButton(new Rect(840, 411, 130, 35), "Закрыть"))
+                    CloseEskin();
+                return;
+            }
+
             var searchArea = new Rect(30, 411, 681, 35);
             if (TouchScreenKeyboard.isSupported)
             {
@@ -337,13 +346,7 @@ namespace EternalGalaxy
                         RefreshEskinFinance();
                     break;
                 case EskinSection.Assets:
-                    DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
-                    if (!EskinOffline && ArrivalServer.SignedIn)
-                    {
-                        DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
-                        if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
-                            OpenEskinShipyard();
-                    }
+                    DrawEskinInventory();
                     break;
                 case EskinSection.Tasks:
                     DrawEskinTasks();
@@ -701,9 +704,9 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (section == EskinSection.Contracts)
                 StartEskinContractsRefresh();
-            if (section == EskinSection.Market)
+            if (section is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
-            else
+            if (section != EskinSection.Market)
                 CloseMarketKeyboard();
         }
 
