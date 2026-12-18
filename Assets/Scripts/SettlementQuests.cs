@@ -76,7 +76,7 @@ namespace EternalGalaxy
             Stage.Collect => $"Соберите образцы у заводи · {SampleCount}/3",
             Stage.ReportLev => "Передайте образцы Льву",
             Stage.VisitAcademy => "Посетите Академию ВКС и поговорите с Таей",
-            _ => "Поговорите с Таей, чтобы начать обучение пилота."
+            _ => "Курс открыт. Начните первый урок у Таи."
         };
 
         public bool IsObjective(Place place) => stage switch
