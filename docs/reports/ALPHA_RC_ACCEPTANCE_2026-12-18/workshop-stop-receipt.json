@@ -1,0 +1,16 @@
+{
+  "server_sha256": "7668645a7d3d357b66c605bf797cfc269274259288d5e459c45d6bc64d44d74d",
+  "server_version": "1.0.0+99b385b234e4",
+  "before_shutdown": {
+    "order_id": "b334f6d4-1fc5-4253-8c55-66684a9c3e0d",
+    "state": "IN_PROGRESS"
+  },
+  "workshop-initial_graceful": true,
+  "after_restart": {
+    "same_order": true,
+    "state": "COMPLETED",
+    "same_request_replay": true,
+    "produced_units": 1
+  },
+  "workshop-restart_graceful": true
+}

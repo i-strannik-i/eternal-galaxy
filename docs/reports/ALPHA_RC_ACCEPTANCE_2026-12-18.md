@@ -24,10 +24,12 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 Команда `dotnet test Server.Tests/EternalGalaxy.Server.Tests.csproj -c Release` завершилась с результатом **242/242**. На отдельном loopback-процессе Kestrel с новым хранилищем и сборкой `1.0.0+42e4d72bb5b9` восемь параллельных клиентов выполнили **23 907 запросов за 600,19 с** без ошибок, p95 — **2,70 мс**. Обмен шёл по правилам локального прокси с `X-Forwarded-Proto: https`. Штатная остановка при активном контракте Рэя завершилась с кодом 0. После запуска вернулись тот же игрок и тот же контракт. Доставка перечислила 96 кр. один раз, повтор вернул ту же квитанцию. [Квитанция эксплуатационной проверки](ALPHA_RC_ACCEPTANCE_2026-12-18/ops-receipt.json)
 
+На изолированной копии именно живой версии `1.0.0+99b385b234e4` сервер штатно остановлен с заказом на авионику в состоянии `IN_PROGRESS`. После запуска завершился тот же заказ. Повторный запрос вернул тот же заказ, на склад поступила одна деталь. [Квитанция остановки мастерской](ALPHA_RC_ACCEPTANCE_2026-12-18/workshop-stop-receipt.json)
+
 ## Релизный комплект
 
 | Компонент | Сборка и контрольная сумма SHA-256 |
 |---|---|
 | Windows x64 | `f76586057e857585a27d91a099f6a96f95a326e6`, ZIP `8b729d15d03720ba3c05e709eaa7aef22efd17967451bd98194ee492526682a7`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-chat-icons-qa-20261218) |
 | Живой сервер Windows x64 | `1.0.0+99b385b234e4`, ZIP `649eeb6c8f7b987569d1533399b7ff2afd676b2a805ca8023bbd218db98dcbe0`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-onboarding-online-qa-20261218) |
-| Android ARM64 | Проверка актуального подписанного APK на физическом телефоне назначена владельцу. |
+| Android ARM64 | `0.2.23 (32)`, `com.eternalgalaxy.neweden.nettest`, исходники `2caa5e69343f819acf4a274c987e1504f2ab0945`. APK SHA-256 `c162d765f448ed50ed6b4f17bddba59da8fdb56f7d96e5920390b39f162c8f3a`. Unity `EternalGalaxy.Editor.NewEdenAndroidBuild.BuildAlphaFunnelCandidate` собрал пакет, apksigner подтвердил схему v2 и совпадение сертификата с 0.2.22, в ресурсах проверен внешний адрес. Физическая проверка назначена владельцу. [Скачать APK](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.23-alpha-rc-phone-check-20261218) |
