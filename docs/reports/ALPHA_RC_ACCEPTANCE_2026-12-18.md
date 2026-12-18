@@ -26,7 +26,14 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 В Windows Player на живом сервере имя «Пилот Проверки 76» целиком помещается между приветствием и названием текущего этапа. Терминал до выпуска корабля показывает условие первого рейса. Кнопка **К чертежам и заказам** открывает верфь. Кнопка **Назад** из терминала вернула в «Контракты», Esc при открытии из «Имущества» вернула в «Имущество». Unity Play Mode также подтвердил возврат в игровой мир при входе в терминал вне Эскина. [Приветствие](ALPHA_RC_ACCEPTANCE_2026-12-18/18-eskin-greeting.jpg) · [Терминал](ALPHA_RC_ACCEPTANCE_2026-12-18/19-kern-terminal-next-step.jpg) · [Возврат в контракты](ALPHA_RC_ACCEPTANCE_2026-12-18/20-kern-terminal-back-contracts.jpg) · [Переход к верфи](ALPHA_RC_ACCEPTANCE_2026-12-18/21-kern-terminal-shipyard.jpg)
 
+## Местная карта и разрешение на добычу
+
+В Windows Player на живом сервере у пилота без корабля вкладка «Навигация» открыла местную карту. «Обзор мира» показал список городов и поселений. Кнопка **Назад** вернула из списка на карту и с карты во вкладку «Навигация». Из пустого реестра та же кнопка вернула во вкладку «Имущество». Unity Play Mode подтвердил местную карту в атмосферном полёте. [Города Новой Эдем](ALPHA_RC_ACCEPTANCE_2026-12-18/23-new-eden-cities.jpg) · [Реестр с возвратом](ALPHA_RC_ACCEPTANCE_2026-12-18/24-meridian-registry-back.jpg)
+
+Контрольный Windows Player прошёл до Земельного бюро по рассчитанному маршруту через обычный контроллер персонажа. Ная выдала разрешение через интерфейс по серверной цене 8 кр. Баланс изменился с 17 до 9 кр. Кнопка **К поручению добычи** открыла вкладку с месторождениями. Сервер выполнил поручение на 1 PU алюминиевой руды, уменьшил запас месторождения со 180 до 179 PU и указал склад мастерской в квитанции. [Маршрут к бюро](ALPHA_RC_ACCEPTANCE_2026-12-18/22-mining-permit-route-action.jpg) · [Разрешение от Наи](ALPHA_RC_ACCEPTANCE_2026-12-18/25-mining-permit-issued.jpg) · [Выполненное поручение](ALPHA_RC_ACCEPTANCE_2026-12-18/26-mining-order-completed.jpg)
+
 ## Два клиента и эксплуатация
+
 
 Два независимых Windows Player подключены к внешнему серверу через отдельные тестовые аккаунты. На планете каждый увидел второго персонажа. Затем оба перешли в орбитальную сцену и вручную разогнались до 18 и 24 м/с. На каждом кадре отображается собственный корабль. Второй корабль в орбитальной сцене не показан. Действующий серверный обмен `/characters/{id}/world/arrival` передаёт координаты X/Z персонажа стартового района и записи реестра, а клиент показывает эти сущности в пределах района прибытия. Приёмка синхронного ручного полёта остаётся открытой.
 
@@ -42,6 +49,6 @@ Windows Player, Unity 6000.0.77f1, HTTPS `frezer.tail5de08d.ts.net`, серве�
 
 | Компонент | Сборка и контрольная сумма SHA-256 |
 |---|---|
-| Windows x64 | `537497696e8f68d212e47664822e1b189c1155e7`, ZIP `ab1c74ce430845ba7e046c5387331815b06a8d35d4d7321a4e503e884bf13268`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-kern-terminal-qa-20261218) |
+| Windows x64 | `3addab86f63778f8b30843aa4677809babf32762`, ZIP `07eaa559490e214649bb081fc6902ee50067224457ae08bebc62b76fcd41c39a`. Unity Play Mode и сборка Windows прошли. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-world-navigation-qa-20261218) |
 | Живой сервер Windows x64 | `1.0.0+99b385b234e4`, ZIP `649eeb6c8f7b987569d1533399b7ff2afd676b2a805ca8023bbd218db98dcbe0`. [Загрузка](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.20-onboarding-online-qa-20261218) |
 | Android ARM64 | `0.2.23 (32)`, `com.eternalgalaxy.neweden.nettest`, исходники `2caa5e69343f819acf4a274c987e1504f2ab0945`. APK SHA-256 `c162d765f448ed50ed6b4f17bddba59da8fdb56f7d96e5920390b39f162c8f3a`. Unity `EternalGalaxy.Editor.NewEdenAndroidBuild.BuildAlphaFunnelCandidate` собрал пакет, apksigner подтвердил схему v2 и совпадение сертификата с 0.2.22, в ресурсах проверен внешний адрес. Физическая проверка назначена владельцу. [Скачать APK](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.23-alpha-rc-phone-check-20261218) |
