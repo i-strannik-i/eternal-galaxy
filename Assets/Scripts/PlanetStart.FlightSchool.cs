@@ -79,7 +79,8 @@ namespace EternalGalaxy
         private void RefreshFlightTarget()
         {
             orbitMarker.localPosition = FlightTarget;
-            orbitMarker.gameObject.SetActive(!MeridianFreightActive && !stationDocked && !OnDockCorridor && FlightRouteReady);
+            orbitMarker.gameObject.SetActive(!MeridianFreightActive && !stationDocked && !OnDockCorridor &&
+                FlightRouteReady && !OnLocalOrbit);
         }
 
         private void TickAcademyFlight(float dt)
@@ -335,7 +336,10 @@ namespace EternalGalaxy
             }
             if (order != FlightOrder.Stop && flightSpeedLimit <= 0f)
                 flightSpeedLimit = MaximumSchoolSpeed;
+            bool wasOnLocalOrbit = OnLocalOrbit;
             flightOrder = order;
+            if (orbitMarker != null && wasOnLocalOrbit != OnLocalOrbit)
+                RefreshFlightTarget();
         }
 
         private void StartWarp(int range)

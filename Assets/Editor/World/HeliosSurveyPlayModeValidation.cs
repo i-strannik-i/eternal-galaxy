@@ -2112,19 +2112,22 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Approach"));
         Require(Get<object>(game, "activeSystemSurvey") == null && Get<object>(game, "flightOrder").ToString() == "Approach",
             "Approaching Boreas from the system map must return to the flight view and steer the ship.");
+        var marker = Get<Transform>(game, "orbitMarker").gameObject;
+        Require(marker.activeSelf, "The approach must display its waypoint.");
         Vector3 boreasApproach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
         for (int i = 0; i < 4200 && Vector3.Distance(ship.localPosition, boreasApproach) > 5f; i++)
             Tick();
         Require(Vector3.Distance(ship.localPosition, boreasApproach) <= 5f, "The ship must reach the Boreas approach point.");
         Call(game, "OpenSystemSurvey");
         Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Orbit"));
+        Require(!marker.activeSelf, "The approach waypoint must disappear when orbital insertion begins.");
         bool boreasOrbit = false;
         for (int i = 0; i < 4200 && !boreasOrbit; i++)
         {
             Tick();
             boreasOrbit = (bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game);
         }
-        Require(boreasOrbit, "The chart's orbit command must establish an orbit about Boreas.");
+        Require(boreasOrbit && !marker.activeSelf, "The chart's orbit command must establish a clear orbit about Boreas.");
         CheckOrbitCameraInput(game, camera);
         Debug.Log("[Helios planet commands] All six approach menus, Boreas approach and Boreas orbit passed.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
@@ -2152,6 +2155,7 @@ internal static class HeliosSurveyPlayModeValidation
             "The autopilot did not establish and complete a lap around New Eden.");
         Call(game, "SetSchoolThrottle", .35f);
         Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
+        Require(marker.activeSelf, "Leaving orbital mode must restore the target waypoint.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Land"));
         Require(Get<object>(game, "flightOrder").ToString() == "Land", "The planet's landing command must start descent guidance.");
         Vector3 descentGate = Get<Vector3>(game, "planetLandingGate");
