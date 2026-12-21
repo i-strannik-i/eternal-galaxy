@@ -14,7 +14,8 @@ namespace EternalGalaxy
             mapPlacement.SetBounds(bounds);
             eskinPlacement.SetBounds(bounds);
             chatSafeBounds = bounds;
-            chatPlacement.SetBounds(bounds);
+            chatPlacement.SetBounds(bounds, new Vector2(
+                Mathf.Min(ChatWidth, bounds.width), Mathf.Min(ChatHeight, bounds.height)));
         }
 
         private static Rect HudDragBounds(Rect safeArea, float screenHeight, Rect layout, float scale)
@@ -63,11 +64,13 @@ namespace EternalGalaxy
                 Move(RestingPosition);
             }
 
-            public void SetBounds(Rect value)
+            public void SetBounds(Rect value, Vector2? size = null)
             {
-                if (bounds.Equals(value))
+                if (bounds.Equals(value) && (!size.HasValue || Area.size == size.Value))
                     return;
                 bounds = value;
+                if (size.HasValue)
+                    Area = new Rect(Area.position, size.Value);
                 Move(dragging ? Area.position : RestingPosition);
             }
 

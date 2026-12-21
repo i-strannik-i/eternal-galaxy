@@ -33,9 +33,18 @@ namespace EternalGalaxy
         {
             public string serverTime;
             public long credits;
+            public bool goodsCartSupported;
             public MarketItem[] items;
             public MarketOffer[] offers;
             public MarketHolding[] holdings;
+        }
+
+        [Serializable]
+        internal sealed class GoodsPurchaseLine
+        {
+            public string offerId;
+            public int quantity;
+            public long priceCredits;
         }
 
         [Serializable]
@@ -45,6 +54,8 @@ namespace EternalGalaxy
             public string depositId, recipeId, version;
             public int quantity, quantityPu, batches;
             public long priceCredits;
+            public GoodsPurchaseLine[] lines;
+            public long maxPriceCredits;
         }
 
         [Serializable]
@@ -85,7 +96,7 @@ namespace EternalGalaxy
         private static bool IsMarketActionRoute(string route)
         {
             if (route is "ship-production/listings" or "ship-production/offers/purchase" or "market/goods/listings"
-                or "ship-production/orders" or "ship-production/module-orders"
+                or "market/goods/cart/purchase" or "ship-production/orders" or "ship-production/module-orders"
                 or "ship-production/industry/extract" or "ship-production/industry/process")
                 return true;
             if (route == null)
@@ -134,6 +145,8 @@ namespace EternalGalaxy
                 catch (ArgumentException) { }
             return error switch
             {
+                "blueprint-quote-changed" => "Цена чертежа изменилась. Запросите новые условия.",
+                "goods-quote-changed" => "Цена или остаток лота изменились. Проверьте предложения снова.",
                 "production-inputs-missing" => "На складе верфи не хватает комплектующих.",
                 "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
                 "production-site-unconfigured" => "Верфь недоступна на этом сервере.",

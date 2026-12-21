@@ -9,6 +9,12 @@ namespace EternalGalaxy
         [Serializable] internal sealed class ShipyardCatalog
         {
             public ShipyardDesign[] blueprints;
+            public ShipyardSite[] sites;
+        }
+
+        [Serializable] internal sealed class ShipyardSite
+        {
+            public string siteId, inputLocationId;
         }
 
         [Serializable] internal sealed class ShipyardDesign

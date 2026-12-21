@@ -256,7 +256,8 @@ namespace EternalGalaxy
             if (!walkingInput)
                 walkHeading = cameraYaw;
             walkingInput = input.sqrMagnitude > .0001f;
-            return Quaternion.Euler(0, walkHeading, 0) * new Vector3(input.x, 0, input.y);
+            float heading = Application.isMobilePlatform ? cameraYaw : walkHeading;
+            return Quaternion.Euler(0, heading, 0) * new Vector3(input.x, 0, input.y);
         }
 
         private void FollowGroundHeading(float dt)
@@ -290,7 +291,7 @@ namespace EternalGalaxy
                     if (touch.fingerId == movementFinger && IsActiveTouch(touch))
                     {
                         movementSeen = true;
-                        movement = ReadJoystick(point);
+                        movement = ReadJoystick(point, forwardOnly: true);
                     }
                 }
                 if (!movementSeen)
@@ -467,11 +468,13 @@ namespace EternalGalaxy
         private static bool OnJoystick(Vector2 point) =>
             (point - JoystickCenter).sqrMagnitude <= JoystickRadius * JoystickRadius;
 
-        private Vector2 ReadJoystick(Vector2 point)
+        private Vector2 ReadJoystick(Vector2 point, bool forwardOnly = false)
         {
             const float maxTravel = 43f;
             const float deadZone = 7f;
             Vector2 delta = point - JoystickCenter;
+            if (forwardOnly)
+                delta = new Vector2(0f, Mathf.Min(0f, delta.y));
             joystickPosition = Vector2.ClampMagnitude(delta, maxTravel);
             float strength = Mathf.InverseLerp(deadZone, maxTravel, delta.magnitude);
             Vector2 direction = delta.normalized;

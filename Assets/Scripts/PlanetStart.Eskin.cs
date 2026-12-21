@@ -492,17 +492,26 @@ namespace EternalGalaxy
                         break;
                 }
             }
+            if (FirstContractInProgress)
+            {
+                active = true;
+                DrawEskinTaskCard(60, "Служебный пакет · в пути", "К терминалу Льва",
+                    firstContractError ?? (firstContractBusy ? "Проверяем сдачу пакета…" : "Передайте пакет терминалу Льва."));
+            }
+            else if (firstContract?.receiptId != null)
+                GUI.Label(new Rect(60, 311 + completed * 24, 421, 24), "Служебный пакет · завершено", eskinDim);
             if (!active)
-                GUI.Label(new Rect(60, 219, 421, 30), "Активных заданий нет", eskinDim);
+                GUI.Label(new Rect(60, 219, 421, 30), questProgressSyncPending || questProgressSyncFailed
+                    ? "Журнал заданий недоступен" : "Активных заданий нет", eskinDim);
             if (!available)
                 GUI.Label(new Rect(519, 219, 421, 30), "Новых заданий пока нет", eskinDim);
         }
 
-        private void DrawEskinTaskCard(float x, string title, string action)
+        private void DrawEskinTaskCard(float x, string title, string action, string instruction = null)
         {
             GUI.Label(new Rect(x, 218, 421, 30), title, eskinText);
-            GUI.Label(new Rect(x, 250, 421, 29), quests.Instruction, eskinDim);
-            if (CanShowColonyMap && DrawEskinButton(new Rect(x, 280, 205, 31), action))
+            GUI.Label(new Rect(x, 248, 421, 46), instruction ?? quests.Instruction, eskinDim);
+            if (CanShowColonyMap && DrawEskinButton(new Rect(x, 296, 205, 31), action))
             {
                 edenDestination = null;
                 CloseEskin();

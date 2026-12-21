@@ -71,10 +71,14 @@ internal sealed record BlueprintOffer(string OfferId, string BlueprintId, string
     long PriceCredits, int RemainingStock, DateTimeOffset RestockedAt);
 
 internal sealed record BlueprintTrade(Guid BlueprintInstanceId, long PriceCredits, long RemainingCredits);
-internal sealed record BlueprintPurchaseRequest(Guid RequestId, string? OfferId, Guid? OrganizationId = null);
+internal sealed record BlueprintPurchaseRequest(Guid RequestId, string? OfferId, Guid? OrganizationId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    long MaxPriceCredits = 0);
 internal sealed record BlueprintListRequest(Guid RequestId, Guid BlueprintInstanceId, long PriceCredits,
     DateTimeOffset ExpiresAt);
-internal sealed record BlueprintBuyRequest(Guid RequestId, Guid? OrganizationId = null);
+internal sealed record BlueprintBuyRequest(Guid RequestId, Guid? OrganizationId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    long MaxPriceCredits = 0);
 internal sealed record ShipProductionRequestId(Guid RequestId);
 internal sealed record BuildOrderRequest(Guid RequestId, Guid BlueprintInstanceId, string? SiteId);
 internal sealed record BlueprintGrantRequest(Guid RequestId, string BlueprintId, string Version,

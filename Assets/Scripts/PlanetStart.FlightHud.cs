@@ -88,7 +88,7 @@ namespace EternalGalaxy
             if (OnDockCorridor)
             {
                 DrawHudCard(DockCorridorPanel, DialogueBrass);
-                string phase = dockTransit == DockTransit.Arrival ? "Вход в док"
+                string phase = dockTransit == DockTransit.Arrival ? "Стыковка"
                     : dockTransitElapsed < DockTransitSeconds * .55f ? "Отход от причала" : "Выход из дока";
                 GUI.Label(new Rect(117, 85, 334, 26), phase, dialogueTitle);
                 GUI.Label(new Rect(117, 116, 334, 22), $"Скорость {shipSpeed:0} м/с", hudCaption);
@@ -652,6 +652,8 @@ namespace EternalGalaxy
             && !eskinPlacement.Area.Contains(point);
         }
 
+        private Vector2 mobileFlightSteering;
+
         private Vector2 ReadFlightStick()
         {
             joystickPosition = Vector2.zero;
@@ -665,15 +667,16 @@ namespace EternalGalaxy
                 if (movementFinger < 0 && touch.phase == TouchPhase.Began && CanStartMovement(point))
                     movementFinger = touch.fingerId;
                 if (touch.fingerId == movementFinger && IsActiveTouch(touch))
-                    return ReadJoystick(point);
+                    return ReadJoystick(point, forwardOnly: true);
             }
 
             movementFinger = -1;
             return Vector2.zero;
         }
 
-        private void ReadOrbitCamera()
+        private void ReadOrbitCamera(bool steerShip = false)
         {
+            mobileFlightSteering = Vector2.zero;
             Rect area = InterfaceArea(out float scale);
             if (Input.touchCount > 0)
             {
@@ -688,7 +691,7 @@ namespace EternalGalaxy
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
-                    TrackOrbitTouch(touch, InterfacePoint(touch.position, area, scale), scale);
+                    TrackOrbitTouch(touch, InterfacePoint(touch.position, area, scale), scale, steerShip);
                 }
                 return;
             }
@@ -700,14 +703,20 @@ namespace EternalGalaxy
                 ZoomOrbitCamera(Mathf.Pow(0.86f, wheel));
         }
 
-        private void TrackOrbitTouch(Touch touch, Vector2 point, float scale)
+        private void TrackOrbitTouch(Touch touch, Vector2 point, float scale, bool steerShip)
         {
             if (touch.phase == TouchPhase.Began && lookFinger < 0 && CanStartOrbitLook(point))
                 lookFinger = touch.fingerId;
             if (touch.fingerId != lookFinger)
                 return;
             if (touch.phase is TouchPhase.Moved or TouchPhase.Ended)
-                RotateOrbitCamera(touch.deltaPosition / scale);
+            {
+                Vector2 delta = touch.deltaPosition / scale;
+                if (steerShip && movementFinger >= 0)
+                    mobileFlightSteering = Vector2.ClampMagnitude(delta / 12f, 1f);
+                else
+                    RotateOrbitCamera(delta);
+            }
             if (!IsActiveTouch(touch))
                 lookFinger = -1;
         }

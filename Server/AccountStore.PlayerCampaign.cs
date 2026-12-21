@@ -87,18 +87,22 @@ internal sealed partial class AccountStore
                 var buyer = ProductionCitizen(data, character, now);
                 NewEdenEconomy.AdvanceDistrict(data.EdenDistrict, now);
                 int reward = contract!.RewardCredits;
-                if (data.EdenDistrict.Treasury < reward || buyer.Credits > long.MaxValue - reward)
+                if (buyer.Credits > long.MaxValue - reward)
                     return (null, "contract-payment-unavailable");
+                // The introductory campaign guarantees this one-time reward. Ordinary sellers
+                // still settle against the district's operating balance.
+                bool useCampaignFunding = data.EdenDistrict.Treasury < reward;
 
                 var transfer = ResourceLedger.Transfer(data.ResourceLedger, Guid.NewGuid(), WorkshopPacket,
                     "COURIER", courier, "HAND_CARRY", MeridianLogistics.PlanetWorkshopWarehouse, 1, now);
                 if (transfer != null)
                     return (null, transfer);
                 Guid receipt = Guid.NewGuid();
-                if (ResourceLedger.RecordCreditSettlement(data.ResourceLedger, receipt, SettlementFund,
-                    character, reward, now) is { } settleError)
+                if (ResourceLedger.RecordCreditSettlement(data.ResourceLedger, receipt,
+                    useCampaignFunding ? "NEW_EDEN_CAMPAIGN_FUND" : SettlementFund, character, reward, now) is { } settleError)
                     return (null, settleError);
-                data.EdenDistrict.Treasury -= reward;
+                if (!useCampaignFunding)
+                    data.EdenDistrict.Treasury -= reward;
                 buyer.Credits += reward;
                 buyer.Revision++;
                 contract = contract with { ReceiptId = receipt };

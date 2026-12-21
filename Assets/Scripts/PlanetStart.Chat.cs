@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,11 +9,12 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const string DialogueChannel = "dialogue";
+        private const string EskinDialogueChannel = "eskin";
         private const string ChatInput = "new-eden-chat-input";
         private const int ChatLimit = 240;
         private const int ChannelHistoryLimit = 160;
         private const float ChatWidth = 416f;
-        private const float ChatHeight = 300f;
+        private const float ChatHeight = 356f;
         private const float ChatContentX = 119f;
         private const float ChatDockButtonWidth = 58f;
         private const float ChatDockButtonHeight = 32f;
@@ -21,7 +23,7 @@ namespace EternalGalaxy
         private int DockBadgesPerRow => HasPlanetCruise ? 2 : 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
-        private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies" };
+        private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies", EskinDialogueChannel };
         private static readonly Color MessagePanel = new Color32(11, 24, 34, 249);
         private static readonly Color MessageCard = new Color32(25, 45, 59, 255);
         private static readonly Color MessageAccent = new Color32(117, 230, 209, 255);
@@ -68,9 +70,12 @@ namespace EternalGalaxy
             public ArrivalServer.ChatDraft Pending;
         }
 
-        private readonly ChannelView[] channelViews = { new(), new(), new(), new() };
+        private readonly ChannelView[] channelViews = { new(), new(), new(), new(), new() };
         private ChannelView ActiveChannel => channelViews[chatChannel];
-        private bool CanPostToChat => ChatChannels[chatChannel] is "local" or "rookies";
+        private bool ChattingWithEskin => ChatChannels[chatChannel] == EskinDialogueChannel;
+        private bool CanPostToChat => ChattingWithEskin || ChatChannels[chatChannel] is "local" or "rookies";
+        private EskinTopic eskinTopic;
+        private string eskinDialogueCharacter;
         private bool ShowingConversation => ChatChannels[chatChannel] == DialogueChannel
             && (activeDialogue != null || edenOpen != null);
         private string chatStream;
@@ -237,6 +242,8 @@ namespace EternalGalaxy
                 return;
             ReleaseChatInput();
             chatChannel = channel;
+            if (ChattingWithEskin)
+                PrepareEskinDialogue();
         }
 
         private void ReleaseChatInput()
@@ -282,8 +289,8 @@ namespace EternalGalaxy
             chatSender ??= new GUIStyle(hudSmall) { fontSize = 13, richText = false, wordWrap = false, clipping = TextClipping.Clip };
             chatTitle ??= NavigatorStyle(17, NavigatorText, TextAnchor.MiddleLeft, FontStyle.Bold);
             chatTime ??= NavigatorStyle(11, MessageMuted, TextAnchor.MiddleRight);
-            chatPreviewText ??= new GUIStyle(chatText) { wordWrap = false, alignment = TextAnchor.MiddleLeft };
-            chatInputStyle ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, richText = false };
+            chatPreviewText ??= new GUIStyle(chatText) { wordWrap = true, alignment = TextAnchor.UpperLeft };
+            chatInputStyle ??= new GUIStyle(GUI.skin.textArea) { fontSize = 17, richText = false, wordWrap = true };
             chatButtonText ??= NavigatorStyle(14, NavigatorText, TextAnchor.MiddleCenter, FontStyle.Bold);
             chatBadge ??= NavigatorStyle(11, MessagePanel, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
@@ -325,7 +332,7 @@ namespace EternalGalaxy
                 string channel = ChatChannels[i];
                 ChatDockIcon icon = channel switch
                 {
-                    DialogueChannel => ChatDockIcon.Mail,
+                    DialogueChannel or EskinDialogueChannel => ChatDockIcon.Mail,
                     "local" => ChatDockIcon.Local,
                     "rookies" => ChatDockIcon.Rookies,
                     _ => ChatDockIcon.System
@@ -434,7 +441,7 @@ namespace EternalGalaxy
             for (int i = 0; i < ChatChannels.Length; i++)
             {
                 int unread = channelViews[i].Unread;
-                Rect row = new(10, ChatBodyTop + 43f * i, ChatContentX - 24, 38);
+                Rect row = new(10, ChatBodyTop + 40f * i, ChatContentX - 24, 36);
                 if (MessageButton(row, ChannelName(ChatChannels[i]), selected: i == chatChannel, small: true,
                     badge: unread > 0 ? UnreadText(unread) : null))
                     SelectChatChannel(i);
@@ -445,6 +452,8 @@ namespace EternalGalaxy
                 return;
             }
 
+            if (ChattingWithEskin)
+                PrepareEskinDialogue();
             Rect transcript = ChatTranscript(size);
             DrawChatTimeline(transcript);
             if (ShowingConversation)
@@ -459,7 +468,7 @@ namespace EternalGalaxy
         {
             float width = size.x - ChatContentX - 12f;
             float reserved = ShowingConversation ? ConversationActionsHeight(width) + 18f
-                : CanPostToChat ? (string.IsNullOrEmpty(ActiveChannel.Status) ? 52f : 70f) : 11f;
+                : CanPostToChat ? (string.IsNullOrEmpty(ActiveChannel.Status) ? 108f : 128f) : 11f;
             return new Rect(ChatContentX, ChatBodyTop, width, size.y - ChatBodyTop - reserved);
         }
 
@@ -522,7 +531,7 @@ namespace EternalGalaxy
         private void DrawChatComposer(Rect area)
         {
             ChannelView channel = ActiveChannel;
-            if (!chatAvailable)
+            if (!ChattingWithEskin && !chatAvailable)
             {
                 chatTyping = false;
                 GUI.Label(new Rect(area.x, area.y, area.width, 30), "Подключитесь к серверу для чата.", chatSender);
@@ -530,21 +539,24 @@ namespace EternalGalaxy
             }
 
             bool mobile = Application.isMobilePlatform;
-            var field = new Rect(area.x, area.y, area.width - (mobile ? 161 : 110), 34);
+            var field = new Rect(area.x, area.y, area.width, 56);
+            float buttonsY = field.yMax + 3f;
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !chatSending;
             GUI.SetNextControlName(ChatInput);
-            if (chatKeyboard == null)
-                channel.Draft = GUI.TextField(field, channel.Draft, ChatLimit, chatInputStyle);
+            if (mobile)
+            {
+                string preview = string.IsNullOrEmpty(channel.Draft) ? "Нажмите, чтобы ввести сообщение" : channel.Draft;
+                if (GUI.Button(field, preview, chatPreviewText) && chatKeyboard == null)
+                    chatKeyboard = TouchScreenKeyboard.Open(channel.Draft, TouchScreenKeyboardType.Default,
+                        false, true, false, false, ChattingWithEskin ? "Вопрос Эскину" : "Сообщение", ChatLimit);
+            }
             else
-                GUI.Label(field, channel.Draft, chatPreviewText);
-            if (mobile && MessageButton(new Rect(field.xMax + 5, area.y, 45, 34), "Ввод", small: true))
-                chatKeyboard = TouchScreenKeyboard.Open(channel.Draft, TouchScreenKeyboardType.Default,
-                    false, false, false, false, "Сообщение", ChatLimit);
+                channel.Draft = GUI.TextArea(field, channel.Draft, ChatLimit, chatInputStyle);
             chatTyping = chatKeyboard != null || GUI.GetNameOfFocusedControl() == ChatInput;
-            bool submit = MessageButton(new Rect(area.xMax - 103, area.y, 103, 34), "Отправить", selected: true);
+            bool submit = MessageButton(new Rect(area.xMax - 110, buttonsY, 110, 31), "Отправить", selected: true);
             Event input = Event.current;
-            if (chatTyping && input.type == EventType.KeyDown && input.keyCode is KeyCode.Return or KeyCode.KeypadEnter)
+            if (chatTyping && input.control && input.type == EventType.KeyDown && input.keyCode is KeyCode.Return or KeyCode.KeypadEnter)
             {
                 submit = true;
                 input.Use();
@@ -553,7 +565,7 @@ namespace EternalGalaxy
             if (submit && !chatSending && !string.IsNullOrWhiteSpace(channel.Draft))
                 PostChatMessage();
             if (!string.IsNullOrEmpty(channel.Status))
-                GUI.Label(new Rect(area.x, area.y + 36, area.width, 17), channel.Status, chatSender);
+                GUI.Label(new Rect(area.x, buttonsY + 33, area.width, 19), channel.Status, chatSender);
         }
 
         private void PostChatMessage()
@@ -561,6 +573,14 @@ namespace EternalGalaxy
             ChannelView view = ActiveChannel;
             string text = view.Draft.Trim();
             string channel = ChatChannels[chatChannel];
+            if (ChattingWithEskin)
+            {
+                view.Draft = "";
+                view.Follow = true;
+                AppendEskinLine("Вы", text);
+                StartCoroutine(AnswerEskin(text));
+                return;
+            }
             if (view.Pending == null || view.Pending.text != text)
                 view.Pending = new ArrivalServer.ChatDraft { channel = channel, text = text, clientId = Guid.NewGuid().ToString("D") };
             chatSending = true;
@@ -577,6 +597,291 @@ namespace EternalGalaxy
                     view.Follow = true;
                 }
             }));
+        }
+
+        private const string EskinHelp = "Спроси, что делать дальше, где оформить разрешение на добычу, "
+            + "сколько у тебя кредитов или чем закончилось последнее поручение. Можно также поручить покупку чертежа и постройку «Керна».";
+        private const string KernBlueprintId = "BP_INDUSTRIAL_KERN";
+        private (string Character, string OfferId, long Price, float Expires)? eskinKernQuote;
+
+        private void PrepareEskinDialogue()
+        {
+            ChannelView view = ActiveChannel;
+            if (eskinDialogueCharacter != worldCharacterId)
+            {
+                eskinDialogueCharacter = worldCharacterId;
+                eskinTopic = EskinTopic.Unknown;
+                eskinKernQuote = null;
+                view.Lines.Clear();
+                view.Draft = "";
+                view.Status = null;
+                view.Follow = true;
+            }
+            if (view.Lines.Count == 0)
+                AppendEskinLine("Эскин", EskinHelp);
+        }
+
+        private void AppendEskinLine(string author, string text) => AppendChat(new ArrivalServer.ChatMessage
+        {
+            channel = EskinDialogueChannel, author = author, text = text, sentAt = DateTimeOffset.UtcNow.ToString("O")
+        });
+
+        private IEnumerator AnswerEskin(string question)
+        {
+            string character = worldCharacterId;
+            EskinTopic topic = EskinDialogueIntent.Classify(question, eskinTopic);
+            if (topic is not (EskinTopic.Unknown or EskinTopic.Help or EskinTopic.Confirm or EskinTopic.Cancel))
+                eskinTopic = topic;
+            string answer;
+            switch (topic)
+            {
+                case EskinTopic.KernBuild:
+                case EskinTopic.Confirm:
+                    var quote = eskinKernQuote;
+                    eskinKernQuote = null;
+                    chatSending = true;
+                    yield return PlanEskinKern(character, topic == EskinTopic.Confirm, quote);
+                    chatSending = false;
+                    yield break;
+                case EskinTopic.Cancel:
+                    eskinKernQuote = null;
+                    answer = "Подтверждение сброшено.";
+                    break;
+                case EskinTopic.Objective:
+                    answer = string.IsNullOrWhiteSpace(CampaignInstruction)
+                        ? "Сейчас нет активной подсказки. Открой «Задания», чтобы проверить, что доступно."
+                        : CampaignInstruction;
+                    break;
+                case EskinTopic.Map:
+                    answer = "Открой «Навигатор» под списком диалогов. На карте можно выбрать цель, и маршрут появится в мире.";
+                    break;
+                case EskinTopic.Permit:
+                case EskinTopic.Balance:
+                    answer = "Данные профиля сейчас недоступны. Подключись к серверу и спроси меня ещё раз.";
+                    if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(character))
+                    {
+                        chatSending = true;
+                        yield return ArrivalServer.Eden(character, null, (state, _) =>
+                        {
+                            if (state == null)
+                                return;
+                            answer = topic == EskinTopic.Balance
+                                ? $"У тебя {state.credits} кр."
+                                : state.permit ? $"Разрешение уже получено. Остаток дневной квоты — {state.remainingQuota} PU."
+                                : $"Разрешение выдаёт Ная в Земельном бюро Стартовой долины. Стоимость — {state.permitFee} кр. "
+                                    + "Маршрут можно открыть в разделе «Наземная добыча».";
+                        });
+                        chatSending = false;
+                    }
+                    break;
+                case EskinTopic.Assign:
+                    answer = "Открой «Контракты» → «Поручения агентам». Выбери покупку или наземную добычу, "
+                        + "затем проверь условия и подтверди поручение.";
+                    break;
+                case EskinTopic.Orders:
+                    answer = "Сейчас не могу проверить поручения. Подключись к серверу и спроси меня ещё раз.";
+                    if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(character))
+                    {
+                        chatSending = true;
+                        yield return ArrivalServer.ReadEskinAgents(character, snapshot =>
+                        {
+                            if (snapshot == null)
+                                return;
+                            var orders = snapshot.orders;
+                            if (orders == null || orders.Length == 0)
+                            {
+                                answer = "Поручений пока нет. Их можно выдавать через «Контракты» → «Поручения агентам».";
+                                return;
+                            }
+                            var order = orders[0];
+                            string name = order.command?.action == "TRADE_BUY"
+                                ? "Покупка лота" : order.miningCrew?.name ?? "Наземная добыча";
+                            answer = order.state switch
+                            {
+                                "QUEUED" => $"{name} · поручение в очереди на исполнение.",
+                                "FAILED" => $"{name} · {AgentError(order.error)}",
+                                "COMPLETED" when order.receipt != null =>
+                                    $"{name} · {order.receipt.itemName} × {order.receipt.quantity}. "
+                                    + $"Выдача — {MarketLocation(order.receipt.locationId) ?? order.receipt.locationId}."
+                                    + (order.receipt.spentCredits > 0 ? $" Расход — {order.receipt.spentCredits} кр." : ""),
+                                _ => $"{name} · итог пока недоступен."
+                            };
+                        });
+                        chatSending = false;
+                    }
+                    break;
+                default:
+                    answer = topic == EskinTopic.Help ? EskinHelp : "Уточни, пожалуйста, что тебе нужно. " + EskinHelp;
+                    break;
+            }
+            if (character == worldCharacterId)
+                AppendEskinLine("Эскин", answer);
+        }
+
+        private IEnumerator PlanEskinKern(string character, bool confirmed,
+            (string Character, string OfferId, long Price, float Expires)? quote)
+        {
+            void Say(string text)
+            {
+                if (character == worldCharacterId)
+                    AppendEskinLine("Эскин", text);
+            }
+
+            if (!ArrivalServer.SignedIn || string.IsNullOrEmpty(character))
+            {
+                Say("Подключись к серверу. Мне нужны данные рынка и верфи.");
+                yield break;
+            }
+            if (confirmed && (!quote.HasValue || quote.Value.Character != character || Time.unscaledTime > quote.Value.Expires))
+            {
+                Say("Нет действующего подтверждения. Попроси меня проверить покупку и постройку «Керна» ещё раз.");
+                yield break;
+            }
+
+            RefreshEskinMarket();
+            if (pendingMarketAction != null)
+            {
+                Say("На рынке есть операция без подтверждения. Сначала проверь её в Эскине.");
+                yield break;
+            }
+
+            ArrivalServer.ShipyardCatalog catalog = null;
+            ArrivalServer.ShipyardOrders orders = null;
+            ArrivalServer.ShipyardBlueprints blueprints = null;
+            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "orders", (value, _) => orders = value);
+            if (orders?.items == null)
+            {
+                Say("Не удалось проверить существующие заказы верфи.");
+                yield break;
+            }
+            if (orders.items.Any(order => order.blueprintId == KernBlueprintId &&
+                order.state is "MATERIALS_RESERVED" or "IN_PROGRESS" or "BLOCKED" or "COMPLETED" or "REGISTERED"))
+            {
+                Say("Заказ на «Керн» уже существует. Проверь его состояние в разделе «Производство».");
+                yield break;
+            }
+            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardCatalog>(character, "catalog", (value, _) => catalog = value);
+            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (value, _) => blueprints = value);
+            ArrivalServer.MarketSnapshot market = null;
+            yield return ArrivalServer.ReadMarket(character, (value, _) => market = value);
+            if (character != worldCharacterId)
+                yield break;
+            var design = catalog?.blueprints?.FirstOrDefault(item => item.blueprintId == KernBlueprintId);
+            if (design?.inputs == null || blueprints?.items == null || market?.holdings == null)
+            {
+                Say("Не удалось получить чертёж, склад или доступную площадку «Керна».");
+                yield break;
+            }
+
+            var plan = blueprints.items.FirstOrDefault(item => item.blueprintId == KernBlueprintId
+                && item.version == design.version && item.state == "AVAILABLE");
+            if (plan == null)
+            {
+                var offer = market.offers?.Where(item => item.itemKey == $"{KernBlueprintId}@{design.version}" && item.canBuy
+                    && item.quantity > 0 && (!confirmed || item.id == quote.Value.OfferId))
+                    .OrderBy(item => item.priceCredits).FirstOrDefault();
+                if (offer == null)
+                {
+                    Say("Подходящего предложения на чертёж «Керна» сейчас нет.");
+                    yield break;
+                }
+                if (market.credits < offer.priceCredits)
+                {
+                    Say($"Чертёж стоит {offer.priceCredits:N0} кр., на счёте {market.credits:N0} кр.");
+                    yield break;
+                }
+                if (!confirmed)
+                {
+                    string location = catalog.sites?.FirstOrDefault(site => site.siteId == design.siteId)?.inputLocationId;
+                    string check = location == null ? "Верфь не настроена."
+                        : KernMissing(design, market, location);
+                    eskinKernQuote = (character, offer.id, offer.priceCredits, Time.unscaledTime + 120f);
+                    Say($"Чертёж «Керна» стоит {offer.priceCredits:N0} кр. {check} "
+                        + "Напиши «подтверждаю», чтобы купить чертёж и передать его верфи, если она готова и материалы доступны.");
+                    yield break;
+                }
+                if (offer.priceCredits > quote.Value.Price)
+                {
+                    Say("Цена выросла. Попроси проверить покупку повторно.");
+                    yield break;
+                }
+                if (!market.goodsCartSupported)
+                {
+                    Say("Для покупки из диалога требуется обновление сервера. Чертёж можно выбрать на рынке.");
+                    yield break;
+                }
+
+                bool bought = false;
+                string outcome = null;
+                string route = offer.source == "NPC_BLUEPRINT" ? "ship-production/offers/purchase"
+                    : $"ship-production/listings/{offer.id}/purchase";
+                QueueMarketAction(route, new ArrivalServer.MarketRequest
+                {
+                    offerId = offer.id, maxPriceCredits = quote.Value.Price
+                }, error => { outcome = error; bought = true; });
+                yield return new WaitUntil(() => bought || character != worldCharacterId);
+                if (character != worldCharacterId)
+                    yield break;
+                if (outcome != null)
+                {
+                    Say(outcome);
+                    yield break;
+                }
+                Say("Чертёж куплен. Проверяю верфь и комплектующие.");
+                yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (value, _) => blueprints = value);
+                plan = blueprints?.items?.FirstOrDefault(item => item.blueprintId == KernBlueprintId
+                    && item.version == design.version && item.state == "AVAILABLE");
+            }
+
+            if (plan == null || character != worldCharacterId)
+            {
+                Say("Не удалось подтвердить наличие чертежа после покупки. Проверь раздел «Производство».");
+                yield break;
+            }
+            ArrivalServer.ShipyardPreview preview = null;
+            string query = $"preview?blueprintId={Uri.EscapeDataString(plan.blueprintInstanceId)}&siteId={Uri.EscapeDataString(design.siteId)}";
+            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardPreview>(character, query, (value, _) => preview = value, preview: true);
+            if (preview?.shortfalls is { Length: > 0 })
+            {
+                Say("На складе верфи не хватает: " + string.Join(", ", preview.shortfalls.Select(row =>
+                    $"{ShipyardItemName(row.input.itemId)} {Mathf.Max(0, row.input.quantity - row.available):N0} {row.input.unit}"
+                    + (row.definitionConflict ? " (конфликт запаса)" : ""))) + ".");
+                yield break;
+            }
+            if (preview == null || preview.error != null || preview.shortfalls == null)
+            {
+                Say(preview?.error switch
+                {
+                    "production-site-unconfigured" => "Верфь «Керна» не настроена.",
+                    "production-shift-unavailable" => "Рабочая смена на верфи ещё не началась.",
+                    "production-equipment-unavailable" => "Оборудование верфи недоступно.",
+                    _ => "Верфь не подтвердила возможность запуска заказа."
+                });
+                yield break;
+            }
+            if (!confirmed)
+            {
+                eskinKernQuote = (character, null, 0, Time.unscaledTime + 120f);
+                Say("Чертёж, комплектующие и верфь доступны. Напиши «подтверждаю», чтобы зарезервировать комплектующие и запустить заказ.");
+                yield break;
+            }
+            if (character != worldCharacterId)
+                yield break;
+
+            QueueMarketAction("ship-production/orders", new ArrivalServer.MarketRequest
+            {
+                blueprintInstanceId = plan.blueprintInstanceId, siteId = design.siteId
+            }, error => Say(error ?? "Заказ на «Керн» принят верфью. Следи за ним в разделе «Производство»."));
+        }
+
+        private string KernMissing(ArrivalServer.ShipyardDesign design, ArrivalServer.MarketSnapshot market, string location)
+        {
+            var missing = design.inputs.Select(input => (Input: input, Count: input.quantity - market.holdings
+                .Where(stock => stock.locationId == location && stock.itemKey == input.itemId)
+                .Sum(stock => (long)stock.quantity))).Where(row => row.Count > 0).ToArray();
+            return missing.Length == 0 ? "По остаткам комплектующих хватает."
+                : "На складе верфи не хватает: " + string.Join(", ", missing.Select(row =>
+                    $"{ShipyardItemName(row.Input.itemId)} {row.Count:N0} {row.Input.unit}")) + ".";
         }
 
         private bool MessageButton(Rect area, string title, bool selected = false, bool small = false, string badge = null)
@@ -605,6 +910,7 @@ namespace EternalGalaxy
         private static string ChannelName(string id) => id switch
         {
             DialogueChannel => "Диалоги",
+            EskinDialogueChannel => "Эскин",
             "local" => "Локальный",
             "rookies" => "Новички",
             _ => "Система"

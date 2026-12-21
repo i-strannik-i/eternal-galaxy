@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 
@@ -12,6 +14,11 @@ namespace EternalGalaxy
         private string agentQuantity = "1";
         private Vector2 agentHistoryScroll;
         private ArrivalServer.EskinAgentSnapshot agentSnapshot;
+        private ArrivalServer.EskinAgentHistory agentHistory;
+        private readonly Stack<string> agentHistoryBack = new Stack<string>();
+        private string agentHistoryBefore;
+        private int agentHistoryGeneration;
+        private bool agentHistoryOpen, agentHistoryLoading, agentHistoryFailed;
         private ArrivalServer.EskinAgentCommand pendingAgent;
         private string miningPermitRouteCharacter;
         private EskinSection miningPermitReturnSection;
@@ -24,7 +31,7 @@ namespace EternalGalaxy
         private void OpenEskinAgents()
         {
             eskinAgentsOpen = true;
-            agentHistoryScroll = Vector2.zero;
+            SwitchAgentHistory(false);
             if (!ArrivalServer.SignedIn || EskinOffline)
                 return;
             if (agentCharacter != worldCharacterId)
@@ -154,7 +161,15 @@ namespace EternalGalaxy
                 StartCoroutine(SubmitAgent());
             else if (agentMessage != null)
                 GUI.Label(new Rect(47, 360, 418, 32), agentMessage, eskinDim);
-            DrawAgentHistory();
+            if (DrawEskinButton(new Rect(492, 173, 176, 33), "Последние", !agentHistoryOpen) && agentHistoryOpen)
+                SwitchAgentHistory(false);
+            if (DrawEskinButton(new Rect(675, 173, 277, 33), "Журнал поручений", agentHistoryOpen) && !agentHistoryOpen)
+                SwitchAgentHistory(true);
+
+            if (agentHistoryOpen)
+                DrawAgentArchive();
+            else
+                DrawAgentHistory();
         }
 
         private void DrawAgentTrade()
@@ -268,35 +283,118 @@ namespace EternalGalaxy
             agentMining = true;
         }
 
+        private void SwitchAgentHistory(bool open)
+        {
+            agentHistoryOpen = open;
+            agentHistoryGeneration++;
+            agentHistory = null;
+            agentHistoryBack.Clear();
+            agentHistoryBefore = null;
+            agentHistoryScroll = Vector2.zero;
+            agentHistoryLoading = agentHistoryFailed = false;
+            if (open)
+                StartCoroutine(LoadAgentHistory(null, 0));
+        }
+
+        private IEnumerator LoadAgentHistory(string before, int direction)
+        {
+            agentHistoryLoading = true;
+            agentHistoryFailed = false;
+            int generation = agentHistoryGeneration;
+            string character = agentCharacter;
+            ArrivalServer.EskinAgentHistory page = null;
+            yield return ArrivalServer.ReadEskinAgentHistory(character, before, value => page = value);
+
+            if (generation != agentHistoryGeneration)
+                yield break;
+            agentHistoryLoading = false;
+            if (character != worldCharacterId || !ArrivalServer.SignedIn)
+                yield break;
+            if (page?.orders == null)
+            {
+                agentHistoryFailed = true;
+                yield break;
+            }
+
+            if (direction > 0)
+                agentHistoryBack.Push(agentHistoryBefore);
+            else if (direction < 0 && agentHistoryBack.Count > 0)
+                agentHistoryBack.Pop();
+            else
+                agentHistoryBack.Clear();
+            agentHistoryBefore = before;
+            agentHistoryScroll = Vector2.zero;
+            agentHistory = page;
+        }
+
+        private void DrawAgentArchive()
+        {
+            var orders = agentHistory?.orders;
+            if (orders?.Length > 0)
+                DrawAgentRows(orders, true);
+            else
+                GUI.Label(new Rect(492, 223, 450, 28), agentHistoryLoading ? "Загружаем журнал…"
+                    : agentHistoryFailed ? "Журнал временно недоступен." : "Завершённых поручений пока нет.", eskinDim);
+
+            if (agentHistoryLoading)
+                return;
+            if (agentHistoryBack.Count > 0 && DrawEskinButton(new Rect(492, 360, 132, 32), "‹ Новее"))
+                StartCoroutine(LoadAgentHistory(agentHistoryBack.Peek(), -1));
+            if (!agentHistoryLoading && DrawEskinButton(new Rect(629, 360, 168, 32),
+                agentHistoryFailed ? "Повторить запрос" : "Обновить журнал"))
+                StartCoroutine(LoadAgentHistory(null, 0));
+            if (!agentHistoryLoading && !string.IsNullOrEmpty(agentHistory?.nextBefore)
+                && DrawEskinButton(new Rect(802, 360, 150, 32), "Старше ›"))
+                StartCoroutine(LoadAgentHistory(agentHistory.nextBefore, 1));
+        }
+
         private void DrawAgentHistory()
         {
-            GUI.Label(new Rect(492, 174, 450, 31), "Исполнение поручений", eskinText);
             var orders = agentSnapshot.orders ?? Array.Empty<ArrivalServer.EskinAgentOrder>();
             if (orders.Length == 0)
             {
                 GUI.Label(new Rect(492, 221, 450, 30), "Поручений пока нет.", eskinDim);
                 return;
             }
-            const int height = 76;
-            agentHistoryScroll = GUI.BeginScrollView(new Rect(487, 211, 465, 182), agentHistoryScroll,
-                new Rect(0, 0, 436, Math.Max(182, orders.Length * height)));
+            DrawAgentRows(orders, false);
+        }
+
+        private void DrawAgentRows(ArrivalServer.EskinAgentOrder[] orders, bool archived)
+        {
+            int height = archived ? 120 : 76;
+            int viewport = archived ? 141 : 182;
+            agentHistoryScroll = GUI.BeginScrollView(new Rect(487, 211, 465, viewport), agentHistoryScroll,
+                new Rect(0, 0, 436, Math.Max(viewport, orders.Length * height)));
             for (int i = 0; i < orders.Length; i++)
             {
                 var order = orders[i];
+                var command = order.command;
                 int y = i * height;
-                bool trade = order.command?.action == "TRADE_BUY";
-                string name = trade ? $"Торговый агент · {ShortAgentId(order.command.shipId)}"
-                    : order.miningCrew?.name ?? "Наземная добыча";
+                bool trade = command?.action == "TRADE_BUY";
+                string name = trade ? $"Торговый агент · {ShortAgentId(command.shipId)}" : order.miningCrew?.name ?? "Наземная добыча";
                 string state = order.state switch { "QUEUED" => "в очереди", "COMPLETED" => "выполнено", _ => "отклонено" };
                 GUI.Label(new Rect(4, y, 428, 25), $"{name} · {state}", eskinText);
-                string detail = order.state == "COMPLETED" && order.receipt != null
+                int detailY = y + 26;
+                if (archived && command != null)
+                {
+                    string intent = trade ? $"Лот {ShortAgentId(command.listingId)} · лимит {command.maxCredits} кр."
+                        : $"{command.depositId} · заказано {command.quantityPu} PU";
+                    GUI.Label(new Rect(4, detailY, 428, 22), intent, eskinDim);
+                    detailY += 22;
+                }
+
+                bool completed = order.state == "COMPLETED" && order.receipt != null;
+                string detail = completed
                     ? $"{order.receipt.itemName} × {order.receipt.quantity}" + (trade ? "" : " PU")
                         + (order.receipt.spentCredits > 0 ? $" · {order.receipt.spentCredits} кр." : "")
                     : order.state == "FAILED" ? AgentError(order.error) : "Ожидает серверного тика";
-                GUI.Label(new Rect(4, y + 26, 428, 26), detail, eskinDim);
-                if (order.state == "COMPLETED" && order.receipt != null)
-                    GUI.Label(new Rect(4, y + 50, 428, 22), MarketLocation(order.receipt.locationId)
+                GUI.Label(new Rect(4, detailY, 428, 23), detail, eskinDim);
+                if (completed)
+                    GUI.Label(new Rect(4, detailY + 23, 428, 22), MarketLocation(order.receipt.locationId)
                         ?? order.receipt.locationId, eskinDim);
+                if (archived && DateTimeOffset.TryParse(order.completedAt, CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var completedAt))
+                    GUI.Label(new Rect(4, y + 95, 428, 21), completedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"), eskinDim);
             }
             GUI.EndScrollView();
         }

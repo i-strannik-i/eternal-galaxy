@@ -1,0 +1,19 @@
+{
+  "completed": {
+    "quantity": 2,
+    "itemId": "ORE_IRON",
+    "locationId": "NEW_EDEN_WORKSHOP_WAREHOUSE",
+    "completedAt": "2026-12-21T08:35:25.4645696+00:00"
+  },
+  "failed": {
+    "requested": 3,
+    "reason": "quota-exhausted",
+    "completedAt": "2026-12-21T08:35:40.4644545+00:00"
+  },
+  "depositBeforePu": 120,
+  "depositAfterPu": 118,
+  "otherCharacterHistory": [],
+  "noSession": 401,
+  "otherAccount": 404,
+  "verifiedAfterServerRestart": true
+}

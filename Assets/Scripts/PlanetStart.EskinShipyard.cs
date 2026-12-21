@@ -11,6 +11,10 @@ namespace EternalGalaxy
     {
         private bool eskinShipyardOpen, shipyardLoading, shipyardChecking, shipyardIndustryOpen, shipyardMissingOpen, recipeMissingOpen;
         private string shipyardCharacter, shipyardMessage;
+        private ArrivalServer.ShipyardSite[] shipyardSites = Array.Empty<ArrivalServer.ShipyardSite>();
+        private (string Name, long Needed, long Available)[] productionCartRows;
+        private ArrivalServer.GoodsPurchaseLine[] productionCartLines;
+        private decimal productionCartTotal;
         private ArrivalServer.ShipyardDesign[] shipyardDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
         private ArrivalServer.ShipyardDesign[] workshopDesigns = Array.Empty<ArrivalServer.ShipyardDesign>();
         private ArrivalServer.ShipyardIndustry shipyardIndustry;
@@ -32,6 +36,7 @@ namespace EternalGalaxy
         {
             eskinSection = EskinSection.Production;
             eskinShipyardOpen = true;
+            productionCartRows = null;
             if (shipyardCharacter != worldCharacterId)
             {
                 shipyardCharacter = worldCharacterId;
@@ -68,7 +73,10 @@ namespace EternalGalaxy
                 yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardCatalog>(character, "catalog", (data, error) =>
                 {
                     if (shipyardCharacter == character)
+                    {
                         shipyardDesigns = data?.blueprints ?? Array.Empty<ArrivalServer.ShipyardDesign>();
+                        shipyardSites = data?.sites ?? Array.Empty<ArrivalServer.ShipyardSite>();
+                    }
                     failure = error;
                 });
             if (workshopDesigns.Length == 0)
@@ -217,7 +225,9 @@ namespace EternalGalaxy
                 return;
             }
 
-            if (shipyardMissingOpen)
+            if (shipyardMissingOpen && productionCartRows != null)
+                DrawProductionCart();
+            else if (shipyardMissingOpen)
                 DrawProductionShortages();
             else if (shipyardIndustryOpen)
                 DrawShipyardIndustry();
@@ -308,6 +318,7 @@ namespace EternalGalaxy
             if (DrawEskinButton(new Rect(244, 169, 224, 22), "Недостающие материалы", false, eskinTabStyle))
             {
                 shipyardMissingScroll = Vector2.zero;
+                productionCartRows = null;
                 shipyardMissingOpen = true;
             }
         }
@@ -323,6 +334,9 @@ namespace EternalGalaxy
                 return;
             }
             bool usesWorkshopStock = recipe != null || component != null;
+            string siteId = shipyardSelected == null ? null : ShipyardSite(shipyardSelected);
+            string location = usesWorkshopStock ? CargoWorkshop
+                : shipyardSites.FirstOrDefault(site => site.siteId == siteId)?.inputLocationId;
             if (usesWorkshopStock ? marketSnapshot == null : shipyardPreview?.shortfalls == null)
             {
                 GUI.Label(new Rect(47, 179, 880, 27), shipyardChecking || marketLoading
@@ -349,12 +363,14 @@ namespace EternalGalaxy
                 return;
             }
 
-            GUI.Label(new Rect(412, 192, 390, 21), "Нужно / Есть / Не хватает", eskinDim);
+            string warehouse = MarketLocation(location) ?? location ?? "Склад верфи";
+            GUI.Label(new Rect(47, 192, 500, 21), warehouse, eskinDim);
+            GUI.Label(new Rect(409, 192, 390, 21), "Нужно / На складе / Не хватает", eskinDim);
             var deposits = AvailableProductionDeposits();
-            const int rowHeight = 32;
+            const int rowHeight = 46;
             Action supply = null;
-            shipyardMissingScroll = GUI.BeginScrollView(new Rect(47, 216, 907, 151), shipyardMissingScroll,
-                new Rect(0, 0, 880, Math.Max(151, shortages.Length * rowHeight)));
+            shipyardMissingScroll = GUI.BeginScrollView(new Rect(47, 216, 907, 117), shipyardMissingScroll,
+                new Rect(0, 0, 880, Math.Max(117, shortages.Length * rowHeight)));
             for (int i = 0; i < shortages.Length; i++)
             {
                 var row = shortages[i];
@@ -362,13 +378,18 @@ namespace EternalGalaxy
                 int y = i * rowHeight;
                 decimal missing = Math.Max(0, row.Required - row.Available);
                 string unit = input.unit == "EA" ? "шт." : input.unit;
-                GUI.Label(new Rect(4, y, 356, 28), ShipyardItemName(input.itemId), shipyardLine);
-                GUI.Label(new Rect(365, y, 187, 28), row.Conflict ? "Проверьте тип запаса"
+                GUI.Label(new Rect(4, y, 356, 23), ShipyardItemName(input.itemId), shipyardLine);
+                long elsewhere = location == null ? 0 : (marketSnapshot?.holdings ?? Array.Empty<ArrivalServer.MarketHolding>())
+                    .Where(stock => stock.itemKey == input.itemId && stock.locationId != location)
+                    .Sum(stock => (long)stock.quantity);
+                if (elsewhere > 0)
+                    GUI.Label(new Rect(4, y + 22, 353, 22), $"На других складах: {elsewhere:N0} {unit}", shipyardLine);
+                GUI.Label(new Rect(362, y, 196, 27), row.Conflict ? "Проверьте тип запаса"
                     : $"{row.Required:N0} / {row.Available:N0} / {missing:N0} {unit}", shipyardLine);
                 if (row.Conflict)
                     continue;
                 if (DrawEskinButton(new Rect(557, y, 89, 28), "Рынок", false, eskinTabStyle))
-                    supply = () => OpenProductionMarket("materials", input.itemId);
+                    supply = () => OpenProductionMarket("materials", input.itemId, PurchaseQuantity(missing), location);
                 var design = workshopDesigns.FirstOrDefault(entry => entry.productItemId == input.itemId);
                 int recipeIndex = Array.FindIndex(recipes, entry => entry.outputs.Any(output => output.itemId == input.itemId));
                 bool ore = Array.Exists(deposits, entry => entry.deposit.oreItemId == input.itemId);
@@ -378,6 +399,84 @@ namespace EternalGalaxy
             }
             GUI.EndScrollView();
             supply?.Invoke();
+            if (location != null && marketSnapshot?.goodsCartSupported == true && !marketLoading
+                && pendingMarketAction == null
+                && DrawEskinButton(new Rect(47, 337, 276, 30), "Рассчитать покупку всех материалов"))
+                PrepareProductionCart(shortages.Select(row => (row.Input.itemId,
+                    PurchaseQuantity(row.Required - row.Available), row.Conflict)), location);
+            else if (marketSnapshot != null && !marketSnapshot.goodsCartSupported)
+                GUI.Label(new Rect(47, 337, 900, 28), "Для общей корзины требуется обновление сервера.", eskinDim);
+        }
+
+        private static int PurchaseQuantity(decimal missing) =>
+            (int)Math.Min(int.MaxValue, Math.Max(1, Math.Ceiling(missing)));
+
+        private void PrepareProductionCart(IEnumerable<(string ItemId, int Needed, bool Conflict)> shortages,
+            string location)
+        {
+            var rows = new List<(string, long, long)>();
+            var lines = new List<ArrivalServer.GoodsPurchaseLine>();
+            var offers = (marketSnapshot.offers ?? Array.Empty<ArrivalServer.MarketOffer>())
+                .Where(offer => offer.source == "PLAYER_GOODS" && offer.canBuy
+                    && offer.locationId == location && offer.quantity > 0)
+                .OrderBy(offer => (decimal)offer.priceCredits / offer.quantity).ToLookup(offer => offer.itemKey);
+            foreach (var group in shortages.GroupBy(row => row.ItemId))
+            {
+                long needed = group.Sum(row => (long)row.Needed);
+                long remaining = needed;
+                if (!group.Any(row => row.Conflict))
+                {
+                    foreach (var offer in offers[group.Key])
+                    {
+                        var line = QuoteGoods(offer, (int)Math.Min(remaining, offer.quantity));
+                        if (line == null)
+                            continue;
+                        lines.Add(line);
+                        remaining -= line.quantity;
+                        if (remaining == 0)
+                            break;
+                    }
+                }
+                rows.Add((ShipyardItemName(group.Key), needed, needed - remaining));
+            }
+            productionCartRows = rows.ToArray();
+            productionCartLines = lines.ToArray();
+            productionCartTotal = lines.Sum(line => (decimal)line.priceCredits);
+            shipyardMissingScroll = Vector2.zero;
+        }
+
+        private void DrawProductionCart()
+        {
+            GUI.Label(new Rect(47, 166, 900, 27), "Корзина · покупка на складе производства", eskinText);
+            shipyardMissingScroll = GUI.BeginScrollView(new Rect(47, 195, 900, 128), shipyardMissingScroll,
+                new Rect(0, 0, 874, Math.Max(128, productionCartRows.Length * 30)));
+            for (int i = 0; i < productionCartRows.Length; ++i)
+            {
+                var row = productionCartRows[i];
+                GUI.Label(new Rect(4, i * 30, 470, 27), row.Name, shipyardLine);
+                GUI.Label(new Rect(481, i * 30, 386, 27),
+                    $"В корзине {row.Available:N0} из {row.Needed:N0} · не хватает {row.Needed - row.Available:N0}", shipyardLine);
+            }
+            GUI.EndScrollView();
+            bool complete = productionCartRows.All(row => row.Needed == row.Available);
+            bool affordable = marketSnapshot != null && productionCartTotal <= marketSnapshot.credits;
+            bool validSize = productionCartLines.Length <= 100;
+            string total = $"Итого {productionCartTotal:N0} кр.";
+            string label = !complete ? $"{total} · недоступные позиции указаны выше"
+                : !validSize ? $"{total} · больше 100 лотов"
+                : !affordable ? $"{total} · недостаточно кредитов" : total;
+            GUI.Label(new Rect(47, 324, 900, 24), label, eskinDim);
+            if (DrawEskinButton(new Rect(47, 349, 180, 28), "К списку материалов"))
+            {
+                productionCartRows = null;
+                shipyardMissingScroll = Vector2.zero;
+            }
+            if (complete && affordable && validSize && !marketLoading && pendingMarketAction == null
+                && DrawEskinButton(new Rect(648, 349, 300, 28), "Подтвердить покупку"))
+            {
+                QueueMarketAction(GoodsCartRoute, new ArrivalServer.MarketRequest { lines = productionCartLines });
+                productionCartRows = null;
+            }
         }
 
         private void OpenProductionSupply(string itemId, decimal missing, ArrivalServer.ShipyardDesign design,
@@ -388,7 +487,7 @@ namespace EternalGalaxy
                 var plans = shipyardAvailablePlans.Where(plan => plan.blueprintId == design.blueprintId && plan.version == design.version).ToArray();
                 if (plans.Length == 0)
                 {
-                    OpenProductionMarket("blueprints", $"{design.blueprintId}@{design.version}");
+                    OpenProductionMarket("blueprints", $"{design.blueprintId}@{design.version}", PurchaseQuantity(missing));
                     return;
                 }
                 if (shipyardSelected != null)
@@ -417,8 +516,9 @@ namespace EternalGalaxy
         }
 
         private int WorkshopStock(string itemId) =>
-            marketSnapshot?.holdings?.FirstOrDefault(item => item.locationId == CargoWorkshop && item.itemKey == itemId)
-                ?.quantity ?? 0;
+            (int)Math.Min(int.MaxValue, marketSnapshot?.holdings?
+                .Where(item => item.locationId == CargoWorkshop && item.itemKey == itemId)
+                .Sum(item => (long)item.quantity) ?? 0);
 
         private void DrawWorkshopMaterials(ArrivalServer.ShipyardDesign component)
         {

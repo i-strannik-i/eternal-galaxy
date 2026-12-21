@@ -134,22 +134,23 @@ namespace EternalGalaxy
                 return;
             }
 
-            ReadOrbitCamera();
+            Vector2 thrustStick = ReadFlightStick();
+            ReadOrbitCamera(steerShip: true);
             if (Input.GetKeyDown(KeyCode.W))
                 SetSchoolThrottle(throttle + 0.25f);
             if (Input.GetKeyDown(KeyCode.S))
                 SetSchoolThrottle(throttle - 0.25f);
             if (Input.GetKeyDown(KeyCode.Space))
                 BrakeTrainingShip();
-            var steer = ReadFlightStick() + new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
+            var steer = mobileFlightSteering + new Vector2((Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D) ? 1 : 0)
                 - (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A) ? 1 : 0),
                 (Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
-            if (steer.sqrMagnitude > 0.015f && flightOrder != FlightOrder.Manual)
+            if ((steer.sqrMagnitude > 0.015f || thrustStick.y > 0f) && flightOrder != FlightOrder.Manual)
                 StartFlightOrder(FlightOrder.Manual);
-            AdvanceTrainingShip(dt, Vector2.ClampMagnitude(steer, 1));
+            AdvanceTrainingShip(dt, Vector2.ClampMagnitude(steer, 1), thrustStick.y);
         }
 
-        private void AdvanceTrainingShip(float dt, Vector2 steer)
+        private void AdvanceTrainingShip(float dt, Vector2 steer, float mobileThrust = 0f)
         {
             Vector3 position = trainingShip.localPosition;
             bool warping = flightOrder == FlightOrder.Warp;
@@ -164,7 +165,7 @@ namespace EternalGalaxy
             Vector3 orbitVelocity = Vector3.zero;
             if (flightOrder == FlightOrder.Manual)
             {
-                wantedSpeed = throttle * MaximumSchoolSpeed;
+                wantedSpeed = Mathf.Max(throttle, mobileThrust) * MaximumSchoolSpeed;
                 shipHeading = Mathf.Repeat(shipHeading + steer.x * 58f * dt, 360f);
                 flightPitch = Mathf.Clamp(flightPitch - steer.y * 48f * dt, -79f, 79f);
             }
@@ -455,6 +456,8 @@ namespace EternalGalaxy
 
         private void BeginDockCorridor(DockTransit transit)
         {
+            if (transit == DockTransit.Arrival)
+                AddDialogueLine("Диспетчер «Меридиана»", "Вход в док разрешён. Начинаем стыковку.");
             dockTransit = transit;
             dockTransitElapsed = 0f;
             BrakeTrainingShip();
