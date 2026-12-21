@@ -12,13 +12,14 @@ namespace EternalGalaxy
         private static readonly Color PlantBlue = new Color32(54, 185, 225, 255);
         private static readonly Color Trunk = new Color32(108, 78, 70, 255);
         private static readonly Color Leaf = new Color32(67, 117, 88, 255);
+        private const string GroundDistrict = "Стартовая долина";
+        private static readonly GUIContent GroundLocationLabel = new("Новая Эдем · " + GroundDistrict, "Открыть карту");
         private string deviceClock;
         private float nextDeviceClockRefresh;
-        private static readonly Rect InteractionButton = new Rect(578, 415, 224, 41);
+        private const float HudClockWidth = 52f;
         private static readonly Color HudSurface = new Color32(16, 29, 42, 235);
         private static readonly Color HudRule = new Color32(59, 87, 100, 255);
         private static readonly Color HudMuted = new Color32(181, 200, 206, 255);
-        private static readonly string[] CompassDirections = { "С", "В", "Ю", "З" };
 
         private readonly SettlementQuests quests = new SettlementQuests();
         private readonly List<Site> sites = new List<Site>();
@@ -28,17 +29,30 @@ namespace EternalGalaxy
         private GUIStyle dialogueText;
         private GUIStyle dialogueTitle;
         private GUIStyle hudCaption;
-        private GUIStyle compassCardinal;
-        private GUIStyle compassTitle;
+        private GUIStyle hudLocationStyle;
+        private GUIStyle hudBuildStyle;
         private GUIStyle hudButtonText;
         private GUIStyle hudPrimaryText;
+        private GUIStyle conversationActionText;
+        private GUIStyle ConversationActionText => conversationActionText ??= MakeHudButtonText(
+            new Color32(12, 31, 36, 255), new GUIStyle
+            {
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                wordWrap = true,
+                padding = new RectOffset(8, 8, 5, 5)
+            });
         private GUIStyle hudSmall;
         private GUIStyle hudSiteName;
         private Texture2D joystickDisc;
         private bool questProgressSyncPending;
         private bool questProgressSyncFailed;
         private bool questProgressWriteRunning;
-        private int queuedQuestProgress = -1;
+        private bool firstContractBusy;
+        private int firstContractReward;
+        private ArrivalServer.NewEdenFirstContract firstContract;
+        private bool FirstContractInProgress => quests.CadetReturned && firstContract != null
+            && string.IsNullOrEmpty(firstContract.receiptId);
+        private readonly Queue<int> queuedQuestProgress = new();
 
         private sealed class Site
         {
@@ -282,10 +296,14 @@ namespace EternalGalaxy
 
             questProgressSyncPending = true;
             questProgressSyncFailed = false;
-            StartCoroutine(ArrivalServer.ReadNewEdenQuestProgress(worldCharacterId, progress =>
+            StartCoroutine(ArrivalServer.ReadNewEdenQuestProgress(worldCharacterId, state =>
             {
-                quests.Restore(progress);
-                PlayerPrefs.SetInt(QuestProgressKey, progress);
+                quests.Restore(state.progress);
+                firstContractReward = state.firstContractReward;
+                firstContract = string.IsNullOrEmpty(state.contract?.contractId) ? null : state.contract;
+                firstVoyageReturned = state.firstVoyageReturned;
+                campaignKernProduced = !string.IsNullOrEmpty(state.producedKernId);
+                PlayerPrefs.SetInt(QuestProgressKey, state.progress);
                 PlayerPrefs.Save();
                 RefreshQuestWorldState();
                 questProgressSyncPending = false;
@@ -304,17 +322,61 @@ namespace EternalGalaxy
                 if (site.Place is >= Place.SampleOne and <= Place.SampleThree)
                     site.Anchor.gameObject.SetActive(!quests.HasSample(site.Place));
 
-            if (quests.VisitAcademy)
+            if (FollowingMiningPermitRoute)
+                return;
+            string destination = quests.CadetReturnDue || quests.CadetReturned && firstContractReward > 0 && firstContract == null
+                ? SpaceportId : FirstContractInProgress ? "refinery"
+                : quests.VisitAcademy || quests.AcademyEnrolled && !quests.CadetReturned ? AcademyId : null;
+            if (destination != null)
             {
                 foreach (EdenSite site in edenSites)
-                    if (site.Id == AcademyId)
+                    if (site.Id == destination)
                     {
                         edenDestination = site;
                         break;
                     }
             }
-            else if (edenDestination?.Id == AcademyId)
+            else if (edenDestination?.Id == AcademyId || quests.CadetReturned && edenDestination?.Id is SpaceportId or "refinery")
                 edenDestination = null;
+        }
+
+        private string CampaignInstruction => firstVoyageReturned ? "Стартовая кампания завершена"
+            : FirstContractInProgress ? "Доставьте служебный пакет к терминалу Льва"
+            : firstContract != null && campaignKernProduced ? "Откройте терминал грузов своего «Керна» и выберите рейс к «Меридиану»"
+            : firstContract != null ? "Откройте рынок и верфь в Эскине, чтобы подготовить «Керн»"
+            : quests.CadetReturned && firstContractReward > 0 ? "Возьмите у Рэя первый оплачиваемый заказ"
+            : AcademyCourseInstruction;
+
+        private void ActOnFirstContract(bool deliver)
+        {
+            if (firstContractBusy || AcademyProgressBusy || !ArrivalServer.SignedIn)
+                return;
+            firstContractBusy = true;
+            StartCoroutine(ArrivalServer.ActOnFirstContract(worldCharacterId, deliver, state =>
+            {
+                firstContract = state.contract;
+                firstContractReward = state.firstContractReward;
+                firstContractBusy = false;
+                RefreshQuestWorldState();
+                if (deliver)
+                {
+                    if (edenOpen?.Id == "refinery")
+                        SendEdenOrder();
+                    AddSystemLine($"Эскин: Доставка принята. Фонд колонии перевёл {firstContract.rewardCredits} кр. Квитанция {firstContract.receiptId}.");
+                    AddSystemLine("Эскин: На рынке найдите чертежи и материалы для «Керна». Изготовьте комплектующие в мастерской или купите готовые. Затем оформите заказ на верфи.");
+                }
+                else
+                    AddSystemLine("Рэй · диспетчер: Передайте служебный пакет терминалу Льва. Маршрут отмечен на компасе.");
+            }, error =>
+            {
+                firstContractBusy = false;
+                AddSystemLine(error switch
+                {
+                    "contract-terminal-out-of-range" => "Сервер ещё не подтвердил ваше положение у терминала. Попробуйте снова.",
+                    "contract-payment-unavailable" => "Фонд колонии пока не может оплатить доставку. Пакет остаётся у вас.",
+                    _ => "Не удалось обновить контракт. Повторите запрос."
+                });
+            }));
         }
 
         private void SaveQuestProgress(int previous)
@@ -322,13 +384,17 @@ namespace EternalGalaxy
             if (quests.Progress == previous || (!ArrivalServer.OfflineMode && string.IsNullOrEmpty(worldCharacterId)))
                 return;
 
-            PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
-            PlayerPrefs.Save();
             RefreshQuestWorldState();
-            if (!ArrivalServer.SignedIn)
+            if (ArrivalServer.OfflineMode)
+            {
+                PlayerPrefs.SetInt(QuestProgressKey, quests.Progress);
+                PlayerPrefs.Save();
+                return;
+            }
+            if (!ArrivalServer.SignedIn || questProgressSyncFailed)
                 return;
 
-            queuedQuestProgress = quests.Progress;
+            queuedQuestProgress.Enqueue(quests.Progress);
             if (!questProgressWriteRunning)
                 StartCoroutine(FlushQuestProgress());
         }
@@ -336,10 +402,9 @@ namespace EternalGalaxy
         private System.Collections.IEnumerator FlushQuestProgress()
         {
             questProgressWriteRunning = true;
-            while (queuedQuestProgress >= 0)
+            while (queuedQuestProgress.Count > 0)
             {
-                int target = queuedQuestProgress;
-                queuedQuestProgress = -1;
+                int target = queuedQuestProgress.Dequeue();
                 bool finished = false;
                 string error = null;
                 int saved = target;
@@ -349,18 +414,14 @@ namespace EternalGalaxy
                 if (!finished || error != null)
                 {
                     questProgressSyncFailed = true;
+                    queuedQuestProgress.Clear();
                     Debug.LogWarning("New Eden campaign progress save failed: " + (error ?? "request interrupted"));
                     AddSystemLine("Не удалось сохранить задание на сервере. Прогресс не подтверждён.");
                     break;
                 }
 
-                if (saved != target)
-                {
-                    quests.Restore(saved);
-                    PlayerPrefs.SetInt(QuestProgressKey, saved);
-                    PlayerPrefs.Save();
-                    RefreshQuestWorldState();
-                }
+                PlayerPrefs.SetInt(QuestProgressKey, saved);
+                PlayerPrefs.Save();
             }
             questProgressWriteRunning = false;
         }
@@ -436,65 +497,102 @@ namespace EternalGalaxy
             }
 
 
+            Event pointer = Event.current;
+            if (Input.touchCount == 0 && TrackGroundMouse(pointer.type, pointer.button, pointer.mousePosition))
+                pointer.Use();
             HandleEskin();
-            Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
-            if (CanOpenNewEdenMap && DrawHudButton(new Rect(safe.xMin + 67, safe.yMin + 87, 97, 35), "Карта"))
-            {
-                TogglePlanetMap();
-            }
-            Rect questPanel = new Rect(safe.xMin + 12, safe.yMax - 94, 278, 82);
+            DrawSettlementIdentity();
+            string action = GroundInteractionAction();
+            Rect actionArea = InteractionAboveChat;
+            bool showAction = action != null && (!chatOpen || !ChatHitArea.Overlaps(actionArea));
+            Rect questPanel = PanelAbove(showAction ? actionArea : ChatDockArea, 82f);
             if (!chatOpen || !ChatHitArea.Overlaps(questPanel))
             {
                 DrawHudCard(questPanel);
                 GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                    questProgressSyncPending ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Complete ? "Академия ВКС" : quests.Title, dialogueTitle);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39), questProgressSyncFailed ? "Перезайдите в локацию после восстановления соединения." : quests.Instruction, dialogueText);
+                    FollowingMiningPermitRoute ? "Разрешение на добычу" : questProgressSyncPending || questProgressWriteRunning
+                        ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title, dialogueTitle);
+                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39),
+                    FollowingMiningPermitRoute ? "Следуйте к инспектору Нае" : questProgressSyncFailed
+                        ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction, dialogueText);
             }
-            DrawSettlementClock(safe);
-
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
-            DrawObjectiveCompass(goalName, hasGoal ? goal.position : walker.transform.position);
             if (hasGoal)
-                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, questPanel);
+            {
+                Rect reserved = questPanel;
+                if (showAction)
+                    reserved.yMax = actionArea.yMax;
+                DrawSiteLabel(goalName, goal.position + Vector3.up * labelHeight, area, scale, reserved);
+            }
 
             DrawJoystick();
 
             DrawChatAndEskin();
-            Site nearby = NearestSite(false, InteractionRange);
-            bool service = UseEdenService(nearby, false, out string serviceName);
-            string action = service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
-            if (action != null && (!chatOpen || !ChatHitArea.Overlaps(InteractionButton)) && DrawHudButton(InteractionButton, action, primary: true))
+            if (showAction && DrawHudButton(actionArea, action, primary: true))
                 Interact();
         }
 
-        private void DrawSettlementClock(Rect safe)
+        private Rect InteractionAboveChat => PanelAbove(ChatDockArea, 44f);
+
+        private static Rect PanelAbove(Rect lower, float height) =>
+            new Rect(lower.xMin, lower.yMin - height - 7f, 278f, height);
+
+        private string GroundInteractionAction()
         {
-            if (Event.current.type != EventType.Repaint)
-                return;
+            Site nearby = NearestSite(false, InteractionRange);
+            bool service = UseEdenService(nearby, false, out string serviceName);
+            return service ? $"Открыть · {serviceName}" : nearby != null ? $"{nearby.Verb} · {nearby.Name}" : null;
+        }
+
+        private Rect HudLocationArea
+        {
+            get
+            {
+                Rect area = InterfaceArea(out float scale);
+                Rect safe = HudDragBounds(Screen.safeArea, Screen.height, area, scale);
+                const float width = 282f;
+                float top = safe.yMin + 6f;
+                var location = new Rect(safe.xMin + 12f, top + 20f, width, 33f);
+                var textStack = Rect.MinMaxRect(location.xMin, top, location.xMax, location.yMax);
+                if (textStack.Overlaps(eskinPlacement.Area))
+                    location.x = eskinPlacement.Area.xMax + 8f;
+                return location;
+            }
+        }
+
+        private void DrawSettlementIdentity()
+        {
+            if (DrawHudIdentity(GroundLocationLabel, CanOpenNewEdenMap))
+                TogglePlanetMap();
+        }
+
+        private bool DrawHudIdentity(GUIContent locationLabel, bool opensMap)
+        {
+            hudLocationStyle ??= new GUIStyle(hudCaption)
+            {
+                fontStyle = FontStyle.Bold, wordWrap = false,
+                hover = { textColor = Color.white }, active = { textColor = Color.white }
+            };
+            hudBuildStyle ??= new GUIStyle(hudSmall) { fontSize = 14, wordWrap = false };
+
+            Rect location = HudLocationArea;
+            float rowY = location.y - 20f;
             if (deviceClock == null || Time.unscaledTime >= nextDeviceClockRefresh)
             {
-                deviceClock = "Время устройства · " + System.DateTime.Now.ToString("HH:mm",
+                deviceClock = System.DateTime.Now.ToString("HH:mm",
                     System.Globalization.CultureInfo.InvariantCulture);
                 nextDeviceClockRefresh = Time.unscaledTime + 1f;
             }
-            Rect card = SettlementClockArea(safe, eskinPlacement.Area, compassPlacement.Area);
-            DrawHudCard(card);
-            GUI.Label(new Rect(card.x + 10, card.y + 5, card.width - 20, 20), deviceClock, hudSmall);
-            GUI.Label(new Rect(card.x + 10, card.y + 25, card.width - 20, 20),
-                $"Новая Эдем · {colonyMinutes / 60:00}:{colonyMinutes % 60:00} · {colonyDayPhase}", hudCaption);
-            GUI.Label(new Rect(card.x + 10, card.y + 45, card.width - 20, 20), $"Погода · {WeatherCaption()}", hudSmall);
-        }
+            GUI.Label(new Rect(location.x, rowY, HudClockWidth, 20f), deviceClock, hudCaption);
 
-        private static Rect SettlementClockArea(Rect safe, Rect eskin, Rect compass)
-        {
-            var card = new Rect(safe.xMin + 12, safe.yMin + 12, 240, 70);
-            Rect first = eskin.xMin <= compass.xMin ? eskin : compass;
-            Rect second = eskin.xMin <= compass.xMin ? compass : eskin;
-            if (card.Overlaps(first))
-                card.x = first.xMax + 8;
-            if (card.Overlaps(second))
-                card.x = second.xMax + 8;
-            return card;
+            string version = ArrivalServer.SignedIn ? ArrivalServer.ServerVersion : null;
+            if (!string.IsNullOrEmpty(version))
+                GUI.Label(new Rect(location.x + HudClockWidth, rowY,
+                    location.width - HudClockWidth, 20f), version, hudBuildStyle);
+            if (opensMap)
+                return GUI.Button(location, locationLabel, hudLocationStyle);
+            GUI.Label(location, locationLabel, hudLocationStyle);
+            return false;
         }
 
         private void DrawChatAndEskin()
@@ -513,9 +611,10 @@ namespace EternalGalaxy
                 serverRing = MakeControlDisc(true);
 
             Vector2 centre = JoystickCenter;
-            DrawStickTexture(joystickDisc, centre, JoystickRadius, new Color32(9, 24, 35, 198));
-            DrawStickTexture(serverRing, centre, JoystickRadius, new Color32(118, 178, 191, 170));
-            DrawStickTexture(serverRing, centre, 45, new Color32(118, 178, 191, 80));
+            float opacity = joystickPosition.sqrMagnitude > 1f ? .46f : .22f;
+            DrawStickTexture(joystickDisc, centre, JoystickRadius, Fade(new Color32(9, 24, 35, 198), opacity));
+            DrawStickTexture(serverRing, centre, JoystickRadius, Fade(new Color32(118, 178, 191, 170), opacity));
+            DrawStickTexture(serverRing, centre, 45, Fade(new Color32(118, 178, 191, 80), opacity));
             for (int i = 0; i < 4; i++)
             {
                 float angle = i * Mathf.PI * 0.5f;
@@ -523,14 +622,20 @@ namespace EternalGalaxy
                 var across = new Vector2(-axis.y, axis.x);
                 Vector2 tip = centre + axis * 63;
                 Vector2 wings = tip - axis * 8;
-                Color arrow = Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230);
+                Color arrow = Fade(Vector2.Dot(joystickPosition, axis) > 10f ? Aqua : new Color32(225, 233, 239, 230), opacity);
                 DrawCompassLine(wings + across * 7, tip, 2.4f, arrow);
                 DrawCompassLine(tip, wings - across * 7, 2.4f, arrow);
             }
             Vector2 thumb = centre + joystickPosition;
-            DrawStickTexture(joystickDisc, thumb, 20, new Color32(42, 84, 99, 245));
-            DrawStickTexture(serverRing, thumb, 20, Aqua);
-            DrawStickTexture(joystickDisc, thumb, 4, Aqua);
+            DrawStickTexture(joystickDisc, thumb, 20, Fade(new Color32(42, 84, 99, 245), opacity));
+            DrawStickTexture(serverRing, thumb, 20, Fade(Aqua, opacity));
+            DrawStickTexture(joystickDisc, thumb, 4, Fade(Aqua, opacity));
+        }
+
+        private static Color Fade(Color color, float opacity)
+        {
+            color.a *= opacity;
+            return color;
         }
 
         private static void DrawStickTexture(Texture2D texture, Vector2 center, float radius, Color tint)
@@ -549,7 +654,7 @@ namespace EternalGalaxy
             finished.Confirm();
             SaveQuestProgress(progress);
             if (quests.Progress != progress && quests.VisitAcademy)
-                AddSystemLine("EGO: Вводные поручения завершены. Следующая цель — Академия ВКС. Найдите Таю; маршрут отмечен на компасе.");
+                AddSystemLine("EGO: Вводные поручения завершены. Найдите Таю в Академии ВКС. Следуйте указателям на земле.");
         }
 
         private string ConversationHeading() => activeDialogue?.Name ?? (edenOpen.Id switch
@@ -559,20 +664,24 @@ namespace EternalGalaxy
             _ => edenOpen.Contact
         });
 
-        private float ConversationActionsHeight()
+        private float ConversationActionsHeight(float width)
         {
             if (activeDialogue != null)
-                return 36f;
+                return Mathf.Max(36f,
+                    MeasureHudText(activeDialogue.Action, ConversationActionWidth(width), ConversationActionText));
             return edenOpen.Id switch
             {
                 SpaceportId => 78f,
-                AcademyId => PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length ? 78f : 36f,
+                AcademyId => quests.LessonsPassed > 0 && !quests.AcademyDebriefDue && !quests.CadetReturnDue ? 78f : 36f,
+                "refinery" when FirstContractInProgress => 134f,
                 "reserve" => 0f,
                 _ when edenState == null => 38f,
                 "market" => 134f,
                 _ => 91f
             };
         }
+
+        private float ConversationActionWidth(float width) => width - (activeDialogue.Action == "Закрыть" ? 0f : 104f);
 
         private void DrawConversationActions(Rect area)
         {
@@ -584,71 +693,16 @@ namespace EternalGalaxy
 
             string action = activeDialogue.Action;
             bool canLeave = action != "Закрыть";
-            if (canLeave && DrawHudButton(new Rect(area.x, area.y, 96, 35), "Уйти"))
+            if (canLeave && DrawHudButton(new Rect(area.x, area.center.y - 18f, 96, 36), "Уйти"))
             {
                 CloseActiveConversation();
                 return;
             }
 
-            float actionWidth = Mathf.Min(208f, area.width - (canLeave ? 104f : 0f));
-            if (DrawHudButton(new Rect(area.xMax - actionWidth, area.y, actionWidth, 35), action, primary: true))
+            float actionWidth = ConversationActionWidth(area.width);
+            if (DrawHudButton(new Rect(area.xMax - actionWidth, area.y, actionWidth, area.height), action,
+                primary: true, textStyle: ConversationActionText))
                 ConfirmNpcDialogue();
-        }
-
-        private void DrawObjectiveCompass(string name, Vector3 position)
-        {
-            if (planetMapOpen)
-                return;
-
-            if (compassPlacement.Drag(ChatHitArea.Contains(Event.current.mousePosition) ? Rect.zero : compassPlacement.Area))
-            {
-                SetChatOpen(false);
-                edenMapOpen = true;
-            }
-            if (Event.current.type != EventType.Repaint)
-                return;
-
-            compassCardinal ??= new GUIStyle(hudCaption)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                wordWrap = false
-            };
-            compassCardinal.normal.textColor = HudMuted;
-            compassTitle ??= HudStyle(17, FontStyle.Bold, Color.white);
-            Rect panel = compassPlacement.Area;
-            DrawHudCard(panel);
-            FillPanel(new Rect(panel.x + 77, panel.y + 11, 1, 54), HudRule);
-
-            var center = new Vector2(panel.x + 39, panel.y + 38);
-            Vector3 forward = view.transform.forward;
-            float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-            for (int i = 0; i < CompassDirections.Length; i++)
-            {
-                float angle = (i * 90f - heading) * Mathf.Deg2Rad;
-                var axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
-                Vector2 mark = center + axis * 25f;
-                GUI.Label(new Rect(mark.x - 10, mark.y - 10, 20, 20), CompassDirections[i], compassCardinal);
-                DrawCompassLine(center + axis * 15f, center + axis * 17f, 1f, HudMuted);
-            }
-
-            Vector3 offset = position - walker.transform.position;
-            var horizontal = new Vector2(offset.x, offset.z);
-            FillPanel(new Rect(center.x - 2, center.y - 2, 4, 4), Signal);
-            if (horizontal.sqrMagnitude > 0.04f)
-            {
-                float relative = Mathf.Atan2(horizontal.x, horizontal.y) - heading * Mathf.Deg2Rad;
-                var direction = new Vector2(Mathf.Sin(relative), -Mathf.Cos(relative));
-                var across = new Vector2(-direction.y, direction.x);
-                Vector2 tip = center + direction * 14;
-                Vector2 wings = tip - direction * 6;
-                DrawCompassLine(center, tip, 2.5f, Signal);
-                DrawCompassLine(wings + across * 5, tip, 2.5f, Signal);
-                DrawCompassLine(wings - across * 5, tip, 2.5f, Signal);
-            }
-            GUI.Label(new Rect(panel.x + 88, panel.y + 9, 132, 38), name ?? "Карта колонии", compassTitle);
-            GUI.Label(new Rect(panel.x + 89, panel.y + 47, 128, 19),
-                name == null ? "Открыть карту" : $"{horizontal.magnitude:0} м · карта", hudCaption);
         }
 
         private static void DrawCompassLine(Vector2 from, Vector2 to, float width, Color color)
@@ -672,7 +726,7 @@ namespace EternalGalaxy
                 return;
             float width = Mathf.Max(60f, hudSiteName.CalcSize(new GUIContent(name)).x + 20f);
             var marker = new Rect(x - width * 0.5f, y - 23, width, 24);
-            if (!compassPlacement.Area.Overlaps(marker) && !questPanel.Overlaps(marker))
+            if (!questPanel.Overlaps(marker))
             {
                 FillPanel(marker, HudSurface);
                 GUI.Label(marker, name, hudSiteName);
@@ -688,7 +742,7 @@ namespace EternalGalaxy
             FillPanel(new Rect(area.x, area.y, area.width, accent.HasValue ? 2 : 1), accent ?? HudRule);
         }
 
-        private bool DrawHudButton(Rect area, string title, bool primary = false)
+        private bool DrawHudButton(Rect area, string title, bool primary = false, GUIStyle textStyle = null)
         {
             bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
             Color fill = primary
@@ -697,18 +751,16 @@ namespace EternalGalaxy
             if (!GUI.enabled)
                 fill = new Color32(46, 58, 65, 255);
             FillPanel(area, fill);
-            return GUI.Button(area, title, primary && GUI.enabled ? hudPrimaryText : hudButtonText);
+            return GUI.Button(area, title, textStyle ?? (primary && GUI.enabled ? hudPrimaryText : hudButtonText));
         }
 
-        private static GUIStyle MakeHudButtonText(Color color)
+        private static GUIStyle MakeHudButtonText(Color color, GUIStyle style = null)
         {
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 17,
-                fontStyle = FontStyle.Bold,
-                clipping = TextClipping.Clip
-            };
+            style ??= new GUIStyle(GUI.skin.label);
+            style.alignment = TextAnchor.MiddleCenter;
+            style.fontSize = 17;
+            style.fontStyle = FontStyle.Bold;
+            style.clipping = TextClipping.Clip;
             style.normal.textColor = color;
             style.hover.textColor = color;
             style.active.textColor = color;

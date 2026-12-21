@@ -151,7 +151,12 @@ namespace EternalGalaxy.World.Orbital
                 if (regionalFreight == null)
                     regionalView.UpdateStreet();
                 else
-                    regionalView.ShowFreight(regionalFreight);
+                {
+                    var visit = SurfaceVisit;
+                    ReadSurfaceWalk(visit);
+                    ReadFreightLook();
+                    regionalView.ShowFreight(regionalFreight, visit);
+                }
                 if (Input.GetKeyDown(KeyCode.Escape))
                     CloseSettlement();
                 return;

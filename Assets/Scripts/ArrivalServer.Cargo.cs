@@ -16,9 +16,9 @@ namespace EternalGalaxy
         [Serializable]
         internal sealed class CargoShipment
         {
-            public string id, resource, shipId, holdId, status, direction, currentNode;
+            public string id, resource, shipId, holdId, status, direction, currentNode, voyageReceiptId;
             public int quantity;
-            public bool loadedOnShip;
+            public bool loadedOnShip, firstVoyage, voyageReturned;
         }
 
         [Serializable]
@@ -39,6 +39,7 @@ namespace EternalGalaxy
         {
             public string requestId, shipId, holdId, itemId, destinationLocationId, route;
             public int quantity;
+            public bool firstVoyage;
         }
 
         [Serializable]

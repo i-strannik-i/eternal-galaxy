@@ -129,7 +129,6 @@ namespace EternalGalaxy
             eskinOpen = edenMapOpen = false;
             planetMapFirstFinger = planetMapSecondFinger = -1;
             movementFinger = lookFinger = -1;
-            mouseMoving = mouseLooking = false;
             ResetPinch();
             ResetFlightCameraInput();
         }

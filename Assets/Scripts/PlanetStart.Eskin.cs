@@ -7,10 +7,10 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private enum EskinSection { Overview, Finance, Market, Assets, Tasks, Contracts, Navigation, Development, Social, Settings }
+        private enum EskinSection { Overview, Finance, Market, Assets, Production, Tasks, Contracts, Navigation, Development, Social, Settings }
 
         private static readonly string[] EskinTabs =
-            { "Обзор", "Финансы", "Рынок", "Имущество", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
+            { "Обзор", "Финансы", "Рынок", "Имущество", "Производство", "Задания", "Контракты", "Навигация", "Развитие", "Общение", "Настройки" };
         private static readonly Color EskinBlue = new Color32(99, 215, 255, 255);
         private static readonly Color EskinEdge = new Color32(41, 101, 149, 255);
         private static readonly Color EskinPanelBlue = new Color32(9, 29, 50, 250);
@@ -20,7 +20,10 @@ namespace EternalGalaxy
 
         private EskinSection eskinSection;
         private Texture2D eskinPortrait, eskinBlinkPortrait;
+        private Texture2D eskinRoundPortrait, eskinRoundBlinkPortrait;
         private GUIStyle eskinTitle, eskinText, eskinDim, eskinCentered, eskinField, eskinTabStyle;
+        private GUIStyle eskinPilotName;
+        private float[] eskinTabWidths;
         private string eskinSearch = "";
         private TouchScreenKeyboard eskinKeyboard;
         private string eskinFeedback;
@@ -46,7 +49,7 @@ namespace EternalGalaxy
             : stationDocked || hangarPreview ? "Гелиос / Меридиан / Ангар"
             : MeridianFreightActive && FreightOrbitReached ? "Гелиос / Новая Эдем / Орбитальный рейс"
             : ValleyFlightActive ? "Гелиос / Новая Эдем / Полёт"
-            : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / Стартовая долина";
+            : inAcademyFlight ? "Гелиос / Учебный полёт" : "Гелиос / Новая Эдем / " + GroundDistrict;
 
         private void HandleEskin()
         {
@@ -69,8 +72,10 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (eskinSection == EskinSection.Contracts)
                 StartEskinContractsRefresh();
-            if (eskinSection == EskinSection.Market)
+            if (eskinSection is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
+            if (eskinSection == EskinSection.Production)
+                OpenEskinShipyard();
         }
 
         private void CloseEskin()
@@ -82,25 +87,31 @@ namespace EternalGalaxy
                 eskinKeyboard.active = false;
             eskinKeyboard = null;
             CloseMarketKeyboard();
-            GUI.FocusControl(null);
+            if (Event.current != null)
+                GUI.FocusControl(null);
         }
 
-        private void DrawEskin() => PaintEskinIcon(eskinPlacement.Area);
+        private void DrawEskin() => PaintEskinIcon(eskinPlacement.Area, 60f);
 
-        private void PaintEskinIcon(Rect hit)
+        private void PaintEskinIcon(Rect hit, float size = 30f)
         {
             if (Event.current.type != EventType.Repaint)
                 return;
+            float half = size * .5f;
             Vector2 center = hit.center;
-            var frame = new Rect(center.x - 15, center.y - 15, 30, 30);
+            var portrait = new Rect(center.x - half, center.y - half, size, size);
+            float inset = size * .045f;
+            portrait = Rect.MinMaxRect(portrait.xMin + inset, portrait.yMin + inset,
+                portrait.xMax - inset, portrait.yMax - inset);
             bool hover = hit.Contains(Event.current.mousePosition);
-            float pulse = eskinInMotion ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 2.4f) : .6f;
-            DrawEskinFrame(frame, hover ? EskinSelected : EskinPanelBlue, Color.Lerp(EskinEdge, EskinBlue, .25f + pulse * .55f));
-            DrawEskinPortrait(new Rect(frame.x + 2, frame.y + 2, 26, 26), compact: true);
-            FillPanel(new Rect(frame.xMax - 6, frame.yMax - 6, 5, 5), EskinSignal);
+            joystickDisc ??= MakeControlDisc(false);
+            serverRing ??= MakeControlDisc(true);
+            DrawStickTexture(joystickDisc, center, half, hover ? EskinSelected : EskinPanelBlue);
+            DrawEskinPortrait(portrait, compact: true);
+            DrawStickTexture(serverRing, center, half, hover ? Color.Lerp(EskinSignal, Color.white, .2f) : EskinSignal);
 #if UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA && !UNITY_EDITOR
             if (offeredClientVersion > 0)
-                FillPanel(new Rect(frame.xMax - 6, frame.y + 1, 5, 5), DialogueBrass);
+                DrawStickTexture(joystickDisc, center + new Vector2(.31f, -.31f) * size, size / 12f, DialogueBrass);
 #endif
         }
 
@@ -109,7 +120,7 @@ namespace EternalGalaxy
             eskinPortrait ??= Resources.Load<Texture2D>("Colony/EskinPortrait");
             if (eskinPortrait != null)
             {
-                PaintEskinPortraitFrame(rect, eskinPortrait, compact);
+                PaintEskinPortraitFrame(rect, eskinPortrait, compact, ref eskinRoundPortrait);
                 if (eskinInMotion)
                 {
                     float elapsed = Mathf.Repeat(Time.unscaledTime + .31f, 4.7f);
@@ -121,7 +132,7 @@ namespace EternalGalaxy
                         {
                             Color previous = GUI.color;
                             GUI.color = new Color(1f, 1f, 1f, blink);
-                            PaintEskinPortraitFrame(rect, eskinBlinkPortrait, compact);
+                            PaintEskinPortraitFrame(rect, eskinBlinkPortrait, compact, ref eskinRoundBlinkPortrait);
                             GUI.color = previous;
                         }
                     }
@@ -139,17 +150,55 @@ namespace EternalGalaxy
             if (eskinInMotion)
             {
                 float sweep = Mathf.Repeat(Time.unscaledTime * .42f, 1f);
-                FillPanel(new Rect(rect.x, Mathf.Lerp(rect.y, rect.yMax - 2, sweep), rect.width, compact ? 1 : 2),
+                float sweepY = Mathf.Lerp(rect.y, rect.yMax - 2, sweep);
+                float edgeDistance = Mathf.Abs(sweepY + .5f - rect.center.y);
+                float halfWidth = compact ? Mathf.Sqrt(Mathf.Max(0f, rect.width * rect.width * .25f - edgeDistance * edgeDistance))
+                    : rect.width * .5f;
+                FillPanel(new Rect(rect.center.x - halfWidth, sweepY, 2f * halfWidth, compact ? 1 : 2),
                     new Color(.40f, .82f, 1f, compact ? .32f : .19f));
             }
         }
 
-        private static void PaintEskinPortraitFrame(Rect rect, Texture2D portrait, bool compact)
+        private static void PaintEskinPortraitFrame(Rect rect, Texture2D portrait, bool compact, ref Texture2D roundPortrait)
         {
             if (compact)
-                GUI.DrawTextureWithTexCoords(rect, portrait, new Rect(.14f, .34f, .72f, .48f));
+            {
+                roundPortrait ??= CreateRoundEskinPortrait(portrait);
+                GUI.DrawTexture(rect, roundPortrait);
+            }
             else
                 GUI.DrawTexture(rect, portrait, ScaleMode.ScaleAndCrop);
+        }
+
+        private static Texture2D CreateRoundEskinPortrait(Texture2D portrait)
+        {
+            const int size = 96;
+            const float radius = size * .5f - 1f;
+            var round = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = portrait.name + " HUD" };
+            var previous = RenderTexture.active;
+            var crop = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            try
+            {
+                Graphics.Blit(portrait, crop, new Vector2(.72f, .48f), new Vector2(.14f, .34f));
+                RenderTexture.active = crop;
+                round.ReadPixels(new Rect(0f, 0f, size, size), 0, 0, false);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(crop);
+            }
+            Color32[] pixels = round.GetPixels32();
+            var center = Vector2.one * ((size - 1) * .5f);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = (new Vector2(x, y) - center).magnitude;
+                pixels[y * size + x].a = (byte)(255f * Mathf.Clamp01(radius + .5f - distance));
+            }
+            round.SetPixels32(pixels);
+            round.Apply(false, true);
+            return round;
         }
 
         private void TickEskinSearch()
@@ -169,10 +218,24 @@ namespace EternalGalaxy
         private void EnsureEskinStyles()
         {
             eskinTitle ??= HudStyle(25, FontStyle.Bold, new Color32(226, 246, 255, 255));
+            eskinPilotName ??= new GUIStyle(eskinTitle) { wordWrap = false, clipping = TextClipping.Clip };
             eskinText ??= HudStyle(16, FontStyle.Bold, new Color32(222, 243, 255, 255));
             eskinDim ??= HudStyle(14, FontStyle.Normal, new Color32(166, 202, 228, 255));
             eskinCentered ??= new GUIStyle(eskinText) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip };
             eskinTabStyle ??= new GUIStyle(eskinCentered) { fontSize = 14 };
+            if (eskinTabWidths == null)
+            {
+                eskinTabWidths = new float[EskinTabs.Length];
+                float measuredWidth = 0f;
+                for (int i = 0; i < EskinTabs.Length; ++i)
+                {
+                    eskinTabWidths[i] = eskinTabStyle.CalcSize(new GUIContent(EskinTabs[i])).x;
+                    measuredWidth += eskinTabWidths[i];
+                }
+                float padding = (940f - 3f * (EskinTabs.Length - 1) - measuredWidth) / EskinTabs.Length;
+                for (int i = 0; i < EskinTabs.Length; ++i)
+                    eskinTabWidths[i] += padding;
+            }
             eskinField ??= new GUIStyle(GUI.skin.textField) { fontSize = 17, padding = new RectOffset(10, 10, 7, 5) };
         }
 
@@ -199,20 +262,21 @@ namespace EternalGalaxy
             PaintEskinIcon(new Rect(26, 24, 44, 44));
             GUI.Label(new Rect(72, 28, 102, 36), "Эскин", eskinTitle);
             GUI.Label(new Rect(178, 34, 157, 26), "Личный помощник", eskinDim);
-            FillPanel(new Rect(351, 43, 7, 7), EskinSignal);
-            GUI.Label(new Rect(366, 34, 163, 26), EskinConnection, eskinDim);
+            GUI.Label(new Rect(351, 34, 178, 26), EskinConnection, eskinDim);
             GUI.Label(new Rect(528, 33, 349, 25), EskinLocation, eskinDim);
             GUI.Label(new Rect(886, 33, 72, 25), $"{colonyMinutes / 60:00}:{colonyMinutes % 60:00}", eskinText);
 
             const float gap = 3f;
-            float tabWidth = (940f - gap * (EskinTabs.Length - 1)) / EskinTabs.Length;
+            float tabX = 30f;
             for (int i = 0; i < EskinTabs.Length; ++i)
             {
-                if (DrawEskinButton(new Rect(30 + i * (tabWidth + gap), 73, tabWidth, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
+                float width = eskinTabWidths[i];
+                if (DrawEskinButton(new Rect(tabX, 73, width, 38), EskinTabs[i], (int)eskinSection == i, eskinTabStyle))
                     SelectEskinSection((EskinSection)i);
+                tabX += width + gap;
             }
 
-            if (eskinSection == EskinSection.Assets && eskinShipyardOpen)
+            if (eskinSection == EskinSection.Production)
                 DrawEskinShipyard();
             else if (eskinSection == EskinSection.Overview)
                 DrawEskinOverview();
@@ -220,6 +284,15 @@ namespace EternalGalaxy
                 DrawEskinMarket();
             else
                 DrawEskinSection();
+
+            if (eskinSection == EskinSection.Production && !shipyardIndustryOpen && !shipyardMissingOpen
+                && shipyardSelected != null && WorkshopDesign(shipyardSelected) is { } component)
+            {
+                DrawWorkshopActions(component);
+                if (DrawEskinButton(new Rect(840, 411, 130, 35), "Закрыть"))
+                    CloseEskin();
+                return;
+            }
 
             var searchArea = new Rect(30, 411, 681, 35);
             if (TouchScreenKeyboard.isSupported)
@@ -253,9 +326,14 @@ namespace EternalGalaxy
                 DrawEskinPortrait(new Rect(32, 122, 190, 275));
 
             DrawEskinFrame(new Rect(235, 120, 429, 279), EskinPanelBlue, EskinEdge);
-            string pilot = string.IsNullOrWhiteSpace(creator.Nickname) ? "пилот" : creator.Nickname;
-            GUI.Label(new Rect(250, 133, 399, 36), $"Добрый день, {pilot}", eskinTitle);
-            GUI.Label(new Rect(250, 171, 395, 26), eskinFeedback ?? quests.Title, eskinDim);
+            var pilot = new GUIContent(string.IsNullOrWhiteSpace(creator.Nickname) ? "Пилот" : creator.Nickname);
+            var nameArea = new Rect(250, 149, 399, 31);
+            eskinPilotName.fontSize = eskinTitle.fontSize;
+            while (eskinPilotName.fontSize > 1 && eskinPilotName.CalcSize(pilot).x > nameArea.width)
+                --eskinPilotName.fontSize;
+            GUI.Label(new Rect(250, 130, 399, 18), "Добрый день", eskinDim);
+            GUI.Label(nameArea, pilot, eskinPilotName);
+            GUI.Label(new Rect(250, 180, 395, 20), eskinFeedback ?? quests.Title, eskinDim);
             DrawEskinTile(new Rect(250, 201, 192, 69), "Финансы", EskinBalance(), EskinSection.Finance);
             DrawEskinTile(new Rect(454, 201, 195, 69), "Имущество", "Корабли и грузы", EskinSection.Assets);
             DrawEskinTile(new Rect(250, 278, 192, 69), "Задания", "Принятые и доступные", EskinSection.Tasks);
@@ -294,13 +372,7 @@ namespace EternalGalaxy
                         RefreshEskinFinance();
                     break;
                 case EskinSection.Assets:
-                    DrawEskinLink(203, "Рейсы «Керна» и груз", () => OpenKernDispatcher());
-                    if (!EskinOffline && ArrivalServer.SignedIn)
-                    {
-                        DrawEskinLink(251, "Реестр «Меридиана»", OpenMeridianEgo);
-                        if (DrawEskinButton(new Rect(47, 299, 286, 38), "Чертежи и заказы верфи"))
-                            OpenEskinShipyard();
-                    }
+                    DrawEskinInventory();
                     break;
                 case EskinSection.Tasks:
                     DrawEskinTasks();
@@ -318,7 +390,8 @@ namespace EternalGalaxy
                     string lesson = ValleyFlightActive ? "Свободный полёт над Новой Эдем"
                         : inAcademyFlight ? $"Текущий этап · {FlightInstruction()}" : "Академия ВКС · Стартовая долина";
                     GUI.Label(new Rect(47, 203, 890, 32), lesson, eskinText);
-                    DrawEskinLink(254, "Карта долины или маршрута", OpenEskinMap);
+                    if (DrawEskinButton(new Rect(47, 254, 286, 38), "Карта долины или маршрута"))
+                        OpenEskinMap();
                     GUI.Label(new Rect(47, 307, 890, 26), "Навыки и импланты пока недоступны.", eskinDim);
                     break;
                 case EskinSection.Social:
@@ -338,7 +411,8 @@ namespace EternalGalaxy
                         PlayerPrefs.SetInt(RoutePreference, showRoute ? 1 : 0);
                         routeAnchor = null;
                     }
-                    DrawEskinLink(302, "Открыть карту", OpenEskinMap);
+                    if (DrawEskinButton(new Rect(47, 302, 286, 38), "Открыть карту"))
+                        OpenEskinMap();
                     DrawEskinLink(350, "Главное меню", ArrivalTitle.ReturnToTitle);
                     DrawEskinUpdate();
                     break;
@@ -356,8 +430,13 @@ namespace EternalGalaxy
             }
             if (activeSystemSurvey == null)
             {
-                DrawEskinLink(203, "Карта Гелиоса", OpenSystemSurvey);
-                DrawEskinLink(251, "Местная карта", OpenEskinMap);
+                if (stationDocked || hangarPreview || inAcademyFlight && !ValleyFlightActive)
+                {
+                    if (DrawEskinButton(new Rect(47, 203, 286, 38), "Карта Гелиоса"))
+                        OpenEskinMap();
+                }
+                else if (DrawEskinButton(new Rect(47, 203, 286, 38), "Местная карта"))
+                    OpenEskinMap();
                 return;
             }
 
@@ -461,7 +540,9 @@ namespace EternalGalaxy
             if (kernError != null || kernState == null)
                 eskinContractsMessage = "Не удалось получить доступные контракты";
             else if (string.IsNullOrEmpty(kernState.shipId) || kernState.shipStatus == "DESTROYED")
-                eskinContractsMessage = "Получите «Керн» в терминале рейсов";
+                eskinContractsMessage = kernState.canBindProducedKern ? "«Керн» зарегистрирован. Откройте терминал рейсов."
+                    : kernState.starterClaimRequiresProduction ? "Для первого рейса изготовьте и зарегистрируйте «Керн»."
+                    : "Получите «Керн» в терминале рейсов.";
             else if (kernState.trip?.status == "IN_TRANSIT")
                 eskinContractsMessage = $"Рейс в пути · {KernPlace(kernState.trip.destination)}";
             else if (kernState.shipStatus != "OPERATIONAL" || kernState.cargoLocation != kernState.locationId)
@@ -523,14 +604,12 @@ namespace EternalGalaxy
                     var (destination, seconds) = eskinCargoRoutes[i];
                     GUI.Label(new Rect(10, i * 36, 655, 32), $"{KernPlace(eskinCargoOrigin)} → {KernPlace(destination)} · {seconds} с", eskinText);
                     if (DrawEskinButton(new Rect(680, i * 36, 196, 32), "Условия рейса"))
-                    {
-                        CloseEskin();
                         OpenKernDispatcher(destination);
-                    }
                 }
                 GUI.EndScrollView();
             }
-            DrawEskinLink(350, "Терминал рейсов «Керна»", () => OpenKernDispatcher());
+            if (DrawEskinButton(new Rect(47, 350, 286, 38), "Терминал рейсов «Керна»"))
+                OpenKernDispatcher();
             if (DrawEskinButton(new Rect(348, 350, 230, 38), "Поручения агентам"))
                 OpenEskinAgents();
         }
@@ -623,6 +702,8 @@ namespace EternalGalaxy
                 SelectEskinSection(EskinSection.Contracts);
             else if (MatchesEskin(query, "корабли", "керн", "рейсы"))
                 SelectEskinSection(EskinSection.Assets);
+            else if (MatchesEskin(query, "верфь", "изготовить", "переработка"))
+                SelectEskinSection(EskinSection.Production);
             else if (MatchesEskin(query, "чертежи", "оборудование", "материалы"))
             {
                 SetMarketKind(query.Equals("чертежи", StringComparison.OrdinalIgnoreCase) ? "blueprints"
@@ -658,27 +739,31 @@ namespace EternalGalaxy
                 RefreshEskinFinance();
             if (section == EskinSection.Contracts)
                 StartEskinContractsRefresh();
-            if (section == EskinSection.Market)
+            if (section is EskinSection.Market or EskinSection.Assets)
                 RefreshEskinMarket();
-            else
+            if (section == EskinSection.Production)
+                OpenEskinShipyard();
+            if (section != EskinSection.Market)
                 CloseMarketKeyboard();
         }
 
         private void OpenEskinMap()
         {
+            var origin = eskinSection;
+            CloseEskin();
             if (activeSystemSurvey != null || activePlanetSurvey != null)
                 return;
             if (stationDocked || hangarPreview)
                 OpenSystemSurveyAt(true);
             else if (ValleyFlightActive)
-                OpenSystemSurvey();
+                TogglePlanetMap();
             else if (inAcademyFlight)
-            {
-                orbitalMapOpen = true;
-                RefreshHeliosEphemeris();
-            }
+                OpenFlightMap();
             else
+            {
                 edenMapOpen = true;
+                edenMapReturnSection = origin;
+            }
         }
 
         private void DrawEskinUpdate()

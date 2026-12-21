@@ -11,6 +11,17 @@ namespace EternalGalaxy
         internal const int CrateVolumeM3 = 12;
         internal const int GeneralHoldM3 = 100;
         internal const int OtherResidents = 60;
+        internal const float SurfaceExitX = 4f;
+        internal const float SurfaceBoardRange = 1.4f;
+
+        internal static (float X, float Z) StepSurface(float x, float z, float requestedX, float requestedZ, float seconds)
+        {
+            float dx = Math.Clamp(requestedX, 3.1f, 4.7f) - x;
+            float dz = Math.Clamp(requestedZ, -4.7f, 4.7f) - z;
+            float length = MathF.Sqrt(dx * dx + dz * dz);
+            float step = length <= .001f ? 0f : Math.Min(1f, 4f * Math.Clamp(seconds, 0f, .35f) / length);
+            return (x + dx * step, z + dz * step);
+        }
 
         private static readonly int[] CityPopulation = {100, 120, 90, 85, 100, 110, 90, 95};
         private static readonly int[] SettlementPopulation = {25, 30, 40, 35, 20};

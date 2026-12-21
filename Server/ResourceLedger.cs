@@ -56,6 +56,17 @@ internal sealed class ResourceLedgerState
 
 internal static class ResourceLedger
 {
+    internal static string? RecordCreditSettlement(ResourceLedgerState ledger, Guid receiptId, string payer,
+        Guid payee, long credits, DateTimeOffset now)
+    {
+        const string operation = "CREDIT_SETTLEMENT";
+        string hash = Hash(operation, payer, payee, credits);
+        string? retry = CheckRetry(ledger, receiptId, hash);
+        if (retry is null)
+            Record(ledger, receiptId, hash, operation, now);
+        return retry is null or "APPLIED" ? null : retry;
+    }
+
     internal static decimal Available(ResourceLedgerState ledger, string itemId,
         string ownerType, string ownerId, string locationId)
     {

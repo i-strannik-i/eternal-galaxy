@@ -56,7 +56,7 @@ namespace EternalGalaxy
                 }
             }
 
-            // Shielded wayfinding bollards use emissive lenses instead of costly real-time point lights.
+            // The colony shader lights nearby surfaces beneath each emissive lens.
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int lamp = 0; lamp < 4; lamp++)
@@ -67,6 +67,7 @@ namespace EternalGalaxy
                     Panel(outpost, foot + Vector3.up * 1.17f, new Vector3(0.32f, 0.13f, 0.32f), Alloy);
                     Panel(outpost, foot + Vector3.up * 1.25f, new Vector3(0.24f, 0.035f, 0.24f),
                         new Color32(105, 190, 190, 255), glow: 0.62f);
+                    AddColonyLamp(outpost.TransformPoint(foot + Vector3.up * 1.24f), 5.8f);
                     Panel(outpost, foot + new Vector3(0, 0.12f, 0), new Vector3(0.34f, 0.12f, 0.34f), Safety);
                 }
             }

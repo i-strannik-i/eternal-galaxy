@@ -8,12 +8,17 @@ namespace EternalGalaxy
     {
         [Serializable] internal sealed class EskinAgentCommand
         {
-            public string requestId, action, shipId, listingId, depositId;
+            public string requestId, action, shipId, listingId, depositId, contractorId;
             public long maxCredits;
             public int quantityPu;
         }
 
         [Serializable] internal sealed class EskinAgentShip { public string shipId, displayName; }
+        [Serializable] internal sealed class EskinMiningCrew
+        {
+            public string id, name;
+            public long creditsPerPu;
+        }
         [Serializable] internal sealed class EskinAgentOffer
         {
             public string listingId, itemId, itemName;
@@ -39,6 +44,7 @@ namespace EternalGalaxy
             public EskinAgentCommand command;
             public string state, error;
             public EskinAgentReceipt receipt;
+            public EskinMiningCrew miningCrew;
         }
 
         [Serializable] internal sealed class EskinAgentSnapshot
@@ -49,6 +55,8 @@ namespace EternalGalaxy
             public EskinAgentOffer[] offers;
             public EskinAgentDeposit[] deposits;
             public EskinAgentOrder[] orders;
+            public EskinMiningCrew miningCrew;
+            public bool miningCrewBusy;
         }
 
         internal static string AgentPendingPreference(string character) =>

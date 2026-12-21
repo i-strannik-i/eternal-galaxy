@@ -10,6 +10,8 @@ namespace EternalGalaxy
         private const float JoystickRadius = 75f;
         private static readonly Vector3 LookArm = new Vector3(0, 3.19f, -7.65f);
         private const float LookSensitivity = 0.21f;
+        private const float MinGroundArmTilt = -18f;
+        private const float MinGroundLookTilt = -93f;
         private const float MinCameraZoom = 0.42f;
         private const float MaxCameraZoom = 1.65f;
 
@@ -38,15 +40,17 @@ namespace EternalGalaxy
         private float cameraZoom = 1f;
         private float cameraYaw;
         private float cameraTilt;
+        private float walkHeading;
+        private bool walkingInput;
         private int lookFinger = -1;
         private int movementFinger = -1;
         private int pinchFirstFinger = -1;
         private int pinchSecondFinger = -1;
         private float pinchDistance;
-        private bool mouseLooking;
         private bool mouseMoving;
+        private int groundLookButton = -1;
+        private Vector2 lastGroundLookPoint;
         private Vector2 joystickPosition;
-        private Vector2 lastLookPointer;
         private float fallSpeed;
         private const float WalkSpeed = 5.4f;
         private Vector3 movementVelocity;
@@ -66,7 +70,6 @@ namespace EternalGalaxy
             Application.targetFrameRate = 60;
             Rect layout = InterfaceArea(out float scale);
             UpdateHudPlacementBounds(layout, scale);
-            compassPlacement.Load();
             mapPlacement.Load();
             eskinPlacement.Load();
             eskinInMotion = PlayerPrefs.GetInt(EskinMotionPreference, 1) != 0;
@@ -121,6 +124,11 @@ namespace EternalGalaxy
             BuildAcademy(outpost);
             BuildSpaceport(outpost);
             BuildRiverside(outpost);
+            AddColonyLamp(outpost.TransformPoint(new Vector3(-5.95f, 2.45f, -1.5f)), 6.7f);
+            AddColonyLamp(outpost.TransformPoint(new Vector3(7.7f, 2.9f, 3.5f)), 7f);
+            AddColonyLamp(outpost.TransformPoint(AcademySite + new Vector3(2f, 2.9f, -2.7f)), 7.5f);
+            AddColonyLamp(outpost.TransformPoint(SpaceportSite + new Vector3(-5.4f, 3.24f, .45f)), 8f);
+            Shader.SetGlobalVectorArray("_ColonyLamps", colonyLamps);
             PrepareGroundNavigation(outpost);
         }
 
@@ -145,6 +153,7 @@ namespace EternalGalaxy
             BeginWorldChat();
             if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId))
                 StartCoroutine(ReplicateArrivalWorld());
+            StartCoroutine(RestoreKernSurfaceVisit());
         }
 
         private void Update()
@@ -182,6 +191,8 @@ namespace EternalGalaxy
                 return;
             if (inAcademyFlight)
             {
+                groundLookButton = -1;
+                walkingInput = false;
                 TickAcademyFlight(Time.deltaTime);
                 return;
             }
@@ -192,8 +203,9 @@ namespace EternalGalaxy
                 lookFinger = -1;
                 movementFinger = -1;
                 ResetPinch();
-                mouseLooking = false;
                 mouseMoving = false;
+                groundLookButton = -1;
+                walkingInput = false;
                 joystickPosition = Vector2.zero;
                 movementVelocity = Vector3.zero;
                 actorTurn = 0f;
@@ -210,7 +222,7 @@ namespace EternalGalaxy
             input = Vector2.ClampMagnitude(input, 1);
 
             float dt = Time.deltaTime;
-            Vector3 direction = Quaternion.Euler(0, cameraYaw, 0) * new Vector3(input.x, 0, input.y);
+            Vector3 direction = GroundWalkDirection(input);
             float acceleration = input.sqrMagnitude > 0.001f ? 25f : 31f;
             movementVelocity = Vector3.MoveTowards(movementVelocity, direction * WalkSpeed, acceleration * dt);
             fallSpeed = walker.isGrounded ? -2 : fallSpeed - 19f * dt;
@@ -230,9 +242,27 @@ namespace EternalGalaxy
 
             Vector3 travel = walker.transform.position - position;
             travel.y = 0f;
+            if (travel.sqrMagnitude > 0.000001f && lookFinger < 0 && pinchFirstFinger < 0 &&
+                (groundLookButton < 0 || !Input.GetMouseButton(groundLookButton)))
+                FollowGroundHeading(dt);
             float distance = travel.magnitude;
             float speed = dt > 0f ? distance / (dt * WalkSpeed) : 0f;
             appearance.Animate(walker.transform.position.y, speed, distance, dt, turn: actorTurn);
+        }
+
+        private Vector3 GroundWalkDirection(Vector2 input)
+        {
+            // Hold the movement basis while steering the camera behind the pilot.
+            if (!walkingInput)
+                walkHeading = cameraYaw;
+            walkingInput = input.sqrMagnitude > .0001f;
+            return Quaternion.Euler(0, walkHeading, 0) * new Vector3(input.x, 0, input.y);
+        }
+
+        private void FollowGroundHeading(float dt)
+        {
+            float blend = 1f - Mathf.Exp(-5f * dt);
+            cameraYaw = Mathf.LerpAngle(cameraYaw, actorYaw + 180f, blend);
         }
 
         private Vector2 ReadPointerMovement()
@@ -242,7 +272,7 @@ namespace EternalGalaxy
             joystickPosition = Vector2.zero;
             if (Input.touchCount > 0)
             {
-                mouseLooking = false;
+                groundLookButton = -1;
                 mouseMoving = false;
                 if (pinchFirstFinger >= 0)
                 {
@@ -256,21 +286,8 @@ namespace EternalGalaxy
                 {
                     Touch touch = Input.GetTouch(i);
                     Vector2 point = InterfacePoint(touch.position, area, scale);
-                    if (touch.phase == TouchPhase.Began)
-                    {
-                        if (movementFinger == -1 && CanStartMovement(point))
-                            movementFinger = touch.fingerId;
-                        else if (lookFinger == -1 && CanStartLook(point))
-                            lookFinger = touch.fingerId;
-                    }
-                    if (touch.fingerId == lookFinger)
-                    {
-                        if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
-                            lookFinger = -1;
-                        else if (touch.phase == TouchPhase.Moved)
-                            RotateView(touch.deltaPosition / scale);
-                    }
-                    else if (touch.fingerId == movementFinger && touch.phase is not (TouchPhase.Ended or TouchPhase.Canceled))
+                    TrackGroundTouch(touch, point, scale);
+                    if (touch.fingerId == movementFinger && IsActiveTouch(touch))
                     {
                         movementSeen = true;
                         movement = ReadJoystick(point);
@@ -289,25 +306,48 @@ namespace EternalGalaxy
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f && !chatTyping && CanStartLook(pointUnderMouse))
                 ApplyCameraZoom(Mathf.Pow(0.86f, wheel));
-            bool mobile = Application.isMobilePlatform;
-            int lookButton = mobile ? 0 : 1;
             if (Input.GetMouseButtonDown(0))
                 mouseMoving = CanStartMovement(pointUnderMouse);
             if (!Input.GetMouseButton(0))
                 mouseMoving = false;
-            if (Input.GetMouseButtonDown(lookButton))
-            {
-                mouseLooking = !PlanetMapCaptures(pointUnderMouse) && !ChatHitArea.Contains(pointUnderMouse) && (!mobile || CanStartLook(pointUnderMouse));
-                lastLookPointer = pointer;
-            }
-            if (!Input.GetMouseButton(lookButton))
-                mouseLooking = false;
-            if (mouseLooking)
-            {
-                RotateView((pointer - lastLookPointer) / scale);
-                lastLookPointer = pointer;
-            }
             return mouseMoving ? ReadJoystick(pointUnderMouse) : Vector2.zero;
+        }
+
+        private void TrackGroundTouch(Touch touch, Vector2 point, float scale)
+        {
+            if (touch.phase == TouchPhase.Began)
+            {
+                if (movementFinger < 0 && CanStartMovement(point))
+                    movementFinger = touch.fingerId;
+                else if (lookFinger < 0 && CanStartLook(point))
+                    lookFinger = touch.fingerId;
+            }
+            if (touch.fingerId != lookFinger)
+                return;
+            if (touch.phase is TouchPhase.Moved or TouchPhase.Ended)
+                RotateView(touch.deltaPosition / scale);
+            if (!IsActiveTouch(touch))
+                lookFinger = -1;
+        }
+
+        private bool TrackGroundMouse(EventType phase, int button, Vector2 position)
+        {
+            if (phase == EventType.MouseDown && button is 0 or 1)
+            {
+                if (!CanStartLook(position))
+                    return false;
+                groundLookButton = button;
+                lastGroundLookPoint = position;
+                return true;
+            }
+            if (button != groundLookButton || phase is not (EventType.MouseDrag or EventType.MouseUp))
+                return false;
+            Vector2 delta = position - lastGroundLookPoint;
+            RotateView(new Vector2(delta.x, -delta.y));
+            lastGroundLookPoint = position;
+            if (phase == EventType.MouseUp)
+                groundLookButton = -1;
+            return true;
         }
 
         private bool TryStartPinch(Rect area, float scale, bool orbitCamera = false)
@@ -391,23 +431,23 @@ namespace EternalGalaxy
 
         private bool CanStartLook(Vector2 point) => !PlanetMapCaptures(point) &&
             !OnJoystick(point)
+            && (!CanOpenNewEdenMap || !HudLocationArea.Contains(point))
             && !eskinPlacement.Area.Contains(point)
             && !eskinOpen
             && !ChatHitArea.Contains(point)
-            && !compassPlacement.Area.Contains(point)
-            && (!InteractionButton.Contains(point) || (NearestSite(false, InteractionRange) == null && NearestEdenService() == null));
+            && (!InteractionAboveChat.Contains(point) || GroundInteractionAction() == null);
 
         private bool CanStartMovement(Vector2 point) => !PlanetMapCaptures(point) && OnJoystick(point) && !eskinPlacement.Area.Contains(point)
-            && !ChatHitArea.Contains(point) && !eskinOpen
-            && !compassPlacement.Area.Contains(point);
+            && !ChatHitArea.Contains(point) && !eskinOpen;
 
         private void RotateView(Vector2 delta)
         {
             float turn = delta.x * LookSensitivity;
             cameraYaw = Mathf.Repeat(cameraYaw + turn, 360f);
+            walkHeading += turn;
             actorYaw = Mathf.Repeat(actorYaw + turn, 360f);
             movementVelocity = Quaternion.Euler(0, turn, 0) * movementVelocity;
-            cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, -18f, 35f);
+            cameraTilt = Mathf.Clamp(cameraTilt - delta.y * LookSensitivity, MinGroundLookTilt, 35f);
         }
 
         private static Vector2 InterfacePoint(Vector2 screen, Rect area, float scale) =>
@@ -465,7 +505,9 @@ namespace EternalGalaxy
             cameraPivot = instant ? pivot : Vector3.Lerp(cameraPivot, pivot, blend);
             cameraZoom = instant ? desiredCameraZoom : Mathf.Lerp(cameraZoom, desiredCameraZoom, 1 - Mathf.Exp(-13f * Time.deltaTime));
             Quaternion yaw = Quaternion.Euler(0, cameraYaw, 0);
-            Vector3 arm = yaw * Quaternion.Euler(cameraTilt, 0, 0) * LookArm;
+            // Looking farther up tilts the lens while the camera arm stays above the ground.
+            float armTilt = Mathf.Max(cameraTilt, MinGroundArmTilt);
+            Vector3 arm = yaw * Quaternion.Euler(armTilt, 0, 0) * LookArm;
             Vector3 back = arm.normalized;
             float limit = arm.magnitude * cameraZoom;
             int hitCount = Physics.SphereCastNonAlloc(cameraPivot, 0.25f, back, cameraHits, limit,
@@ -478,7 +520,9 @@ namespace EternalGalaxy
             }
             cameraDistance = instant || limit < cameraDistance ? limit : Mathf.Lerp(cameraDistance, limit, blend);
             view.transform.position = cameraPivot + back * cameraDistance;
-            view.transform.LookAt(cameraPivot + yaw * Vector3.forward * (4.5f * cameraDistance / arm.magnitude));
+            Vector3 target = cameraPivot + yaw * Vector3.forward * (4.5f * cameraDistance / arm.magnitude);
+            Quaternion extraPitch = Quaternion.AngleAxis(cameraTilt - armTilt, yaw * Vector3.right);
+            view.transform.rotation = Quaternion.LookRotation(extraPitch * (target - view.transform.position));
         }
 
         private void OnGUI()
@@ -522,6 +566,20 @@ namespace EternalGalaxy
             GUI.matrix = Matrix4x4.TRS(new Vector3(area.x, area.y, 0), Quaternion.identity,
                 new Vector3(scale, scale, 1));
 
+            Event pointer = Event.current;
+            bool cameraAvailable = kernRideTerrain != null || inAcademyFlight && walker != null &&
+                departureShip == null && !stationDocked && !orbitalMapOpen && !chatOpen && !eskinOpen && !meridianEgoOpen;
+            if (cameraAvailable && Input.touchCount == 0)
+            {
+                if (TrackOrbitMouse(pointer.type, pointer.button, pointer.mousePosition))
+                {
+                    spaceSelectionPress = null;
+                    pointer.Use();
+                }
+            }
+            else
+                orbitLookButton = -1;
+
             if (kernRideTerrain != null)
                 DrawKernOverflight();
             else if (walker == null)
@@ -533,7 +591,7 @@ namespace EternalGalaxy
                 DrawPlanetMap();
             DrawSpeedSelector();
             if (Event.current.type == EventType.Repaint && !(inAcademyFlight && flightHudHidden))
-                DrawFrameRate();
+                DrawFrameRate(HudDragBounds(Screen.safeArea, Screen.height, area, scale));
             GUI.matrix = previous;
         }
 
@@ -548,15 +606,15 @@ namespace EternalGalaxy
             frameRateSeconds = 0;
         }
 
-        private void DrawFrameRate()
+        private void DrawFrameRate(Rect safe)
         {
             if (frameRateStyle == null)
             {
                 frameRateStyle = HudStyle(14, FontStyle.Bold, new Color32(222, 234, 237, 255));
                 frameRateStyle.alignment = TextAnchor.MiddleCenter;
+                frameRateStyle.wordWrap = false;
             }
-            var area = new Rect(454, 7, 92, 23);
-            DrawHudCard(area);
+            var area = new Rect(safe.center.x - 46f, safe.yMin, 92f, 23f);
             GUI.Label(area, frameRateText, frameRateStyle);
         }
 
@@ -737,6 +795,8 @@ namespace EternalGalaxy
             DisposeResidents();
             DisposePortrait();
             DisposeGroundNavigation();
+            Destroy(eskinRoundPortrait);
+            Destroy(eskinRoundBlinkPortrait);
             DisposeColonyWeather();
             DestroyOrbit();
             RestoreDawnQuality();

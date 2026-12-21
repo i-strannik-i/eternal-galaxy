@@ -11,6 +11,7 @@ public sealed class EskinAgentTests : IDisposable
     private const string Deposit = "AGENT_TEST_IRON";
     private const string Workshop = "NEW_EDEN_WORKSHOP_WAREHOUSE";
     private const string Station = "MERIDIAN_CARGO_TERMINAL";
+    private const string Crew = "NEW_EDEN_QUARRY_CREW";
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-agents-{Guid.NewGuid():N}.json");
     private readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
     private static readonly DateTimeOffset Now = new(2026, 12, 17, 14, 0, 0, TimeSpan.Zero);
@@ -21,11 +22,13 @@ public sealed class EskinAgentTests : IDisposable
         var fixture = SetUp();
         var (store, account, pilot, sellerAccount, seller, ship, lot, now) = fixture;
         var trade = new EskinAgentCommand(Guid.NewGuid(), "TRADE_BUY", ship.ToString(), lot.ToString(), 3, null, 0);
-        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 0, Deposit, 2);
+        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 2, Deposit, 2, Crew);
 
         Assert.Equal("agent-price-limit", store.QueueEskinAgent(account, pilot, trade with { MaxCredits = 2 }, now).Error);
         Assert.Equal("agent-trade-ship-unavailable", store.QueueEskinAgent(sellerAccount, seller, trade, now).Error);
         Assert.Equal("permit-required", store.QueueEskinAgent(sellerAccount, seller, mine, now).Error);
+        Assert.Equal("mining-crew-required", store.QueueEskinAgent(account, pilot, mine with { ContractorId = null }, now).Error);
+        Assert.Equal("agent-price-limit", store.QueueEskinAgent(account, pilot, mine with { MaxCredits = 1 }, now).Error);
         long balance = store.GetEskinAgents(account, pilot, now)!.Credits;
         var first = store.QueueEskinAgent(account, pilot, trade, now).Order!;
         Assert.Equal("QUEUED", first.State);
@@ -33,6 +36,9 @@ public sealed class EskinAgentTests : IDisposable
         Assert.Equal("request-id-conflict", store.QueueEskinAgent(account, pilot, trade with { MaxCredits = 4 }, now).Error);
         Assert.Equal("agent-busy", store.QueueEskinAgent(account, pilot, trade with { RequestId = Guid.NewGuid() }, now).Error);
         Assert.Equal("QUEUED", store.QueueEskinAgent(account, pilot, mine, now).Order!.State);
+        Assert.Equal(Crew, Assert.Single(store.GetEskinAgents(account, pilot, now)!.Orders, order => order.Command == mine).MiningCrew!.Id);
+        Assert.True(store.GetEskinAgents(account, pilot, now)!.MiningCrewBusy);
+        Assert.Equal(balance, store.GetEskinAgents(account, pilot, now)!.Credits);
         Assert.Empty(store.GetEskinAgents(sellerAccount, seller, now)!.Orders);
         Assert.Equal(0m, Available(Read(), Item, pilot, Station));
 
@@ -40,12 +46,14 @@ public sealed class EskinAgentTests : IDisposable
         restarted.AdvanceWorld(now.AddSeconds(15));
         restarted.AdvanceWorld(now.AddSeconds(30));
         var state = restarted.GetEskinAgents(account, pilot, now.AddSeconds(30))!;
-        Assert.Equal(balance - 3, state.Credits);
+        Assert.Equal(balance - 5, state.Credits);
         Assert.Equal(20 - 2, Assert.Single(state.Deposits).RemainingPu);
         Assert.Equal(2, state.Orders.Length);
         Assert.All(state.Orders, order => Assert.Equal("COMPLETED", order.State));
         Assert.Equal(new EskinAgentReceipt(Item, 2, Station, 3), state.Orders.Single(x => x.Command == trade).Receipt);
-        Assert.Equal(new EskinAgentReceipt(Ore, 2, Workshop, 0), state.Orders.Single(x => x.Command == mine).Receipt);
+        Assert.Equal(new EskinAgentReceipt(Ore, 2, Workshop, 2), state.Orders.Single(x => x.Command == mine).Receipt);
+        Assert.Equal("COMPLETED", restarted.QueueEskinAgent(account, pilot, mine, now.AddSeconds(31)).Order!.State);
+        Assert.False(state.MiningCrewBusy);
         Assert.Equal("COMPLETED", restarted.QueueEskinAgent(account, pilot, trade, now.AddSeconds(31)).Order!.State);
         var data = Read();
         Assert.Equal(2m, Available(data, Item, pilot, Station));
@@ -59,19 +67,41 @@ public sealed class EskinAgentTests : IDisposable
     {
         var (store, account, pilot, sellerAccount, seller, ship, lot, now) = SetUp();
         var trade = new EskinAgentCommand(Guid.NewGuid(), "TRADE_BUY", ship.ToString(), lot.ToString(), 3, null, 0);
-        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 0, Deposit, 1);
+        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 1, Deposit, 1, Crew);
         Assert.NotNull(store.QueueEskinAgent(account, pilot, trade, now).Order);
         Assert.NotNull(store.QueueEskinAgent(account, pilot, mine, now).Order);
         Assert.Null(store.CancelMarketGoods(sellerAccount, seller, lot, Guid.NewGuid(), now).Error);
         long balance = store.GetEskinAgents(account, pilot, now)!.Credits;
         store.AdvanceWorld(now.AddSeconds(15));
         var state = store.GetEskinAgents(account, pilot, now.AddSeconds(15))!;
-        Assert.Equal(balance, state.Credits);
+        Assert.Equal(balance - 1, state.Credits);
         var failed = state.Orders.Single(x => x.Command == trade);
         Assert.Equal("FAILED", failed.State);
         Assert.Equal("agent-station-lot-unavailable", failed.Error);
         Assert.Equal("COMPLETED", state.Orders.Single(x => x.Command == mine).State);
         Assert.Equal(3m, Available(Read(), Item, seller, Station));
+    }
+
+    [Fact]
+    public void MiningCrewOrderDoesNotChargeWhenDepositIsExhaustedBeforeExecution()
+    {
+        var (store, account, pilot, _, _, _, _, now) = SetUp();
+        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 2, Deposit, 2, Crew);
+        Assert.NotNull(store.QueueEskinAgent(account, pilot, mine, now).Order);
+        var before = store.GetEskinAgents(account, pilot, now)!;
+        var saved = Read();
+        saved.NewEdenIndustry.Deposits[Deposit] = saved.NewEdenIndustry.Deposits[Deposit] with { RemainingPu = 0 };
+        AccountStore.WriteSnapshot(path, saved, overwrite: true);
+
+        store.AdvanceWorld(now.AddSeconds(15));
+        var after = store.GetEskinAgents(account, pilot, now.AddSeconds(15))!;
+        var order = Assert.Single(after.Orders);
+        Assert.Equal("FAILED", order.State);
+        Assert.Equal("deposit-exhausted", order.Error);
+        Assert.Null(order.Receipt);
+        Assert.Equal(before.Credits, after.Credits);
+        Assert.False(after.MiningCrewBusy);
+        Assert.Equal(0m, Available(Read(), Ore, pilot, Workshop));
     }
 
     private (AccountStore Store, Guid Account, Guid Pilot, Guid SellerAccount, Guid Seller, Guid Ship, Guid Lot, DateTimeOffset At) SetUp()

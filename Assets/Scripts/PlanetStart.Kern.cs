@@ -14,6 +14,7 @@ namespace EternalGalaxy
         private NewEdenOrbitalVisualSlice activePlanetSurvey;
         private HeliosSurvey activeSystemSurvey;
         private bool kernPanel, kernBusy, kernTracking, kernManualFlight;
+        private EskinSection? kernReturnSection;
         private string kernError, kernDestination;
         private ArrivalServer.KernDispatch pendingKernDispatch;
         private Vector2 kernScroll;
@@ -26,6 +27,9 @@ namespace EternalGalaxy
         {
             if (MeridianFreightActive)
                 return;
+            kernReturnSection = eskinOpen ? eskinSection : (EskinSection?)null;
+            if (eskinOpen)
+                CloseEskin();
             LoadKernCities();
             kernPanel = true;
             cargoPanel = false;
@@ -35,6 +39,27 @@ namespace EternalGalaxy
                 kernDestination = suggested;
             if (!kernBusy)
                 StartCoroutine(KernRequest(null));
+        }
+
+        private void CloseKernDispatcher()
+        {
+            kernPanel = cargoPanel = surfaceFreightPanel = false;
+            var origin = kernReturnSection;
+            kernReturnSection = null;
+            if (origin is { } section)
+            {
+                eskinSection = section;
+                eskinOpen = true;
+                if (section == EskinSection.Contracts)
+                    StartEskinContractsRefresh();
+            }
+        }
+
+        private void OpenKernShipyard()
+        {
+            kernPanel = cargoPanel = surfaceFreightPanel = false;
+            kernReturnSection = null;
+            OpenEskin(EskinSection.Production);
         }
 
         private void LoadKernCities() => kernCities ??= JsonUtility.FromJson<CityRegistryAsset>(
@@ -52,6 +77,8 @@ namespace EternalGalaxy
                     offlineKern.Claim();
                 if (operation == "dispatch")
                     kernError = offlineKern.Dispatch(request.destination, request.cargo, KernNow);
+                if (operation == "surface")
+                    kernError = offlineKern.ChangeSurfaceMode(request);
                 kernState = offlineKern.State;
             }
             else
@@ -167,7 +194,33 @@ namespace EternalGalaxy
             }
             if (activePlanetSurvey == null)
                 yield return OpenOrbitalTerrain();
-            activePlanetSurvey?.OpenSettlement(destination);
+            activePlanetSurvey?.ShowKernTerminal(kernState.trip);
+        }
+
+        private IEnumerator RestoreKernSurfaceVisit()
+        {
+            if (IsLocalKern && !ArrivalServer.OfflineMode)
+                yield break;
+            yield return KernRequest(null);
+            if (!string.IsNullOrEmpty(kernState?.surfaceVisit?.tripId))
+                yield return OpenLandedKern();
+        }
+
+        private IEnumerator OpenLandedKern()
+        {
+            if (kernState?.trip is not { status: "ARRIVED" } trip || KernNetwork.IsOrbital(trip.destination))
+                yield break;
+            kernPanel = surfaceFreightPanel = false;
+            if (activePlanetSurvey == null)
+                yield return OpenOrbitalTerrain();
+            activePlanetSurvey?.ShowKernTerminal(trip);
+        }
+
+        private void ChangeKernSurfaceMode(string trip, string action, float x, float z)
+        {
+            if (!kernBusy && kernState?.trip?.id == trip)
+                StartCoroutine(KernRequest("surface", new ArrivalServer.KernDispatch
+                    { tripId = trip, action = action, x = x, z = z }));
         }
 
         private void CloseKernSystemView()
@@ -196,6 +249,15 @@ namespace EternalGalaxy
 
         private void DrawKernPanel()
         {
+            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            {
+                if (surfaceFreightPanel || cargoPanel)
+                    surfaceFreightPanel = cargoPanel = false;
+                else
+                    CloseKernDispatcher();
+                Event.current.Use();
+                return;
+            }
             if (surfaceFreightPanel)
             {
                 DrawSurfaceFreightPanel();
@@ -207,17 +269,26 @@ namespace EternalGalaxy
                 return;
             }
 
+            bool issued = !string.IsNullOrEmpty(kernState?.shipId) && kernState.shipStatus != "DESTROYED";
+            bool waitingForShip = !issued && kernState?.starterClaimRequiresProduction == true && !kernState.canBindProducedKern;
+            bool showCargo = !IsLocalKern && kernState != null && !waitingForShip;
+            const float backWidth = 84;
+            float backX = 734 - backWidth;
+            float cargoX = backX - 119;
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, IsLocalKern ? 335 : 221, 31),
-                IsLocalKern ? "Керн · офлайн-стенд" : "Учебный «Керн»", dialogueTitle);
-            if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
+            GUI.Label(new Rect(356, 44, (showCargo ? cargoX : backX) - 361, 31),
+                IsLocalKern ? "Керн · офлайн-стенд" : "Рейсы «Керна»", dialogueTitle);
+            if (DrawHudButton(new Rect(backX, 44, backWidth, 31), "Назад"))
             {
-                kernPanel = false;
+                CloseKernDispatcher();
                 return;
             }
 
-            if (!IsLocalKern && DrawHudButton(new Rect(582, 44, 114, 31), "Свой груз"))
+            if (showCargo && DrawHudButton(new Rect(cargoX, 44, 114, 31), "Свой груз"))
+            {
                 OpenProducedCargo();
+                return;
+            }
 
             if (kernBusy)
                 GUI.Label(new Rect(356, 75, 378, 26), "Обновление…", hudCaption);
@@ -231,9 +302,31 @@ namespace EternalGalaxy
                 return;
             }
 
-            bool issued = !string.IsNullOrEmpty(kernState.shipId) && kernState.shipStatus != "DESTROYED";
             if (!issued)
             {
+                if (waitingForShip)
+                {
+                    const string instruction = "Для первого рейса нужен зарегистрированный «Керн». Закажите корпус или проверьте производство на верфи.";
+                    float height = MeasureHudText(instruction, 378, dialogueText);
+                    GUI.Label(new Rect(356, 103, 378, height), instruction, dialogueText);
+                    if (DrawHudButton(new Rect(356, 115 + height, 378, 36), "К чертежам и заказам", true))
+                    {
+                        OpenKernShipyard();
+                        return;
+                    }
+                    if (!kernBusy && DrawHudButton(new Rect(356, 160 + height, 378, 33), "Обновить статус корабля"))
+                        StartCoroutine(KernRequest(null));
+                    return;
+                }
+                if (kernState.canBindProducedKern)
+                {
+                    const string instruction = "«Керн» зарегистрирован. Откройте «Свой груз» для первого рейса или подключите корабль к наземным перевозкам.";
+                    float height = MeasureHudText(instruction, 378, dialogueText);
+                    GUI.Label(new Rect(356, 103, 378, height), instruction, dialogueText);
+                    if (!kernBusy && DrawHudButton(new Rect(356, 115 + height, 378, 36), "Подключить к наземным рейсам"))
+                        StartCoroutine(KernRequest("claim"));
+                    return;
+                }
                 GUI.Label(new Rect(356, 105, 378, 50), "Первый промышленный корабль. Замена после подтверждённой потери бесплатна.", dialogueText);
                 if (!kernBusy && DrawHudButton(new Rect(356, 168, 378, 36), "Получить «Керн» · 0 кр.", true))
                     StartCoroutine(KernRequest("claim"));
@@ -254,6 +347,12 @@ namespace EternalGalaxy
                 return;
             }
 
+            if (kernState.trip is { status: "ARRIVED" } landed && !KernNetwork.IsOrbital(landed.destination) && !kernBusy
+                && DrawHudButton(new Rect(356, 377, 378, 31), "К посадочной площадке"))
+            {
+                StartCoroutine(OpenLandedKern());
+                return;
+            }
             if (CanResumeMeridianFreight && !kernBusy &&
                 DrawHudButton(new Rect(356, 377, 378, 31), "Камера подлёта к «Меридиану»"))
             {

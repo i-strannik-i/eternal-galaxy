@@ -16,6 +16,29 @@ namespace EternalGalaxy.World.Orbital
         private CityDefinition activeSettlement;
         private NewEdenRegionalView regionalView;
         private KernJourney regionalFreight;
+        private int freightLookFinger = -1;
+        private Vector2 freightTouchPointer;
+        private bool freightMouseLook;
+        private Vector2 freightPointer;
+        private Action<string, string, float, float> surfaceAction;
+        private Func<KernSurfaceVisit> readSurfaceVisit;
+        private float nextSurfaceWalk;
+        private int surfaceWalkFinger = -1;
+        private Vector2 surfaceWalkOrigin;
+        private KernSurfaceVisit SurfaceVisit
+        {
+            get
+            {
+                var visit = readSurfaceVisit?.Invoke();
+                return visit?.tripId == regionalFreight?.id && visit?.site == activeSettlement?.id ? visit : null;
+            }
+        }
+
+        internal void SetSurfaceActions(Action<string, string, float, float> action, Func<KernSurfaceVisit> visit)
+        {
+            surfaceAction = action;
+            readSurfaceVisit = visit;
+        }
         private Camera orbitCamera;
         private bool catalogueOpen;
         private Vector2 catalogueScroll;
@@ -89,8 +112,99 @@ namespace EternalGalaxy.World.Orbital
             if (!OpenSettlement(terminal))
                 return false;
             regionalFreight = journey;
-            regionalView.ShowFreight(journey);
+            regionalView.ShowFreight(journey, SurfaceVisit);
             return true;
+        }
+
+        private void ReadFreightLook()
+        {
+            if (Input.touchCount == 2)
+            {
+                Touch first = Input.GetTouch(0);
+                Touch second = Input.GetTouch(1);
+                if (first.fingerId != surfaceWalkFinger && second.fingerId != surfaceWalkFinger
+                    && !OverControls(first.position) && !OverControls(second.position))
+                {
+                    float current = Vector2.Distance(first.position, second.position);
+                    float previous = Vector2.Distance(first.position - first.deltaPosition, second.position - second.deltaPosition);
+                    if (current > 1f && previous > 1f)
+                        regionalView.LookAtFreight(Vector2.zero, previous / current);
+                    freightLookFinger = -1;
+                    return;
+                }
+            }
+            if (Input.touchCount > 0)
+            {
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    Touch touch = Input.GetTouch(i);
+                    Vector2 origin = touch.position - touch.deltaPosition;
+                    if (freightLookFinger < 0 && StartsFreightDrag(touch) && !OverControls(origin)
+                        && (SurfaceVisit == null || origin.x >= Screen.safeArea.center.x))
+                    {
+                        freightLookFinger = touch.fingerId;
+                        freightTouchPointer = origin;
+                    }
+                    if (touch.fingerId != freightLookFinger)
+                        continue;
+                    if (touch.phase != TouchPhase.Canceled)
+                        regionalView.LookAtFreight((touch.position - freightTouchPointer) / HeliosSurvey.SurveyUiScale, 1f);
+                    freightTouchPointer = touch.position;
+                    if (touch.phase is TouchPhase.Ended or TouchPhase.Canceled)
+                        freightLookFinger = -1;
+                }
+                return;
+            }
+
+            freightLookFinger = -1;
+            Vector2 point = Input.mousePosition;
+            if (Input.GetMouseButtonDown(1))
+            {
+                freightMouseLook = !OverControls(point);
+                freightPointer = point;
+            }
+            if (!Input.GetMouseButton(1))
+                freightMouseLook = false;
+            if (freightMouseLook || !OverControls(point))
+                regionalView.LookAtFreight(freightMouseLook ? (point - freightPointer) / HeliosSurvey.SurveyUiScale
+                    : Vector2.zero, Mathf.Pow(.86f, Input.mouseScrollDelta.y));
+            freightPointer = point;
+        }
+
+        private static bool StartsFreightDrag(Touch touch) => touch.phase == TouchPhase.Began
+            || touch.phase is TouchPhase.Moved or TouchPhase.Ended && touch.deltaPosition.sqrMagnitude > 1f;
+
+        private void ReadSurfaceWalk(KernSurfaceVisit visit)
+        {
+            if (visit == null)
+            {
+                surfaceWalkFinger = -1;
+                return;
+            }
+            Vector2 steer = new(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            bool walkingTouch = false;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                Vector2 origin = touch.position - touch.deltaPosition;
+                if (surfaceWalkFinger < 0 && StartsFreightDrag(touch)
+                    && origin.x < Screen.safeArea.center.x && !OverControls(origin))
+                {
+                    surfaceWalkFinger = touch.fingerId;
+                    surfaceWalkOrigin = origin;
+                }
+                if (touch.fingerId != surfaceWalkFinger || touch.phase == TouchPhase.Canceled)
+                    continue;
+                walkingTouch = touch.phase != TouchPhase.Ended;
+                steer += Vector2.ClampMagnitude((touch.position - surfaceWalkOrigin) / (48f * HeliosSurvey.SurveyUiScale), 1f);
+            }
+            if (!walkingTouch)
+                surfaceWalkFinger = -1;
+            if (steer.sqrMagnitude < .01f || Time.unscaledTime < nextSurfaceWalk)
+                return;
+            nextSurfaceWalk = Time.unscaledTime + .25f;
+            Vector2 move = regionalView.FreightWalkDirection(Vector2.ClampMagnitude(steer, 1f));
+            surfaceAction?.Invoke(visit.tripId, "walk", visit.x + move.x, visit.z + move.y);
         }
 
         private NewEdenTerrainCell AnchorCell(CityDefinition site)
@@ -209,14 +323,28 @@ namespace EternalGalaxy.World.Orbital
                     "LOADING" => "Погрузка на площадке",
                     "LANDING" => "Посадка «Керна»",
                     "UNLOADING" => "Посадка завершена · разгрузка",
-                    _ => "Товар принят на складе"
+                    _ => regionalFreight.cargo || regionalFreight.HasTypedFreight
+                        ? "Груз принят на складе" : "Корабль на площадке"
                 };
                 var cargo = regionalFreight.freight;
+                var visit = SurfaceVisit;
                 GUI.Label(new Rect(x, y + 31, w, 25), phase, titleStyle);
-                GUI.Label(new Rect(x, y + 62, w, 36), $"{cargo.name} · {cargo.quantity} {cargo.unit}", infoStyle);
-                if (regionalFreight.status == "ARRIVED" && openFreight != null
-                    && GUI.Button(new Rect(x, y + 103, w, 31), "Терминал «Керна»", controlStyle))
-                    openFreight(activeSettlement.id);
+                string details = visit != null ? "Пешком · обзор справа, движение слева"
+                    : regionalFreight.HasTypedFreight ? $"{cargo.name} · {cargo.quantity} {cargo.unit}"
+                    : regionalFreight.cargo ? "Служебный контейнер · 1 ед." : "Площадка прибытия";
+                GUI.Label(new Rect(x, y + 62, w, 36), details, infoStyle);
+                if (regionalFreight.status == "ARRIVED" && surfaceAction != null)
+                {
+                    float half = (w - 4f) * .5f;
+                    if (visit == null && GUI.Button(new Rect(x, y + 103, w, 31), "Покинуть корабль", controlStyle))
+                        surfaceAction(regionalFreight.id, "exit", 0f, 0f);
+                    if (visit != null && Mathf.Abs(visit.z) <= KernNetwork.SurfaceBoardRange
+                        && GUI.Button(new Rect(x, y + 103, half, 31), "На борт", controlStyle))
+                        surfaceAction(regionalFreight.id, "board", 0f, 0f);
+                    if (visit != null && visit.z < -2.7f && openFreight != null
+                        && GUI.Button(new Rect(x + half + 4f, y + 103, half, 31), "Грузовой терминал", controlStyle))
+                        openFreight(activeSettlement.id);
+                }
                 if (GUI.Button(new Rect(x, y + 137, w, 31), "К планете", controlStyle))
                     CloseSettlement();
                 return;

@@ -299,7 +299,8 @@ namespace EternalGalaxy
         {
             CancelSpeedSelection();
             lookFinger = movementFinger = -1;
-            mouseLooking = mouseMoving = false;
+            orbitLookButton = -1;
+            mouseMoving = false;
             ResetPinch();
             joystickPosition = Vector2.zero;
         }

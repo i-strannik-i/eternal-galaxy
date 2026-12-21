@@ -339,6 +339,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 shipment => IsShipReadyForCargoLeg(data, shipment),
                 shipment => LoadKernCargo(data, shipment, now),
                 shipment => UnloadKernAtSpaceport(data.ResourceLedger, shipment, now));
+            changed |= AdvanceFirstVoyages(data, now);
             if (data.ResourceLedger.Revision != cargoLedgerRevision
                 && ResourceLedger.ValidateInvariants(data.ResourceLedger) is { } cargoError)
                 throw new InvalidDataException($"Typed Meridian cargo ledger is invalid: {cargoError}.");
@@ -728,7 +729,10 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
             if (ship.OperationalStatus != "OPERATIONAL")
                 return (null, "ship-not-operational");
 
-            var legs = cargo.Length > 0 ? KernCargoNavigationLegs(outbound)
+            bool firstVoyageReturn = cargo.Length == 0 && atRouteOrigin && destination == MeridianLogistics.PlanetMainSpaceport
+                && data.MeridianCargo.Shipments.Any(batch => batch.CharacterId == characterId && batch.ShipId == shipId
+                    && batch.FirstVoyage && batch.Status == "DELIVERED" && !batch.VoyageReturned);
+            var legs = cargo.Length > 0 || firstVoyageReturn ? KernCargoNavigationLegs(outbound)
                 : MeridianAcquisitionNavigation.FindRoute(data.MeridianNavigation.Routes, ship.LocationId, destination);
             if (legs is null)
                 return (null, "no-navigation-route");
@@ -1145,7 +1149,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
                 return (null, "character-not-found");
             if (request.ItemId is not null)
                 return ReserveTypedMeridianCargo(data, account, characterId, request, outbound, now);
-            if (request.ShipId.HasValue || request.HoldId is not null)
+            if (request.ShipId.HasValue || request.HoldId is not null || request.FirstVoyage)
                 return (null, "invalid-meridian-cargo-request");
             bool ledgerMode = data.ResourceLedgerMigrationVersion >= ResourceLedgerMigration.CurrentVersion;
             if (ledgerMode)
@@ -1358,6 +1362,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public Dictionary<string, SessionRecord> Sessions { get; set; } = new(StringComparer.Ordinal);
         public List<CharacterRecord> Characters { get; set; } = [];
         public Dictionary<Guid, int> NewEdenQuestProgress { get; set; } = [];
+        public Dictionary<Guid, NewEdenFirstContract> NewEdenFirstContracts { get; set; } = [];
         public Dictionary<Guid, EdenCitizen> EdenCitizens { get; set; } = [];
         public EdenDistrict EdenDistrict { get; set; } = new();
         public EdenLogisticsState EdenLogistics { get; set; } = new();

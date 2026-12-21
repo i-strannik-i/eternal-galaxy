@@ -190,7 +190,8 @@ namespace EternalGalaxy
             Fill(new Rect(57, 78, 40, 4), Accent);
             GUI.Label(new Rect(48, 96, 505, 87), "ETERNAL", title);
             GUI.Label(new Rect(48, 172, 505, 87), "GALAXY", title);
-            GUI.Label(new Rect(56, 263, 350, 29), buildCaption, caption);
+            string version = ArrivalServer.ServerVersion;
+            GUI.Label(new Rect(56, 263, 505, 29), version == null ? buildCaption : $"{buildCaption} · Сервер {version}", caption);
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN || (UNITY_ANDROID && ETERNAL_GALAXY_LAN_ALPHA)
             if (serverEntry)
                 DrawServerEntry();

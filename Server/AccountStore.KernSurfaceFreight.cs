@@ -101,6 +101,8 @@ internal sealed partial class AccountStore
                         return BlockSurfaceFreight(trip, unloadError);
                     trip.Freight = freight with { UnloadedAt = at };
                     ship.LocationKind = "SURFACE";
+                    if (ship.ProductionOrderId != null && ship.LocationId == KernNetwork.Valley)
+                        ship.LocationId = MeridianLogistics.PlanetMainSpaceport;
                     trip.Status = "ARRIVED";
                     service.Deliveries++;
                     return true;

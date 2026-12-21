@@ -5,7 +5,11 @@ namespace EternalGalaxy
         public enum Place { Mira, Relay, Lev, SampleOne, SampleTwo, SampleThree, Medic }
         public enum Mission { FirstSignal, FieldSamples }
         public enum MissionStatus { Locked, Available, Active, Completed }
-        private enum Stage { MeetMira, CheckRelay, ReportMira, MeetLev, Collect, ReportLev, VisitAcademy, AcademyIntroComplete }
+        private enum Stage
+        {
+            MeetMira, CheckRelay, ReportMira, MeetLev, Collect, ReportLev, VisitAcademy, Enrolled,
+            LaunchPassed, GatesPassed, DockPassed, FreightPassed, SurveyPassed, PilotQualified, CadetReturned
+        }
 
         private Stage stage;
         private int samples;
@@ -30,8 +34,13 @@ namespace EternalGalaxy
 
         public int SampleCount => ((samples & 1) != 0 ? 1 : 0) + ((samples & 2) != 0 ? 1 : 0)
             + ((samples & 4) != 0 ? 1 : 0);
-        public bool Complete => stage == Stage.AcademyIntroComplete;
+        public bool AcademyEnrolled => stage >= Stage.Enrolled;
         public bool VisitAcademy => stage == Stage.VisitAcademy;
+        public int LessonsPassed => stage < Stage.Enrolled ? 0
+            : System.Math.Min((int)stage - (int)Stage.Enrolled, (int)Stage.SurveyPassed - (int)Stage.Enrolled);
+        public bool AcademyDebriefDue => stage == Stage.SurveyPassed;
+        public bool CadetReturnDue => stage == Stage.PilotQualified;
+        public bool CadetReturned => stage == Stage.CadetReturned;
 
         public string Title => stage >= Stage.VisitAcademy ? "Академия ВКС"
             : MissionTitle(stage <= Stage.ReportMira ? Mission.FirstSignal : Mission.FieldSamples);
@@ -47,7 +56,7 @@ namespace EternalGalaxy
         {
             Stage.MeetLev => MissionStatus.Available,
             Stage.Collect or Stage.ReportLev => MissionStatus.Active,
-            Stage.VisitAcademy or Stage.AcademyIntroComplete => MissionStatus.Completed,
+            >= Stage.VisitAcademy => MissionStatus.Completed,
             _ => MissionStatus.Locked
         };
 
@@ -55,7 +64,7 @@ namespace EternalGalaxy
 
         public void Restore(int progress)
         {
-            if (progress < 0 || progress > (int)Stage.AcademyIntroComplete * 8 + 7)
+            if (progress < 0 || progress > (int)Stage.CadetReturned * 8 + 7)
                 return;
             Stage savedStage = (Stage)(progress / 8);
             int savedSamples = progress % 8;
@@ -76,7 +85,9 @@ namespace EternalGalaxy
             Stage.Collect => $"Соберите образцы у заводи · {SampleCount}/3",
             Stage.ReportLev => "Передайте образцы Льву",
             Stage.VisitAcademy => "Посетите Академию ВКС и поговорите с Таей",
-            _ => "Курс открыт. Начните первый урок у Таи."
+            Stage.SurveyPassed => "Вернитесь в Академию на итоговый разбор у Таи",
+            Stage.PilotQualified => "Сдайте учебный «Кадет» Рэю в космопорту",
+            _ => "Курс завершён. Учебный «Кадет» сдан."
         };
 
         public bool IsObjective(Place place) => stage switch
@@ -135,10 +146,28 @@ namespace EternalGalaxy
             }
         }
 
-        public void CompleteAcademyIntroduction()
+        public void EnrollInAcademy()
         {
             if (stage == Stage.VisitAcademy)
-                stage = Stage.AcademyIntroComplete;
+                stage = Stage.Enrolled;
+        }
+
+        public void RecordAcademyLesson(int completed)
+        {
+            if (stage >= Stage.Enrolled && stage < Stage.SurveyPassed && completed == LessonsPassed + 1)
+                stage = (Stage)((int)stage + 1);
+        }
+
+        public void ConfirmAcademyDebrief()
+        {
+            if (AcademyDebriefDue)
+                stage = Stage.PilotQualified;
+        }
+
+        public void ReturnCadet()
+        {
+            if (CadetReturnDue)
+                stage = Stage.CadetReturned;
         }
 
         private Dialogue Advance(string name, string text, string action, Stage next)

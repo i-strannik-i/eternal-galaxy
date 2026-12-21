@@ -14,7 +14,10 @@ namespace EternalGalaxy
         private const float ChatWidth = 416f;
         private const float ChatHeight = 300f;
         private const float ChatContentX = 119f;
-        private const float ChatDockButtonWidth = 94f;
+        private const float ChatDockButtonWidth = 58f;
+        private const float ChatDockButtonHeight = 32f;
+        private const float ChatDockColumnStep = ChatDockButtonWidth + 6f;
+        private const float ChatDockRowStep = ChatDockButtonHeight + 5f;
         private int DockBadgesPerRow => HasPlanetCruise ? 2 : 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
@@ -24,10 +27,12 @@ namespace EternalGalaxy
         private static readonly Color MessageAccent = new Color32(117, 230, 209, 255);
         private static readonly Color MessageNew = new Color32(239, 191, 111, 255);
         private static readonly Color MessageMuted = new Color32(170, 192, 203, 255);
+        private enum ChatDockIcon { Chat, Mail, System, Local, Rookies }
 
         private sealed class ChannelLine
         {
             public readonly ArrivalServer.ChatMessage Message;
+            public readonly DateTimeOffset Sent;
             public readonly string Time;
             public bool Unread = true;
             public float HighlightUntil;
@@ -35,9 +40,9 @@ namespace EternalGalaxy
             public ChannelLine(ArrivalServer.ChatMessage message)
             {
                 Message = message;
-                DateTimeOffset sent = DateTimeOffset.TryParse(message.sentAt, out DateTimeOffset serverTime)
+                Sent = DateTimeOffset.TryParse(message.sentAt, out DateTimeOffset serverTime)
                     ? serverTime.ToLocalTime() : DateTimeOffset.Now;
-                Time = sent.ToString("HH:mm");
+                Time = Sent.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 
@@ -58,7 +63,6 @@ namespace EternalGalaxy
             public float Scroll;
             public float ScrollLimit;
             public bool Follow = true;
-            public ChannelLine Reveal;
             public string Draft = "";
             public string Status;
             public ArrivalServer.ChatDraft Pending;
@@ -86,10 +90,10 @@ namespace EternalGalaxy
             get
             {
                 int count = UnreadChannelCount();
-                float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * 31f;
+                float extraRow = (Mathf.Max(1, Mathf.CeilToInt(count / (float)DockBadgesPerRow)) - 1) * ChatDockRowStep;
                 return new Rect(chatSafeBounds.xMin + 9f,
-                    chatSafeBounds.yMax - (inAcademyFlight ? 43f : 128f) - extraRow,
-                    113f + ChatDockButtonWidth * Mathf.Min(count, DockBadgesPerRow), 32f + extraRow);
+                    chatSafeBounds.yMax - ChatDockButtonHeight - 11f - extraRow,
+                    ChatDockButtonWidth + ChatDockColumnStep * Mathf.Min(count, DockBadgesPerRow), ChatDockButtonHeight + extraRow);
             }
         }
         private GUIStyle chatText, chatSender, chatTitle, chatTime, chatPreviewText, chatInputStyle, chatButtonText, chatBadge;
@@ -154,7 +158,7 @@ namespace EternalGalaxy
 
         private void AddDialogueLine(string author, string message, bool openConversation = false)
         {
-            ChannelLine line = AppendChat(new ArrivalServer.ChatMessage
+            AppendChat(new ArrivalServer.ChatMessage
             {
                 channel = DialogueChannel, author = author, text = message
             });
@@ -162,22 +166,20 @@ namespace EternalGalaxy
                 return;
             SelectChatChannel(0);
             SetChatOpen(true);
-            // Show the beginning of a briefing even if it is taller than the transcript.
-            ActiveChannel.Reveal = line;
-            ActiveChannel.Follow = false;
+            ActiveChannel.Follow = true;
         }
 
-        private ChannelLine AppendChat(ArrivalServer.ChatMessage message)
+        private void AppendChat(ArrivalServer.ChatMessage message)
         {
             int index = Array.IndexOf(ChatChannels, message.channel);
             if (index < 0 || string.IsNullOrWhiteSpace(message.text))
-                return null;
+                return;
             ChannelView channel = channelViews[index];
-            if (channel.Lines.Count >= ChannelHistoryLimit)
-                channel.Lines.RemoveAt(0);
             var line = new ChannelLine(message);
-            channel.Lines.Add(line);
-            return line;
+            int previous = channel.Lines.FindLastIndex(existing => existing.Sent <= line.Sent);
+            channel.Lines.Insert(previous + 1, line);
+            if (channel.Lines.Count > ChannelHistoryLimit)
+                channel.Lines.RemoveAt(0);
         }
 
         private void TickChat()
@@ -257,6 +259,7 @@ namespace EternalGalaxy
             chatOpen = open;
             if (open)
             {
+                ActiveChannel.Follow = true;
                 edenMapOpen = false;
                 ClosePlanetMap();
                 return;
@@ -304,11 +307,11 @@ namespace EternalGalaxy
         private void DrawChatDock()
         {
             Rect dock = ChatDockArea;
-            Rect open = new(dock.x, dock.yMax - 32f, 107, 32f);
+            Rect open = new(dock.x, dock.yMax - ChatDockButtonHeight, ChatDockButtonWidth, ChatDockButtonHeight);
             int unread = 0;
             foreach (ChannelView channel in channelViews)
                 unread += channel.Unread;
-            if (MessageButton(open, unread == 0 ? "Диалоги" : $"Диалоги · {UnreadText(unread)}"))
+            if (ChatDockButton(open, ChatDockIcon.Chat, "Диалоги", unread))
                 SetChatOpen(true);
 
             int badge = 0;
@@ -317,15 +320,89 @@ namespace EternalGalaxy
                 int count = channelViews[i].Unread;
                 if (count == 0)
                     continue;
-                float x = open.xMax + 6f + badge % DockBadgesPerRow * ChatDockButtonWidth;
-                float y = open.y + 2f - badge / DockBadgesPerRow * 31f;
-                if (MessageButton(new Rect(x, y, ChatDockButtonWidth - 5f, 28f),
-                    $"{ChannelName(ChatChannels[i])} {UnreadText(count)}", small: true, accent: true))
+                float x = open.x + (1 + badge % DockBadgesPerRow) * ChatDockColumnStep;
+                float y = open.y - badge / DockBadgesPerRow * ChatDockRowStep;
+                string channel = ChatChannels[i];
+                ChatDockIcon icon = channel switch
+                {
+                    DialogueChannel => ChatDockIcon.Mail,
+                    "local" => ChatDockIcon.Local,
+                    "rookies" => ChatDockIcon.Rookies,
+                    _ => ChatDockIcon.System
+                };
+                if (ChatDockButton(new Rect(x, y, ChatDockButtonWidth, ChatDockButtonHeight),
+                    icon, ChannelName(channel), count))
                 {
                     SelectChatChannel(i);
                     SetChatOpen(true);
                 }
                 badge++;
+            }
+        }
+
+        private bool ChatDockButton(Rect area, ChatDockIcon icon, string title, int unread)
+        {
+            bool hover = GUI.enabled && !Application.isMobilePlatform && area.Contains(Event.current.mousePosition);
+            if (Event.current.type == EventType.Repaint)
+            {
+                NavigatorBox(area, hover ? new Color32(43, 69, 84, 255) : new Color32(21, 40, 52, 235), 7f);
+                var center = new Vector2(unread > 0 ? area.x + 16f : area.center.x, area.center.y);
+                DrawChatDockIcon(center, icon, unread > 0 && icon != ChatDockIcon.Chat ? MessageNew : MessageAccent);
+                if (unread > 0)
+                {
+                    var mark = new Rect(area.xMax - 28f, area.center.y - 8.5f, 23f, 17f);
+                    NavigatorBox(mark, MessageNew, 5f);
+                    GUI.Label(mark, UnreadText(unread), chatBadge);
+                }
+                if (hover)
+                {
+                    var content = new GUIContent(title);
+                    float width = Mathf.Ceil(chatSender.CalcSize(content).x) + 16f;
+                    float x = Mathf.Clamp(area.center.x - width * .5f, chatSafeBounds.xMin, chatSafeBounds.xMax - width);
+                    var tooltip = new Rect(x, area.yMin - 29f, width, 24f);
+                    NavigatorBox(tooltip, MessagePanel, 5f);
+                    tooltip.xMin += 8f;
+                    GUI.Label(tooltip, content, chatSender);
+                }
+            }
+            return GUI.Button(area, GUIContent.none, GUIStyle.none);
+        }
+
+        private static void DrawChatDockIcon(Vector2 center, ChatDockIcon icon, Color color)
+        {
+            void Stroke(float x1, float y1, float x2, float y2) =>
+                DrawCompassLine(center + new Vector2(x1, y1), center + new Vector2(x2, y2), 1.65f, color);
+
+            switch (icon)
+            {
+                case ChatDockIcon.Chat:
+                    Stroke(-9, -6, 9, -6); Stroke(9, -6, 9, 5); Stroke(9, 5, -2, 5);
+                    Stroke(-2, 5, -7, 9); Stroke(-7, 9, -7, 5); Stroke(-7, 5, -9, 5); Stroke(-9, 5, -9, -6);
+                    NavigatorDisc(center + Vector2.left * 4f, 1f, color);
+                    NavigatorDisc(center, 1f, color);
+                    NavigatorDisc(center + Vector2.right * 4f, 1f, color);
+                    break;
+                case ChatDockIcon.Mail:
+                    Stroke(-9, -6, 9, -6); Stroke(9, -6, 9, 6); Stroke(9, 6, -9, 6); Stroke(-9, 6, -9, -6);
+                    Stroke(-9, -5, 0, 1); Stroke(0, 1, 9, -5);
+                    break;
+                case ChatDockIcon.System:
+                    Stroke(-8, 5, 8, 5); Stroke(-8, 5, -5, 2); Stroke(8, 5, 5, 2);
+                    Stroke(-5, 2, -5, -3); Stroke(5, 2, 5, -3);
+                    Stroke(-5, -3, -3, -6); Stroke(5, -3, 3, -6); Stroke(-3, -6, 3, -6);
+                    Stroke(0, -6, 0, -8); Stroke(-1.5f, 8, 1.5f, 8);
+                    break;
+                case ChatDockIcon.Local:
+                    NavigatorDisc(center + new Vector2(5f, -4f), 3f, color);
+                    NavigatorBox(new Rect(center.x + 3f, center.y + 1f, 7f, 6f), color, 2.5f);
+                    NavigatorDisc(center + new Vector2(-4f, -4f), 3.5f, color);
+                    NavigatorBox(new Rect(center.x - 10f, center.y + 1f, 11f, 7f), color, 3f);
+                    break;
+                case ChatDockIcon.Rookies:
+                    Stroke(-10, -2, 0, -7); Stroke(0, -7, 10, -2); Stroke(10, -2, 0, 3); Stroke(0, 3, -10, -2);
+                    Stroke(-5, 1, -5, 5); Stroke(-5, 5, 0, 7); Stroke(0, 7, 5, 5); Stroke(5, 5, 5, 1);
+                    Stroke(10, -2, 10, 4);
+                    break;
             }
         }
 
@@ -380,9 +457,10 @@ namespace EternalGalaxy
 
         private Rect ChatTranscript(Vector2 size)
         {
-            float reserved = ShowingConversation ? ConversationActionsHeight() + 18f
+            float width = size.x - ChatContentX - 12f;
+            float reserved = ShowingConversation ? ConversationActionsHeight(width) + 18f
                 : CanPostToChat ? (string.IsNullOrEmpty(ActiveChannel.Status) ? 52f : 70f) : 11f;
-            return new Rect(ChatContentX, ChatBodyTop, size.x - ChatContentX - 12f, size.y - ChatBodyTop - reserved);
+            return new Rect(ChatContentX, ChatBodyTop, width, size.y - ChatBodyTop - reserved);
         }
 
         private void DrawChatTimeline(Rect viewport)
@@ -400,27 +478,17 @@ namespace EternalGalaxy
             const float gap = 9f;
             float contentWidth = width - 22f;
             float height = 0f;
-            float revealAt = -1f;
             foreach (ChannelLine line in channel.Lines)
-            {
-                if (line == channel.Reveal)
-                    revealAt = height;
                 height += header + MeasureHudText(line.Message.text, contentWidth, chatText) + gap;
-            }
             channel.ScrollLimit = Mathf.Max(0, height - viewport.height);
-            if (revealAt >= 0f)
-            {
-                channel.Scroll = Mathf.Clamp(revealAt, 0f, channel.ScrollLimit);
-                channel.Reveal = null;
-            }
-            else if (channel.Follow)
+            if (channel.Follow)
                 channel.Scroll = channel.ScrollLimit;
 
             float previous = channel.Scroll;
             Vector2 scroll = GUI.BeginScrollView(viewport, new Vector2(0, Mathf.Clamp(previous, 0, channel.ScrollLimit)),
-                new Rect(0, 0, width, height), false, height > viewport.height);
+                new Rect(0, 0, width, Mathf.Max(height, viewport.height)), false, height > viewport.height);
             channel.Scroll = scroll.y;
-            float y = 0;
+            float y = Mathf.Max(0, viewport.height - height);
             foreach (ChannelLine line in channel.Lines)
             {
                 float body = MeasureHudText(line.Message.text, contentWidth, chatText);
@@ -430,8 +498,8 @@ namespace EternalGalaxy
                     NavigatorBox(new Rect(1, y + 1, width - 2, header + body + 3), MessageCard, 6);
                     if (line.Unread || Time.unscaledTime < line.HighlightUntil)
                         FillPanel(new Rect(2, y + 5, 2, header + body - 5), MessageNew);
-                    GUI.Label(new Rect(10, y + 3, width - 67, 17), line.Message.author, chatSender);
-                    GUI.Label(new Rect(width - 49, y + 3, 40, 17), line.Time, chatTime);
+                    GUI.Label(new Rect(10, y + 3, width - 129, 17), line.Message.author, chatSender);
+                    GUI.Label(new Rect(width - 115, y + 3, 106, 17), line.Time, chatTime);
                     GUI.Label(new Rect(10, y + header, contentWidth, body), line.Message.text, chatText);
                     if (line.Unread && Event.current.type == EventType.Repaint && bottom <= scroll.y + viewport.height &&
                         bottom >= scroll.y + 6f)
@@ -511,15 +579,14 @@ namespace EternalGalaxy
             }));
         }
 
-        private bool MessageButton(Rect area, string title, bool selected = false, bool small = false,
-            bool accent = false, string badge = null)
+        private bool MessageButton(Rect area, string title, bool selected = false, bool small = false, string badge = null)
         {
             bool hover = GUI.enabled && area.Contains(Event.current.mousePosition);
             NavigatorBox(area, selected ? new Color32(41, 79, 84, 255) : hover ? new Color32(43, 69, 84, 255)
                 : new Color32(28, 49, 64, 250), 7f);
             if (selected)
                 FillPanel(new Rect(area.x + 2, area.y + 6, 2, area.height - 12), MessageAccent);
-            chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : accent ? MessageNew : selected ? MessageAccent : NavigatorText;
+            chatButtonText.normal.textColor = !GUI.enabled ? MessageMuted : selected ? MessageAccent : NavigatorText;
             chatButtonText.fontSize = small ? badge == null ? 12 : 11 : 14;
             Rect label = area;
             if (badge != null)

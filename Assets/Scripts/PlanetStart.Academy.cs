@@ -8,6 +8,7 @@ namespace EternalGalaxy
         private const float TrainingKernLength = 4.75f;
         private const float AcademyPadTop = 0.065f;
         private static readonly Vector3 AcademySite = new(-16.5f, 0.18f, -11.9f);
+        private static readonly Vector3 AcademyInstructorOffset = new(4.05f, 0, -2.57f);
         private static readonly Vector2 AcademyFoundation = new(11.6f, 8.6f);
         private enum FlightStage { Launch, Gates, Dock, Freight, Survey, FreeFlight }
         private static readonly string[] LessonNames =
@@ -20,7 +21,7 @@ namespace EternalGalaxy
         private bool trainingCargo;
         private FlightStage flightStage;
         private int gateIndex;
-        private int academyRecord;
+        private int academyReplayLesson;
         private float shipSpeed;
         private float throttle;
         private float shipHeading;
@@ -31,7 +32,10 @@ namespace EternalGalaxy
         private Transform academyDisplay;
         private Vector3 departurePoint;
         private float departureElapsed;
-        private string AcademyPreference => "new-eden.academy.record." + (worldCharacterId ?? ("offline." + creator.Nickname));
+        private bool AcademyProgressBusy => questProgressSyncPending || questProgressSyncFailed || questProgressWriteRunning;
+        private string AcademyCourseInstruction => quests.AcademyEnrolled && quests.LessonsPassed < LessonNames.Length
+            ? $"Урок {quests.LessonsPassed + 1}/{LessonNames.Length}: {LessonNames[quests.LessonsPassed]}"
+            : quests.Instruction;
 
         private void BuildAcademy(Transform outpost)
         {
@@ -56,15 +60,23 @@ namespace EternalGalaxy
             foreach (MeshRenderer renderer in academyDisplay.GetComponentsInChildren<MeshRenderer>())
                 hullBottom = Mathf.Min(hullBottom, renderer.bounds.min.y);
             academyDisplay.position += Vector3.up * (academy.position.y + AcademyPadTop - hullBottom);
-            AddEdenSite(academy, new Vector3(4.05f, 0, -2.57f), AcademyId, "Академия ВКС", "Тая · инструктор полётов",
-                "Курс пилота Вооружённых космических сил. Учебный «Керн» доступен бесплатно при каждом вылете.",
+            AddEdenSite(academy, AcademyInstructorOffset, AcademyId, "Академия ВКС", "Тая · инструктор полётов",
+                "Курс пилота Вооружённых космических сил. Учебный «Кадет» доступен бесплатно при каждом учебном вылете.",
                 true, new Color32(68, 96, 143, 255));
             AddEdenRoad(outpost, new Vector2(-12.2f, -14.9f), new Vector2(-3.28f, -14.9f));
         }
 
         private void DrawAcademyBriefing(Rect area)
         {
-            if (!quests.VisitAcademy && !quests.Complete)
+            if (AcademyProgressBusy)
+            {
+                GUI.Label(new Rect(area.x, area.y, area.width, 35),
+                    questProgressSyncFailed ? "Журнал недоступен. Перезайдите после восстановления связи." : "Синхронизация журнала…",
+                    dialogueText);
+                return;
+            }
+
+            if (!quests.VisitAcademy && !quests.AcademyEnrolled)
             {
                 GUI.Label(new Rect(area.x, area.y, area.width, 48),
                     "Тая · инструктор: сначала завершите вводные поручения Миры и Льва. После этого я открою вам курс пилота.",
@@ -75,41 +87,68 @@ namespace EternalGalaxy
             if (quests.VisitAcademy)
             {
                 if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
-                    "Поговорить с Таей · начать поступление", primary: true))
+                    "Принять курс ВКС", primary: true))
                 {
                     int previousProgress = quests.Progress;
-                    quests.CompleteAcademyIntroduction();
+                    quests.EnrollInAcademy();
                     SaveQuestProgress(previousProgress);
-                    AddSystemLine("Тая · инструктор: Добро пожаловать в Академию. Учебный курс открыт — начнём с первого взлёта.");
+                    AddSystemLine("Тая · инструктор: Начнём с первого взлёта. Академия выделяет вам учебный «Кадет».");
                 }
                 return;
             }
 
-            bool qualified = PlayerPrefs.GetInt(AcademyPreference, 0) >= LessonNames.Length;
-            if (DrawHudButton(new Rect(area.x, area.y, area.width, 35),
-                qualified ? "Повторить курс" : "Вылететь на «Керне» · 0 кр.", primary: true))
-                StartAcademyFlight(false);
-            if (qualified && DrawHudButton(new Rect(area.x, area.y + 42, area.width, 35), "Свободный полёт · 0 кр."))
+            var action = new Rect(area.x, area.y, area.width, 35);
+            if (quests.AcademyDebriefDue)
+            {
+                if (DrawHudButton(action, "Пройти итоговый разбор", primary: true))
+                {
+                    int previousProgress = quests.Progress;
+                    quests.ConfirmAcademyDebrief();
+                    SaveQuestProgress(previousProgress);
+                    AddSystemLine("Тая · инструктор: Все пять уроков зачтены. Квалификация пилота оформлена. Сдайте учебный «Кадет» Рэю в космопорту.");
+                }
+                return;
+            }
+
+            if (quests.CadetReturnDue)
+            {
+                GUI.Label(action, quests.Instruction, dialogueText);
+                return;
+            }
+
+            int passed = quests.LessonsPassed;
+            if (passed < LessonNames.Length && DrawHudButton(action, "Начать: " + LessonNames[passed], primary: true))
+                StartAcademyFlight(false, passed);
+            if (quests.CadetReturned && DrawHudButton(action, "Свободный учебный вылет · 0 кр.", primary: true))
                 StartAcademyFlight(true);
+
+            if (passed == 0)
+                return;
+
+            float y = area.y + 42f;
+            if (DrawHudButton(new Rect(area.x, y, 35, 35), "‹"))
+                academyReplayLesson = (academyReplayLesson + passed - 1) % passed;
+            if (DrawHudButton(new Rect(area.xMax - 35, y, 35, 35), "›"))
+                academyReplayLesson = (academyReplayLesson + 1) % passed;
+            if (DrawHudButton(new Rect(area.x + 40, y, area.width - 80, 35),
+                "Повторить: " + LessonNames[academyReplayLesson]))
+                StartAcademyFlight(false, academyReplayLesson);
         }
 
-        private void StartAcademyFlight(bool free) => ConfigureFlight(free, false);
-
-        private void ConfigureFlight(bool free, bool kern)
+        private void StartAcademyFlight(bool free, int lesson = 0)
         {
-            kernManualFlight = kern;
-            bool fromPort = kern || edenOpen?.Id == SpaceportId;
-            StartFlight(free, fromPort);
+            kernManualFlight = false;
+            StartFlight(free, edenOpen?.Id == SpaceportId, lesson);
         }
 
-        private void StartFlight(bool free, bool fromPort)
+        private void StartFlight(bool free, bool fromPort, int lesson = 0)
         {
-            academyRecord = PlayerPrefs.GetInt(AcademyPreference, 0);
             edenOpen = null;
             SetChatOpen(false);
             eskinOpen = false;
             lookFinger = movementFinger = -1;
-            mouseLooking = mouseMoving = false;
+            orbitLookButton = -1;
+            mouseMoving = false;
             movementVelocity = Vector3.zero;
             joystickPosition = Vector2.zero;
             stationDocked = orbitalMapOpen = trainingCargo = false;
@@ -127,7 +166,7 @@ namespace EternalGalaxy
             flightActionsOpen = true;
             flightSystemDetail = null;
             flightNavigatorScroll = Vector2.zero;
-            flightStage = free ? FlightStage.FreeFlight : FlightStage.Launch;
+            flightStage = free ? FlightStage.FreeFlight : (FlightStage)lesson;
             gateIndex = 0;
             throttle = shipSpeed = shipHeading = flightPitch = 0;
             inAcademyFlight = true;
@@ -138,7 +177,7 @@ namespace EternalGalaxy
                 academyDisplay.gameObject.SetActive(false);
             view.transform.position = departurePoint + new Vector3(6, 3.8f, -8);
             view.transform.LookAt(departurePoint + Vector3.up);
-            AddSystemLine(kernManualFlight ? "Офлайн-полёт на «Керне»." : "«Керн» выделен академией бесплатно.");
+            AddSystemLine(kernManualFlight ? "Офлайн-полёт на «Керне»." : "Академия выделила учебный «Кадет».");
         }
 
         private void EnterTrainingOrbit()
@@ -200,21 +239,25 @@ namespace EternalGalaxy
             nextWeatherUpdate = 0;
             UpdateColonyWeather();
             ArriveAtSpaceport();
+            bool returnToInstructor = quests.AcademyDebriefDue && flightStage == FlightStage.FreeFlight;
+            if (returnToInstructor)
+            {
+                walker.enabled = false;
+                walker.transform.position = AcademySite + AcademyInstructorOffset + new Vector3(1.7f, .12f, 0);
+                walker.enabled = true;
+            }
             Follow(true);
             stationDocked = orbitalMapOpen = false;
-            AddSystemLine("Вы вернулись в космопорт Новой Эдем.");
+            AddSystemLine(returnToInstructor ? "Вы вернулись в Академию ВКС. Подойдите к Тае для итогового разбора."
+                : "Вы вернулись в космопорт Новой Эдем.");
         }
 
         private void CompleteFlightStage(FlightStage next)
         {
             CancelFlightAdjustment();
-            int completed = (int)next;
-            if (completed > academyRecord)
-            {
-                academyRecord = completed;
-                PlayerPrefs.SetInt(AcademyPreference, academyRecord);
-                PlayerPrefs.Save();
-            }
+            int previousProgress = quests.Progress;
+            quests.RecordAcademyLesson((int)next);
+            SaveQuestProgress(previousProgress);
             AddSystemLine($"Академия ВКС · {LessonNames[(int)flightStage]} пройдено.");
             flightStage = next;
             if (next == FlightStage.Dock)

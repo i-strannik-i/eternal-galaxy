@@ -32,6 +32,15 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal(ores.Length, industry.Deposits.Length);
         Guid character = CreatePilotWithPermit(store);
         Assert.Empty(Read().ResourceLedger.Balances);
+        if (profile is not null)
+        {
+            store.RequireProducedFirstKern = true;
+            Assert.Equal("kern-production-required", store.ClaimStarterKern(account, character, Now).Error);
+            foreach (int progress in new[] { 8, 16, 24, 32, 33, 35, 47, 55, 63, 71, 79, 87, 95, 103, 111, 119 })
+                Assert.Null(store.SaveNewEdenQuestProgress(account, character, progress).Error);
+            Assert.Null(store.ExecuteFirstContract(account, character, false, true, Now).Error);
+            Assert.Null(store.ExecuteFirstContract(account, character, true, true, Now).Error);
+        }
 
         foreach (var (ore, quantity) in ores)
         {
@@ -70,22 +79,18 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
                 ProduceComponent(input.ItemId);
 
         store = Open(industry, profile?.Site);
-        var blueprint = profile is null ? Grant(kern.BlueprintId, kern.Version) : BuyStarterBlueprint(profile);
-        BlueprintInstance BuyStarterBlueprint(NewEdenKernProfile activeProfile)
+        var blueprint = profile is null ? Grant(kern.BlueprintId, kern.Version) : BuyBlueprint(kern.BlueprintId, kern.Version);
+        BlueprintInstance BuyBlueprint(string id, string version)
         {
-            store.InitializeShipProduction(new()
-            {
-                Sites = [activeProfile.Site],
-                Offers = [activeProfile.StarterBlueprint]
-            }, Now);
-            var offer = Assert.Single(store.GetBlueprintOffers(account, character, Now)!);
-            Assert.Equal((kern.BlueprintId, kern.Version), (offer.BlueprintId, offer.Version));
+            store.InitializeShipProduction(new() { Sites = [profile!.Site], Offers = profile.BlueprintOffers().ToArray() }, time);
+            var offer = Assert.Single(store.GetBlueprintOffers(account, character, time)!,
+                candidate => candidate.BlueprintId == id && candidate.Version == version);
             long before = Read().EdenCitizens[character].Credits;
             var purchase = new BlueprintPurchaseRequest(Guid.NewGuid(), offer.OfferId);
-            var result = store.PurchaseNpcBlueprint(account, character, purchase, Now);
+            var result = store.PurchaseNpcBlueprint(account, character, purchase, time);
             Assert.Null(result.Error);
             Assert.Equal(before - offer.PriceCredits, result.Trade!.RemainingCredits);
-            Assert.Equal(result, store.PurchaseNpcBlueprint(account, character, purchase, Now));
+            Assert.Equal(result, store.PurchaseNpcBlueprint(account, character, purchase, time));
             return Assert.IsType<BlueprintInstance>(result.Blueprint);
         }
         var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, "NEW_EDEN");
@@ -241,7 +246,8 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
                 for (int i = 0; i < input.Quantity; i++)
                     ProduceComponent(input.ItemId);
 
-            var component = Grant(recipe.BlueprintId, recipe.Version);
+            var component = profile is null ? Grant(recipe.BlueprintId, recipe.Version)
+                : BuyBlueprint(recipe.BlueprintId, recipe.Version);
             var result = store.RequestModuleProduction(account, character,
                 new(Guid.NewGuid(), component.BlueprintInstanceId, "NEW_EDEN"), time);
             Assert.Null(result.Error);
@@ -341,6 +347,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal("CANCELLED", store.CancelKernCargo(account, character, full.Id, time).Shipment!.Status);
         Assert.Equal(680, Balance(Read(), character, item));
 
+        request = request with { FirstVoyage = true };
         var batch = store.ReserveMeridianCargo(account, character, request, true, time).Shipment!;
         Assert.Equal(ship.Id, batch.ShipId);
         Assert.Equal(character, batch.OwnerCharacterId);
@@ -389,6 +396,8 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Tick(4);
         store.AdvanceWorld(time);
         Assert.Equal("DELIVERED", Snapshot().Status);
+        Guid payment = Assert.IsType<Guid>(Snapshot().VoyageReceiptId);
+        Assert.False(Snapshot().VoyageReturned);
         Assert.False(Snapshot().LoadedOnShip);
         Assert.Equal(0, HoldQuantity());
         var final = Read();
@@ -409,7 +418,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
                 x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
         }, Json));
 
-        var returnRequest = request with { RequestId = Guid.NewGuid() };
+        var returnRequest = request with { RequestId = Guid.NewGuid(), FirstVoyage = false };
         var inbound = store.ReserveMeridianCargo(account, character, returnRequest, false, time).Shipment!;
         Assert.Equal("ship-cargo-awaiting-load", store.RequestMeridianDeparture(account, character, ship.Id, time).Error);
         Tick(2);
@@ -423,6 +432,8 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         store = Reopen();
         Tick(3);
         Assert.Equal("SURFACE", store.GetMeridianShip(account, character, ship.Id)!.LocationKind);
+        Assert.True(Snapshot().VoyageReturned);
+        Assert.Equal(payment, Snapshot().VoyageReceiptId);
         profile.Cargo.PlanetWarehouseVolumeM3 = 100m;
         store = Reopen();
         Tick(5);
@@ -442,6 +453,7 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
         Assert.Equal(680, Balance(Read(), character, item));
         Assert.Equal(0, Balance(Read(), character, item, MeridianLogistics.StationCargoTerminal));
         final = Read();
+        Assert.Equal(2, final.ResourceLedger.Transactions.Values.Count(tx => tx.Operation == "CREDIT_SETTLEMENT"));
         Assert.All(final.ResourceLedger.Balances.Values.Where(x => x.OwnerType == "SHIPMENT"),
             balance => Assert.Equal(0, balance.Quantity));
         Assert.Null(ResourceLedger.ValidateInvariants(final.ResourceLedger));
@@ -458,6 +470,22 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
             ledger = final.ResourceLedger.Transactions.Values.Where(x =>
                 x.Operation == "TRANSFER" || x.Operation.StartsWith("MERIDIAN", StringComparison.Ordinal))
         }, Json));
+
+        store.RequireProducedFirstKern = true;
+        var regional = store.ClaimStarterKern(account, character, time).State!;
+        Assert.Equal(ship.Id, regional.ShipId);
+        Assert.Single(store.ListMeridianShips(account, character));
+        var regionalRequest = new KernDispatchRequest(Guid.NewGuid(), "NE-CITY-002", false, item, 1);
+        Assert.Equal("LOADING", store.DispatchStarterKern(account, character, regionalRequest, time).State!.Trip!.Status);
+        store = Reopen();
+        Tick(6);
+        Assert.Equal("ARRIVED", store.ReadKernService(account, character, time).State!.Trip!.Status);
+        Assert.Equal("NE-CITY-002", store.ChangeKernSurfaceMode(account, character,
+            new(regionalRequest.RequestId, "exit"), time).State!.SurfaceVisit!.Site);
+        store = Reopen();
+        Assert.NotNull(store.ReadKernService(account, character, time).State!.SurfaceVisit);
+        Assert.Null(store.ChangeKernSurfaceMode(account, character,
+            new(regionalRequest.RequestId, "board"), time).State!.SurfaceVisit);
 
         AccountStore Reopen()
         {

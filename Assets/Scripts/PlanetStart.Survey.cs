@@ -47,6 +47,7 @@ namespace EternalGalaxy
                 {
                     activePlanetSurvey = slice;
                     slice.SetTravelActions(OpenKernDispatcher, () => ActiveKernJourney);
+                    slice.SetSurfaceActions(ChangeKernSurfaceMode, () => kernState?.surfaceVisit);
                     slice.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin, KernPlace);
                     slice.SetReturnAction(() =>
                     {
@@ -104,24 +105,22 @@ namespace EternalGalaxy
             }, station, !ArrivalServer.SignedIn);
             activeSystemSurvey.AttachCourier(() => ActiveKernJourney, CargoLocation);
             activeSystemSurvey.AttachEskin(() => SurveyOverlayOpen, DrawSurveyEskin);
-            activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction);
+            activeSystemSurvey.AttachFlightOrders(SurveySpaceActions, ExecuteSurveySpaceAction, InactiveSurveyManeuvers);
         }
         private void DrawExplorationMenu()
         {
-            bool online = ArrivalServer.SignedIn && !string.IsNullOrEmpty(worldCharacterId);
-            DrawHudCard(new Rect(24f, 24f, 300f, online ? 163f : 132f), Aqua);
+            DrawHudCard(new Rect(24f, 24f, 300f, 69f), Aqua);
             GUI.Label(new Rect(36f, 28f, 276f, 25f), "Обзор мира", dialogueTitle);
-            if (DrawHudButton(new Rect(36f, 54f, 276f, 27f), "Новая Эдем с орбиты"))
-                StartCoroutine(OpenOrbitalTerrain());
-            if (DrawHudButton(new Rect(36f, 85f, 276f, 27f), "Гелиос в 3D"))
-                OpenSystemSurvey();
-            if (DrawHudButton(new Rect(36f, 116f, 276f, 27f), "Керн · города и перевозки"))
-                OpenKernDispatcher();
-            if (online && DrawHudButton(new Rect(36f, 147f, 276f, 27f), "EGO · Реестр «Меридиана»"))
-                OpenMeridianEgo();
+            if (DrawHudButton(new Rect(36f, 54f, 276f, 27f), "Города Новой Эдем"))
+            {
+                LoadKernCities();
+                edenCitiesOpen = true;
+                edenCitiesScroll = Vector2.zero;
+            }
         }
 
         private bool meridianEgoOpen;
+        private EskinSection? meridianReturnSection;
         private bool meridianBusy;
         private ArrivalServer.MeridianShipStatus[] meridianShips;
         private string meridianMessage;
@@ -129,9 +128,24 @@ namespace EternalGalaxy
 
         private void OpenMeridianEgo()
         {
+            meridianReturnSection = eskinOpen ? eskinSection : (EskinSection?)null;
+            if (eskinOpen)
+                CloseEskin();
             meridianEgoOpen = true;
             if (!meridianBusy)
                 StartCoroutine(RefreshMeridianEgo());
+        }
+
+        private void CloseMeridianEgo()
+        {
+            meridianEgoOpen = false;
+            var origin = meridianReturnSection;
+            meridianReturnSection = null;
+            if (origin is { } section)
+            {
+                eskinSection = section;
+                eskinOpen = true;
+            }
         }
 
         private IEnumerator RefreshMeridianEgo()
@@ -176,16 +190,19 @@ namespace EternalGalaxy
         private void DrawMeridianEgo()
         {
             DrawHudCard(new Rect(173, 100, 654, 400), Aqua);
-            GUI.Label(new Rect(190, 110, 475, 27), "EGO · «Меридиан» · Серверный реестр", dialogueTitle);
-            if (DrawHudButton(new Rect(784, 110, 28, 29), "×"))
+            GUI.Label(new Rect(190, 110, 397, 27), "Реестр «Меридиана»", dialogueTitle);
+            bool escape = Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape;
+            if (DrawHudButton(new Rect(728, 110, 84, 29), "Назад") || escape)
             {
-                meridianEgoOpen = false;
+                if (escape)
+                    Event.current.Use();
+                CloseMeridianEgo();
                 return;
             }
 
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !meridianBusy;
-            if (DrawHudButton(new Rect(658, 110, 116, 29), "Обновить"))
+            if (DrawHudButton(new Rect(601, 110, 116, 29), "Обновить"))
                 StartCoroutine(RefreshMeridianEgo());
             GUI.enabled = wasEnabled;
             if (meridianShips == null || meridianShips.Length == 0)

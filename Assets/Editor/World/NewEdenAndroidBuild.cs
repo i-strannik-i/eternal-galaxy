@@ -31,6 +31,22 @@ namespace EternalGalaxy.Editor
                 "com.eternalgalaxy.neweden.alpharc", AlphaRcVersion, 31, lanAlpha: true, clientRelease: true);
         }
 
+        public static void BuildAlphaFunnelCandidate()
+        {
+            RequireGameServerConfiguration();
+            bool useCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+            try
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+                BuildPlayer("Builds/Android/EternalGalaxy-AlphaRC-Funnel-0.2.24.apk", AlphaRcProductName,
+                    "com.eternalgalaxy.neweden.nettest", "0.2.24", 33, lanAlpha: true, clientRelease: true);
+            }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore = useCustomKeystore;
+            }
+        }
+
         public static void BuildGameClient()
         {
             RequireGameServerConfiguration();

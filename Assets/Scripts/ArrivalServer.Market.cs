@@ -42,7 +42,8 @@ namespace EternalGalaxy
         internal sealed class MarketRequest
         {
             public string requestId, offerId, blueprintInstanceId, itemId, locationId, expiresAt, siteId;
-            public int quantity;
+            public string depositId, recipeId, version;
+            public int quantity, quantityPu, batches;
             public long priceCredits;
         }
 
@@ -51,6 +52,8 @@ namespace EternalGalaxy
         {
             public string route;
             public MarketRequest request;
+            public MarketRequest[] remainingRequests;
+            public int acceptedCount;
         }
 
         private static string MarketActionPreference(string characterId) =>
@@ -82,7 +85,8 @@ namespace EternalGalaxy
         private static bool IsMarketActionRoute(string route)
         {
             if (route is "ship-production/listings" or "ship-production/offers/purchase" or "market/goods/listings"
-                or "ship-production/orders")
+                or "ship-production/orders" or "ship-production/module-orders"
+                or "ship-production/industry/extract" or "ship-production/industry/process")
                 return true;
             if (route == null)
                 return false;
@@ -90,7 +94,7 @@ namespace EternalGalaxy
             string[] parts = route.Split('/');
             if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] == "listings")
                 return Guid.TryParseExact(parts[2], "D", out _) && parts[3] is "purchase" or "cancel";
-            if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] == "orders")
+            if (parts.Length == 4 && parts[0] == "ship-production" && parts[1] is "orders" or "module-orders")
                 return Guid.TryParseExact(parts[2], "D", out _) && parts[3] == "cancel";
             return parts.Length == 5 && parts[0] == "market" && parts[1] == "goods" && parts[2] == "listings"
                 && Guid.TryParseExact(parts[3], "D", out _) && parts[4] is "purchase" or "cancel";
@@ -131,6 +135,7 @@ namespace EternalGalaxy
             return error switch
             {
                 "production-inputs-missing" => "На складе верфи не хватает комплектующих.",
+                "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
                 "production-site-unconfigured" => "Верфь недоступна на этом сервере.",
                 "production-shift-unavailable" => "Рабочая смена на верфи ещё не началась.",
                 "build-already-started" => "Работы уже начались, заказ нельзя отменить.",

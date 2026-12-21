@@ -7,7 +7,9 @@ namespace EternalGalaxy
 {
     public sealed partial class PlanetStart
     {
-        private static readonly Rect FlightViewMenuArea = new(346, 248, 204, 96);
+        private Rect FlightViewMenuArea => ValleyFlightActive
+            ? new Rect(346, 248, 204, 96)
+            : new Rect(668, 248, 204, 96);
         private bool flightViewMenu, flightHudHidden, flightCapturePending;
         private float flightCaptureNoticeUntil;
         private string flightCaptureNotice;
@@ -21,17 +23,18 @@ namespace EternalGalaxy
         private void DrawFlightViewMenu()
         {
             if (flightCaptureNotice != null && Time.unscaledTime < flightCaptureNoticeUntil)
-                DrawFlightHint(new Rect(342, 212, 260, 30), flightCaptureNotice);
+                DrawFlightHint(new Rect(FlightViewMenuArea.x, 212, 204, 30), flightCaptureNotice);
             if (!flightViewMenu)
                 return;
-            DrawHudCard(FlightViewMenuArea, Aqua);
-            if (DrawHudButton(new Rect(355, 257, 186, 36), "Скрыть интерфейс"))
+            Rect panel = FlightViewMenuArea;
+            DrawHudCard(panel, Aqua);
+            if (DrawHudButton(new Rect(panel.x + 9f, panel.y + 9f, 186, 36), "Скрыть интерфейс"))
             {
                 flightHudHidden = true;
                 flightViewMenu = false;
                 CancelSpeedSelection();
             }
-            else if (DrawHudButton(new Rect(355, 299, 186, 36), "Снимок экрана"))
+            else if (DrawHudButton(new Rect(panel.x + 9f, panel.y + 51f, 186, 36), "Снимок экрана"))
             {
                 flightViewMenu = false;
                 StartCoroutine(CaptureFlightFrame());

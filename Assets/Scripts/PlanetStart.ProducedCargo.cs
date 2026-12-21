@@ -22,6 +22,8 @@ namespace EternalGalaxy
         private ArrivalServer.CargoShipment[] cargoShipments = Array.Empty<ArrivalServer.CargoShipment>();
         private ArrivalServer.ProducedCargoRequest cargoPending;
         private KernJourney cargoJourney;
+        private bool firstVoyageReturned;
+        private bool campaignKernProduced;
 
         private void OpenProducedCargo()
         {
@@ -42,6 +44,7 @@ namespace EternalGalaxy
                 cargoWatching = false;
                 cargoPending = null;
                 cargoMessage = null;
+                firstVoyageReturned = false;
                 cargoNextRefresh = 0f;
                 if (!string.IsNullOrEmpty(cargoCharacter))
                 {
@@ -75,6 +78,11 @@ namespace EternalGalaxy
                 if (cargoShipId == null || !cargoShips.Any(entry => entry.ship.id == cargoShipId))
                     cargoShipId = cargoShips.FirstOrDefault()?.ship.id;
                 cargoShipments = logistics.shipments ?? Array.Empty<ArrivalServer.CargoShipment>();
+                if (!firstVoyageReturned && cargoShipments.Any(batch => batch.voyageReturned))
+                {
+                    firstVoyageReturned = true;
+                    AddSystemLine("Эскин: Первый самостоятельный рейс завершён. Теперь выбирайте свои маршруты и работу: торговля, промышленность, добыча или логистика.");
+                }
                 cargoStock = stock;
                 if (cargoMessage == "Реестр груза недоступен. Повторяем подключение.")
                     cargoMessage = null;
@@ -176,8 +184,8 @@ namespace EternalGalaxy
         private void DrawProducedCargo()
         {
             DrawHudCard(new Rect(342, 34, 406, 418), Aqua);
-            GUI.Label(new Rect(356, 44, 335, 31), "Груз своего «Керна»", dialogueTitle);
-            if (DrawHudButton(new Rect(700, 44, 34, 31), "×"))
+            GUI.Label(new Rect(356, 44, 285, 31), "Груз своего «Керна»", dialogueTitle);
+            if (DrawHudButton(new Rect(650, 44, 84, 31), "Назад"))
             {
                 cargoPanel = false;
                 return;
@@ -204,6 +212,10 @@ namespace EternalGalaxy
             var active = cargoShipments.LastOrDefault(batch => batch.shipId == ship.id
                 && batch.status is not ("DELIVERED" or "CANCELLED"));
             var latest = active ?? cargoShipments.LastOrDefault(batch => batch.shipId == ship.id);
+            var firstVoyage = cargoShipments.FirstOrDefault(batch => batch.firstVoyage && batch.status != "CANCELLED");
+            bool offerFirstVoyage = atPlanet && firstVoyage == null
+                && !string.IsNullOrEmpty(firstContract?.receiptId);
+            bool returning = firstVoyage?.shipId == ship.id && firstVoyage.status == "DELIVERED" && !firstVoyage.voyageReturned;
             var order = shipEntry.navigationOrder;
 
             GUI.Label(new Rect(356, 117, 378, 25), CargoLocation(ship.locationId), hudCaption);
@@ -221,6 +233,25 @@ namespace EternalGalaxy
                 if (DrawHudButton(new Rect(356, 218, 378, 35), "Повторить неподтверждённый запрос"))
                     StartCoroutine(SubmitProducedCargo(cargoPending));
             }
+            else if (order?.status == "IN_TRANSIT")
+            {
+                if (DrawHudButton(new Rect(356, 218, 378, 35), "Камера грузового рейса"))
+                    StartCoroutine(WatchProducedCargo(order));
+            }
+            else if (returning && atStation)
+            {
+                if (DrawHudButton(new Rect(356, 218, 378, 35), "Отстыковаться для возвращения"))
+                    StartCoroutine(SendMeridianOrder(ship.id, true));
+            }
+            else if (returning && ship.locationId == KernNetwork.Meridian && ship.stationPresence == "NONE")
+            {
+                if (DrawHudButton(new Rect(356, 218, 378, 35), "Вернуться на Новую Эдем"))
+                    StartCoroutine(SubmitProducedCargo(new ArrivalServer.ProducedCargoRequest
+                    {
+                        requestId = Guid.NewGuid().ToString("D"), shipId = ship.id,
+                        destinationLocationId = CargoSpaceport, route = $"ships/{ship.id}/navigation"
+                    }));
+            }
             else if (active == null && (atPlanet || atStation) && holdings.Length > 0)
             {
                 cargoItemIndex %= holdings.Length;
@@ -231,18 +262,14 @@ namespace EternalGalaxy
                 bool validQuantity = int.TryParse(cargoQuantity, out int quantity)
                     && quantity > 0 && quantity <= item.available;
                 GUI.enabled = canAct && validQuantity;
-                if (DrawHudButton(new Rect(454, 252, 280, 34), "Заказать погрузку"))
+                if (DrawHudButton(new Rect(454, 252, 280, 34),
+                    offerFirstVoyage ? "Принять первый рейс · Меридиан" : "Заказать погрузку"))
                     StartCoroutine(SubmitProducedCargo(new ArrivalServer.ProducedCargoRequest
                     {
                         requestId = Guid.NewGuid().ToString("D"), shipId = ship.id, holdId = ship.cargoHoldId,
-                        itemId = item.itemId, quantity = quantity,
+                        itemId = item.itemId, quantity = quantity, firstVoyage = offerFirstVoyage,
                         route = "meridian/logistics/" + (atPlanet ? "outbound" : "inbound")
                     }));
-            }
-            else if (order?.status == "IN_TRANSIT")
-            {
-                if (DrawHudButton(new Rect(356, 218, 378, 35), "Камера грузового рейса"))
-                    StartCoroutine(WatchProducedCargo(order));
             }
             else if (active?.loadedOnShip == true)
             {
@@ -267,6 +294,8 @@ namespace EternalGalaxy
                 GUI.Label(new Rect(356, 207, 378, 36), "На складе нет свободного груза для этого маршрута.", dialogueText);
             GUI.enabled = guiEnabled;
 
+            if (firstVoyage?.shipId == ship.id && !string.IsNullOrEmpty(firstVoyage.voyageReceiptId))
+                GUI.Label(new Rect(356, 307, 378, 30), $"Оплата подтверждена · {firstVoyage.voyageReceiptId[..8]}", hudSmall);
             string message = cargoMessage ?? (cargoBusy ? "Отправка запроса…" : cargoRefreshing ? "Обновление…" : null);
             if (message != null)
                 GUI.Label(new Rect(356, 345, 378, 60), message, hudSmall);

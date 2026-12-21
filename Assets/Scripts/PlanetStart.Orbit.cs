@@ -9,14 +9,17 @@ namespace EternalGalaxy
         private readonly struct OrbitalDestination
         {
             public readonly string Name;
+            public readonly string CatalogId;
             public readonly string Kind;
             public readonly Vector3 Position;
             public readonly Vector3 Approach;
             public readonly float VisualRadius;
 
-            public OrbitalDestination(string name, string kind, Vector3 position, Vector3 approach, float visualRadius = 0f)
+            public OrbitalDestination(string name, string kind, Vector3 position, Vector3 approach,
+                float visualRadius = 0f, string catalogId = null)
             {
                 Name = name;
+                CatalogId = catalogId;
                 Kind = kind;
                 Position = position;
                 Approach = approach;
@@ -40,14 +43,18 @@ namespace EternalGalaxy
         private static readonly OrbitalDestination[] OrbitalDestinations =
         {
             new OrbitalDestination("Гелиос", "Звезда", new Vector3(-376, 122, 760), new Vector3(-302, 100, 635), HeliosRadius),
-            new OrbitalDestination("Пепел", "Каменистая планета", new Vector3(-286, -24, 528), new Vector3(-245, -17, 472), 31f),
-            new OrbitalDestination("Новая Эдем", "Обитаемая планета", new Vector3(117, -130, 393), new Vector3(70, 5, 392), 126f),
-            new OrbitalDestination("Селена", "Спутник Новой Эдем", new Vector3(-150, 49, 462), new Vector3(-120, 45, 431), 22f),
-            new OrbitalDestination("Грань", "Газовый гигант", new Vector3(341, 170, 667), new Vector3(306, 134, 552), 88f),
-            new OrbitalDestination("Меридиан", "Транспорт и торговля", MeridianCenter, DockEntry),
+            new OrbitalDestination("Пепел", "Каменистая планета", new Vector3(-286, -24, 528), new Vector3(-245, -17, 472), 31f, "Planet_1"),
+            new OrbitalDestination("Новая Эдем", "Обитаемая планета", new Vector3(117, -130, 393), new Vector3(70, 5, 392), 126f, "Planet_2"),
+            new OrbitalDestination("Селена", "Спутник Новой Эдем", new Vector3(-150, 49, 462), new Vector3(-120, 45, 431), 22f, "Moon_2_1"),
+            new OrbitalDestination("Грань", "Газовый гигант", new Vector3(341, 170, 667), new Vector3(306, 134, 552), 88f, "Planet_6"),
+            new OrbitalDestination("Меридиан", "Транспорт и торговля", MeridianCenter, DockEntry, catalogId: "MERIDIAN"),
             new OrbitalDestination("Каменный пояс", "Астероидное поле", new Vector3(-154, -45, 264), new Vector3(-120, -26, 220)),
             new OrbitalDestination("Дальний пояс", "Астероидное поле", new Vector3(270, -48, 539), new Vector3(229, -23, 505)),
-            new OrbitalDestination("Врата Гелиоса", "Межсистемный портал", new Vector3(-73, 78, 620), new Vector3(-73, 78, 580))
+            new OrbitalDestination("Врата Гелиоса", "Межсистемный портал", new Vector3(-73, 78, 620), new Vector3(-73, 78, 580)),
+            // These are waypoints in the compressed flight sector. The map uses the catalog ephemeris.
+            new OrbitalDestination("Boreas", "Ледяная планета", new Vector3(365, -62, 395), new Vector3(307, -62, 349), 52f, "Planet_3"),
+            new OrbitalDestination("Rubin", "Каменистая планета", new Vector3(-506, 30, 665), new Vector3(-474, 30, 615), 28f, "Planet_4"),
+            new OrbitalDestination("Aura", "Планета", new Vector3(-650, -68, 490), new Vector3(-590, -68, 419), 62f, "Planet_5")
         };
         private readonly List<Material> orbitMaterials = new List<Material>();
         private readonly List<Mesh> orbitMeshes = new List<Mesh>();
@@ -82,15 +89,10 @@ namespace EternalGalaxy
                 BuildBelt(6, 714);
                 BuildBelt(7, 2056);
             }
-            Transform portal = Building(orbit, "Врата Гелиоса", OrbitalDestinations[8].Position);
-            BuildOrbitRing(portal, 17f, 22, new Color(0.26f, 0.59f, 0.75f), 0.38f);
-            BuildOrbitRing(portal, 13f, 24, Frame, 0.12f);
             Transform cargo = Building(orbit, "Грузовой буй М-02", FreightPoint);
             Panel(cargo, Vector3.up * -3f, new Vector3(2f, 2f, 2f), Alloy);
             Panel(cargo, Vector3.up * -1.6f, new Vector3(0.28f, 0.54f, 0.28f), Safety, glow: 0.95f);
             orbitMarker = Building(orbit, "Курсовой маяк", Vector3.zero);
-            BuildOrbitRing(orbitMarker, 10.5f, 18, Aqua, 0.80f);
-            orbitMarker.localScale = Vector3.one * 0.9f;
             MarkFlightHull(trainingShip);
         }
 
@@ -110,18 +112,6 @@ namespace EternalGalaxy
                 renderer.GetPropertyBlock(properties);
                 properties.SetFloat("_HullDetail", 1f);
                 renderer.SetPropertyBlock(properties);
-            }
-        }
-
-        private void BuildOrbitRing(Transform parent, float radius, int segments, Color tint, float glow)
-        {
-            for (int i = 0; i < segments; i++)
-            {
-                float yaw = i * (360f / segments);
-                Quaternion rotation = Quaternion.Euler(0, 0, yaw);
-                GameObject segment = Panel(parent, rotation * Vector3.up * radius,
-                    new Vector3(radius * 4.65f / segments, radius * 0.035f, radius * 0.055f), tint, glow: glow);
-                segment.transform.localRotation = rotation;
             }
         }
 
@@ -164,6 +154,28 @@ namespace EternalGalaxy
             material.SetFloat("_GroundRadiusRatio", 1 / scale);
             shell.gameObject.AddComponent<MeshFilter>().sharedMesh = body.GetComponent<MeshFilter>().sharedMesh;
             MeshRenderer renderer = shell.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private void BuildCatalogPlanet(int target)
+        {
+            OrbitalDestination body = OrbitalDestinations[target];
+            Transform planet = Building(orbit, body.Name, body.Position);
+            planet.localScale = Vector3.one * (body.VisualRadius * 2f);
+            Mesh mesh = HeliosBodyModels.Create(body.CatalogId, 17, false, false, false);
+            orbitMeshes.Add(mesh);
+            planet.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var surface = HeliosBodyModels.Surface(body.CatalogId);
+            var material = new Material(Resources.Load<Shader>("Colony/HeliosTerrain")) { color = surface.baseColor };
+            orbitMaterials.Add(material);
+            material.SetFloat("_Style", surface.style);
+            material.SetFloat("_Seed", 17f);
+            material.SetColor("_Secondary", surface.highlights);
+            var light = new HeliosStarlight();
+            light.SetSource(0, OrbitalDestinations[0].Position - body.Position);
+            light.Apply(material);
+            MeshRenderer renderer = planet.gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
         }

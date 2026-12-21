@@ -24,6 +24,7 @@ namespace EternalGalaxy
         internal static ArrivalRequest ClientUpdateRequest() => Request("GET", "/client/update", null);
 #endif
         public static string Nickname { get; private set; }
+        public static string ServerVersion { get; private set; }
         public static string LastNickname => Configured ? PlayerPrefs.GetString(NicknamePreference, "") : "";
         private static string NicknamePreference => "alpha-nickname-" + AlphaDevice.StorageId(serverIdentity);
         public static bool OfflineMode { get; set; }
@@ -33,6 +34,7 @@ namespace EternalGalaxy
         {
             token = null;
             Nickname = null;
+            ServerVersion = null;
         }
 
         public static bool Configured
@@ -168,6 +170,7 @@ namespace EternalGalaxy
         private sealed class Health
         {
             public string authMode;
+            public string serverVersion;
         }
 
         [Serializable]
@@ -179,6 +182,7 @@ namespace EternalGalaxy
 
         public static IEnumerator EntryMode(Action<string> complete, Action<string> failure, int timeout = 15)
         {
+            string checkedEndpoint = endpoint;
             using var request = Request("GET", "/health", null);
             request.Timeout = timeout;
             yield return request.Send();
@@ -187,22 +191,29 @@ namespace EternalGalaxy
                 failure("Сервер входа недоступен.");
                 yield break;
             }
-            string mode = ReadEntryMode(request);
-            if (mode != null)
-                complete(mode);
+            Health health = ReadHealth(request);
+            if (health != null)
+            {
+                if (!OfflineMode && endpoint == checkedEndpoint)
+                {
+                    string version = health.serverVersion?.Trim();
+                    ServerVersion = !string.IsNullOrEmpty(version) && version.Length <= 40 ? version : null;
+                }
+                complete(health.authMode);
+            }
             else
                 failure("Сервер вернул неизвестный способ входа.");
         }
 
-        private static string ReadEntryMode(ArrivalRequest request)
+        private static Health ReadHealth(ArrivalRequest request)
         {
             if (!request.Success || request.ResponseCode != 200 || string.IsNullOrEmpty(request.Text) ||
                 request.BodyBytes > 4096)
                 return null;
             try
             {
-                string mode = JsonUtility.FromJson<Health>(request.Text)?.authMode;
-                return mode is "nickname" or "yandex" ? mode : null;
+                var health = JsonUtility.FromJson<Health>(request.Text);
+                return health?.authMode is "nickname" or "yandex" ? health : null;
             }
             catch (ArgumentException) { return null; }
         }
@@ -441,6 +452,8 @@ namespace EternalGalaxy
             public bool cargo;
             public string itemId;
             public int quantity;
+            public string tripId, action;
+            public float x, z;
         }
 
         internal static IEnumerator ExchangeKern(string characterId, string operation, KernDispatch dispatch,
@@ -718,8 +731,7 @@ namespace EternalGalaxy
             }
             using var request = new ArrivalRequest(address + "/health", "GET", null, null, hash, 5);
             yield return request.Send();
-            string mode = ReadEntryMode(request);
-            bool reachable = mode != null;
+            bool reachable = ReadHealth(request) != null;
             complete(reachable, reachable ? null : request.Success
                 ? "Сервер не подтвердил режим входа Eternal Galaxy." : LanFailure(request, address));
         }

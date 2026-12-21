@@ -15,7 +15,17 @@ namespace EternalGalaxy
         [Serializable]
         internal sealed class NewEdenQuestProgressState
         {
-            public int progress;
+            public int progress, firstContractReward;
+            public bool firstVoyageReturned;
+            public string producedKernId;
+            public NewEdenFirstContract contract;
+        }
+
+        [Serializable]
+        internal sealed class NewEdenFirstContract
+        {
+            public string contractId, receiptId;
+            public int rewardCredits;
         }
 
         [Serializable]
@@ -26,13 +36,26 @@ namespace EternalGalaxy
         }
 
         internal static IEnumerator ReadNewEdenQuestProgress(string characterId,
-            Action<int> complete, Action<string> failure)
+            Action<NewEdenQuestProgressState> complete, Action<string> failure)
         {
             using var request = Request("GET", $"/characters/{characterId}/campaign/new-eden", null);
             yield return request.Send();
             NewEdenQuestProgressReply reply = ParseNewEdenQuestProgress(request.Text);
             if (request.Success && reply?.state != null)
-                complete(reply.state.progress);
+                complete(reply.state);
+            else
+                failure(reply?.error ?? Explain(request));
+        }
+
+        internal static IEnumerator ActOnFirstContract(string characterId, bool deliver,
+            Action<NewEdenQuestProgressState> complete, Action<string> failure)
+        {
+            string action = deliver ? "deliver" : "accept";
+            using var request = Request("POST", $"/characters/{characterId}/campaign/new-eden/contract/{action}", null);
+            yield return request.Send();
+            NewEdenQuestProgressReply reply = ParseNewEdenQuestProgress(request.Text);
+            if (request.Success && reply?.state != null)
+                complete(reply.state);
             else
                 failure(reply?.error ?? Explain(request));
         }

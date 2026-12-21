@@ -360,6 +360,9 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
             Assert.Equal("alpha", status?["authStage"]?.GetValue<string>());
             Assert.Equal("nickname", status?["authMode"]?.GetValue<string>());
             Assert.False(status?["yandexConfigured"]?.GetValue<bool>() ?? true);
+            var assembly = typeof(Program).Assembly;
+            string buildId = assembly.ManifestModule.ModuleVersionId.ToString("N")[..12];
+            Assert.Equal($"{assembly.GetName().Version!.ToString(3)}+{buildId}", status?["serverVersion"]?.GetValue<string>());
 
             using var yandexStart = await client.PostAsJsonAsync("/auth/yandex/start", new { });
             Assert.Equal(HttpStatusCode.NotFound, yandexStart.StatusCode);
@@ -587,11 +590,12 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
     public async Task NewEdenCampaignProgress_IsAuthenticatedMonotonicAndSurvivesRestart()
     {
         string path = Path.Combine(Path.GetTempPath(), $"eg-new-eden-campaign-{Guid.NewGuid():N}.json");
+        var clock = new TestClock(DateTimeOffset.UtcNow);
         try
         {
             Guid character;
             string deviceKey = Tokens.Create();
-            using (var factory = StartTicker(path, new TestClock(DateTimeOffset.UtcNow)))
+            using (var factory = StartTicker(path, clock))
             using (var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
             {
                 using var anonymous = await client.GetAsync($"/characters/{Guid.NewGuid()}/campaign/new-eden");
@@ -625,12 +629,30 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
                 await Save(35, HttpStatusCode.OK);
                 await Save(47, HttpStatusCode.OK);  // Third sample and report stage.
                 await Save(55, HttpStatusCode.OK);  // Lev directs the player to the Academy.
-                await Save(63, HttpStatusCode.OK);  // Taya's introduction completed.
+                await Save(71, HttpStatusCode.Conflict); // No lesson credit before enrollment.
+                await Save(63, HttpStatusCode.OK);  // Enrolled through Taya.
                 await Save(55, HttpStatusCode.Conflict); // Progress cannot be rolled back.
                 await Save(64, HttpStatusCode.BadRequest); // Invalid stage encoding.
+                await Save(79, HttpStatusCode.Conflict); // Cannot skip the first lesson.
+                foreach (int lesson in new[] { 71, 79, 87, 95, 103 })
+                    await Save(lesson, HttpStatusCode.OK);
+                var preDebrief = await client.GetFromJsonAsync<JsonObject>(route);
+                Assert.False(preDebrief!["state"]!["pilotQualified"]!.GetValue<bool>());
+                await Save(119, HttpStatusCode.Conflict); // Cannot return the Cadet before the debrief.
+                await Save(111, HttpStatusCode.OK); // Debrief grants the qualification.
+                await Save(111, HttpStatusCode.OK); // Retrying keeps the same qualification.
+                await Save(119, HttpStatusCode.OK);
+                using var outOfRange = await client.PostAsync(route + "/contract/accept", null);
+                Assert.Equal(HttpStatusCode.Conflict, outOfRange.StatusCode);
+                await WalkToTerminal(client, character, clock, 12.8f, -16.7f);
+                using var accepted = await client.PostAsync(route + "/contract/accept", null);
+                accepted.EnsureSuccessStatusCode();
+                var acceptedState = await accepted.Content.ReadFromJsonAsync<JsonObject>();
+                Assert.NotNull(acceptedState!["state"]!["contract"]!["contractId"]);
+                Assert.Null(acceptedState["state"]!["contract"]!["receiptId"]);
             }
 
-            using (var restarted = StartTicker(path, new TestClock(DateTimeOffset.UtcNow)))
+            using (var restarted = StartTicker(path, clock))
             using (var client = restarted.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
             {
                 using var login = await client.PostAsJsonAsync("/auth/alpha/register",
@@ -639,12 +661,43 @@ public sealed class NewEdenApiIntegrationTests(ITestOutputHelper evidence)
                 var session = await login.Content.ReadFromJsonAsync<AlphaSession>();
                 client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.Token);
                 var restored = await client.GetFromJsonAsync<JsonObject>($"/characters/{character}/campaign/new-eden");
-                Assert.Equal(63, restored!["state"]!["progress"]!.GetValue<int>());
+                Assert.Equal(119, restored!["state"]!["progress"]!.GetValue<int>());
+                Assert.True(restored["state"]!["pilotQualified"]!.GetValue<bool>());
+                Assert.True(restored["state"]!["cadetReturned"]!.GetValue<bool>());
+                Assert.NotNull(restored["state"]!["contract"]!["contractId"]);
+                Assert.Null(restored["state"]!["contract"]!["receiptId"]);
+
+                await WalkToTerminal(client, character, clock, 11.9f, 0.44f);
+                string route = $"/characters/{character}/campaign/new-eden/contract/deliver";
+                var before = (await client.GetFromJsonAsync<EdenEnvelope>($"/characters/{character}/new-eden"))!.State;
+                using var paid = await client.PostAsync(route, null);
+                paid.EnsureSuccessStatusCode();
+                var settled = (await paid.Content.ReadFromJsonAsync<JsonObject>())!["state"]!["contract"]!;
+                using var retry = await client.PostAsync(route, null);
+                retry.EnsureSuccessStatusCode();
+                var repeated = (await retry.Content.ReadFromJsonAsync<JsonObject>())!["state"]!["contract"]!;
+                Assert.Equal(settled["receiptId"]!.GetValue<Guid>(), repeated["receiptId"]!.GetValue<Guid>());
+                var after = (await client.GetFromJsonAsync<EdenEnvelope>($"/characters/{character}/new-eden"))!.State;
+                int reward = settled["rewardCredits"]!.GetValue<int>();
+                Assert.Equal(before.Credits + reward, after.Credits);
+                Assert.Equal(before.Treasury - reward, after.Treasury);
             }
         }
         finally
         {
             if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    private static async Task WalkToTerminal(HttpClient client, Guid character, TestClock clock, float x, float z)
+    {
+        Guid stream = Guid.NewGuid();
+        for (int sequence = 1; sequence <= 10; sequence++)
+        {
+            clock.SetUtcNow(clock.GetUtcNow().AddMilliseconds(500));
+            using var response = await client.PostAsJsonAsync($"/characters/{character}/world/arrival",
+                new WorldReplication.Input(stream, sequence, x, z, 0, true));
+            response.EnsureSuccessStatusCode();
         }
     }
 

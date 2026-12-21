@@ -31,12 +31,14 @@ namespace EternalGalaxy
         private static readonly Color Muted = new(.67f, .77f, .83f);
         private static readonly (SpaceTargetActions Action, string Label)[] Commands =
         {
-            (SpaceTargetActions.Orbit, "Выйти на орбиту"),
+            (SpaceTargetActions.Approach, "Приблизиться"),
+            (SpaceTargetActions.Orbit, "Орбита"),
             (SpaceTargetActions.Dock, "Стыковка"),
             (SpaceTargetActions.Fly, "Перелёт"),
             (SpaceTargetActions.Land, "Посадка"),
             (SpaceTargetActions.Focus, "К объекту")
         };
+        internal static System.ReadOnlySpan<(SpaceTargetActions Action, string Label)> CommandLabels => Commands;
 
         private readonly List<Kind> categories = new();
         private IReadOnlyList<Entry> entries;
@@ -71,7 +73,7 @@ namespace EternalGalaxy
         }
 
         internal void Draw(Rect safe, IReadOnlyList<Entry> items, Func<Entry, SpaceTargetActions> available,
-            Action<Entry, SpaceTargetActions> execute)
+            Action<Entry, SpaceTargetActions> execute, Func<Entry, SpaceTargetActions> unavailable = null)
         {
             if (!ReferenceEquals(entries, items))
             {
@@ -171,11 +173,13 @@ namespace EternalGalaxy
             if (selected is not Entry target)
                 return;
             SpaceTargetActions actions = available(target);
+            SpaceTargetActions disabled = unavailable?.Invoke(target) ?? SpaceTargetActions.None;
+            SpaceTargetActions visibleActions = actions | disabled;
             int actionCount = 0;
             foreach (var command in Commands)
-                if ((actions & command.Action) != 0)
+                if ((visibleActions & command.Action) != 0)
                     actionCount++;
-            float actionHeight = 38 + Mathf.Max(1, actionCount) * RowHeight;
+            float actionHeight = 38 + Mathf.Max(1, actionCount) * RowHeight + (disabled != 0 ? 37 : 0);
             float y = Mathf.Clamp(listY + Mathf.Clamp(rowY, 20, listHeight - RowHeight),
                 safe.yMin + 7, safe.yMax - actionHeight - 7);
             float actionSlide = Slide(actionsOpened, ActionWidth);
@@ -189,18 +193,26 @@ namespace EternalGalaxy
             int index = 0;
             foreach (var command in Commands)
             {
-                if ((actions & command.Action) == 0)
+                if ((visibleActions & command.Action) == 0)
                     continue;
                 Rect button = new(actionSlide + 5, 37 + index++ * RowHeight, ActionWidth - 10, RowHeight - 3);
-                Fill(button, button.Contains(Event.current.mousePosition)
+                bool enabled = (actions & command.Action) != 0;
+                Fill(button, enabled && button.Contains(Event.current.mousePosition)
                     ? new Color(.21f, .40f, .43f) : new Color(.105f, .21f, .27f));
-                Icon(new Vector2(button.x + 17, button.center.y), 100 + (int)command.Action, Accent, 22f);
+                Icon(new Vector2(button.x + 17, button.center.y), 100 + (int)command.Action, enabled ? Accent : Muted, 22f);
+                Color originalColor = GUI.color;
+                if (!enabled)
+                    GUI.color = new Color(originalColor.r, originalColor.g, originalColor.b, originalColor.a * .55f);
                 GUI.Label(new Rect(button.x + 33, button.y, button.width - 34, button.height), command.Label, label);
-                if (GUI.Button(button, GUIContent.none, GUIStyle.none))
+                GUI.color = originalColor;
+                if (enabled && GUI.Button(button, GUIContent.none, GUIStyle.none))
                     chosen = command.Action;
             }
             if (actionCount == 0)
                 GUI.Label(new Rect(actionSlide + 9, 33, ActionWidth - 15, RowHeight), "Манёвров нет", label);
+            if (disabled != 0)
+                GUI.Label(new Rect(actionSlide + 9, 37 + index * RowHeight, ActionWidth - 18, 35),
+                    "Доступно в свободном полёте", objectName);
             GUI.EndGroup();
             if (chosen != SpaceTargetActions.None)
             {
@@ -325,6 +337,7 @@ namespace EternalGalaxy
                     Path(new(-8, -8), new(8, -8));
                     break;
                 case 100 + (int)SpaceTargetActions.Fly:
+                case 100 + (int)SpaceTargetActions.Approach:
                     Path(new(-9, 0), new(8, 0), new(2, 6));
                     Path(new(8, 0), new(2, -6));
                     break;

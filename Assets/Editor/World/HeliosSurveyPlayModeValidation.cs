@@ -118,18 +118,20 @@ internal static class HeliosSurveyPlayModeValidation
                 !(bool)clearance.Invoke(null, new object[] { tree.x, tree.z, tree.w })),
             "A tree canopy overlaps the academy or spaceport foundation.");
         yield return game.StartCoroutine(CheckRiversideRoute(game));
+        CheckGroundControls(game);
         CheckPlanetMap(game);
         if (!Application.isBatchMode && Environment.GetEnvironmentVariable("EG_NAVIGATOR_CAPTURE_DIR") is { } navigatorOutput)
             yield return game.StartCoroutine(CaptureNavigator(game, navigatorOutput));
         yield return game.StartCoroutine(CheckDialogueChannels(game));
         CheckQuestPrompts(game);
+        CheckAcademyCourse(game);
         yield return game.StartCoroutine(CheckEskinCargoContracts(game));
         yield return game.StartCoroutine(CheckOrbitalCourierView(game));
         yield return game.StartCoroutine(CheckContinuousMeridianFreight(game));
 
         var placement = Get<object>(game, "eskinPlacement");
         var hit = (Rect)placement.GetType().GetProperty("Area").GetValue(placement);
-        Require(hit.width == 46f && hit.height == 46f, "Eskin must retain a 46-unit touch target.");
+        Require(hit.width == 70f && hit.height == 70f, "The larger Eskin portrait needs its 70-unit touch target.");
         Require(Resources.Load<Texture2D>("Colony/EskinPortrait") != null
             && Resources.Load<Texture2D>("Colony/EskinPortraitBlink") != null, "Both Eskin portrait frames must be packaged.");
 
@@ -145,12 +147,57 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "SearchEskin");
         Require(Get<object>(game, "eskinSection").ToString() == "Assets", "Search must open the Kern assets section.");
 
+        foreach (string origin in new[] { "Assets", "Contracts" })
+        {
+            Call(game, "OpenEskin", Enum.Parse(section, origin));
+            Call(game, "OpenKernDispatcher", new object[] { null });
+            Require(Get<bool>(game, "kernPanel") && !Get<bool>(game, "eskinOpen"),
+                "The dispatcher must take focus from Eskin.");
+            Call(game, "CloseKernDispatcher");
+            Require(!Get<bool>(game, "kernPanel") && Get<bool>(game, "eskinOpen")
+                && Get<object>(game, "eskinSection").ToString() == origin,
+                "Closing the dispatcher must restore its Eskin tab.");
+        }
+        Call(game, "CloseEskin");
+        Call(game, "OpenKernDispatcher", new object[] { null });
+        Call(game, "CloseKernDispatcher");
+        Require(!Get<bool>(game, "eskinOpen") && !Get<bool>(game, "kernPanel"),
+            "The dispatcher opened from the world must return to the world.");
+        Debug.Log("[Eskin HUD] The dispatcher restores Contracts, Assets or the world.");
+
+        var characterField = typeof(PlanetStart).GetField("worldCharacterId", Instance);
+        var destinationField = typeof(PlanetStart).GetField("edenDestination", Instance);
+        object originalCharacter = characterField.GetValue(game);
+        object originalDestination = destinationField.GetValue(game);
+        try
+        {
+            characterField.SetValue(game, "offline-mining-route-test");
+            Call(game, "OpenEskin", Enum.Parse(section, "Contracts"));
+            Call(game, "RouteToLandOffice");
+            var office = Get<object>(game, "edenDestination");
+            Require(!Get<bool>(game, "eskinOpen") && Equals(office?.GetType().GetField("Id").GetValue(office), "office"),
+                "The permit action must close Eskin and set a destination at the land office.");
+            Call(game, "RefreshQuestWorldState");
+            Require(ReferenceEquals(office, destinationField.GetValue(game)),
+                "A campaign refresh must keep the permit route until the player reaches the office.");
+            Call(game, "ReturnToAgentMining");
+            Require(Get<bool>(game, "eskinOpen") && Get<bool>(game, "eskinAgentsOpen") && Get<bool>(game, "agentMining"),
+                "The land office must return directly to the mining order.");
+        }
+        finally
+        {
+            characterField.SetValue(game, originalCharacter);
+            destinationField.SetValue(game, originalDestination);
+            Call(game, "CloseEskin");
+        }
+        Debug.Log("[Eskin HUD] Mining permit route and return to the mining order passed.");
+
         string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(valleyOutput))
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
         yield return game.StartCoroutine(CheckValleyFlight(game));
         yield return game.StartCoroutine(CheckPlanetFlight(game));
-        Call(game, "StartAcademyFlight", true);
+        Call(game, "StartAcademyFlight", true, 0);
         Require(Get<Transform>(game, "departureShip").GetComponent(hull) != null && !parked.gameObject.activeSelf,
             "The academy launch must use the Kern without keeping its parked copy.");
         float flightUntil = Time.realtimeSinceStartup + 10;
@@ -168,7 +215,7 @@ internal static class HeliosSurveyPlayModeValidation
         Require(EskinText(game, "EskinLocation").Contains("Ангар") &&
             Get<object>(game, "eskinSection").ToString() == "Social", "Hangar mail must open the shared communications section.");
         yield return null;
-        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 46-unit touch target passed.");
+        Debug.Log("[Eskin HUD] Offline valley, flight, hangar mail, search, portrait frames and 70-unit touch target passed.");
         object sky = Get<object>(game, "offlineSkyBodies");
         Require(sky is Transform, "Offline flight must use the ephemeris sky.");
         var catalogRoot = (Transform)sky;
@@ -381,10 +428,9 @@ internal static class HeliosSurveyPlayModeValidation
         Call(game, "OpenEskin", overview);
         Require(EskinText(game, "EskinLocation").EndsWith("/ Полёт"), "Eskin must identify the atmospheric flight.");
         Call(game, "OpenEskinMap");
-        Require(Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
-            "The atmospheric map must open the system view without activating the orbital flight HUD.");
-        Call(game, "CloseKernSystemView");
-        game.GetType().GetField("eskinOpen", Instance).SetValue(game, false);
+        Require(Get<bool>(game, "planetMapOpen") && !Get<bool>(game, "surveySceneOpen") && !Get<bool>(game, "orbitalMapOpen"),
+            "The atmospheric map must stay on New Eden without activating the system map or orbital flight HUD.");
+        Call(game, "ClosePlanetMap");
 
         Call(game, "BeginMeridianTransfer");
         Call(game, "TickValleyFlight", 4f);
@@ -910,6 +956,11 @@ internal static class HeliosSurveyPlayModeValidation
 
     private static void CheckPlanetMap(PlanetStart game)
     {
+        var location = (Rect)typeof(PlanetStart).GetProperty("HudLocationArea", Instance).GetValue(game);
+        Require(!(bool)Call(game, "CanStartLook", location.center), "A tap on the location must be reserved for the map.");
+        Call(game, "TogglePlanetMap");
+        Require(Get<bool>(game, "planetMapOpen"), "The ground map action must open the navigator.");
+        Call(game, "TogglePlanetMap");
         var placeGoal = typeof(PlanetStart).GetMethod("PlaceNavigatorGoal", Static);
         Rect usable = new(0, 0, 240, 130);
         foreach (Vector2 playerPin in new[] { new Vector2(70f, 60f), new Vector2(8f, 8f), new Vector2(230f, 120f) })
@@ -980,17 +1031,26 @@ internal static class HeliosSurveyPlayModeValidation
         object feed = JsonUtility.FromJson(
             @"{""stream"":""test-dialogues"",""messages"":[
             {""id"":1,""channel"":""system"",""author"":""Система"",""text"":""Проверка уведомлений колонии.""},
-            {""id"":2,""channel"":""local"",""author"":""Илья"",""text"":""Подход к космопорту свободен. Контейнеры у площадки готовы к выдаче.""},
-            {""id"":3,""channel"":""rookies"",""author"":""Ника"",""text"":""Где найти инструктора для первого учебного вылета?""}]}", feedType);
+            {""id"":2,""channel"":""local"",""author"":""Илья"",""text"":""Подход к космопорту свободен. Контейнеры у площадки готовы к выдаче."",""sentAt"":""2026-12-18T10:00:00Z""},
+            {""id"":3,""channel"":""rookies"",""author"":""Ника"",""text"":""Где найти инструктора для первого учебного вылета?""},
+            {""id"":4,""channel"":""local"",""author"":""Илья"",""text"":""Предыдущая сводка"",""sentAt"":""2026-12-18T09:30:00Z""}]}", feedType);
         Call(game, "ReadChatFeed", feed);
         Call(game, "ReadChatFeed", feed);
         Array channels = Get<Array>(game, "channelViews");
         var system = History(1);
         var local = History(2);
         var rookies = History(3);
-        Require(local.Count == 1 && rookies.Count == 1 && Unread(2) == 1 && Unread(3) == 1 &&
+        Require(local.Count == 2 && rookies.Count == 1 && Unread(2) == 2 && Unread(3) == 1 &&
             Contains(system, "Проверка уведомлений колонии.") && !Contains(system, "Подход к космопорту свободен"),
             "The same network feed must not duplicate deliveries or blend channel histories.");
+        var firstLine = local[0];
+        var lastLine = local[1];
+        var sentField = firstLine.GetType().GetField("Sent");
+        var sent = (DateTimeOffset)sentField.GetValue(lastLine);
+        Require((DateTimeOffset)sentField.GetValue(firstLine) < sent &&
+            (string)lastLine.GetType().GetField("Time").GetValue(lastLine) ==
+                sent.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            "The newest timestamp must be last and show both local date and time.");
 
         string output = Application.isBatchMode ? null : Environment.GetEnvironmentVariable("EG_DIALOGUE_CAPTURE_DIR");
         if (output != null)
@@ -1034,7 +1094,7 @@ internal static class HeliosSurveyPlayModeValidation
         Transform portAnchor = (Transform)port.GetType().GetField("Anchor").GetValue(port);
         PlaceAt(portAnchor.position);
         Call(game, "Interact");
-        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Contains(History(0), "выдаётся бесплатно."),
+        Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Contains(History(0), "выдаётся в Академии ВКС."),
             "The entire spaceport briefing must be preserved in the common transcript.");
         Call(game, "SelectChatChannel", 2);
         Require(ReferenceEquals(Get<object>(game, "edenOpen"), port) && Unread(3) == 1,
@@ -1087,6 +1147,87 @@ internal static class HeliosSurveyPlayModeValidation
             }
         }
     }
+    private static void CheckGroundControls(PlanetStart game)
+    {
+        Type type = typeof(PlanetStart);
+        string[] fields = { "cameraYaw", "cameraTilt", "actorYaw", "walkHeading", "walkingInput", "lookFinger",
+            "movementFinger", "movementVelocity", "groundLookButton", "lastGroundLookPoint" };
+        object[] saved = fields.Select(name => type.GetField(name, Instance).GetValue(game)).ToArray();
+        void Set(string name, object value) => type.GetField(name, Instance).SetValue(game, value);
+        try
+        {
+            Set("cameraYaw", 0f);
+            Set("cameraTilt", 0f);
+            Set("lookFinger", -1);
+            Set("movementFinger", -1);
+            var center = new Vector2(500f, 260f);
+            var touch = new Touch { fingerId = 4, phase = TouchPhase.Began };
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(80f, 50f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Require(Get<float>(game, "cameraYaw") > 15f && Get<float>(game, "cameraTilt") < -9f &&
+                Get<int>(game, "lookFinger") == -1, "The release of a short swipe must apply yaw and pitch.");
+            Require((bool)Call(game, "TrackGroundMouse", EventType.MouseDown, 0, center),
+                "A desktop drag must capture a press in the playfield.");
+            Require((bool)Call(game, "TrackGroundMouse", EventType.MouseUp, 0, center + new Vector2(-80f, 50f)),
+                "A desktop drag must capture its release.");
+            Require(Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "cameraYaw"), 0f)) < .1f &&
+                Mathf.Abs(Get<float>(game, "cameraTilt")) < .1f, "A short desktop drag must rotate both axes in the opposite direction.");
+
+            var camera = Get<Camera>(game, "view");
+            touch.phase = TouchPhase.Began;
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            touch.phase = TouchPhase.Moved;
+            touch.deltaPosition = new Vector2(0f, 120f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Call(game, "Follow", true);
+            Vector3 raisedPosition = camera.transform.position;
+            float raisedPitch = camera.transform.forward.y;
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(0f, 600f);
+            Call(game, "TrackGroundTouch", touch, center, 1f);
+            Call(game, "Follow", true);
+            Require(camera.transform.forward.y > Mathf.Sin(68f * Mathf.Deg2Rad) &&
+                camera.transform.forward.y > raisedPitch && camera.transform.position.y > Get<Vector3>(game, "cameraPivot").y &&
+                Vector3.Distance(camera.transform.position, raisedPosition) < .001f,
+                "Looking high into the sky must keep the camera above the pivot and at the same distance.");
+            Call(game, "RotateView", new Vector2(0f, -700f));
+            Call(game, "Follow", true);
+            Require(Get<float>(game, "cameraTilt") == 35f && camera.transform.forward.y < -.5f,
+                "The opposite drag must still reach the original downward limit.");
+            Set("cameraTilt", 0f);
+
+            Set("walkingInput", false);
+            Vector3 first = (Vector3)Call(game, "GroundWalkDirection", Vector2.right);
+            Set("actorYaw", -90f);
+            Call(game, "FollowGroundHeading", 1f);
+            Vector3 held = (Vector3)Call(game, "GroundWalkDirection", Vector2.right);
+            Require(Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "cameraYaw"), 90f)) < 2f &&
+                Vector3.Angle(first, held) < .1f, "The camera must follow a turn without steering held movement again.");
+            Call(game, "GroundWalkDirection", Vector2.zero);
+            Vector3 next = (Vector3)Call(game, "GroundWalkDirection", Vector2.up);
+            Require(Vector3.Angle(first, next) < 2f, "A new input must use the current camera direction.");
+
+            Call(game, "ApplyColonyWeather", 1440d * .12);
+            Require(Shader.GetGlobalFloat("_ColonyLampStrength") > .95f &&
+                Shader.GetGlobalVectorArray("_ColonyLamps").All(lamp => lamp.w > 0) &&
+                !ShaderUtil.ShaderHasError(Resources.Load<Shader>("Colony/ColonySurface")),
+                "The night cycle must illuminate the registered settlement lights with a valid shader.");
+            Call(game, "ApplyColonyWeather", 1440d * .50);
+            Require(Shader.GetGlobalFloat("_ColonyLampStrength") < .01f, "Settlement lights must fade out in daylight.");
+            Debug.Log("[Ground controls] Quick touch and mouse yaw/pitch, expanded sky view, stable walking heading and day/night lighting passed.");
+        }
+        finally
+        {
+            for (int i = 0; i < fields.Length; i++)
+                Set(fields[i], saved[i]);
+            Call(game, "Follow", true);
+            Set("nextWeatherUpdate", 0f);
+            Call(game, "UpdateColonyWeather");
+        }
+    }
+
     private static void CheckQuestPrompts(PlanetStart game)
     {
         Type questType = Get<object>(game, "quests").GetType();
@@ -1120,7 +1261,106 @@ internal static class HeliosSurveyPlayModeValidation
         questType.GetMethod("Restore").Invoke(quest, new[] { saved });
         Require(Status("FieldSamples") == "Active" && !Available("SampleOne") && Available("SampleTwo"),
             "Restoring the journal must preserve accepted quests and collected samples.");
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleTwo") });
+        questType.GetMethod("Open").Invoke(quest, new[] { Site("SampleThree") });
+        object longDialogue = questType.GetMethod("Open").Invoke(quest, new[] { Site("Lev") });
+        FieldInfo active = typeof(PlanetStart).GetField("activeDialogue", Instance);
+        object previous = active.GetValue(game);
+        try
+        {
+            active.SetValue(game, longDialogue);
+            float actionHeight = (float)Call(game, "ConversationActionsHeight", 285f);
+            Require(actionHeight > 36f && actionHeight < 110f,
+                $"Lev's long reply button reserved {actionHeight} units for its wrapped label.");
+        }
+        finally
+        {
+            active.SetValue(game, previous);
+        }
         Debug.Log("[Settlement quests] Interaction prompts follow the current objective and preserve optional medical dialogue.");
+    }
+
+    private static void CheckAcademyCourse(PlanetStart game)
+    {
+        const string progressKey = "new-eden.quest-progress.offline";
+        bool hadProgress = PlayerPrefs.HasKey(progressKey);
+        int savedProgress = PlayerPrefs.GetInt(progressKey);
+        object quests = Get<object>(game, "quests");
+        Type questType = quests.GetType();
+        int initialProgress = (int)questType.GetProperty("Progress").GetValue(quests);
+        void SetProgress(int value) => questType.GetMethod("Restore").Invoke(quests, new object[] { value });
+        void QuestAction(string name) => questType.GetMethod(name).Invoke(quests, null);
+        Type order = typeof(PlanetStart).GetNestedType("FlightOrder", BindingFlags.NonPublic);
+        int Lessons() => (int)questType.GetProperty("LessonsPassed").GetValue(quests);
+        bool State(string flag) => (bool)questType.GetProperty(flag).GetValue(quests);
+        void SetOrder(string name) => Call(game, "StartFlightOrder", Enum.Parse(order, name));
+        void AdvanceUntil(Func<bool> done, string message)
+        {
+            for (int step = 0; step < 4200 && !done(); step++)
+                Call(game, "TickAcademyFlight", 1f / 30f);
+            Require(done(), message);
+        }
+
+        try
+        {
+            SetProgress(55);
+            QuestAction("EnrollInAcademy");
+            Call(game, "StartAcademyFlight", false, 0);
+            AdvanceUntil(() => Get<Transform>(game, "trainingShip") != null, "The Cadet must enter training orbit.");
+            SetOrder("Approach");
+            AdvanceUntil(() => Lessons() == 1, "The approach command must credit the first launch.");
+            AdvanceUntil(() => Lessons() == 2, "The approach command must pass all three corridor beacons.");
+            SetOrder("Dock");
+            AdvanceUntil(() => Get<bool>(game, "stationDocked"), "The automatic corridor must dock the Cadet.");
+            Require(Lessons() == 3, "Docking must credit the third lesson.");
+            Call(game, "LoadTrainingCargo");
+            Require(Get<bool>(game, "trainingCargo"), "The training terminal must load a container.");
+            Call(game, "UndockFromMeridian");
+            AdvanceUntil(() => Get<object>(game, "dockTransit").ToString() == "None", "The Cadet must leave the dock.");
+            SetOrder("Approach");
+            var deliver = typeof(PlanetStart).GetProperty("CanDeliverTrainingCargo", Instance);
+            AdvanceUntil(() => (bool)deliver.GetValue(game), "The approach must reach the cargo buoy at delivery speed.");
+            Rect cargoAction = (Rect)typeof(PlanetStart).GetProperty("AcademyFlightActionArea", Instance).GetValue(game);
+            Rect chatDock = (Rect)typeof(PlanetStart).GetProperty("ChatDockArea", Instance).GetValue(game);
+            Rect location = (Rect)typeof(PlanetStart).GetProperty("HudLocationArea", Instance).GetValue(game);
+            Vector2 route = (Vector2)Call(game, "FlightToolCenter", 0);
+            Vector2 map = (Vector2)Call(game, "FlightToolCenter", 1);
+            Vector2 help = (Vector2)Call(game, "FlightToolCenter", 2);
+            Require(route.x == map.x && map.x == help.x && route.y > location.yMax && route.y < map.y && map.y < help.y &&
+                !(bool)Call(game, "CanStartOrbitLook", location.center) &&
+                !(bool)Call(game, "CanStartOrbitLook", route) && !(bool)Call(game, "CanStartOrbitLook", map) &&
+                !(bool)Call(game, "CanStartOrbitLook", help),
+                "The orbital location and the vertical flight toolbar must own their pointer input.");
+            Require(cargoAction.xMin == chatDock.xMin && cargoAction.yMax < chatDock.yMin &&
+                !(bool)Call(game, "CanStartOrbitLook", cargoAction.center) &&
+                (bool)Call(game, "CanStartOrbitLook", new Vector2(700f, 317f)),
+                "The cargo action must sit above the chat dock and must not capture presses in the surrounding playfield.");
+            Call(game, "DeliverTrainingCargo");
+            Require(Lessons() == 4, "Delivering the container must credit the freight lesson.");
+            Call(game, "SelectOrbitalDestination", 3);
+            SetOrder("Approach");
+            AdvanceUntil(() => State("AcademyDebriefDue"), "The Selena approach must complete the navigation lesson.");
+            Call(game, "EndAcademyFlight");
+            Require(!Get<bool>(game, "inAcademyFlight") && Lessons() == 5,
+                "Returning to the Academy must preserve all five lessons.");
+            QuestAction("ConfirmAcademyDebrief");
+            Require(State("CadetReturnDue"), "The debrief must permit returning the Cadet to Ray.");
+            QuestAction("ReturnCadet");
+            Require(State("CadetReturned"), "Returning the Cadet must finish the course.");
+            Debug.Log("[Academy course] All five lessons, debrief and Cadet return passed.");
+        }
+        finally
+        {
+            if (Get<bool>(game, "inAcademyFlight"))
+                Call(game, "EndAcademyFlight");
+            SetProgress(initialProgress);
+            Call(game, "RefreshQuestWorldState");
+            if (hadProgress)
+                PlayerPrefs.SetInt(progressKey, savedProgress);
+            else
+                PlayerPrefs.DeleteKey(progressKey);
+            PlayerPrefs.Save();
+        }
     }
 
     private static IEnumerator CheckEskinCargoContracts(PlanetStart game)
@@ -1221,7 +1461,7 @@ internal static class HeliosSurveyPlayModeValidation
         string valleyOutput = Environment.GetEnvironmentVariable("EG_VALLEY_CAPTURE_DIR");
         if (!string.IsNullOrEmpty(valleyOutput))
             CheckValley(game, Get<Camera>(game, "view"), valleyOutput);
-        Call(game, "StartAcademyFlight", false);
+        Call(game, "StartAcademyFlight", false, 0);
         float flightUntil = Time.realtimeSinceStartup + 20;
         while (Get<object>(game, "trainingShip") == null && Time.realtimeSinceStartup < flightUntil)
             yield return null;
@@ -1927,10 +2167,40 @@ internal static class HeliosSurveyPlayModeValidation
         int stationIndex = (int)type.GetField("StationIndex", Static).GetRawConstantValue();
         var actionFor = type.GetMethod("SpaceActions", Static);
         Require(actionFor.Invoke(null, new object[] { stationIndex }).ToString() == "Dock" &&
-            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land",
-            "The station must offer docking, while New Eden offers orbit and landing.");
+            actionFor.Invoke(null, new object[] { edenIndex }).ToString() == "Orbit, Land, Approach",
+            "The station must offer docking, while New Eden offers approach, orbit and landing.");
+        for (int i = 1; i <= 6; i++)
+            Require(Call(game, "SurveySpaceActions", $"Planet_{i}").ToString().Contains("Approach"),
+                $"Planet {i} must support flight orders on the system map.");
+        Call(game, "OpenSystemSurvey");
+        Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Approach"));
+        Require(Get<object>(game, "activeSystemSurvey") == null && Get<object>(game, "flightOrder").ToString() == "Approach",
+            "Approaching Boreas from the system map must return to the flight view and steer the ship.");
+        var marker = Get<Transform>(game, "orbitMarker").gameObject;
+        Require(marker.activeSelf && marker.GetComponentsInChildren<Renderer>(true).Length == 0 &&
+            Get<Transform>(game, "orbit").Find("Врата Гелиоса") == null,
+            "The approach must keep its guidance point without the world rings at the waypoint and portal.");
+        Vector3 boreasApproach = (Vector3)type.GetProperty("FlightTarget", Instance).GetValue(game);
+        for (int i = 0; i < 4200 && Vector3.Distance(ship.localPosition, boreasApproach) > 5f; i++)
+            Tick();
+        Require(Vector3.Distance(ship.localPosition, boreasApproach) <= 5f, "The ship must reach the Boreas approach point.");
+        Call(game, "OpenSystemSurvey");
+        Call(game, "ExecuteSurveySpaceAction", "Planet_3", Enum.Parse(actions, "Orbit"));
+        Require(!marker.activeSelf, "The approach waypoint must disappear when orbital insertion begins.");
+        bool boreasOrbit = false;
+        for (int i = 0; i < 4200 && !boreasOrbit; i++)
+        {
+            Tick();
+            boreasOrbit = (bool)type.GetProperty("LocalOrbitEstablished", Instance).GetValue(game);
+        }
+        Require(boreasOrbit && !marker.activeSelf, "The chart's orbit command must establish a clear orbit about Boreas.");
+        CheckOrbitCameraInput(game, camera);
+        Debug.Log("[Helios planet commands] All six approach menus, Boreas approach and Boreas orbit passed.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Orbit"));
         Require(Get<object>(game, "flightOrder").ToString() == "Orbit", "The target menu must engage the planetary orbit.");
+        string radiusLabel = (string)Call(game, "FormatOrbitHudRadius", 140f);
+        Require(radiusLabel.EndsWith(" км") && new string(radiusLabel.Where(char.IsDigit).ToArray()) == "7433",
+            "The New Eden orbital HUD must convert the scene radius using the planet radius in the catalog.");
         bool established = false;
         Vector3 centre = (Vector3)type.GetProperty("LocalOrbitCenter", Instance).GetValue(game);
         float travelledAngle = 0f;
@@ -1954,6 +2224,7 @@ internal static class HeliosSurveyPlayModeValidation
             "The autopilot did not establish and complete a lap around New Eden.");
         Call(game, "SetSchoolThrottle", .35f);
         Require(Get<object>(game, "flightOrder").ToString() == "Manual", "Manual throttle did not override the local orbit.");
+        Require(marker.activeSelf, "Leaving orbital mode must restore the target waypoint.");
         Call(game, "OrderSpaceTarget", edenIndex, Enum.Parse(actions, "Land"));
         Require(Get<object>(game, "flightOrder").ToString() == "Land", "The planet's landing command must start descent guidance.");
         Vector3 descentGate = Get<Vector3>(game, "planetLandingGate");
@@ -1962,6 +2233,66 @@ internal static class HeliosSurveyPlayModeValidation
             Tick();
         Require(!Get<bool>(game, "inAcademyFlight"), "New Eden landing did not return the pilot to the spaceport.");
         Debug.Log("[Space flight] Meridian docking, manual control, a full New Eden centre-of-mass orbit and spaceport landing passed.");
+    }
+
+    private static void CheckOrbitCameraInput(PlanetStart game, Camera camera)
+    {
+        Type type = typeof(PlanetStart);
+        FieldInfo yaw = type.GetField("orbitCameraYaw", Instance);
+        FieldInfo pitch = type.GetField("orbitCameraPitch", Instance);
+        object savedYaw = yaw.GetValue(game);
+        object savedPitch = pitch.GetValue(game);
+        var start = new Vector2(460f, 145f);
+        bool Mouse(EventType phase, int button, Vector2 position) =>
+            (bool)Call(game, "TrackOrbitMouse", phase, button, position);
+        try
+        {
+            yaw.SetValue(game, 0f);
+            pitch.SetValue(game, 15f);
+            Call(game, "FollowTrainingShip", 1f);
+            Vector3 position = camera.transform.position;
+            Require(!Mouse(EventType.MouseDown, 0, start) && !Mouse(EventType.MouseUp, 0, start + Vector2.one),
+                "A left click must remain available for object selection.");
+            Mouse(EventType.MouseDown, 0, start);
+            Require(Mouse(EventType.MouseUp, 0, start + new Vector2(120f, 80f)) &&
+                Get<float>(game, "orbitCameraYaw") > 24f && Get<float>(game, "orbitCameraPitch") > 30f,
+                "A quick left drag must turn the orbital camera on both axes at release.");
+            Call(game, "FollowTrainingShip", 1f);
+            Require(Vector3.Distance(camera.transform.position, position) > 3f &&
+                Get<object>(game, "flightOrder").ToString() == "Orbit",
+                "Camera rotation must move the view without interrupting the autopilot.");
+
+            Mouse(EventType.MouseDown, 1, start);
+            Require(Mouse(EventType.MouseDrag, 1, start - new Vector2(60f, 40f)) &&
+                Mouse(EventType.MouseUp, 1, start - new Vector2(120f, 80f)) &&
+                Mathf.Abs(Mathf.DeltaAngle(Get<float>(game, "orbitCameraYaw"), 0f)) < .1f &&
+                Mathf.Abs(Get<float>(game, "orbitCameraPitch") - 15f) < .1f,
+                "Right drag must turn the camera and apply its final motion.");
+
+            var touch = new Touch { fingerId = 8, phase = TouchPhase.Began };
+            Call(game, "TrackOrbitTouch", touch, start, 1f);
+            touch.phase = TouchPhase.Ended;
+            touch.deltaPosition = new Vector2(-60f, 55f);
+            Call(game, "TrackOrbitTouch", touch, start, 1f);
+            Require(Get<float>(game, "orbitCameraYaw") > 340f && Get<float>(game, "orbitCameraPitch") < 5f &&
+                Get<int>(game, "lookFinger") == -1, "A short swipe must turn on both axes and release the camera.");
+
+            Rect targetStrip = (Rect)type.GetProperty("FlightTargetChip", Instance).GetValue(game);
+            Rect status = (Rect)type.GetProperty("SpaceFlightStatus", Instance).GetValue(game);
+            Rect actions = (Rect)type.GetProperty("FlightActions", Instance).GetValue(game);
+            Rect readout = (Rect)type.GetProperty("FlightReadout", Instance).GetValue(game);
+            Require(targetStrip.yMax < status.yMin && actions.yMin > readout.yMax,
+                "The target card and the maneuver row must stay clear of the flight status and readout.");
+            Mouse(EventType.MouseDown, 0, targetStrip.center);
+            Require(!Mouse(EventType.MouseUp, 0, start), "A press on the flight HUD must never start a camera drag.");
+            Debug.Log("[Orbit camera] Left/right drag, short touch swipe, click selection and uninterrupted Boreas orbit passed.");
+        }
+        finally
+        {
+            yaw.SetValue(game, savedYaw);
+            pitch.SetValue(game, savedPitch);
+            Call(game, "FollowTrainingShip", 1f);
+        }
     }
 
     private static IEnumerator CheckDockedHangar(PlanetStart game, Transform ship, Camera flight)

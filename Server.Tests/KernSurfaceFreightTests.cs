@@ -25,6 +25,8 @@ public sealed class KernSurfaceFreightTests : IDisposable
             store.DispatchStarterKern(account, pilot, request with { Destination = KernNetwork.Meridian }, Now).Error);
         var queued = store.DispatchStarterKern(account, pilot, request, Now).State!;
         Assert.Equal("LOADING", queued.Trip!.Status);
+        Assert.Equal("kern-not-landed",
+            store.ChangeKernSurfaceMode(account, pilot, new(requestId, "exit"), Now).Error);
         Assert.Equal(0m, Available(pilot, Source));
         Assert.Equal(0m, Available(pilot, queued.Trip.Freight!.HoldId));
         Assert.Equal("idempotency-conflict",
@@ -50,8 +52,23 @@ public sealed class KernSurfaceFreightTests : IDisposable
         Assert.Equal(0m, Available(pilot, delivered.Trip.Freight!.HoldId));
         Assert.Equal(4, Assert.Single(delivered.SurfaceStock!).Available);
 
+        var exit = store.ChangeKernSurfaceMode(account, pilot, new(requestId, "exit"), Now.AddSeconds(38));
+        Assert.Equal(City, exit.State!.SurfaceVisit!.Site);
+        store = Open();
+        Assert.Equal(exit.State.SurfaceVisit, store.ReadKernService(account, pilot, Now.AddSeconds(39)).State!.SurfaceVisit);
         var onward = new KernDispatchRequest(Guid.NewGuid(), Settlement, false, Item, 2);
-        Assert.Equal("LOADING", store.DispatchStarterKern(account, pilot, onward, Now.AddSeconds(40)).State!.Trip!.Status);
+        Assert.Equal("return-to-ship-first", store.DispatchStarterKern(account, pilot, onward, Now.AddSeconds(39)).Error);
+        for (int step = 0; step < 3; step++)
+            Assert.Null(store.ChangeKernSurfaceMode(account, pilot, new(requestId, "walk", 4f, -100f),
+                Now.AddSeconds(39 + step)).Error);
+        Assert.Equal("ship-door-out-of-range",
+            store.ChangeKernSurfaceMode(account, pilot, new(requestId, "board"), Now.AddSeconds(43)).Error);
+        for (int step = 0; step < 3; step++)
+            Assert.Null(store.ChangeKernSurfaceMode(account, pilot, new(requestId, "walk", 4f, 0f),
+                Now.AddSeconds(44 + step)).Error);
+        Assert.Null(store.ChangeKernSurfaceMode(account, pilot, new(requestId, "board"),
+            Now.AddSeconds(47)).State!.SurfaceVisit);
+        Assert.Equal("LOADING", store.DispatchStarterKern(account, pilot, onward, Now.AddSeconds(48)).State!.Trip!.Status);
         var end = store.ReadKernService(account, pilot, Now.AddSeconds(90)).State!;
         Assert.Equal("ARRIVED", end.Trip!.Status);
         Assert.Equal(ship, end.ShipId);
