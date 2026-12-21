@@ -512,16 +512,18 @@ namespace EternalGalaxy
             string action = GroundInteractionAction();
             Rect actionArea = InteractionAboveChat;
             bool showAction = action != null && (!chatOpen || !ChatHitArea.Overlaps(actionArea));
-            Rect questPanel = PanelAbove(showAction ? actionArea : ChatDockArea, 82f);
+            bool permitRoute = FollowingMiningPermitRoute;
+            string heading = permitRoute ? "Разрешение на добычу" : questProgressSyncPending || questProgressWriteRunning
+                ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title;
+            string instruction = permitRoute ? "Следуйте к инспектору Нае" : questProgressSyncFailed
+                ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction;
+            var (questPanel, headingArea, instructionArea) =
+                LayoutSettlementQuest(showAction ? actionArea : ChatDockArea, heading, instruction);
             if (!chatOpen || !ChatHitArea.Overlaps(questPanel))
             {
                 DrawHudCard(questPanel);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 9, 254, 24),
-                    FollowingMiningPermitRoute ? "Разрешение на добычу" : questProgressSyncPending || questProgressWriteRunning
-                        ? "Синхронизация заданий…" : questProgressSyncFailed ? "Нет связи с журналом заданий" : quests.Title, dialogueTitle);
-                GUI.Label(new Rect(questPanel.x + 12, questPanel.y + 35, 254, 39),
-                    FollowingMiningPermitRoute ? "Следуйте к инспектору Нае" : questProgressSyncFailed
-                        ? "Перезайдите в локацию после восстановления соединения." : CampaignInstruction, dialogueText);
+                GUI.Label(headingArea, heading, dialogueTitle);
+                GUI.Label(instructionArea, instruction, dialogueText);
             }
             bool hasGoal = TryNavigationGoal(out Transform goal, out string goalName, out float labelHeight);
             if (hasGoal)
@@ -541,8 +543,24 @@ namespace EternalGalaxy
 
         private Rect InteractionAboveChat => PanelAbove(ChatDockArea, 44f);
 
+        private const float SettlementCardWidth = 278f;
+
         private static Rect PanelAbove(Rect lower, float height) =>
-            new Rect(lower.xMin, lower.yMin - height - 7f, 278f, height);
+            new Rect(lower.xMin, lower.yMin - height - 7f, SettlementCardWidth, height);
+
+        private (Rect Panel, Rect Heading, Rect Instruction) LayoutSettlementQuest(Rect anchor, string heading, string instruction)
+        {
+            const float horizontalPadding = 12f;
+            const float verticalPadding = 9f;
+            const float lineGap = 4f;
+            float width = SettlementCardWidth - 2f * horizontalPadding;
+            float headingHeight = MeasureHudText(heading, width, dialogueTitle);
+            float instructionHeight = MeasureHudText(instruction, width, dialogueText);
+            Rect panel = PanelAbove(anchor, 2f * verticalPadding + headingHeight + lineGap + instructionHeight);
+            var headingArea = new Rect(panel.x + horizontalPadding, panel.y + verticalPadding, width, headingHeight);
+            var instructionArea = new Rect(headingArea.x, headingArea.yMax + lineGap, width, instructionHeight);
+            return (panel, headingArea, instructionArea);
+        }
 
         private string GroundInteractionAction()
         {
