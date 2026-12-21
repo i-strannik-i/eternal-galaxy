@@ -746,34 +746,39 @@ namespace EternalGalaxy
             }
 
             ArrivalServer.ShipyardCatalog catalog = null;
-            ArrivalServer.ShipyardOrders orders = null;
-            ArrivalServer.ShipyardBlueprints blueprints = null;
-            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "orders", (value, _) => orders = value);
-            if (orders?.items == null)
+            ArrivalServer.ShipyardOrder[] orders = null;
+            ArrivalServer.ShipyardBlueprint[] blueprints = null;
+            string ordersError = null;
+            yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardOrder>(character, "orders", (value, error) =>
             {
-                Say("Не удалось проверить существующие заказы верфи.");
+                orders = value;
+                ordersError = error;
+            });
+            if (orders == null)
+            {
+                Say("Не удалось проверить заказы верфи. " + ordersError);
                 yield break;
             }
-            if (orders.items.Any(order => order.blueprintId == KernBlueprintId &&
+            if (orders.Any(order => order.blueprintId == KernBlueprintId &&
                 order.state is "MATERIALS_RESERVED" or "IN_PROGRESS" or "BLOCKED" or "COMPLETED" or "REGISTERED"))
             {
                 Say("Заказ на «Керн» уже существует. Проверь его состояние в разделе «Производство».");
                 yield break;
             }
             yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardCatalog>(character, "catalog", (value, _) => catalog = value);
-            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (value, _) => blueprints = value);
+            yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardBlueprint>(character, "blueprints", (value, _) => blueprints = value);
             ArrivalServer.MarketSnapshot market = null;
             yield return ArrivalServer.ReadMarket(character, (value, _) => market = value);
             if (character != worldCharacterId)
                 yield break;
             var design = catalog?.blueprints?.FirstOrDefault(item => item.blueprintId == KernBlueprintId);
-            if (design?.inputs == null || blueprints?.items == null || market?.holdings == null)
+            if (design?.inputs == null || blueprints == null || market?.holdings == null)
             {
                 Say("Не удалось получить чертёж, склад или доступную площадку «Керна».");
                 yield break;
             }
 
-            var plan = blueprints.items.FirstOrDefault(item => item.blueprintId == KernBlueprintId
+            var plan = blueprints.FirstOrDefault(item => item.blueprintId == KernBlueprintId
                 && item.version == design.version && item.state == "AVAILABLE");
             if (plan == null)
             {
@@ -828,8 +833,8 @@ namespace EternalGalaxy
                     yield break;
                 }
                 Say("Чертёж куплен. Проверяю верфь и комплектующие.");
-                yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (value, _) => blueprints = value);
-                plan = blueprints?.items?.FirstOrDefault(item => item.blueprintId == KernBlueprintId
+                yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardBlueprint>(character, "blueprints", (value, _) => blueprints = value);
+                plan = blueprints?.FirstOrDefault(item => item.blueprintId == KernBlueprintId
                     && item.version == design.version && item.state == "AVAILABLE");
             }
 

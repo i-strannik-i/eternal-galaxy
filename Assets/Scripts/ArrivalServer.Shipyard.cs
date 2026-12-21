@@ -23,19 +23,14 @@ namespace EternalGalaxy
             public ShipyardInput[] inputs;
         }
 
-        [Serializable] internal sealed class ShipyardBlueprints
+        [Serializable] private sealed class ShipyardList<T>
         {
-            public ShipyardBlueprint[] items;
+            public T[] items;
         }
 
         [Serializable] internal sealed class ShipyardBlueprint
         {
             public string blueprintInstanceId, blueprintId, version, state;
-        }
-
-        [Serializable] internal sealed class ShipyardOrders
-        {
-            public ShipyardOrder[] items;
         }
 
         [Serializable] internal sealed class ShipyardOrder
@@ -88,8 +83,17 @@ namespace EternalGalaxy
             public ShipyardInput[] inputs, outputs;
         }
 
+        internal static IEnumerator ReadShipyardList<T>(string character, string route, Action<T[], string> complete) =>
+            ReadShipyard<ShipyardList<T>>(character, route, (reply, error) =>
+                complete(reply?.items, error ?? (reply?.items == null ? "Верфь вернула неверный формат списка." : null)),
+                list: true, preview: false);
+
         internal static IEnumerator ReadShipyard<T>(string character, string route, Action<T, string> complete,
-            bool list = false, bool preview = false) where T : class
+            bool preview = false) where T : class =>
+            ReadShipyard(character, route, complete, list: false, preview: preview);
+
+        private static IEnumerator ReadShipyard<T>(string character, string route, Action<T, string> complete,
+            bool list, bool preview) where T : class
         {
             using var request = Request("GET", $"/characters/{character}/ship-production/{route}", null);
             request.Timeout = 8;
