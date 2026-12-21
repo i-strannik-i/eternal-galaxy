@@ -14,7 +14,7 @@ namespace EternalGalaxy
         private const int ChatLimit = 240;
         private const int ChannelHistoryLimit = 160;
         private const float ChatWidth = 416f;
-        private const float ChatHeight = 356f;
+        private const float ChatHeight = 474f;
         private const float ChatContentX = 119f;
         private const float ChatDockButtonWidth = 58f;
         private const float ChatDockButtonHeight = 32f;
@@ -250,12 +250,13 @@ namespace EternalGalaxy
         {
             chatScrollFinger = -1;
             chatTyping = false;
-            if (chatKeyboard != null)
+            TouchScreenKeyboard keyboard = chatKeyboard;
+            chatKeyboard = null;
+            if (keyboard != null)
             {
-                if (chatKeyboard.status != TouchScreenKeyboard.Status.Canceled)
-                    ActiveChannel.Draft = chatKeyboard.text;
-                chatKeyboard.active = false;
-                chatKeyboard = null;
+                if (keyboard.status != TouchScreenKeyboard.Status.Canceled)
+                    ActiveChannel.Draft = keyboard.text;
+                keyboard.active = false;
             }
             if (Event.current != null)
                 GUI.FocusControl(null);
@@ -562,21 +563,32 @@ namespace EternalGalaxy
                 input.Use();
             }
             GUI.enabled = enabled;
-            if (submit && !chatSending && !string.IsNullOrWhiteSpace(channel.Draft))
+            if (submit && !chatSending)
                 PostChatMessage();
             if (!string.IsNullOrEmpty(channel.Status))
                 GUI.Label(new Rect(area.x, buttonsY + 33, area.width, 19), channel.Status, chatSender);
         }
 
+        private string TakeChatDraft()
+        {
+            ReleaseChatInput();
+            string draft = ActiveChannel.Draft;
+            ActiveChannel.Draft = "";
+            return draft;
+        }
+
         private void PostChatMessage()
         {
             ChannelView view = ActiveChannel;
-            string text = view.Draft.Trim();
+            string draft = TakeChatDraft();
+            string text = draft.Trim();
+            if (text.Length == 0)
+                return;
+            view.Follow = true;
+
             string channel = ChatChannels[chatChannel];
             if (ChattingWithEskin)
             {
-                view.Draft = "";
-                view.Follow = true;
                 AppendEskinLine("Вы", text);
                 StartCoroutine(AnswerEskin(text));
                 return;
@@ -590,12 +602,9 @@ namespace EternalGalaxy
                 chatSending = false;
                 view.Status = error;
                 if (error == null)
-                {
-                    if (view.Draft.Trim() == text)
-                        view.Draft = "";
                     view.Pending = null;
-                    view.Follow = true;
-                }
+                else if (string.IsNullOrEmpty(view.Draft))
+                    view.Draft = draft;
             }));
         }
 
