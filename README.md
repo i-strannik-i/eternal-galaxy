@@ -7,8 +7,6 @@
 | Что проверить | Что скачать |
 | --- | --- |
 | Актуальный Alpha RC через интернет | [Игровой APK 0.2.27 (сборка 36) для Android ARM64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.27-alpha-rc-android/EternalGalaxy-AlphaRC-Funnel-0.2.27.apk) · [Предрелиз и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.27-alpha-rc-android) |
-| Соединение телефона с сервером | [Android Connection Check 1.2](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/EternalGalaxy-Connection-Check-1.2.apk) · [Выпуск и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.22-funnel-test) |
-| Alpha RC по локальной сети (комплект 0.2.22) | [Игровой APK 0.2.22 для Android ARM64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-alpha-rc-test/EternalGalaxy-AlphaRC-0.2.22.apk) · [Сервер Windows x64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-alpha-rc-test/EternalGalaxy-AlphaRC-Server-Win64.zip) · [Выпуск, Windows-клиент и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.22-alpha-rc-test) |
 
 ## Игра через интернет
 
