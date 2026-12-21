@@ -73,7 +73,6 @@ namespace EternalGalaxy
         private ChannelView ActiveChannel => channelViews[chatChannel];
         private bool ChattingWithEskin => ChatChannels[chatChannel] == EskinDialogueChannel;
         private bool CanPostToChat => ChattingWithEskin || ChatChannels[chatChannel] is "local" or "rookies";
-        private enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map }
         private EskinTopic eskinTopic;
         private string eskinDialogueCharacter;
         private bool ShowingConversation => ChatChannels[chatChannel] == DialogueChannel
@@ -620,35 +619,10 @@ namespace EternalGalaxy
             channel = EskinDialogueChannel, author = author, text = text, sentAt = DateTimeOffset.UtcNow.ToString("O")
         });
 
-        private static EskinTopic ClassifyEskinQuestion(string text, EskinTopic previous)
-        {
-            string query = text.Trim().ToLowerInvariant().Replace('ё', 'е');
-            bool Has(string part) => query.Contains(part, StringComparison.Ordinal);
-            if (Has("разрешен") || Has("лиценз") || Has("пропуск") || Has("земельн") || Has("где ная") || Has("бюро"))
-                return EskinTopic.Permit;
-            if (Has("наня") || Has("поручи ") || Has("закажи ") || Has("как отправить"))
-                return EskinTopic.Assign;
-            if (Has("поручен") || Has("бригад") || Has("квитанц") || Has("что с добыч") || Has("руду достав"))
-                return EskinTopic.Orders;
-            if (Has("баланс") || Has("деньг") || Has("кредит") || Has("сколько у меня"))
-                return EskinTopic.Balance;
-            if (Has("карт") || Has("навигатор") || Has("маршрут"))
-                return EskinTopic.Map;
-            if (Has("задан") || Has("куда идти") || Has("что делать") || Has("что дальше") || Has("цель")
-                || Has("с чего начать") || Has("первый шаг"))
-                return EskinTopic.Objective;
-            if ((Has("сколько") || Has("когда") || Has("где") || Has("почему") || Has("уже")) &&
-                (query.StartsWith("а ", StringComparison.Ordinal) || query.Split(' ').Length <= 2))
-                return previous;
-            if (Has("привет") || Has("что умеешь") || Has("помо") || Has("здравствуй"))
-                return EskinTopic.Help;
-            return EskinTopic.Unknown;
-        }
-
         private IEnumerator AnswerEskin(string question)
         {
             string character = worldCharacterId;
-            EskinTopic topic = ClassifyEskinQuestion(question, eskinTopic);
+            EskinTopic topic = EskinDialogueIntent.Classify(question, eskinTopic);
             if (topic != EskinTopic.Unknown && topic != EskinTopic.Help)
                 eskinTopic = topic;
             string answer;

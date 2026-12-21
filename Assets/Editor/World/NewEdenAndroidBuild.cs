@@ -38,8 +38,8 @@ namespace EternalGalaxy.Editor
             try
             {
                 PlayerSettings.Android.useCustomKeystore = false;
-                BuildPlayer("Builds/Android/EternalGalaxy-AlphaRC-Funnel-0.2.25.apk", AlphaRcProductName,
-                    "com.eternalgalaxy.neweden.nettest", "0.2.25", 34, lanAlpha: true, clientRelease: true);
+                BuildPlayer("Builds/Android/EternalGalaxy-AlphaRC-Funnel-0.2.26.apk", AlphaRcProductName,
+                    "com.eternalgalaxy.neweden.nettest", "0.2.26", 35, lanAlpha: true, clientRelease: true);
             }
             finally
             {

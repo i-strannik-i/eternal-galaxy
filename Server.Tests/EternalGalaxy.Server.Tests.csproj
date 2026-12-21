@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Server/EternalGalaxy.Server.csproj" />
+    <Compile Include="../Assets/Scripts/EskinDialogueIntent.cs" Link="EskinDialogueIntent.cs" />
     <None Include="../docs/02_GAMEPLAY/SHIP_CLASS_DIMENSIONS_0_1.json"
           Link="SHIP_CLASS_DIMENSIONS_0_1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
