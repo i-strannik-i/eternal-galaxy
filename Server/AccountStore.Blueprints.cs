@@ -72,6 +72,8 @@ internal sealed partial class AccountStore
         offer = Restock(offer, configured, now);
         if (offer.RemainingStock <= 0)
             return new("blueprint-offer-out-of-stock");
+        if (request.MaxPriceCredits > 0 && offer.PriceCredits > request.MaxPriceCredits)
+            return new("blueprint-quote-changed");
         var buyer = ProductionCitizen(data, character, now);
         if (buyer.Credits < offer.PriceCredits)
             return new("insufficient-credits");
@@ -161,6 +163,8 @@ internal sealed partial class AccountStore
         if (seller.Credits > long.MaxValue - listing.PriceCredits)
             return new("credits-overflow");
 
+        if (request.MaxPriceCredits > 0 && listing.PriceCredits > request.MaxPriceCredits)
+            return new("blueprint-quote-changed");
         buyer.Credits -= listing.PriceCredits;
         buyer.Revision++;
         seller.Credits += listing.PriceCredits;

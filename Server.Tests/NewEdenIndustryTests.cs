@@ -13,6 +13,34 @@ public sealed class NewEdenIndustryTests(ITestOutputHelper evidence) : IDisposab
     private readonly string path = Path.Combine(Path.GetTempPath(), $"eg-kern-industry-{Guid.NewGuid():N}.json");
     private readonly Guid account = Guid.NewGuid();
 
+    [Fact]
+    public void AcceptedServicePacketPaysOnceWhenDistrictTreasuryIsEmpty()
+    {
+        var profile = NewEdenKernProfile.Load();
+        var store = Open(profile.Industry, profile.Site);
+        Guid character = CreatePilotWithPermit(store);
+        foreach (int progress in new[] { 8, 16, 24, 32, 33, 35, 47, 55, 63, 71, 79, 87, 95, 103, 111, 119 })
+            Assert.Null(store.SaveNewEdenQuestProgress(account, character, progress).Error);
+        var contract = store.ExecuteFirstContract(account, character, false, true, Now);
+        Assert.Null(contract.Error);
+        Assert.Null(contract.State!.Contract!.ReceiptId);
+
+        var existing = Read();
+        existing.EdenDistrict.Treasury = 0;
+        existing.EdenDistrict.TreasuryInitialized = true;
+        AccountStore.WriteSnapshot(path, existing, overwrite: true);
+        long balance = existing.EdenCitizens[character].Credits;
+
+        store = Open(profile.Industry, profile.Site);
+        var delivery = store.ExecuteFirstContract(account, character, true, true, Now);
+        Assert.Null(delivery.Error);
+        Assert.NotNull(delivery.State!.Contract!.ReceiptId);
+        Assert.Equal(delivery, store.ExecuteFirstContract(account, character, true, true, Now));
+        Assert.Equal(0, Read().EdenDistrict.Treasury);
+        Assert.Equal(balance + AccountStore.FirstContractReward, Read().EdenCitizens[character].Credits);
+        Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

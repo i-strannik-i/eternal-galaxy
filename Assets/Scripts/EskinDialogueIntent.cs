@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace EternalGalaxy
 {
-    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map }
+    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map, KernBuild, Confirm, Cancel }
 
     internal static class EskinDialogueIntent
     {
@@ -16,6 +16,13 @@ namespace EternalGalaxy
             string[] words = Token.Matches(query).Cast<Match>().Select(match => match.Value).ToArray();
             bool Word(string value) => Array.IndexOf(words, value) >= 0;
             bool Stem(string prefix) => words.Any(word => word.StartsWith(prefix, StringComparison.Ordinal));
+
+            if (words.Length <= 2 && (Word("подтверждаю") || Word("подтверди")))
+                return EskinTopic.Confirm;
+            if (words.Length <= 2 && (Word("отмена") || Word("отмени")))
+                return EskinTopic.Cancel;
+            if (Stem("керн") && (Stem("куп") || Stem("изготов") || Stem("постро") || Stem("собер")))
+                return EskinTopic.KernBuild;
 
             if (Stem("разрешен") || Stem("лиценз") || Stem("пропуск") || Stem("земельн") || Word("ная") || Word("бюро"))
                 return EskinTopic.Permit;

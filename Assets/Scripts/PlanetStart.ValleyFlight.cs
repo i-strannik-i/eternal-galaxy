@@ -69,7 +69,8 @@ namespace EternalGalaxy
             if (eskinOpen || chatOpen)
                 ResetFlightCameraInput();
             else
-                ReadOrbitCamera();
+                ReadOrbitCamera(steerShip: (valleyFlightPhase is ValleyFlightPhase.Cruise or ValleyFlightPhase.PlanetCruise)
+                    && !OnPlanetSurface);
 
             valleyFlightElapsed += dt;
             switch (valleyFlightPhase)
@@ -108,7 +109,10 @@ namespace EternalGalaxy
                             ChangeValleySpeed(speedInput * 20f * dt);
                             if (Input.GetKeyDown(KeyCode.Space)) StopSurfaceFlight();
                             if (pinchFirstFinger < 0)
-                                steer = ReadFlightStick();
+                            {
+                                ChangeValleySpeed(ReadFlightStick().y * 20f * dt);
+                                steer = mobileFlightSteering;
+                            }
                             steer.x += (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
                                 - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
                             steer.y += (Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
@@ -400,7 +404,7 @@ namespace EternalGalaxy
             {
                 DrawJoystick();
                 Vector2 stick = JoystickCenter;
-                GUI.Label(new Rect(stick.x - 59, stick.y - JoystickRadius - 28, 118, 24), "Курс и высота", hudSmall);
+                GUI.Label(new Rect(stick.x - 59, stick.y - JoystickRadius - 28, 118, 24), "Тяга вперёд", hudSmall);
             }
         }
 

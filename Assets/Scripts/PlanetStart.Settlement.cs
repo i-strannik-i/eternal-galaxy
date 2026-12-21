@@ -50,6 +50,7 @@ namespace EternalGalaxy
         private bool firstContractBusy;
         private int firstContractReward;
         private ArrivalServer.NewEdenFirstContract firstContract;
+        private string firstContractError;
         private bool FirstContractInProgress => quests.CadetReturned && firstContract != null
             && string.IsNullOrEmpty(firstContract.receiptId);
         private readonly Queue<int> queuedQuestProgress = new();
@@ -352,6 +353,7 @@ namespace EternalGalaxy
             if (firstContractBusy || AcademyProgressBusy || !ArrivalServer.SignedIn)
                 return;
             firstContractBusy = true;
+            firstContractError = null;
             StartCoroutine(ArrivalServer.ActOnFirstContract(worldCharacterId, deliver, state =>
             {
                 firstContract = state.contract;
@@ -366,16 +368,21 @@ namespace EternalGalaxy
                     AddSystemLine("Эскин: На рынке найдите чертежи и материалы для «Керна». Изготовьте комплектующие в мастерской или купите готовые. Затем оформите заказ на верфи.");
                 }
                 else
-                    AddSystemLine("Рэй · диспетчер: Передайте служебный пакет терминалу Льва. Маршрут отмечен на компасе.");
+                {
+                    if (edenOpen?.Id == SpaceportId)
+                        CloseActiveConversation();
+                    AddDialogueLine("Рэй · диспетчер", "Передайте служебный пакет терминалу Льва. Маршрут отмечен на компасе.");
+                }
             }, error =>
             {
                 firstContractBusy = false;
-                AddSystemLine(error switch
+                firstContractError = error switch
                 {
                     "contract-terminal-out-of-range" => "Сервер ещё не подтвердил ваше положение у терминала. Попробуйте снова.",
                     "contract-payment-unavailable" => "Фонд колонии пока не может оплатить доставку. Пакет остаётся у вас.",
                     _ => "Не удалось обновить контракт. Повторите запрос."
-                });
+                };
+                AddDialogueLine("Рэй · диспетчер", firstContractError);
             }));
         }
 
@@ -649,7 +656,7 @@ namespace EternalGalaxy
         private void ConfirmNpcDialogue()
         {
             SettlementQuests.Dialogue finished = activeDialogue;
-            CloseActiveConversation();
+            SetChatOpen(false);
             int progress = quests.Progress;
             finished.Confirm();
             SaveQuestProgress(progress);

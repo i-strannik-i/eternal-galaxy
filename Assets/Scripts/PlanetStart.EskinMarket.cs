@@ -26,6 +26,9 @@ namespace EternalGalaxy
         private string marketKind = "equipment", marketGroup, marketSubgroup;
         private string marketProductionItem;
         private bool marketFromProduction;
+        private int productionPurchaseQuantity = 1;
+        private string productionPurchaseLocation;
+        private const string GoodsCartRoute = "market/goods/cart/purchase";
         private MarketMode marketMode;
         private Vector2 marketCategoriesScroll, marketRowsScroll;
         private MarketRow[] marketRows = Array.Empty<MarketRow>();
@@ -262,12 +265,19 @@ namespace EternalGalaxy
                     .ThenBy(row => row.Offer?.priceCredits).ToArray();
             }
             if (marketProductionItem != null)
-                marketSelection = marketRows.FirstOrDefault();
+            {
+                marketSelection = marketRows.FirstOrDefault(row => row.Offer?.canBuy == true
+                    && (productionPurchaseLocation == null || row.Offer.locationId == productionPurchaseLocation))
+                    ?? marketRows.FirstOrDefault();
+                marketQuantity = productionPurchaseQuantity.ToString(CultureInfo.InvariantCulture);
+            }
         }
 
-        private void OpenProductionMarket(string kind, string item = null)
+        private void OpenProductionMarket(string kind, string item = null, int quantity = 1, string location = null)
         {
-            marketKind = kind;
+            marketKind = marketSnapshot?.items?.FirstOrDefault(entry => entry.key == item)?.kind ?? kind;
+            productionPurchaseQuantity = quantity;
+            productionPurchaseLocation = location;
             marketMode = MarketMode.Buy;
             marketGroup = marketSubgroup = null;
             marketCategoriesScroll = Vector2.zero;
@@ -449,7 +459,7 @@ namespace EternalGalaxy
                 if (DrawEskinButton(rect, "", marketSelection == row))
                 {
                     marketSelection = row;
-                    marketQuantity = "1";
+                    marketQuantity = (marketProductionItem == null ? 1 : productionPurchaseQuantity).ToString(CultureInfo.InvariantCulture);
                     marketPrice = "";
                     CloseMarketKeyboard();
                 }
@@ -499,6 +509,12 @@ namespace EternalGalaxy
                     DrawNpcPurchase(offer, ready);
                     return;
                 }
+                if (offer.source == "PLAYER_GOODS" && offer.canBuy && marketMode == MarketMode.Buy
+                    && marketSnapshot.goodsCartSupported)
+                {
+                    DrawGoodsPurchase(offer, ready);
+                    return;
+                }
                 string location = MarketLocation(offer.locationId);
                 if (location != null || row.Item.note != null)
                     GUI.Label(new Rect(678, 267, 264, 24), location ?? row.Item.note, eskinDim);
@@ -519,6 +535,33 @@ namespace EternalGalaxy
                 }
                 else
                     GUI.Label(new Rect(678, 318, 264, 26), "Лот вашего аккаунта", eskinDim);
+            }
+        }
+
+        private static ArrivalServer.GoodsPurchaseLine QuoteGoods(ArrivalServer.MarketOffer offer, int quantity)
+        {
+            if (quantity <= 0 || quantity > offer.quantity)
+                return null;
+            long price = (long)Math.Ceiling((decimal)offer.priceCredits * quantity / offer.quantity);
+            if (price <= 0 || quantity < offer.quantity && price >= offer.priceCredits)
+                return null;
+            return new ArrivalServer.GoodsPurchaseLine { offerId = offer.id, quantity = quantity, priceCredits = price };
+        }
+
+        private void DrawGoodsPurchase(ArrivalServer.MarketOffer offer, bool ready)
+        {
+            GUI.Label(new Rect(678, 268, 117, 19), "Количество", eskinDim);
+            DrawMarketNumber(new Rect(678, 287, 117, 26), true);
+            GUI.Label(new Rect(803, 267, 140, 50), MarketLocation(offer.locationId) ?? offer.locationId, eskinDim);
+            var line = int.TryParse(marketQuantity, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity)
+                ? QuoteGoods(offer, quantity) : null;
+            string label = line == null ? $"Проверьте количество (до {offer.quantity:N0})"
+                : line.priceCredits > marketSnapshot.credits ? $"Нужно {line.priceCredits:N0} кр."
+                : $"Купить за {line.priceCredits:N0} кр.";
+            if (MarketActionButton(label, ready && line != null && line.priceCredits <= marketSnapshot.credits))
+            {
+                CloseMarketKeyboard();
+                QueueMarketAction(GoodsCartRoute, new ArrivalServer.MarketRequest { lines = new[] { line } });
             }
         }
 
@@ -665,10 +708,17 @@ namespace EternalGalaxy
         }
 
         private void QueueMarketAction(string route, ArrivalServer.MarketRequest request,
+            params ArrivalServer.MarketRequest[] remaining) =>
+            QueueMarketAction(route, request, null, remaining);
+
+        private void QueueMarketAction(string route, ArrivalServer.MarketRequest request, Action<string> completion,
             params ArrivalServer.MarketRequest[] remaining)
         {
-            if (pendingMarketAction != null)
+            if (pendingMarketAction != null || !ArrivalServer.SignedIn || marketCharacter != worldCharacterId)
+            {
+                completion?.Invoke("Сначала завершите текущую рыночную операцию.");
                 return;
+            }
 
             request.requestId = Guid.NewGuid().ToString("D");
             foreach (var next in remaining)
@@ -681,11 +731,12 @@ namespace EternalGalaxy
             catch (PlayerPrefsException)
             {
                 marketMessage = "Не удалось сохранить номер сделки на устройстве.";
+                completion?.Invoke(marketMessage);
                 return;
             }
 
             pendingMarketAction = action;
-            SendPendingMarketAction();
+            StartCoroutine(CommitEskinMarket(marketCharacter, action, completion));
         }
 
         private void SendPendingMarketAction()
@@ -696,11 +747,12 @@ namespace EternalGalaxy
             StartCoroutine(CommitEskinMarket(marketCharacter, pendingMarketAction));
         }
 
-        private IEnumerator CommitEskinMarket(string character, ArrivalServer.PendingMarketAction action)
+        private IEnumerator CommitEskinMarket(string character, ArrivalServer.PendingMarketAction action, Action<string> completion = null)
         {
             marketSending = true;
             bool confirmed = false;
             string message = null;
+            string outcomeError = "Связь прервалась. Проверьте ту же операцию в Эскине.";
             bool purchases = action.route == "ship-production/offers/purchase";
             while (worldCharacterId == character && ArrivalServer.SignedIn)
             {
@@ -715,6 +767,7 @@ namespace EternalGalaxy
                 bool batch = action.acceptedCount > 0 || action.remainingRequests?.Length > 0;
                 if (uncertain)
                 {
+                    outcomeError = "Результат не подтверждён. Проверьте ту же операцию в Эскине.";
                     string acceptedLabel = purchases ? "Куплено" : "Принято заказов";
                     message = batch ? $"{acceptedLabel}: {accepted}. Проверьте операцию. {error}" : error;
                     break;
@@ -732,7 +785,7 @@ namespace EternalGalaxy
                 try { ArrivalServer.SaveMarketAction(character, next); }
                 catch (PlayerPrefsException)
                 {
-                    message = "Не удалось записать подтверждение. Проверьте ту же операцию.";
+                    outcomeError = message = "Не удалось записать подтверждение. Проверьте ту же операцию.";
                     break;
                 }
 
@@ -745,6 +798,7 @@ namespace EternalGalaxy
                 }
 
                 confirmed = true;
+                outcomeError = error;
                 message = batch ? $"{(purchases ? "Куплено" : "Принято заказов")}: {accepted}. {error}".TrimEnd()
                     : error ?? (action.route is "ship-production/orders" or "ship-production/module-orders"
                     ? "Заказ передан производству."
@@ -765,8 +819,12 @@ namespace EternalGalaxy
             {
                 RefreshEskinMarket();
                 if (eskinShipyardOpen)
+                {
                     RefreshShipyard();
+                    RefreshSelectedHull();
+                }
             }
+            completion?.Invoke(outcomeError);
         }
     }
 }

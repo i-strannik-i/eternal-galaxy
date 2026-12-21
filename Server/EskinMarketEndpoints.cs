@@ -8,6 +8,10 @@ internal static class EskinMarketEndpoints
         route.MapGet("", (Guid id, HttpContext ctx, AccountStore store, TimeProvider time) =>
             WithSession(ctx, store, time, (account, now) => store.GetEskinMarket(account, id, now) is { } snapshot
                 ? Results.Ok(snapshot) : Results.NotFound(new { error = "character-not-found" })));
+        route.MapPost("/goods/cart/purchase", (Guid id, GoodsMarketPurchaseRequest request,
+            HttpContext ctx, AccountStore store, TimeProvider time) =>
+            WithSession(ctx, store, time, (account, now) =>
+                ShipProductionEndpoints.Result(store.BuyMarketGoodsCart(account, id, request, now))));
         route.MapPost("/goods/listings", (Guid id, GoodsMarketListRequest request,
             HttpContext ctx, AccountStore store, TimeProvider time) =>
             WithSession(ctx, store, time, (account, now) =>

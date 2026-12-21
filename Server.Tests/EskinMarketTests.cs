@@ -140,6 +140,39 @@ public sealed class EskinMarketTests : IDisposable
         Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
     }
 
+    [Fact]
+    public void CartPurchasesExactUnitsAndRollsBackWhenAnyQuoteChanges()
+    {
+        var store = new AccountStore(path, null);
+        var seller = Pilot(store, "Cart Seller");
+        var buyer = Pilot(store, "Cart Buyer");
+        Supply(seller.Character, 5);
+        var first = store.ListMarketGoods(seller.Account, seller.Character,
+            new(Guid.NewGuid(), Item, Warehouse, 3, 10), now).GoodsListing!;
+        var second = store.ListMarketGoods(seller.Account, seller.Character,
+            new(Guid.NewGuid(), Item, Warehouse, 2, 8), now).GoodsListing!;
+        var stale = new GoodsMarketPurchaseRequest(Guid.NewGuid(),
+            [new(first.Id, 1, 4), new(second.Id, 1, 3)]);
+        Assert.Equal("goods-quote-changed", store.BuyMarketGoodsCart(buyer.Account, buyer.Character, stale, now).Error);
+        Assert.Equal(0, Available(buyer.Character));
+        Assert.Equal(3, Read().ShipProduction.GoodsListings[first.Id].Quantity);
+        Assert.Equal(20, store.GetEskinMarket(buyer.Account, buyer.Character, now)!.Credits);
+
+        var valid = new GoodsMarketPurchaseRequest(Guid.NewGuid(),
+            [new(first.Id, 1, 4), new(second.Id, 2, 8)]);
+        var receipt = store.BuyMarketGoodsCart(buyer.Account, buyer.Character, valid, now);
+        Assert.Null(receipt.Error);
+        store = new AccountStore(path, null);
+        Assert.Equal(receipt, store.BuyMarketGoodsCart(buyer.Account, buyer.Character, valid, now));
+        Assert.Equal(3, Available(buyer.Character));
+        Assert.Equal(8, store.GetEskinMarket(buyer.Account, buyer.Character, now)!.Credits);
+        var state = Read();
+        Assert.Equal(2, state.ShipProduction.GoodsListings[first.Id].Quantity);
+        Assert.Equal(6, state.ShipProduction.GoodsListings[first.Id].PriceCredits);
+        Assert.Equal("SOLD", state.ShipProduction.GoodsListings[second.Id].State);
+        Assert.Null(ResourceLedger.ValidateInvariants(state.ResourceLedger));
+    }
+
     [Theory]
     [InlineData("BP_TRANSPORTER_ORE")]
     [InlineData("BP_TRANSPORTER_GAS")]

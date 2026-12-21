@@ -20,6 +20,9 @@ public sealed class EskinDialogueIntentTests
     [InlineData("Покажи карту колонии", "Unknown", "Map")]
     [InlineData("Привет!", "Unknown", "Help")]
     [InlineData("Почему небо голубое?", "Balance", "Unknown")]
+    [InlineData("Купи чертёж корабля Керн и изготовь его", "Unknown", "KernBuild")]
+    [InlineData("Подтверждаю", "KernBuild", "Confirm")]
+    [InlineData("Отмена", "KernBuild", "Cancel")]
     public void UnderstandsRussianParaphrasesAndFollowUps(string input, string previous, string expected)
     {
         var actual = EskinDialogueIntent.Classify(input, Enum.Parse<EskinTopic>(previous));
