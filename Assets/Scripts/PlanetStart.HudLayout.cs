@@ -15,7 +15,7 @@ namespace EternalGalaxy
             eskinPlacement.SetBounds(bounds);
             chatSafeBounds = bounds;
             chatPlacement.SetBounds(bounds, new Vector2(
-                Mathf.Min(ChatWidth, bounds.width), Mathf.Min(ChatHeight, bounds.height)));
+                Mathf.Min(ChatWidth, bounds.width), bounds.height));
         }
 
         private static Rect HudDragBounds(Rect safeArea, float screenHeight, Rect layout, float scale)
