@@ -99,12 +99,12 @@ namespace EternalGalaxy
                     if (shipyardCharacter == character)
                         shipyardMiningPermit = state?.permit;
                 });
-            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardBlueprints>(character, "blueprints", (data, error) =>
+            yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardBlueprint>(character, "blueprints", (data, error) =>
             {
-                if (shipyardCharacter == character && data?.items != null)
+                if (shipyardCharacter == character && data != null)
                 {
                     var previous = shipyardSelected;
-                    shipyardAvailablePlans = data.items.Where(item => item.state == "AVAILABLE").ToArray();
+                    shipyardAvailablePlans = data.Where(item => item.state == "AVAILABLE").ToArray();
                     shipyardBlueprints = shipyardAvailablePlans
                         .GroupBy(item => (item.blueprintId, item.version)).Select(group => group.First()).ToArray();
                     shipyardSelected = previous == null ? null : shipyardBlueprints.FirstOrDefault(item =>
@@ -117,22 +117,22 @@ namespace EternalGalaxy
                     }
                 }
                 failure ??= error;
-            }, list: true);
+            });
             ArrivalServer.ShipyardOrder[] hullOrders = null;
-            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "orders", (data, error) =>
+            yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardOrder>(character, "orders", (data, error) =>
             {
-                hullOrders = data?.items;
+                hullOrders = data;
                 failure ??= error;
-            }, list: true);
+            });
             bool outputArrived = false;
-            yield return ArrivalServer.ReadShipyard<ArrivalServer.ShipyardOrders>(character, "module-orders", (data, error) =>
+            yield return ArrivalServer.ReadShipyardList<ArrivalServer.ShipyardOrder>(character, "module-orders", (data, error) =>
             {
                 if (shipyardCharacter == character)
                 {
                     var completed = shipyardOrders.Where(order => order.state is "COMPLETED" or "REGISTERED")
                         .Select(order => (order.orderId, order.buildOrderId)).ToHashSet();
                     shipyardOrders = (hullOrders ?? Array.Empty<ArrivalServer.ShipyardOrder>())
-                        .Concat(data?.items ?? Array.Empty<ArrivalServer.ShipyardOrder>()).Reverse()
+                        .Concat(data ?? Array.Empty<ArrivalServer.ShipyardOrder>()).Reverse()
                         .OrderBy(order => order.state switch
                         {
                             "IN_PROGRESS" => 0,
@@ -145,7 +145,7 @@ namespace EternalGalaxy
                         order.blueprintId == "BP_INDUSTRIAL_KERN" && order.state == "REGISTERED");
                 }
                 failure ??= error;
-            }, list: true);
+            });
             if (shipyardCharacter == character)
                 shipyardMessage = failure;
             shipyardLoading = false;
