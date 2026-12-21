@@ -30,6 +30,25 @@ internal sealed partial class AccountStore
             return new(problem);
 
         Guid? organization = blueprint.OwnerKind == "ORGANIZATION" ? blueprint.OwnerId : null;
+        if (request.EskinKernTaskId is { } taskId)
+        {
+            if (organization.HasValue)
+                return new("eskin-task-invalid-step");
+            var (needs, taskError) = CheckEskinKernMaterials(data, character, taskId, site.DeliveryLocationId);
+            if (taskError is not null)
+                return new(taskError);
+            var missing = needs!.FirstOrDefault(row => row.Input.ItemId == bom.ProductItemId && !row.DefinitionConflict);
+            if (missing is null)
+                return new("eskin-supply-changed");
+            long pending = data.ModuleProduction.Orders.Values.Where(candidate => candidate.CharacterId == character
+                && candidate.OrganizationId is null && candidate.ProductItemId == bom.ProductItemId
+                && candidate.DeliveryLocationId == site.DeliveryLocationId
+                && candidate.State is "MATERIALS_RESERVED" or "QUEUED" or "IN_PROGRESS" or "BLOCKED" or "OUTPUT_PENDING")
+                .Sum(candidate => (long)candidate.ProductQuantity);
+            if (pending >= missing.Input.Quantity - missing.Available)
+                return new("eskin-supply-changed");
+        }
+
         var order = new ModuleProductionOrder(Guid.NewGuid(), request.RequestId, account, character, organization,
             blueprint.BlueprintInstanceId, bom.BlueprintId, bom.Version, bom.ProductItemId,
             bom.ProductCategory, bom.ProductUnit, bom.ProductQuantity, site.SiteId,
@@ -45,6 +64,9 @@ internal sealed partial class AccountStore
 
         ChangeBlueprintState(data.ShipProduction, blueprint, "RESERVED_FOR_BUILD");
         data.ModuleProduction.Orders.Add(order.OrderId, order = order.Move("MATERIALS_RESERVED", now));
+        RecordEskinKernStep(data, character, request.EskinKernTaskId,
+            new(request.RequestId, "COMPONENT_ORDER", order.OrderId, now,
+                Items: [new(bom.ProductItemId, bom.ProductQuantity)]));
         return new(Blueprint: data.ShipProduction.Blueprints[blueprint.BlueprintInstanceId], ModuleOrder: order);
     });
 

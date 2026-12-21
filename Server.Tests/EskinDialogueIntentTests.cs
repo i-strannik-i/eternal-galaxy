@@ -27,6 +27,9 @@ public sealed class EskinDialogueIntentTests
     [InlineData("Закупи недостающие детали", "Unknown", "KernSupplyBuy")]
     [InlineData("Изготовь недостающие детали", "KernBuild", "KernSupplyCraft")]
     [InlineData("Проверь Керн", "Unknown", "KernBuild")]
+    [InlineData("Продолжи", "Unknown", "KernResume")]
+    [InlineData("Статус Керна", "Unknown", "KernResume")]
+    [InlineData("Доставка недостающих деталей", "KernBuild", "KernSupplyTransport")]
     public void UnderstandsRussianParaphrasesAndFollowUps(string input, string previous, string expected)
     {
         var actual = EskinDialogueIntent.Classify(input, Enum.Parse<EskinTopic>(previous));

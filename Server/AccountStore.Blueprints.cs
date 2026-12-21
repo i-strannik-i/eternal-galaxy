@@ -69,6 +69,11 @@ internal sealed partial class AccountStore
         if (!CanUseOrganization(data, account, request.OrganizationId))
             return new("organization-forbidden");
 
+        if (request.EskinKernTaskId is { } taskId
+            && CheckEskinKernBlueprintPurchase(data, character, taskId, offer.BlueprintId, offer.Version,
+                request.OrganizationId, request.MaxPriceCredits) is { } taskError)
+            return new(taskError);
+
         offer = Restock(offer, configured, now);
         if (offer.RemainingStock <= 0)
             return new("blueprint-offer-out-of-stock");
@@ -83,6 +88,8 @@ internal sealed partial class AccountStore
         buyer.Credits -= offer.PriceCredits;
         buyer.Revision++;
         data.ShipProduction.Offers[offer.OfferId] = offer with { RemainingStock = offer.RemainingStock - 1 };
+        RecordEskinKernStep(data, character, request.EskinKernTaskId,
+            new(request.RequestId, "BLUEPRINT_PURCHASE", blueprint.BlueprintInstanceId, now, offer.PriceCredits));
         return new(Blueprint: blueprint,
             Trade: new(blueprint.BlueprintInstanceId, offer.PriceCredits, buyer.Credits));
     });
@@ -156,6 +163,11 @@ internal sealed partial class AccountStore
             || !CanUseBlueprint(data, listing.SellerAccountId, listing.SellerCharacterId, blueprint))
             return new("blueprint-escrow-unavailable");
 
+        if (request.EskinKernTaskId is { } taskId
+            && CheckEskinKernBlueprintPurchase(data, character, taskId, listing.BlueprintId, listing.Version,
+                request.OrganizationId, request.MaxPriceCredits) is { } taskError)
+            return new(taskError);
+
         var buyer = ProductionCitizen(data, character, now);
         var seller = ProductionCitizen(data, listing.SellerCharacterId, now);
         if (buyer.Credits < listing.PriceCredits)
@@ -177,6 +189,8 @@ internal sealed partial class AccountStore
         }, "AVAILABLE");
         listing = listing with { State = "SOLD", ClosedAt = now, BuyerCharacterId = character };
         state.Listings[listingId] = listing;
+        RecordEskinKernStep(data, character, request.EskinKernTaskId,
+            new(request.RequestId, "BLUEPRINT_PURCHASE", blueprint.BlueprintInstanceId, now, listing.PriceCredits));
         return new(Blueprint: blueprint, Listing: listing,
             Trade: new(blueprint.BlueprintInstanceId, listing.PriceCredits, buyer.Credits));
     });

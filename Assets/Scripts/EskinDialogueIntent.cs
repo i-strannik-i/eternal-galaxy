@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace EternalGalaxy
 {
-    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map, KernBuild, KernSupplyBuy, KernSupplyCraft, Confirm, Cancel }
+    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map, KernBuild, KernResume, KernSupplyBuy, KernSupplyCraft, KernSupplyTransport, Confirm, Cancel }
 
     internal static class EskinDialogueIntent
     {
@@ -21,9 +21,14 @@ namespace EternalGalaxy
                 return EskinTopic.Confirm;
             if (words.Length <= 2 && (Word("отмена") || Word("отмени")))
                 return EskinTopic.Cancel;
+            if (Word("продолжи") || Word("возобнови")
+                || Stem("керн") && (Stem("статус") || Word("готов") || Word("готово")))
+                return EskinTopic.KernResume;
             bool shortage = Stem("недост") || Word("не") && Stem("достающ") || Stem("нехвата");
             if (shortage && (Stem("куп") || Stem("закуп")))
                 return EskinTopic.KernSupplyBuy;
+            if (shortage && (Stem("перевез") || Stem("достав") || Stem("перемест")))
+                return EskinTopic.KernSupplyTransport;
             if (shortage && (Stem("изготов") || Stem("произвед") || Stem("сдела") || Stem("сделай")))
                 return EskinTopic.KernSupplyCraft;
             if (Stem("керн") && (Stem("куп") || Stem("изготов") || Stem("постро") || Stem("собер") || Stem("провер")))

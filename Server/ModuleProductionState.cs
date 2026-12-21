@@ -1,6 +1,9 @@
 namespace EternalGalaxy.Server;
 
-internal sealed record ModuleBuildRequest(Guid RequestId, Guid BlueprintInstanceId, string? SiteId);
+internal sealed record ModuleBuildRequest(Guid RequestId, Guid BlueprintInstanceId, string? SiteId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(EskinKernTaskIdConverter))]
+    Guid? EskinKernTaskId = null);
 
 internal sealed record ModuleProductionOrder(
     Guid OrderId, Guid RequestId, Guid AccountId, Guid CharacterId, Guid? OrganizationId,

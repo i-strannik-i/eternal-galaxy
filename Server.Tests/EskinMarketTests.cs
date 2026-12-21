@@ -141,6 +141,137 @@ public sealed class EskinMarketTests : IDisposable
     }
 
     [Fact]
+    public async Task KernTaskHttpEntryResumesForItsOwnerAndAcceptsAnUnlinkedUnityRequest()
+    {
+        var store = new AccountStore(path, null);
+        var owner = Pilot(store, "Kern Captain");
+        var stranger = Pilot(store, "Kern Stranger");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("Storage:Path", path);
+            builder.UseSetting("NewEdenIndustryProfile", "kern-alpha-rc");
+        });
+        using var client = Connect(factory, owner.Token);
+        using var other = Connect(factory, stranger.Token);
+        string route = $"/characters/{owner.Character}";
+        string taskRoute = route + "/eskin/kern-task";
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(taskRoute)).StatusCode);
+        var created = await client.PostAsJsonAsync(taskRoute, new { });
+        created.EnsureSuccessStatusCode();
+        var task = Assert.IsType<EskinKernTaskView>(await created.Content.ReadFromJsonAsync<EskinKernTaskView>());
+        Assert.NotNull(task.TaskId);
+        var purchase = await Execute(client, route + "/ship-production/offers/purchase",
+            new { requestId = Guid.NewGuid(), offerId = "NE_KERN_ALPHA_RC", eskinKernTaskId = "" });
+        var resumed = Assert.IsType<EskinKernTaskView>(await client.GetFromJsonAsync<EskinKernTaskView>(taskRoute));
+        Assert.Equal(task.TaskId, resumed.TaskId);
+        Assert.Equal("MATERIALS_NEEDED", resumed.State);
+        Assert.Equal(purchase.Blueprint!.BlueprintInstanceId, resumed.BlueprintInstanceId);
+        Assert.Null(resumed.LastStep);
+    }
+
+    [Fact]
+    public void KernTaskSurvivesRestartAndResumesWithoutRepeatingConfirmedSteps()
+    {
+        var profile = NewEdenKernProfile.Load();
+        profile.Site.StaffedShiftsUtc = [new() { StartMinute = 0, EndMinute = 1440 }];
+        profile.Site.TickSeconds = 1;
+        profile.Site.WorkTicks = 1;
+        string workshop = profile.Site.InputLocationId;
+        AccountStore Open()
+        {
+            var result = new AccountStore(path, null);
+            result.InitializeShipProduction(new()
+            {
+                Sites = [profile.Site], Offers = profile.BlueprintOffers().ToArray()
+            }, now);
+            return result;
+        }
+
+        var store = Open();
+        var buyer = Pilot(store, "Kern Buyer");
+        var seller = Pilot(store, "Kern Supplier");
+        Assert.Equal("NOT_STARTED", store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!.State);
+        var task = store.ReadEskinKernTask(buyer.Account, buyer.Character, now, true)!;
+        Guid taskId = Assert.IsType<Guid>(task.TaskId);
+        Assert.Equal("BLUEPRINT_NEEDED", task.State);
+        Assert.Equal(taskId, store.ReadEskinKernTask(buyer.Account, buyer.Character, now, true)!.TaskId);
+        Assert.Null(store.ReadEskinKernTask(seller.Account, buyer.Character, now, true));
+
+        var purchase = new BlueprintPurchaseRequest(Guid.NewGuid(), profile.StarterBlueprint.OfferId,
+            MaxPriceCredits: 1, EskinKernTaskId: taskId);
+        var blueprint = Assert.IsType<BlueprintInstance>(store.PurchaseNpcBlueprint(buyer.Account, buyer.Character, purchase, now).Blueprint);
+        store = Open();
+        var resumed = store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!;
+        Assert.Equal(taskId, resumed.TaskId);
+        Assert.Equal("MATERIALS_NEEDED", resumed.State);
+        Assert.Equal(blueprint.BlueprintInstanceId, resumed.BlueprintInstanceId);
+        Assert.Equal("BLUEPRINT_PURCHASE", resumed.LastStep!.Kind);
+        Assert.Equal(blueprint.BlueprintInstanceId,
+            store.PurchaseNpcBlueprint(buyer.Account, buyer.Character, purchase, now).Blueprint!.BlueprintInstanceId);
+        Assert.Equal("eskin-kern-blueprint-owned", store.PurchaseNpcBlueprint(buyer.Account, buyer.Character,
+            purchase with { RequestId = Guid.NewGuid() }, now).Error);
+        Assert.Equal("eskin-task-not-found", store.PurchaseNpcBlueprint(seller.Account, seller.Character,
+            purchase with { RequestId = Guid.NewGuid() }, now).Error);
+
+        var bom = ShipProductionCatalog.Find("BP_INDUSTRIAL_KERN", "1")!;
+        var panel = Assert.Single(bom.Inputs, material => material.ItemId == "COMP_ARMOR_PANEL");
+        var component = Assert.Single(ShipModuleCatalog.Blueprints, design => design.ProductItemId == panel.ItemId);
+        foreach (var input in component.Inputs)
+            Supply(buyer.Character, input.Quantity, input.ItemId, input.Category, input.Unit, workshop);
+        var componentPlan = store.GrantBlueprintFromTrustedSystem(buyer.Account, buyer.Character,
+            new(Guid.NewGuid(), component.BlueprintId, component.Version, null, new("CONTRACT", "test", "kern-panel")), now).Blueprint!;
+        var moduleRequest = new ModuleBuildRequest(Guid.NewGuid(), componentPlan.BlueprintInstanceId, profile.Site.SiteId, taskId);
+        var moduleOrder = Assert.IsType<ModuleProductionOrder>(
+            store.RequestModuleProduction(buyer.Account, buyer.Character, moduleRequest, now).ModuleOrder);
+        store = Open();
+        resumed = store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!;
+        Assert.Equal("COMPONENT_ORDER", resumed.LastStep!.Kind);
+        Assert.Equal(moduleOrder.OrderId, resumed.LastStep.ResultId);
+        Assert.Equal(moduleOrder.OrderId, store.RequestModuleProduction(buyer.Account, buyer.Character, moduleRequest, now).ModuleOrder!.OrderId);
+        for (int i = 0; i <= 8; i++)
+            store.AdvanceModuleProduction(now.AddSeconds(i));
+
+        int quantityToBuy = panel.Quantity - moduleOrder.ProductQuantity;
+        Assert.True(quantityToBuy > 0);
+        Supply(seller.Character, quantityToBuy, panel.ItemId, panel.Category, panel.Unit, workshop);
+        var listing = Assert.IsType<GoodsMarketListing>(store.ListMarketGoods(seller.Account, seller.Character,
+            new(Guid.NewGuid(), panel.ItemId, workshop, quantityToBuy, 3), now).GoodsListing);
+        var cart = new GoodsMarketPurchaseRequest(Guid.NewGuid(), [new(listing.Id, quantityToBuy, 3)], taskId);
+        Assert.Null(store.BuyMarketGoodsCart(buyer.Account, buyer.Character, cart, now).Error);
+        store = Open();
+        Assert.Null(store.BuyMarketGoodsCart(buyer.Account, buyer.Character, cart, now).Error);
+        Assert.Equal(16, store.GetEskinMarket(buyer.Account, buyer.Character, now)!.Credits);
+        resumed = store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!;
+        Assert.Equal("MATERIALS_PURCHASE", resumed.LastStep!.Kind);
+        Assert.Equal(quantityToBuy, Assert.Single(resumed.LastStep.Items!).Quantity);
+
+        Supply(seller.Character, 1, panel.ItemId, panel.Category, panel.Unit, workshop);
+        var extra = store.ListMarketGoods(seller.Account, seller.Character,
+            new(Guid.NewGuid(), panel.ItemId, workshop, 1, 1), now).GoodsListing!;
+        Assert.Equal("eskin-supply-changed", store.BuyMarketGoodsCart(buyer.Account, buyer.Character,
+            new(Guid.NewGuid(), [new(extra.Id, 1, 1)], taskId), now).Error);
+
+        foreach (var input in bom.Inputs.Where(input => input.ItemId != panel.ItemId))
+            Supply(buyer.Character, input.Quantity, input.ItemId, input.Category, input.Unit, workshop);
+        Assert.Equal("READY", store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!.State);
+        var request = new BuildOrderRequest(Guid.NewGuid(), blueprint.BlueprintInstanceId, profile.Site.SiteId, taskId);
+        var build = Assert.IsType<BuildOrder>(store.RequestShipBuild(buyer.Account, buyer.Character, request, now).Order);
+        store = Open();
+        Assert.Equal(build.BuildOrderId, store.RequestShipBuild(buyer.Account, buyer.Character, request, now).Order!.BuildOrderId);
+        resumed = store.ReadEskinKernTask(buyer.Account, buyer.Character, now, false)!;
+        Assert.Equal("BUILDING", resumed.State);
+        Assert.Equal("SHIP_ORDER", resumed.LastStep!.Kind);
+        for (int i = 9; i <= 16; i++)
+            store.AdvanceShipProduction(now.AddSeconds(i));
+        var done = Open().ReadEskinKernTask(buyer.Account, buyer.Character, now.AddSeconds(16), false)!;
+        Assert.Equal("COMPLETED", done.State);
+        Assert.NotNull(done.ShipId);
+        Assert.Equal(4, Read().EskinKernTasks[buyer.Character].Steps.Length);
+        Assert.Null(ResourceLedger.ValidateInvariants(Read().ResourceLedger));
+    }
+
+    [Fact]
     public void CartPurchasesExactUnitsAndRollsBackWhenAnyQuoteChanges()
     {
         var store = new AccountStore(path, null);
@@ -244,11 +375,11 @@ public sealed class EskinMarketTests : IDisposable
         ResourceLedger.Available(Read().ResourceLedger, Item, "CHARACTER", owner.ToString("N"), Warehouse);
 
     private void Supply(Guid character, int quantity, string item = Item, ResourceCategory category = ResourceCategory.Module,
-        string unit = "EA")
+        string unit = "EA", string location = Warehouse)
     {
         var data = Read();
         Assert.Null(ResourceLedger.Credit(data.ResourceLedger, Guid.NewGuid(), item, category,
-            "CHARACTER", character.ToString("N"), Warehouse, quantity, unit, now));
+            "CHARACTER", character.ToString("N"), location, quantity, unit, now));
         AccountStore.WriteSnapshot(path, data, overwrite: true);
     }
 

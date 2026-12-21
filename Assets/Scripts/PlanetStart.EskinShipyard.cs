@@ -10,7 +10,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private bool eskinShipyardOpen, shipyardLoading, shipyardChecking, shipyardIndustryOpen, shipyardMissingOpen, recipeMissingOpen;
-        private string shipyardCharacter, shipyardMessage;
+        private string shipyardCharacter, shipyardMessage, eskinProductionTaskId;
         private ArrivalServer.ShipyardSite[] shipyardSites = Array.Empty<ArrivalServer.ShipyardSite>();
         private (string Name, long Needed, long Available)[] productionCartRows;
         private ArrivalServer.GoodsPurchaseLine[] productionCartLines;
@@ -36,6 +36,7 @@ namespace EternalGalaxy
         {
             eskinSection = EskinSection.Production;
             eskinShipyardOpen = true;
+            eskinProductionTaskId = null;
             productionCartRows = null;
             if (shipyardCharacter != worldCharacterId)
             {
@@ -575,7 +576,8 @@ namespace EternalGalaxy
                 var requests = plans.Take(shipyardQuantity).Select(plan => new ArrivalServer.MarketRequest
                 {
                     blueprintInstanceId = plan.blueprintInstanceId,
-                    siteId = "NEW_EDEN"
+                    siteId = "NEW_EDEN",
+                    eskinKernTaskId = supplyParents.Count == 1 ? eskinProductionTaskId : null
                 }).ToArray();
                 QueueMarketAction("ship-production/module-orders", requests[0], requests.Skip(1).ToArray());
             }

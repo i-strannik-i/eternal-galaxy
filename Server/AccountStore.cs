@@ -1378,6 +1378,7 @@ internal sealed partial class AccountStore(string path, string? ownerYandexId, s
         public ModuleProductionState ModuleProduction { get; set; } = new();
         public NewEdenIndustryState NewEdenIndustry { get; set; } = new();
         public Dictionary<Guid, EskinAgentOrder> EskinAgentOrders { get; set; } = [];
+        public Dictionary<Guid, EskinKernTask> EskinKernTasks { get; set; } = [];
         public ShipFittingState ShipFitting { get; set; } = new();
         public ResourceLedgerState ResourceLedger { get; set; } = new();
         public int ResourceLedgerMigrationVersion { get; set; }

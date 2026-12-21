@@ -73,14 +73,23 @@ internal sealed record BlueprintOffer(string OfferId, string BlueprintId, string
 internal sealed record BlueprintTrade(Guid BlueprintInstanceId, long PriceCredits, long RemainingCredits);
 internal sealed record BlueprintPurchaseRequest(Guid RequestId, string? OfferId, Guid? OrganizationId = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    long MaxPriceCredits = 0);
+    long MaxPriceCredits = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(EskinKernTaskIdConverter))]
+    Guid? EskinKernTaskId = null);
 internal sealed record BlueprintListRequest(Guid RequestId, Guid BlueprintInstanceId, long PriceCredits,
     DateTimeOffset ExpiresAt);
 internal sealed record BlueprintBuyRequest(Guid RequestId, Guid? OrganizationId = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    long MaxPriceCredits = 0);
+    long MaxPriceCredits = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(EskinKernTaskIdConverter))]
+    Guid? EskinKernTaskId = null);
 internal sealed record ShipProductionRequestId(Guid RequestId);
-internal sealed record BuildOrderRequest(Guid RequestId, Guid BlueprintInstanceId, string? SiteId);
+internal sealed record BuildOrderRequest(Guid RequestId, Guid BlueprintInstanceId, string? SiteId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(EskinKernTaskIdConverter))]
+    Guid? EskinKernTaskId = null);
 internal sealed record BlueprintGrantRequest(Guid RequestId, string BlueprintId, string Version,
     Guid? OrganizationId, BlueprintProvenance Source);
 
