@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace EternalGalaxy
 {
-    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map, KernBuild, Confirm, Cancel }
+    internal enum EskinTopic { Unknown, Help, Objective, Permit, Orders, Assign, Balance, Map, KernBuild, KernSupplyBuy, KernSupplyCraft, Confirm, Cancel }
 
     internal static class EskinDialogueIntent
     {
@@ -21,7 +21,12 @@ namespace EternalGalaxy
                 return EskinTopic.Confirm;
             if (words.Length <= 2 && (Word("отмена") || Word("отмени")))
                 return EskinTopic.Cancel;
-            if (Stem("керн") && (Stem("куп") || Stem("изготов") || Stem("постро") || Stem("собер")))
+            bool shortage = Stem("недост") || Word("не") && Stem("достающ") || Stem("нехвата");
+            if (shortage && (Stem("куп") || Stem("закуп")))
+                return EskinTopic.KernSupplyBuy;
+            if (shortage && (Stem("изготов") || Stem("произвед") || Stem("сдела") || Stem("сделай")))
+                return EskinTopic.KernSupplyCraft;
+            if (Stem("керн") && (Stem("куп") || Stem("изготов") || Stem("постро") || Stem("собер") || Stem("провер")))
                 return EskinTopic.KernBuild;
 
             if (Stem("разрешен") || Stem("лиценз") || Stem("пропуск") || Stem("земельн") || Word("ная") || Word("бюро"))

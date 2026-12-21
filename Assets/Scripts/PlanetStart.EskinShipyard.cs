@@ -150,10 +150,13 @@ namespace EternalGalaxy
                 shipyardMessage = failure;
             shipyardLoading = false;
             shipyardRefreshAfter = Time.unscaledTime + 4f;
-            if (outputArrived && eskinOpen && eskinSection == EskinSection.Production && character == worldCharacterId)
+            if (eskinOpen && eskinSection == EskinSection.Production && character == worldCharacterId)
             {
-                RefreshEskinMarket();
-                RefreshSelectedHull();
+                if (outputArrived)
+                    RefreshEskinMarket();
+                if (outputArrived || shipyardMissingOpen && !recipeMissingOpen && shipyardPreview == null
+                    && shipyardSelected != null && WorkshopDesign(shipyardSelected) == null)
+                    RefreshSelectedHull();
             }
         }
 
@@ -414,9 +417,18 @@ namespace EternalGalaxy
         private void PrepareProductionCart(IEnumerable<(string ItemId, int Needed, bool Conflict)> shortages,
             string location)
         {
+            (productionCartRows, productionCartLines, productionCartTotal) = QuoteProductionCart(marketSnapshot, shortages, location);
+            shipyardMissingScroll = Vector2.zero;
+        }
+
+        private static ((string Name, long Needed, long Available)[] Rows, ArrivalServer.GoodsPurchaseLine[] Lines, decimal Total)
+            QuoteProductionCart(ArrivalServer.MarketSnapshot market, IEnumerable<(string ItemId, int Needed, bool Conflict)> shortages,
+                string location)
+        {
             var rows = new List<(string, long, long)>();
             var lines = new List<ArrivalServer.GoodsPurchaseLine>();
-            var offers = (marketSnapshot.offers ?? Array.Empty<ArrivalServer.MarketOffer>())
+            var names = (market.items ?? Array.Empty<ArrivalServer.MarketItem>()).ToLookup(item => item.key);
+            var offers = (market.offers ?? Array.Empty<ArrivalServer.MarketOffer>())
                 .Where(offer => offer.source == "PLAYER_GOODS" && offer.canBuy
                     && offer.locationId == location && offer.quantity > 0)
                 .OrderBy(offer => (decimal)offer.priceCredits / offer.quantity).ToLookup(offer => offer.itemKey);
@@ -437,12 +449,9 @@ namespace EternalGalaxy
                             break;
                     }
                 }
-                rows.Add((ShipyardItemName(group.Key), needed, needed - remaining));
+                rows.Add((names[group.Key].FirstOrDefault()?.name ?? group.Key, needed, needed - remaining));
             }
-            productionCartRows = rows.ToArray();
-            productionCartLines = lines.ToArray();
-            productionCartTotal = lines.Sum(line => (decimal)line.priceCredits);
-            shipyardMissingScroll = Vector2.zero;
+            return (rows.ToArray(), lines.ToArray(), lines.Sum(line => (decimal)line.priceCredits));
         }
 
         private void DrawProductionCart()
