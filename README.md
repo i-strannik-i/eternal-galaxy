@@ -6,11 +6,11 @@
 
 | Что проверить | Что скачать |
 | --- | --- |
-| Актуальный Alpha RC через интернет | [Игровой APK 0.2.31 (сборка 40) для Android ARM64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.31-alpha-rc-android/EternalGalaxy-AlphaRC-Funnel-0.2.31.apk) · [Предрелиз и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.31-alpha-rc-android) |
+| Актуальный Alpha RC через интернет | [Игровой APK 0.2.32 (сборка 41) для Android ARM64](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.32-alpha-rc-android/EternalGalaxy-AlphaRC-Funnel-0.2.32.apk) · [Предрелиз, сервер и SHA-256](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.32-alpha-rc-android) |
 
 ## Игра через интернет
 
-В игровой APK 0.2.31 и Android Connection Check 1.2 встроен адрес `https://frezer.tail5de08d.ts.net`. Установите игровой APK, откройте игру через мобильную сеть и введите ник. В меню **Диалоги → Эскин** можно задать вопрос о заданиях и поручениях своими словами. Для исправленной выплаты за служебный пакет, покупки материалов по количеству и поручения о покупке чертежа требуется сервер из [комплекта 0.2.27](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.27-alpha-rc-android). [Проверить доступность сервера через Funnel](https://frezer.tail5de08d.ts.net/health)
+В игровой APK 0.2.32 и Android Connection Check 1.2 встроен адрес `https://frezer.tail5de08d.ts.net`. Установите игровой APK, откройте игру через мобильную сеть и введите ник. В меню **Диалоги → Эскин** команда «Построй Керн» создаёт поручение. Команда «Продолжи» открывает его после повторного входа. Для серверной памяти поручения нужен сервер из [комплекта 0.2.32](https://github.com/i-strannik-i/eternal-galaxy/releases/tag/v0.2.32-alpha-rc-android). [Проверить доступность сервера через Funnel](https://frezer.tail5de08d.ts.net/health)
 
 **Результаты проверки сборки 0.2.22 от 18 декабря 2026 года.** Через публичный IPv4-узел Funnel на Windows прошли все 19 HTTP-проверок, включая регистрацию, создание персонажа, запросы игрового мира и повторный вход. При проверке заведомо недоступного адреса диагностика сформировала отчёт об ошибке DNS. Пользователь подтвердил, что сборка через Funnel заработала. [Успешный прогон](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-available.txt) · [Отчёт при недоступности](https://github.com/i-strannik-i/eternal-galaxy/releases/download/v0.2.22-funnel-test/probe-unavailable.txt)
 
@@ -30,6 +30,7 @@
 
 ## Документация и исходный код
 
+- [Концепция Эскина, память и полномочия](https://github.com/i-strannik-i/eternal-galaxy/blob/v0.2.32-alpha-rc-android/docs/02_GAMEPLAY/ESKIN_CONCEPT_1_0.md)
 - [Состояние выпусков и отчёты с кадрами](docs/PROJECT_MANAGEMENT/PROJECT_DEVELOPMENT_STATE.md)
 - [Дорожная карта Alpha RC](docs/01_PRODUCT/ROADMAP.md)
 - [Проверка сборок на Android](docs/ALPHA_TEST.md)
