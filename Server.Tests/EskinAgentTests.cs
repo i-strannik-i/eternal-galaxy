@@ -104,6 +104,71 @@ public sealed class EskinAgentTests : IDisposable
         Assert.Equal(0m, Available(Read(), Ore, pilot, Workshop));
     }
 
+    [Fact]
+    public void HistoryKeepsCompletedReceiptsAndFailureReasonsAfterRestart()
+    {
+        var (store, account, pilot, sellerAccount, seller, ship, lot, now) = SetUp();
+        var trade = new EskinAgentCommand(Guid.NewGuid(), "TRADE_BUY", ship.ToString(), lot.ToString(), 3, null, 0);
+        var mine = new EskinAgentCommand(Guid.NewGuid(), "MINE_SURFACE", null, null, 1, Deposit, 1, Crew);
+        Assert.NotNull(store.QueueEskinAgent(account, pilot, trade, now).Order);
+        Assert.NotNull(store.QueueEskinAgent(account, pilot, mine, now).Order);
+        Assert.Empty(store.GetEskinAgentHistory(account, pilot, null).History!.Orders);
+
+        Assert.Null(store.CancelMarketGoods(sellerAccount, seller, lot, Guid.NewGuid(), now).Error);
+        store.AdvanceWorld(now.AddSeconds(15));
+
+        var reopened = Open(now.AddSeconds(16));
+        var history = reopened.GetEskinAgentHistory(account, pilot, null).History!;
+        Assert.Equal(2, history.Orders.Length);
+        Assert.Null(history.NextBefore);
+
+        var failed = history.Orders.Single(order => order.Command.RequestId == trade.RequestId);
+        Assert.Equal("agent-station-lot-unavailable", failed.Error);
+        Assert.Equal(3, failed.Command.MaxCredits);
+        Assert.Null(failed.Receipt);
+
+        var completed = history.Orders.Single(order => order.Command.RequestId == mine.RequestId);
+        Assert.Equal(new EskinAgentReceipt(Ore, 1, Workshop, 1), completed.Receipt);
+        Assert.Equal(now.AddSeconds(15), completed.CompletedAt);
+        Assert.Empty(reopened.GetEskinAgentHistory(sellerAccount, seller, null).History!.Orders);
+        Assert.Equal("character-not-found", reopened.GetEskinAgentHistory(sellerAccount, pilot, null).Error);
+        Assert.Equal("invalid-history-cursor", reopened.GetEskinAgentHistory(sellerAccount, seller, mine.RequestId).Error);
+    }
+
+    [Fact]
+    public void HistoryPagesStablyAcrossEqualTimestampsAndNewCompletions()
+    {
+        var (store, account, pilot, sellerAccount, seller, _, _, now) = SetUp();
+        var data = Read();
+        var expected = new List<Guid>();
+        var at = now.AddSeconds(15);
+        for (int i = 0; i < 27; i++)
+        {
+            var id = Guid.NewGuid();
+            var command = new EskinAgentCommand(id, "MINE_SURFACE", null, null, 1, Deposit, 1, Crew);
+            data.EskinAgentOrders.Add(id, new EskinAgentOrder(account, pilot, command, now,
+                "COMPLETED", at, new EskinAgentReceipt(Ore, 1, Workshop, 0)));
+            expected.Add(id);
+        }
+
+        Guid other = Guid.NewGuid();
+        var another = new EskinAgentCommand(other, "MINE_SURFACE", null, null, 1, Deposit, 1, Crew);
+        data.EskinAgentOrders.Add(other, new EskinAgentOrder(sellerAccount, seller, another, now, "FAILED", at));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        var first = store.GetEskinAgentHistory(account, pilot, null).History!;
+        Assert.Equal(20, first.Orders.Length);
+        Assert.NotNull(first.NextBefore);
+
+        Guid newest = Guid.NewGuid();
+        data.EskinAgentOrders.Add(newest, new EskinAgentOrder(account, pilot, another with { RequestId = newest },
+            at, "FAILED", at.AddSeconds(1), Error: "quota-exhausted"));
+        AccountStore.WriteSnapshot(path, data, overwrite: true);
+        var second = store.GetEskinAgentHistory(account, pilot, first.NextBefore).History!;
+        Assert.Null(second.NextBefore);
+        Assert.Equal(expected.OrderDescending(), first.Orders.Concat(second.Orders).Select(order => order.Command.RequestId));
+        Assert.Equal(newest, store.GetEskinAgentHistory(account, pilot, null).History!.Orders[0].Command.RequestId);
+    }
+
     private (AccountStore Store, Guid Account, Guid Pilot, Guid SellerAccount, Guid Seller, Guid Ship, Guid Lot, DateTimeOffset At) SetUp()
     {
         var store = Open(Now);

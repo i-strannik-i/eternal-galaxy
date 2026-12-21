@@ -42,7 +42,7 @@ namespace EternalGalaxy
         [Serializable] internal sealed class EskinAgentOrder
         {
             public EskinAgentCommand command;
-            public string state, error;
+            public string state, error, completedAt;
             public EskinAgentReceipt receipt;
             public EskinMiningCrew miningCrew;
         }
@@ -59,6 +59,12 @@ namespace EternalGalaxy
             public bool miningCrewBusy;
         }
 
+        [Serializable] internal sealed class EskinAgentHistory
+        {
+            public EskinAgentOrder[] orders;
+            public string nextBefore;
+        }
+
         internal static string AgentPendingPreference(string character) =>
             "eskin-agent-pending-" + AlphaDevice.StorageId($"{serverIdentity}|{character}");
 
@@ -72,6 +78,20 @@ namespace EternalGalaxy
                 try { state = JsonUtility.FromJson<EskinAgentSnapshot>(request.Text); }
                 catch (ArgumentException) { }
             complete(state);
+        }
+
+        internal static IEnumerator ReadEskinAgentHistory(string character, string before,
+            Action<EskinAgentHistory> complete)
+        {
+            string query = string.IsNullOrEmpty(before) ? "" : $"?before={Uri.EscapeDataString(before)}";
+            using var request = Request("GET", $"/characters/{character}/eskin/agents/history{query}", null);
+            request.Timeout = 8;
+            yield return request.Send();
+            EskinAgentHistory history = null;
+            if (request.Success)
+                try { history = JsonUtility.FromJson<EskinAgentHistory>(request.Text); }
+                catch (ArgumentException) { }
+            complete(history);
         }
 
         internal static IEnumerator SendEskinAgent(string character, EskinAgentCommand command,

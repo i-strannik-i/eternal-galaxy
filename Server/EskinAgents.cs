@@ -23,6 +23,8 @@ internal sealed record EskinAgentSnapshot(long Credits, bool MiningPermit, Eskin
     EskinAgentOffer[] Offers, EskinAgentDeposit[] Deposits, EskinAgentOrder[] Orders, EskinMiningCrew? MiningCrew,
     bool MiningCrewBusy);
 
+internal sealed record EskinAgentHistory(EskinAgentOrder[] Orders, Guid? NextBefore);
+
 internal sealed partial class AccountStore
 {
     private const string AgentTrade = "TRADE_BUY";
@@ -58,6 +60,35 @@ internal sealed partial class AccountStore
                 .OrderBy(order => order.State != "QUEUED").ThenByDescending(order => order.CreatedAt).Take(20).ToArray();
             return new(citizen.Credits, citizen.Permit, ships, offers, deposits, orders,
                 industryDeposits.Count == 0 ? null : QuarryCrew, MiningCrewBusy(data));
+        }
+    }
+
+    internal (EskinAgentHistory? History, string? Error) GetEskinAgentHistory(Guid account, Guid character, Guid? before)
+    {
+        const int pageSize = 20;
+        lock (gate)
+        {
+            var data = Read();
+            if (!OwnsCharacter(data, account, character))
+                return (null, "character-not-found");
+
+            bool IsHistory(EskinAgentOrder order) => order.AccountId == account && order.CharacterId == character
+                && order.State is "COMPLETED" or "FAILED" && order.CompletedAt.HasValue;
+
+            var orders = data.EskinAgentOrders.Values.Where(IsHistory);
+            if (before is { } cursor)
+            {
+                if (!data.EskinAgentOrders.TryGetValue(cursor, out var anchor) || !IsHistory(anchor))
+                    return (null, "invalid-history-cursor");
+
+                orders = orders.Where(order => order.CompletedAt < anchor.CompletedAt
+                    || order.CompletedAt == anchor.CompletedAt && order.Command.RequestId.CompareTo(cursor) < 0);
+            }
+
+            var page = orders.OrderByDescending(order => order.CompletedAt)
+                .ThenByDescending(order => order.Command.RequestId).Take(pageSize + 1).ToArray();
+            Guid? next = page.Length > pageSize ? page[pageSize - 1].Command.RequestId : null;
+            return (new EskinAgentHistory(page.Take(pageSize).ToArray(), next), null);
         }
     }
 
@@ -209,6 +240,15 @@ internal static class EskinAgentEndpoints
             var now = time.GetUtcNow();
             return store.Authenticate(bearer(context), now) is not { } account ? Results.Unauthorized()
                 : store.GetEskinAgents(account, id, now) is { } snapshot ? Results.Ok(snapshot) : Results.NotFound();
+        });
+        routes.MapGet("/history", (Guid id, Guid? before, HttpContext context, AccountStore store, TimeProvider time) =>
+        {
+            if (store.Authenticate(bearer(context), time.GetUtcNow()) is not { } account)
+                return Results.Unauthorized();
+            var result = store.GetEskinAgentHistory(account, id, before);
+            if (result.History is { } history)
+                return Results.Ok(history);
+            return result.Error == "character-not-found" ? Results.NotFound() : Results.BadRequest(new { error = result.Error });
         });
         routes.MapPost("", (Guid id, EskinAgentCommand command, HttpContext context, AccountStore store, TimeProvider time) =>
         {

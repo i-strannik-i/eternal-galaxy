@@ -8,6 +8,7 @@ namespace EternalGalaxy
     public sealed partial class PlanetStart
     {
         private const string DialogueChannel = "dialogue";
+        private const string EskinDialogueChannel = "eskin";
         private const string ChatInput = "new-eden-chat-input";
         private const int ChatLimit = 240;
         private const int ChannelHistoryLimit = 160;
@@ -21,7 +22,7 @@ namespace EternalGalaxy
         private int DockBadgesPerRow => HasPlanetCruise ? 2 : 3;
         private const float ChatHeaderHeight = 42f;
         private const float ChatBodyTop = 49f;
-        private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies" };
+        private static readonly string[] ChatChannels = { DialogueChannel, "system", "local", "rookies", EskinDialogueChannel };
         private static readonly Color MessagePanel = new Color32(11, 24, 34, 249);
         private static readonly Color MessageCard = new Color32(25, 45, 59, 255);
         private static readonly Color MessageAccent = new Color32(117, 230, 209, 255);
@@ -68,9 +69,12 @@ namespace EternalGalaxy
             public ArrivalServer.ChatDraft Pending;
         }
 
-        private readonly ChannelView[] channelViews = { new(), new(), new(), new() };
+        private readonly ChannelView[] channelViews = { new(), new(), new(), new(), new() };
         private ChannelView ActiveChannel => channelViews[chatChannel];
-        private bool CanPostToChat => ChatChannels[chatChannel] is "local" or "rookies";
+        private bool ChattingWithEskin => ChatChannels[chatChannel] == EskinDialogueChannel;
+        private bool CanPostToChat => ChattingWithEskin || ChatChannels[chatChannel] is "local" or "rookies";
+        private EskinTopic eskinTopic;
+        private string eskinDialogueCharacter;
         private bool ShowingConversation => ChatChannels[chatChannel] == DialogueChannel
             && (activeDialogue != null || edenOpen != null);
         private string chatStream;
@@ -237,6 +241,8 @@ namespace EternalGalaxy
                 return;
             ReleaseChatInput();
             chatChannel = channel;
+            if (ChattingWithEskin)
+                PrepareEskinDialogue();
         }
 
         private void ReleaseChatInput()
@@ -325,7 +331,7 @@ namespace EternalGalaxy
                 string channel = ChatChannels[i];
                 ChatDockIcon icon = channel switch
                 {
-                    DialogueChannel => ChatDockIcon.Mail,
+                    DialogueChannel or EskinDialogueChannel => ChatDockIcon.Mail,
                     "local" => ChatDockIcon.Local,
                     "rookies" => ChatDockIcon.Rookies,
                     _ => ChatDockIcon.System
@@ -434,7 +440,7 @@ namespace EternalGalaxy
             for (int i = 0; i < ChatChannels.Length; i++)
             {
                 int unread = channelViews[i].Unread;
-                Rect row = new(10, ChatBodyTop + 43f * i, ChatContentX - 24, 38);
+                Rect row = new(10, ChatBodyTop + 40f * i, ChatContentX - 24, 36);
                 if (MessageButton(row, ChannelName(ChatChannels[i]), selected: i == chatChannel, small: true,
                     badge: unread > 0 ? UnreadText(unread) : null))
                     SelectChatChannel(i);
@@ -445,6 +451,8 @@ namespace EternalGalaxy
                 return;
             }
 
+            if (ChattingWithEskin)
+                PrepareEskinDialogue();
             Rect transcript = ChatTranscript(size);
             DrawChatTimeline(transcript);
             if (ShowingConversation)
@@ -522,7 +530,7 @@ namespace EternalGalaxy
         private void DrawChatComposer(Rect area)
         {
             ChannelView channel = ActiveChannel;
-            if (!chatAvailable)
+            if (!ChattingWithEskin && !chatAvailable)
             {
                 chatTyping = false;
                 GUI.Label(new Rect(area.x, area.y, area.width, 30), "Подключитесь к серверу для чата.", chatSender);
@@ -540,7 +548,7 @@ namespace EternalGalaxy
                 GUI.Label(field, channel.Draft, chatPreviewText);
             if (mobile && MessageButton(new Rect(field.xMax + 5, area.y, 45, 34), "Ввод", small: true))
                 chatKeyboard = TouchScreenKeyboard.Open(channel.Draft, TouchScreenKeyboardType.Default,
-                    false, false, false, false, "Сообщение", ChatLimit);
+                    false, false, false, false, ChattingWithEskin ? "Вопрос Эскину" : "Сообщение", ChatLimit);
             chatTyping = chatKeyboard != null || GUI.GetNameOfFocusedControl() == ChatInput;
             bool submit = MessageButton(new Rect(area.xMax - 103, area.y, 103, 34), "Отправить", selected: true);
             Event input = Event.current;
@@ -561,6 +569,14 @@ namespace EternalGalaxy
             ChannelView view = ActiveChannel;
             string text = view.Draft.Trim();
             string channel = ChatChannels[chatChannel];
+            if (ChattingWithEskin)
+            {
+                view.Draft = "";
+                view.Follow = true;
+                AppendEskinLine("Вы", text);
+                StartCoroutine(AnswerEskin(text));
+                return;
+            }
             if (view.Pending == null || view.Pending.text != text)
                 view.Pending = new ArrivalServer.ChatDraft { channel = channel, text = text, clientId = Guid.NewGuid().ToString("D") };
             chatSending = true;
@@ -577,6 +593,110 @@ namespace EternalGalaxy
                     view.Follow = true;
                 }
             }));
+        }
+
+        private const string EskinHelp = "Спроси, что делать дальше, где оформить разрешение на добычу, "
+            + "сколько у тебя кредитов или чем закончилось последнее поручение.";
+
+        private void PrepareEskinDialogue()
+        {
+            ChannelView view = ActiveChannel;
+            if (eskinDialogueCharacter != worldCharacterId)
+            {
+                eskinDialogueCharacter = worldCharacterId;
+                eskinTopic = EskinTopic.Unknown;
+                view.Lines.Clear();
+                view.Draft = "";
+                view.Status = null;
+                view.Follow = true;
+            }
+            if (view.Lines.Count == 0)
+                AppendEskinLine("Эскин", EskinHelp);
+        }
+
+        private void AppendEskinLine(string author, string text) => AppendChat(new ArrivalServer.ChatMessage
+        {
+            channel = EskinDialogueChannel, author = author, text = text, sentAt = DateTimeOffset.UtcNow.ToString("O")
+        });
+
+        private IEnumerator AnswerEskin(string question)
+        {
+            string character = worldCharacterId;
+            EskinTopic topic = EskinDialogueIntent.Classify(question, eskinTopic);
+            if (topic != EskinTopic.Unknown && topic != EskinTopic.Help)
+                eskinTopic = topic;
+            string answer;
+            switch (topic)
+            {
+                case EskinTopic.Objective:
+                    answer = string.IsNullOrWhiteSpace(quests.Instruction)
+                        ? "Сейчас нет активной подсказки. Открой «Задания», чтобы проверить, что доступно."
+                        : quests.Instruction;
+                    break;
+                case EskinTopic.Map:
+                    answer = "Открой «Навигатор» под списком диалогов. На карте можно выбрать цель, и маршрут появится в мире.";
+                    break;
+                case EskinTopic.Permit:
+                case EskinTopic.Balance:
+                    answer = "Данные профиля сейчас недоступны. Подключись к серверу и спроси меня ещё раз.";
+                    if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(character))
+                    {
+                        chatSending = true;
+                        yield return ArrivalServer.Eden(character, null, (state, _) =>
+                        {
+                            if (state == null)
+                                return;
+                            answer = topic == EskinTopic.Balance
+                                ? $"У тебя {state.credits} кр."
+                                : state.permit ? $"Разрешение уже получено. Остаток дневной квоты — {state.remainingQuota} PU."
+                                : $"Разрешение выдаёт Ная в Земельном бюро Стартовой долины. Стоимость — {state.permitFee} кр. "
+                                    + "Маршрут можно открыть в разделе «Наземная добыча».";
+                        });
+                        chatSending = false;
+                    }
+                    break;
+                case EskinTopic.Assign:
+                    answer = "Открой «Контракты» → «Поручения агентам». Выбери покупку или наземную добычу, "
+                        + "затем проверь условия и подтверди поручение.";
+                    break;
+                case EskinTopic.Orders:
+                    answer = "Сейчас не могу проверить поручения. Подключись к серверу и спроси меня ещё раз.";
+                    if (ArrivalServer.SignedIn && !string.IsNullOrEmpty(character))
+                    {
+                        chatSending = true;
+                        yield return ArrivalServer.ReadEskinAgents(character, snapshot =>
+                        {
+                            if (snapshot == null)
+                                return;
+                            var orders = snapshot.orders;
+                            if (orders == null || orders.Length == 0)
+                            {
+                                answer = "Поручений пока нет. Их можно выдавать через «Контракты» → «Поручения агентам».";
+                                return;
+                            }
+                            var order = orders[0];
+                            string name = order.command?.action == "TRADE_BUY"
+                                ? "Покупка лота" : order.miningCrew?.name ?? "Наземная добыча";
+                            answer = order.state switch
+                            {
+                                "QUEUED" => $"{name} · поручение в очереди на исполнение.",
+                                "FAILED" => $"{name} · {AgentError(order.error)}",
+                                "COMPLETED" when order.receipt != null =>
+                                    $"{name} · {order.receipt.itemName} × {order.receipt.quantity}. "
+                                    + $"Выдача — {MarketLocation(order.receipt.locationId) ?? order.receipt.locationId}."
+                                    + (order.receipt.spentCredits > 0 ? $" Расход — {order.receipt.spentCredits} кр." : ""),
+                                _ => $"{name} · итог пока недоступен."
+                            };
+                        });
+                        chatSending = false;
+                    }
+                    break;
+                default:
+                    answer = topic == EskinTopic.Help ? EskinHelp : "Уточни, пожалуйста, что тебе нужно. " + EskinHelp;
+                    break;
+            }
+            if (character == worldCharacterId)
+                AppendEskinLine("Эскин", answer);
         }
 
         private bool MessageButton(Rect area, string title, bool selected = false, bool small = false, string badge = null)
@@ -605,6 +725,7 @@ namespace EternalGalaxy
         private static string ChannelName(string id) => id switch
         {
             DialogueChannel => "Диалоги",
+            EskinDialogueChannel => "Эскин",
             "local" => "Локальный",
             "rookies" => "Новички",
             _ => "Система"

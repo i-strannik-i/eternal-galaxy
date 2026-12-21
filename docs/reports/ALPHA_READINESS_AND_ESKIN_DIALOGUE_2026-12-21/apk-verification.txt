@@ -1,0 +1,7 @@
+package: name='com.eternalgalaxy.neweden.nettest' versionCode='35' versionName='0.2.26' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+native-code: 'arm64-v8a'
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c5824408c60a2553be27aaf6f8eb4171dba090042e314c204aea0a7f7b85dea9
+Signing certificate matches 0.2.24.
+Embedded game endpoint verified.
+246567871db25d92007999690989d0ec99c8ef9a33d0cd1a25204a602c75bd84  EternalGalaxy-AlphaRC-Funnel-0.2.26.apk
