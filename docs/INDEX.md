@@ -55,6 +55,7 @@
 - [Ship Production and Blueprint Market 0.1](02_GAMEPLAY/SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_0_1.md) — серверный жизненный цикл 10 текущих чертежей «Меридиана» и «Керна», рынок, резервирование ресурсов, производство и регистрация корабля. [Отчёт Issue #50](reports/ISSUE_50_SHIP_PRODUCTION_AND_BLUEPRINT_MARKET_REPORT.md).
 - [Аудит ресурсов корабельных чертежей 0.1](02_GAMEPLAY/SHIP_BLUEPRINT_RESOURCE_AUDIT_0_1.md) — проверка существующего New Eden Ore/Alloy ledger и подготовка к точным BOM.
 
+- [Концепция Эскина 1.0](02_GAMEPLAY/ESKIN_CONCEPT_1_0.md) — роль, память, поручения, полномочия, стадии реализации и точки приёмки.
 - [Иерархия меню Эскина 0.1](02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md) — структура разделов, переходы и [действующий экран рынка](02_GAMEPLAY/EGO_MENU_HIERARCHY_0_1.md#рынок-в-эскине).
 - [Вход и персонажи](02_GAMEPLAY/ACCOUNT_ENTRY.md) — альфа-вход, аккаунт, создание персонажа, серверная сессия.
 - [Corporate Registry 0.1](04_TECHNICAL/CORPORATE_REGISTRY_IMPLEMENTATION_0_1.md) — серверная регистрация организаций, Organization ID, учредитель-владелец и доступ по членству; не включает кошелёк и корпоративное управление.

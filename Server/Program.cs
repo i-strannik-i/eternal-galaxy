@@ -600,6 +600,7 @@ worldReplication.Map(app, Bearer);
 app.MapShipProduction(Bearer);
 app.MapEskinMarket(Bearer);
 app.MapEskinAgents(Bearer);
+app.MapEskinKernTasks(Bearer);
 app.MapShipFitting(Bearer);
 app.Run();
 

@@ -14,6 +14,14 @@ internal sealed partial class AccountStore
             return new("blueprint-not-found");
         if (blueprint.State != "AVAILABLE")
             return new("blueprint-unavailable");
+        if (request.EskinKernTaskId is { } taskId)
+        {
+            if (CheckEskinKernStep(data, character, taskId) is { } taskError)
+                return new(taskError);
+            if (blueprint.BlueprintId != EskinKernBlueprint || blueprint.OwnerKind != "CHARACTER"
+                || !ShipProductionCatalog.IsCurrent(blueprint.BlueprintId, blueprint.Version))
+                return new("eskin-task-invalid-step");
+        }
 
         var bom = ShipProductionCatalog.Find(blueprint.BlueprintId, blueprint.Version);
         if (bom is null)
@@ -39,6 +47,8 @@ internal sealed partial class AccountStore
 
         ChangeBlueprintState(state, blueprint, "RESERVED_FOR_BUILD");
         state.Orders.Add(order.BuildOrderId, order = order.Move("MATERIALS_RESERVED", now));
+        RecordEskinKernStep(data, character, request.EskinKernTaskId,
+            new(request.RequestId, "SHIP_ORDER", order.BuildOrderId, now));
         return new(Order: order);
     });
 

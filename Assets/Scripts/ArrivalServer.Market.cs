@@ -51,7 +51,7 @@ namespace EternalGalaxy
         internal sealed class MarketRequest
         {
             public string requestId, offerId, blueprintInstanceId, itemId, locationId, expiresAt, siteId;
-            public string depositId, recipeId, version;
+            public string depositId, recipeId, version, eskinKernTaskId;
             public int quantity, quantityPu, batches;
             public long priceCredits;
             public GoodsPurchaseLine[] lines;
@@ -147,6 +147,11 @@ namespace EternalGalaxy
             {
                 "blueprint-quote-changed" => "Цена чертежа изменилась. Запросите новые условия.",
                 "goods-quote-changed" => "Цена или остаток лота изменились. Проверьте предложения снова.",
+                "eskin-task-not-found" => "Сервер не нашёл поручение. Скажи Эскину «Продолжи».",
+                "eskin-kern-already-ordered" => "Заказ на «Керн» уже существует. Проверь «Производство».",
+                "eskin-kern-blueprint-owned" => "Чертёж «Керна» уже в запасах.",
+                "eskin-supply-changed" => "Потребность в деталях изменилась. Попроси Эскина пересчитать её.",
+                "eskin-task-invalid-step" => "Эта операция не соответствует текущему поручению о «Керне».",
                 "production-inputs-missing" => "На складе верфи не хватает комплектующих.",
                 "permit-required" => "Оформите разрешение у Наи в земельном бюро.",
                 "production-site-unconfigured" => "Верфь недоступна на этом сервере.",

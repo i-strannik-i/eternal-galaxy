@@ -7,7 +7,10 @@ internal sealed record GoodsMarketListing(Guid Id, Guid SellerAccountId, Guid Se
     string State = "ACTIVE", Guid? BuyerCharacterId = null);
 
 internal sealed record GoodsMarketPurchaseLine(Guid OfferId, int Quantity, long PriceCredits);
-internal sealed record GoodsMarketPurchaseRequest(Guid RequestId, GoodsMarketPurchaseLine[]? Lines);
+internal sealed record GoodsMarketPurchaseRequest(Guid RequestId, GoodsMarketPurchaseLine[]? Lines,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(EskinKernTaskIdConverter))]
+    Guid? EskinKernTaskId = null);
 
 internal sealed record EskinMarketOffer(string Id, string ItemKey, string Source, int Quantity, long PriceCredits,
     string? LocationId, bool CanBuy, bool CanCancel, DateTimeOffset? ExpiresAt = null);
@@ -109,6 +112,32 @@ internal sealed partial class AccountStore
                 || lines.Select(line => line.OfferId).Distinct().Count() != lines.Length)
                 return new("invalid-goods-purchase");
 
+            List<EskinKernPurchasedItem>? items = null;
+            if (request.EskinKernTaskId is { } taskId)
+            {
+                var first = data.ShipProduction.GoodsListings.GetValueOrDefault(lines[0].OfferId);
+                if (first is null)
+                    return new("goods-listing-unavailable");
+                var (shortfalls, error) = CheckEskinKernMaterials(data, character, taskId, first.LocationId);
+                if (error is not null)
+                    return new(error);
+                var remaining = shortfalls!.Where(row => !row.DefinitionConflict)
+                    .ToDictionary(row => row.Input.ItemId, row => row.Input.Quantity - row.Available);
+                items = [];
+                foreach (var line in lines)
+                {
+                    var listing = data.ShipProduction.GoodsListings.GetValueOrDefault(line.OfferId);
+                    if (listing is null || listing.LocationId != first.LocationId)
+                        return new("goods-listing-unavailable");
+                    if (remaining.GetValueOrDefault(listing.ItemId) < line.Quantity)
+                        return new("eskin-supply-changed");
+                    remaining[listing.ItemId] -= line.Quantity;
+                    items.Add(new(listing.ItemId, line.Quantity));
+                }
+                if (lines.Sum(line => (decimal)line.PriceCredits) > long.MaxValue)
+                    return new("insufficient-credits");
+            }
+
             foreach (var line in lines)
             {
                 var result = ApplyMarketGoodsPurchase(data, account, character, line.OfferId, now,
@@ -117,6 +146,9 @@ internal sealed partial class AccountStore
                     return result;
             }
 
+            if (items is not null)
+                RecordEskinKernStep(data, character, request.EskinKernTaskId, new(request.RequestId,
+                    "MATERIALS_PURCHASE", null, now, lines.Sum(line => line.PriceCredits), [.. items]));
             return new();
         });
 
